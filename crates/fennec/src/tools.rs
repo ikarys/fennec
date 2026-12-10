@@ -20,7 +20,7 @@ mod mcp_call;
 mod path_guard;
 mod read_file;
 mod rule_request;
-mod run_command;
+pub(crate) mod run_command;
 
 #[cfg(test)]
 pub(crate) mod test_support;

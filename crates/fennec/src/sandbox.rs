@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 // Each renderer is compiled everywhere so its pure tests run on any machine; only one is used.
+pub mod host_pids;
 pub mod peer;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod seatbelt;

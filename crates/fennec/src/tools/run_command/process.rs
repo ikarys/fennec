@@ -83,6 +83,7 @@ pub fn execute(
                 format!("Failed to start command: {e}")
             }
         })?;
+    let _tracked = host.then(|| crate::sandbox::host_pids::track(child.id()));
 
     let (tx, rx) = mpsc::channel();
     let readers = [

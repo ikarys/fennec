@@ -1,7 +1,7 @@
 //! `run_command`: a shell command run in the working directory, in the
 //! sandbox when the human enabled it; what the model reads back is `report`.
 
-pub(super) mod process;
+pub(crate) mod process;
 mod report;
 
 use super::args;
