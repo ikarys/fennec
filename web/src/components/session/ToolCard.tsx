@@ -130,6 +130,11 @@ export function ToolCard({ tool, awaiting = false }: { tool: ToolCallView; await
             {t('verifiedRule')}
           </Badge>
         )}
+        {tool.onHost && (
+          <Badge tone="attention" className="shrink-0" title={t('onHostTitle')}>
+            {t('verifiedOnHost')}
+          </Badge>
+        )}
         {tool.name === 'delegate' && tool.status === 'success' && (
           <Badge tone="attention" className="shrink-0" title={t('indicativeTitle')}>
             {t('indicative')}

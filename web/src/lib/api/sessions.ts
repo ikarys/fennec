@@ -286,11 +286,15 @@ export function getVision(id: string): Promise<SeenImage[]> {
 export interface PendingApproval {
   callId: string;
   subject: string;
-  kind: 'command' | 'tool' | 'path';
+  kind: 'command' | 'tool' | 'path' | 'host';
   pattern: string;
   access: 'read' | 'write' | 'readWrite' | null;
   /** The folders the human may grant instead of `pattern`, narrowest first. */
   folders: string[];
+  /** Why the model asks to run a command outside the sandbox. */
+  reason: string | null;
+  /** Only once or never can answer: the card hides session and always. */
+  onceOnly: boolean;
 }
 
 export interface PendingWaiver {

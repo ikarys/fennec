@@ -380,6 +380,13 @@ export const en = {
   always: 'Always',
   neverTitle: 'Refuse and block {scope} in a project rule (Settings › Rules)',
   never: 'Never',
+  runOnce: 'Run once',
+  hostWarning: 'This command will run outside the sandbox, with your rights and your environment.',
+  hostReasonLabel: 'Reason:',
+  hostNoReason: 'no reason given',
+  hostMeta: 'outside the sandbox',
+  verifiedOnHost: 'verified · outside the sandbox',
+  onHostTitle: 'Ran outside the sandbox, approved by you',
   // Settings page and model sections (pages/SettingsPage.tsx, components/settings)
   settingsTitle: 'Settings',
   settingsSectionsLabel: 'Settings sections',

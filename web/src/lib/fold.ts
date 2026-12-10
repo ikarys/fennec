@@ -313,6 +313,7 @@ export function createThreadFold(lang: Lang = 'en'): ThreadFold {
         tool.output = String(result.output ?? '');
         tool.error = result.error ? String(result.error) : undefined;
         tool.truncated = Boolean(result.truncated);
+        tool.onHost = Boolean(result.onHost);
         if (tool.name === 'run_command') {
           tool.exitCode = parseExitCode(tool.output);
         }

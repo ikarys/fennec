@@ -411,6 +411,13 @@ export const fr: Record<MsgKey, string> = {
   always: 'Toujours',
   neverTitle: 'Refuser et bloquer {scope} dans une règle du projet (Réglages › Règles)',
   never: 'Jamais',
+  runOnce: 'Lancer une fois',
+  hostWarning: 'Cette commande va tourner hors du bac à sable, avec vos droits et votre environnement.',
+  hostReasonLabel: 'Raison :',
+  hostNoReason: 'aucune raison donnée',
+  hostMeta: 'hors du bac à sable',
+  verifiedOnHost: 'vérifié · hors du bac à sable',
+  onHostTitle: 'Lancée hors du bac à sable, approuvée par vous',
   // Settings page and model sections (pages/SettingsPage.tsx, components/settings)
   settingsTitle: 'Réglages',
   settingsSectionsLabel: 'Sections des réglages',

@@ -24,6 +24,8 @@ export interface ToolCallView {
   exitCode?: number;
   /** The human's rule that refused this call (fennec's own check: verified). */
   blockedBy?: { pattern: string; scope: string };
+  /** Ran outside the sandbox after the human's approval (fennec's own record: verified). */
+  onHost?: boolean;
   addedLines?: number;
   removedLines?: number;
   contentPreview?: string[];
