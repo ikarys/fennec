@@ -36,6 +36,8 @@ pub struct Launch<'a> {
     pub cwd: &'a Path,
     pub sandbox: &'a Sandbox,
     pub env: &'a [(String, PathBuf)],
+    /// Run outside the sandbox: the human approved this call; `sandbox` is then ignored.
+    pub host: bool,
 }
 
 pub fn execute(
@@ -50,14 +52,19 @@ pub fn execute(
         cwd,
         sandbox,
         env,
+        host,
     } = launch;
     // The cwd must exist: for the chat, this is where its per-session scratch
     // directory is created, on the first command.
     std::fs::create_dir_all(cwd).map_err(|e| format!("create {}: {e}", cwd.display()))?;
     let started = Instant::now();
-    let sandbox_on = matches!(sandbox, Sandbox::On { .. });
-    let mut child = sandbox
-        .command(command, workdir, cwd)
+    let sandbox_on = !host && matches!(sandbox, Sandbox::On { .. });
+    let mut cmd = if host {
+        Sandbox::host_command(command, cwd)?
+    } else {
+        sandbox.command(command, workdir, cwd)
+    };
+    let mut child = cmd
         .envs(env.iter().map(|(name, value)| (name, value)))
         // Its own process group, so a stop or timeout kills what the shell started too:
         // a surviving grandchild keeps the pipes open. Under bwrap, killing the group
@@ -114,6 +121,11 @@ pub fn execute(
             .try_wait()
             .map_err(|e| format!("Failed to wait for command: {e}"))?
         {
+            // Outside bwrap nothing reaps what the shell left behind: a
+            // background grandchild would outlive the approval and hold the pipes.
+            if host {
+                kill_group(&mut child);
+            }
             break Ending::Exited(status);
         }
         let ending = if stop.load(Ordering::Relaxed) {

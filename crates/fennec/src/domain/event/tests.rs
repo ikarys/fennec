@@ -351,3 +351,26 @@ fn workflow_node_started_with_via_round_trips() {
 
     assert_eq!(serde_json::to_value(&event).unwrap(), wire);
 }
+
+#[test]
+fn old_events_without_the_new_fields_still_parse() {
+    let result = json!({"success": true, "output": "ok", "durationMs": 3, "truncated": false});
+    let parsed: ToolResult = serde_json::from_value(result.clone()).unwrap();
+    assert!(!parsed.on_host);
+    assert_eq!(serde_json::to_value(&parsed).unwrap(), result);
+
+    let approval = json!({
+        "type": "rule.approval_requested",
+        "data": {"callId": "c1", "subject": "ls", "kind": "command", "pattern": "ls"}
+    });
+    let event: Event = serde_json::from_value(approval.clone()).unwrap();
+    assert!(matches!(
+        &event,
+        Event::RuleApprovalRequested {
+            reason: None,
+            once_only: false,
+            ..
+        }
+    ));
+    assert_eq!(serde_json::to_value(&event).unwrap(), approval);
+}

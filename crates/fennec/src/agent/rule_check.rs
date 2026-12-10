@@ -53,6 +53,8 @@ pub(super) fn approval(call_id: &str, rule: Option<&Rule>, check: &RuleCheck) ->
         pattern,
         access,
         folders,
+        reason: check.host.as_ref().and_then(|host| host.reason.clone()),
+        once_only: check.host.as_ref().is_some_and(|host| host.once_only),
     }
 }
 

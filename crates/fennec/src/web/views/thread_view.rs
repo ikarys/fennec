@@ -24,6 +24,10 @@ pub struct ApprovalView {
     pub pattern: String,
     pub access: Option<String>,
     pub folders: Vec<String>,
+    /// Why the model asks to run a command outside the sandbox.
+    pub reason: Option<String>,
+    /// Only "once" or "never" can answer: the card hides the other two.
+    pub once_only: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -82,6 +86,8 @@ impl From<rule_approval::Pending> for ApprovalView {
             pattern: pending.pattern,
             access: pending.access,
             folders: pending.folders,
+            reason: pending.reason,
+            once_only: pending.once_only,
         }
     }
 }
@@ -313,6 +319,8 @@ mod tests {
                 pattern: "pattern".into(),
                 access: Some("read".into()),
                 folders: vec!["folder".into()],
+                reason: None,
+                once_only: false,
             },
         ];
 
@@ -327,6 +335,8 @@ mod tests {
                 pattern: "pattern".into(),
                 access: Some("read".into()),
                 folders: vec!["folder".into()],
+                reason: None,
+                once_only: false,
             })
         );
         assert!(view.pending_waiver.is_none());
@@ -350,6 +360,8 @@ mod tests {
                 pattern: "pattern".into(),
                 access: Some("read".into()),
                 folders: vec!["folder".into()],
+                reason: None,
+                once_only: false,
             },
             Event::RuleApprovalAnswered {
                 call_id: "call-1".into(),

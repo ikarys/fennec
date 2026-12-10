@@ -192,6 +192,7 @@ mod tests {
                 duration_ms: 0,
                 truncated: false,
                 metadata: None,
+                on_host: false,
             },
         }
     }

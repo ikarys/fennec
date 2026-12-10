@@ -120,7 +120,7 @@ graph LR
   m27 -->|1| m30
   m27 -->|1| m29
   m27 -->|1| m32
-  m27 -->|4| m28
+  m27 -->|5| m28
   m27 -->|2| m31
   m32 -->|3| m27
   m32 -->|2| m34
@@ -153,7 +153,7 @@ graph LR
   m21 -->|1| m29
   m21 -->|1| m24
   m21 -->|1| m25
-  m21 -->|2| m28
+  m21 -->|3| m28
   m2 -->|3| m34
   m2 -->|2| m25
   m3 -->|1| m34
@@ -391,13 +391,13 @@ graph LR
 | `crates/fennec/src/worktree` | 2 | 2 |  | A session's own git worktree. |
 | `crates/fennec/src/agents` | 2 | 2 |  | Agent discovery: embedded defaults, then `~/.agents/agents`, then the project's `.agents/agents`, which overrides an agent of the same id. Each agent carries where it was found (`AgentOrigin`), and the human's CRUD writes the user ones. |
 | `crates/fennec/src/agent` | 24 | 17 |  | The application layer: the agent loop, written against the ports in `ports` so that storage, model and tools stay replaceable. |
-| `crates/fennec/src/tools` | 12 | 10 |  | The host toolbox: `read_file`, `write_file`, `edit_file` and `run_command`, plus `load_skill`, run inside one working directory, and `web_search`, which queries the human's SearXNG instance: the model only chooses the query, and `web_fetch`, which saves a page in a cache and returns a pointer to it (the model reads the parts it needs with `read_file`). Commands run in the bwrap world when the human enabled it; the file tools keep the in-process path guard. Writes to protected paths are refused; commands see them read-only. A read-only agent's commands see the workdir read-only. `canvas` shows the human a document in fennec's canvas store, never the project, so read-only agents have it too. `mcp_tools` and `mcp_call` reach the human's MCP servers, declared as soon as one is configured so a toggle never changes the frozen tool list. |
+| `crates/fennec/src/tools` | 13 | 11 |  | The host toolbox: `read_file`, `write_file`, `edit_file` and `run_command`, plus `load_skill`, run inside one working directory, and `web_search`, which queries the human's SearXNG instance: the model only chooses the query, and `web_fetch`, which saves a page in a cache and returns a pointer to it (the model reads the parts it needs with `read_file`). Commands run in the bwrap world when the human enabled it; the file tools keep the in-process path guard. Writes to protected paths are refused; commands see them read-only. A read-only agent's commands see the workdir read-only. `canvas` shows the human a document in fennec's canvas store, never the project, so read-only agents have it too. `mcp_tools` and `mcp_call` reach the human's MCP servers, declared as soon as one is configured so a toggle never changes the frozen tool list. |
 | `crates/fennec/src/agent/turn` | 2 | 2 |  | The multi-turn loop. Each round streams the model (`round`), then runs its tool calls, until it answers without one. |
 | `crates/canvas/src` | 6 | 5 | yes | Storage and model for canvas artifacts. |
 | `crates/fennec/src/mcp` | 2 | 2 |  | fennec's side of MCP: connecting a configured server through the sandbox, and caching its tools in the preferences; the protocol lives in `mcp-lite`. |
 | `crates/fennec/src/sandbox` | 3 | 3 |  | fennec's sandbox world for commands (bwrap on Linux, Seatbelt on macOS): what a model runs sees the system read-only, its workdir writable, the human's secrets hidden and, by default, no network. The file tools keep the in-process path guard; this only wraps commands. |
 | `crates/fennec/src/store` | 12 | 12 |  | Storage adapter: the SQLite store, `projects`/`sessions`/`events`. The schema is frozen: stored logs depend on it. Implements the agent's `EventLog`. |
-| `crates/fennec/src/domain` | 82 | 80 |  | fennec's vocabulary, free of storage, network and UI: what a session is made of and how its log reads back as a conversation. |
+| `crates/fennec/src/domain` | 83 | 81 |  | fennec's vocabulary, free of storage, network and UI: what a session is made of and how its log reads back as a conversation. |
 | `crates/rules/src` | 8 | 7 | yes | Fennec's rule engine. |
 | `crates/fennec/src/domain/preferences` | 2 | 2 |  | What the human chose on the Settings page, stored as JSON. |
 | `crates/fennec/src/domain/module_map` | 4 | 4 |  | The project map: a project's modules and the dependencies between them, read from the import lines of its source files (Rust and TypeScript or JavaScript). Deterministic: no model involved. |

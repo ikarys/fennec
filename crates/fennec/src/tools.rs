@@ -33,6 +33,7 @@ pub use canvas::CanvasTarget;
 use crate::agent::ports::{CommandRun, Commands, RuleCheck, Toolbox};
 use crate::domain::agent::CommandAccess;
 use crate::domain::event::{OutputStream, ToolResult};
+use crate::domain::host_call;
 use crate::domain::mcp::{self, McpServer};
 use crate::domain::preferences::SearchPrefs;
 use crate::domain::protection::Protection;
@@ -271,6 +272,7 @@ impl LocalTools {
             "read_file" => read_file::run(args, workdir, &self.web_cache, &self.outside(approved)),
             "write_file" => write_file::run(args, workdir, &self.protection, &self.outside(approved)),
             "edit_file" => edit_file::run(args, workdir, &self.protection, &self.outside(approved)),
+            "run_command" if host_call::is_host_call(args) => self.run_on_host(args, approved, stop, on_output),
             "run_command" => match access {
                 CommandAccess::ReadWrite => {
                     run_command::run(args, workdir, &self.sandbox, &self.env, stop, on_output)
@@ -321,6 +323,26 @@ impl LocalTools {
         result.duration_ms = start.elapsed().as_millis() as u64;
         result
     }
+
+    /// A host call runs only on the human's "once" or a host grant: the kernel re-checks here, whatever the caller decided.
+    fn run_on_host(
+        &self,
+        args: &Value,
+        approved: bool,
+        stop: &AtomicBool,
+        on_output: &mut dyn FnMut(OutputStream, &str),
+    ) -> ToolResult {
+        if approved
+            || matches!(
+                self.check_rules("run_command", args).decision,
+                rules::Decision::Allow(Some(_))
+            )
+        {
+            run_command::run_on_host(args, &self.workdir, &self.env, stop, on_output)
+        } else {
+            ToolResult::failure("A command outside the sandbox runs only after the human approves it; it was not run.".to_string())
+        }
+    }
 }
 
 impl Commands for LocalTools {
@@ -343,6 +365,7 @@ impl Commands for LocalTools {
             cwd: &self.workdir,
             sandbox: &self.sandbox,
             env: &self.env,
+            host: false,
         };
         match run_command::process::execute(launch, timeout, stop, &mut on_output) {
             Ok(execution) => command_run(execution),

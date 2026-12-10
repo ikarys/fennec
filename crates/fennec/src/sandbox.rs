@@ -247,6 +247,27 @@ impl Sandbox {
         }
     }
 
+    /// `sh -c command` in `cwd` on the host, outside any sandbox, with the human's whole environment: only for a call the human approved. On macOS it runs under a Seatbelt profile that denies fennec's own port.
+    pub fn host_command(command: &str, cwd: &Path) -> Result<Command, String> {
+        #[cfg(not(target_os = "macos"))]
+        {
+            let mut sh = Command::new("sh");
+            sh.arg("-c").arg(command).current_dir(cwd);
+            Ok(sh)
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let port = server_port().ok_or_else(|| {
+                "fennec's server port is not known yet; the command was not run.".to_string()
+            })?;
+            let profile = seatbelt::host_profile(port);
+            let mut cmd = Command::new(seatbelt::SANDBOX_EXEC);
+            cmd.args(["-p", profile.as_str(), "sh", "-c", command]);
+            cmd.current_dir(cwd);
+            Ok(cmd)
+        }
+    }
+
     /// `program args…` in `cwd`, wrapped in bwrap unless Off; `workdir` is the
     /// writable root. The MCP stdio client uses it to run a server in the same
     /// world as any command (secrets hidden, no network by default).
@@ -513,6 +534,19 @@ pub(crate) mod tests {
     use std::os::unix::process::ExitStatusExt;
     use std::path::Path;
     use std::process::ExitStatus;
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn host_command_keeps_secret_env() {
+        let dir = temp_dir();
+        let cmd = Sandbox::host_command("true", &dir).unwrap();
+        assert!(
+            cmd.get_envs().next().is_none(),
+            "a host command keeps the human's environment"
+        );
+        assert_eq!(cmd.get_current_dir(), Some(dir.as_path()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn args_as_strings(args: &[OsString]) -> Vec<String> {
         args.iter()

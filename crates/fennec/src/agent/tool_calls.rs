@@ -20,6 +20,9 @@ use std::sync::atomic::Ordering;
 pub(super) const INTERRUPTED_ERROR: &str = "Tool execution was interrupted by user";
 /// A call queued after an `ask_user` that paused the turn.
 const NOT_RUN_AFTER_ASK: &str = "Not run: the turn paused for the human (a question or an approval). Call it again after the answer if it is still needed.";
+/// A host call with the human away (night mode, queued runs).
+pub(super) const HOST_NEEDS_HUMAN: &str =
+    "A command outside the sandbox needs the human; it was not run.";
 
 /// A default read ask can be skipped only when the human already named the path.
 fn named_by_the_human(turn: &Turn, check: &RuleCheck) -> Result<bool, String> {
@@ -125,6 +128,19 @@ fn run_checked(
 ) -> Result<Handled, String> {
     let tools = turn.tools;
     let check = tools.check_rules(&call.name, &call.arguments);
+    // A host call always asks, whatever named it, unless a host grant allows
+    // it; a block still refuses it below.
+    if check.host.is_some()
+        && let rules::Decision::Ask(rule) | rules::Decision::Allow(rule @ None) = check.decision
+    {
+        if turn.autonomous {
+            return Ok(Handled::Result(ToolResult::failure(
+                HOST_NEEDS_HUMAN.into(),
+            )));
+        }
+        turn.append(rule_check::approval(&call.id, rule, &check))?;
+        return Ok(Handled::Waiting);
+    }
     if !turn.autonomous
         && let rules::Decision::Ask(rule) = check.decision
     {

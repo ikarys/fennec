@@ -34,6 +34,12 @@ impl Choice {
             Choice::Never => "never",
         }
     }
+
+    /// A once-only ask takes no standing grant: the model could rewrite what
+    /// the command runs, and a session or always rule would run it unread.
+    pub fn fits(self, pending: &Pending) -> bool {
+        !(pending.once_only && matches!(self, Choice::Session | Choice::Always))
+    }
 }
 
 /// The open call a `rule.approval_requested` is waiting on.
@@ -46,6 +52,10 @@ pub struct Pending {
     pub pattern: String,
     pub access: Option<String>,
     pub folders: Vec<String>,
+    /// Why the model asks to run a command outside the sandbox.
+    pub reason: Option<String>,
+    /// Only "once" or "never" can answer.
+    pub once_only: bool,
 }
 
 /// The pattern an answer stores: the folder the human picked, else for "never" on a path the exact path asked (a refusal must not spread to its folder), else the proposal.
@@ -83,6 +93,8 @@ pub fn pending(events: &[Event]) -> Option<Pending> {
             pattern,
             access,
             folders,
+            reason,
+            once_only,
             ..
         } if open.contains(call_id) && !answered.contains(call_id.as_str()) => view
             .iter()
@@ -104,6 +116,8 @@ pub fn pending(events: &[Event]) -> Option<Pending> {
                 pattern: pattern.clone(),
                 access: access.clone(),
                 folders: folders.clone(),
+                reason: reason.clone(),
+                once_only: *once_only,
             }),
         _ => None,
     })
@@ -128,6 +142,43 @@ mod tests {
         }
     }
 
+    #[test]
+    fn once_only_refuses_session_and_always() {
+        let events = vec![tool_call("c1", "run_command"), once_only_request("c1")];
+        let pending = pending(&events).unwrap();
+        assert!(Choice::Once.fits(&pending));
+        assert!(Choice::Never.fits(&pending));
+        assert!(!Choice::Session.fits(&pending));
+        assert!(!Choice::Always.fits(&pending));
+    }
+
+    fn once_only_request(id: &str) -> Event {
+        let Event::RuleApprovalRequested {
+            call_id,
+            subject,
+            rule_id,
+            pattern,
+            access,
+            folders,
+            reason,
+            ..
+        } = request(id)
+        else {
+            unreachable!()
+        };
+        Event::RuleApprovalRequested {
+            call_id,
+            subject,
+            rule_id,
+            kind: "host".into(),
+            pattern,
+            access,
+            folders,
+            reason,
+            once_only: true,
+        }
+    }
+
     fn request(id: &str) -> Event {
         Event::RuleApprovalRequested {
             call_id: id.into(),
@@ -137,6 +188,8 @@ mod tests {
             pattern: "pattern".into(),
             access: None,
             folders: Vec::new(),
+            reason: None,
+            once_only: false,
         }
     }
 
@@ -196,6 +249,8 @@ mod tests {
             pattern: pattern.into(),
             access: Some("write".into()),
             folders: vec![pattern.into()],
+            reason: None,
+            once_only: false,
         }
     }
 

@@ -1,5 +1,5 @@
 use super::{Turn, execute_tools};
-use crate::agent::ports::{RuleCheck, Toolbox};
+use crate::agent::ports::{HostAsk, RuleCheck, Toolbox};
 use crate::agent::test_support::{MemoryLog, Scripted, builder, plan};
 use crate::domain::agent::{AgentDefinition, AgentOrigin, CommandAccess, WriteScope};
 use crate::domain::event::{Event, OutputStream, ToolCall, ToolResult};
@@ -62,7 +62,20 @@ impl Toolbox for RecordingToolbox {
         ToolResult::success("ran".into(), false)
     }
 
-    fn check_rules(&self, name: &str, _args: &Value) -> RuleCheck<'_> {
+    fn check_rules(&self, name: &str, args: &Value) -> RuleCheck<'_> {
+        if args["host"] == true {
+            let command = args["command"].as_str().unwrap_or_default();
+            let request = Request::Host(command);
+            return RuleCheck {
+                decision: self.rules.decide(&request),
+                subject: command.to_string(),
+                proposal: Some(rules::proposal(&request)),
+                host: Some(HostAsk {
+                    reason: Some("needs the network".into()),
+                    once_only: false,
+                }),
+            };
+        }
         RuleCheck {
             decision: self.rules.decide(&Request::Tool(name)),
             subject: name.to_string(),
@@ -1084,5 +1097,111 @@ fn delegate_without_child_sessions_is_a_failure() {
             .error
             .as_deref()
             .is_some_and(|e| e.contains("not available"))
+    );
+}
+
+fn host_rule(id: i64, command: &str, action: Action) -> Rule {
+    Rule {
+        target: Target::parse(TargetKind::Host, command, None).unwrap(),
+        ..rule(id, "run_command", action)
+    }
+}
+
+fn host_call(command: &str) -> ToolCall {
+    call(
+        "c1",
+        "run_command",
+        json!({"command": command, "host": true, "reason": "needs the network"}),
+    )
+}
+
+#[test]
+fn a_host_call_pauses_even_when_named_by_the_human() {
+    let stop = AtomicBool::new(false);
+    let mut h = Harness::new(Rules::new(vec![]), &stop, builder());
+    let (mut turn, agent) = h.turn_with_agent(false);
+    let flow = execute_tools(&mut turn, &agent, "m1", &[host_call("ssh nas uptime")]).unwrap();
+
+    assert!(matches!(flow, super::Flow::WaitingForUser));
+    assert!(h.tools.executed.borrow().is_empty());
+    assert_eq!(
+        count(
+            &h.log,
+            |e| matches!(e, Event::RuleApprovalRequested { kind, reason, .. }
+                if kind == "host" && reason.as_deref() == Some("needs the network"))
+        ),
+        1
+    );
+}
+
+#[test]
+fn a_host_call_is_refused_when_autonomous() {
+    let stop = AtomicBool::new(false);
+    let mut h = Harness::new(Rules::new(vec![]), &stop, builder());
+    let (mut turn, agent) = h.turn_with_agent(true);
+    execute_tools(&mut turn, &agent, "m1", &[host_call("ssh nas uptime")]).unwrap();
+
+    assert!(h.tools.executed.borrow().is_empty());
+    let results = results(&h.log);
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].1.error.as_deref(), Some(super::HOST_NEEDS_HUMAN));
+    assert_eq!(
+        count(&h.log, |e| matches!(e, Event::RuleApprovalRequested { .. })),
+        0
+    );
+}
+
+#[test]
+fn a_host_grant_runs_without_asking() {
+    let stop = AtomicBool::new(false);
+    let grant = host_rule(3, "ssh nas uptime", Action::Allow);
+    let mut h = Harness::new(Rules::new(vec![grant]), &stop, builder());
+    let (mut turn, agent) = h.turn_with_agent(false);
+    execute_tools(&mut turn, &agent, "m1", &[host_call("ssh nas uptime")]).unwrap();
+
+    assert_eq!(*h.tools.executed.borrow(), vec!["run_command".to_string()]);
+    assert_eq!(
+        count(&h.log, |e| matches!(e, Event::RuleApprovalRequested { .. })),
+        0
+    );
+}
+
+#[test]
+fn a_host_block_refuses_without_asking() {
+    let stop = AtomicBool::new(false);
+    let block = host_rule(4, "ssh nas uptime", Action::Block);
+    let mut h = Harness::new(Rules::new(vec![block]), &stop, builder());
+    let (mut turn, agent) = h.turn_with_agent(false);
+    execute_tools(&mut turn, &agent, "m1", &[host_call("ssh nas uptime")]).unwrap();
+
+    assert!(h.tools.executed.borrow().is_empty());
+    assert_eq!(
+        count(
+            &h.log,
+            |e| matches!(e, Event::RuleBlocked { rule_id, .. } if rule_id == "4")
+        ),
+        1
+    );
+}
+
+#[test]
+fn a_sandboxed_call_is_unchanged() {
+    let stop = AtomicBool::new(false);
+    let mut h = Harness::new(Rules::new(vec![]), &stop, builder());
+    let (mut turn, agent) = h.turn_with_agent(false);
+    execute_tools(
+        &mut turn,
+        &agent,
+        "m1",
+        &[call("c1", "run_command", json!({"command": "ls"}))],
+    )
+    .unwrap();
+
+    assert_eq!(*h.tools.executed.borrow(), vec!["run_command".to_string()]);
+    let results = results(&h.log);
+    assert!(results[0].1.success && !results[0].1.on_host);
+    assert_eq!(
+        count(&h.log, |e| matches!(e, Event::RuleApprovalRequested { .. })),
+        0
     );
 }
