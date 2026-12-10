@@ -90,6 +90,7 @@ impl Transcript {
                 }
                 writeln!(out, "{mark} {first} ({} ms)", result.duration_ms)
             }
+            Event::ToolUndone { path, .. } => writeln!(out, "↶ undone: {path}"),
             Event::ContextCompacted {
                 before_tokens,
                 after_tokens,

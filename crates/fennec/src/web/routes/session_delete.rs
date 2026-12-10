@@ -106,6 +106,7 @@ pub(crate) fn remove_tree(
     for sid in tree {
         rule_store.delete_session(sid).map_err(|e| e.to_string())?;
         canvas.delete_session(sid).map_err(|e| e.to_string())?;
+        crate::snapshot::delete_session(&app.settings.db_path, sid).map_err(|e| e.to_string())?;
     }
     let mut folds = crate::locks::lock(&app.skill_folds);
     for sid in tree {
@@ -201,6 +202,36 @@ mod tests {
 
         assert!(!scratch.exists());
         assert!(store.session(&session).unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Deleting a session removes its in-place snapshots.
+    #[test]
+    fn deleting_a_session_removes_its_snapshots() {
+        let base = std::env::temp_dir().join(format!("fennec-snap-delete-{}", new_id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let db_path = base.join("fennec.db");
+        let app = crate::web::test_support::app(db_path.clone());
+        let store = app.store().unwrap();
+        let project = store
+            .chat_project(&chat::workdir(&db_path).display().to_string())
+            .unwrap();
+        let session = store.create_session(&project, "chat").unwrap();
+
+        let file = chat::session_dir(&db_path, &session).join("notes.txt");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "hello").unwrap();
+        let snapshots = crate::snapshot::Snapshots::new(&db_path, &session);
+        snapshots.take(&file).unwrap();
+        let snapshot_dir = base.join("snapshots").join(&session);
+        assert!(snapshot_dir.exists());
+
+        let rule_store = rules::RuleStore::open(&app.settings.rules_path()).unwrap();
+        let tree = store.session_tree(&session).unwrap();
+        let summary = store.session(&session).unwrap().unwrap();
+        remove_tree(&app, &store, &rule_store, &summary, &tree).unwrap();
+
+        assert!(!snapshot_dir.exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -587,6 +587,7 @@ mod tests {
                     truncated: false,
                     metadata: None,
                     on_host: false,
+                    undo: None,
                 },
             },
         ];

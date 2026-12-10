@@ -36,6 +36,7 @@ pub(super) mod session_routes;
 pub(super) mod settings_routes;
 pub(super) mod setup_routes;
 pub(super) mod sheet_input;
+pub(super) mod undo_routes;
 pub(super) mod update_routes;
 pub(super) mod waiver_routes;
 pub(super) mod workflow_routes;
@@ -227,6 +228,7 @@ pub fn handle(app: &Arc<App>, req: &Request, stream: &mut TcpStream) -> Result<(
         ("POST", ["api", "sessions", id, "rule-approval"]) => {
             rule_approval_routes::answer_rule_approval(app, req, stream, id)
         }
+        ("POST", ["api", "sessions", id, "undo"]) => undo_routes::undo(app, req, stream, id),
         ("POST", ["api", "sessions", id, "waiver"]) => {
             waiver_routes::answer_waiver(app, req, stream, id)
         }

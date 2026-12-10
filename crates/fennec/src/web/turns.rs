@@ -85,6 +85,12 @@ impl Turns {
         crate::locks::lock(&self.running).contains_key(session_id)
     }
 
+    /// Marks a session as running a turn, for route tests.
+    #[cfg(test)]
+    pub fn mark_running_for_test(&self, session_id: &str) {
+        crate::locks::lock(&self.running).insert(session_id.to_string(), Arc::default());
+    }
+
     /// A copy of the running map's keys, for the server-wide notice stream.
     pub fn running_ids(&self) -> HashSet<String> {
         crate::locks::lock(&self.running).keys().cloned().collect()

@@ -38,6 +38,7 @@ use crate::domain::mcp::{self, McpServer};
 use crate::domain::preferences::SearchPrefs;
 use crate::domain::protection::Protection;
 use crate::sandbox::Sandbox;
+use crate::snapshot::Snapshots;
 use rules::{Decision, Request, Rules};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -68,6 +69,9 @@ pub struct LocalTools {
     mcp_vault: Option<crate::mcp::oauth::Vault>,
     // When the session started (ms): a `.git` born after it may be the model's.
     session_start: Option<u64>,
+    // Copies of files edited in place, so one edit can be undone; a worktree
+    // session takes no snapshot.
+    snapshots: Option<Snapshots>,
 }
 
 impl LocalTools {
@@ -93,6 +97,7 @@ impl LocalTools {
             canvas: None,
             mcp_vault: None,
             session_start: None,
+            snapshots: None,
         }
     }
 
@@ -147,6 +152,12 @@ impl LocalTools {
 
     pub fn with_mcp_vault(mut self, vault: crate::mcp::oauth::Vault) -> LocalTools {
         self.mcp_vault = Some(vault);
+        self
+    }
+
+    /// Copies files edited in place before they change, so one edit can be undone.
+    pub fn with_snapshots(mut self, snapshots: Snapshots) -> LocalTools {
+        self.snapshots = Some(snapshots);
         self
     }
 
@@ -270,8 +281,20 @@ impl LocalTools {
         let workdir = &self.workdir;
         let mut result = match name {
             "read_file" => read_file::run(args, workdir, &self.web_cache, &self.outside(approved)),
-            "write_file" => write_file::run(args, workdir, &self.protection, &self.outside(approved)),
-            "edit_file" => edit_file::run(args, workdir, &self.protection, &self.outside(approved)),
+            "write_file" => write_file::run(
+                args,
+                workdir,
+                &self.protection,
+                &self.outside(approved),
+                self.snapshots.as_ref(),
+            ),
+            "edit_file" => edit_file::run(
+                args,
+                workdir,
+                &self.protection,
+                &self.outside(approved),
+                self.snapshots.as_ref(),
+            ),
             "run_command" if host_call::is_host_call(args) => self.run_on_host(args, approved, stop, on_output),
             "run_command" => match access {
                 CommandAccess::ReadWrite => {
@@ -485,5 +508,44 @@ mod mcp_rule_tests {
         let other = json!({"server": "api", "tool": "list_issues", "arguments": {}});
         let check = tools.check_rules("mcp_call", &other);
         assert!(!matches!(check.decision, rules::Decision::Block(_)));
+    }
+}
+
+#[cfg(test)]
+mod snapshot_tests {
+    use super::*;
+    use crate::domain::undo::Undo;
+    use crate::tools::test_support::{no_output, temp_dir};
+    use serde_json::json;
+    use std::sync::atomic::AtomicBool;
+
+    fn write(tools: &LocalTools) -> ToolResult {
+        tools.execute(
+            "write_file",
+            &json!({"path": "a.txt", "content": "x"}),
+            CommandAccess::ReadWrite,
+            &AtomicBool::new(false),
+            &mut no_output(),
+        )
+    }
+
+    #[test]
+    fn without_snapshots_a_write_has_no_undo() {
+        let result = write(&LocalTools::new(temp_dir()));
+        assert!(result.success, "{:?}", result.output);
+        assert!(result.undo.is_none());
+    }
+
+    #[test]
+    fn with_snapshots_a_write_can_be_undone() {
+        let dir = temp_dir();
+        let tools = LocalTools::new(dir.clone())
+            .with_snapshots(Snapshots::new(&dir.join("fennec.db"), "s1"));
+        let result = write(&tools);
+        assert!(result.success, "{:?}", result.output);
+        assert!(matches!(
+            result.undo,
+            Some(Undo::Available { existed: false, .. })
+        ));
     }
 }

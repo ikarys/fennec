@@ -41,6 +41,7 @@ mod servers;
 mod service;
 mod setup;
 mod skills;
+mod snapshot;
 mod store;
 mod tools;
 mod turn_build;

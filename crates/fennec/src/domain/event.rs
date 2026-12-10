@@ -44,6 +44,9 @@ pub struct ToolResult {
     /// The command ran outside the sandbox, on the human's approval.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub on_host: bool,
+    /// What a write/edit recorded so the human can undo it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<crate::domain::undo::Undo>,
 }
 
 impl ToolResult {
@@ -57,6 +60,7 @@ impl ToolResult {
             truncated,
             metadata: None,
             on_host: false,
+            undo: None,
         }
     }
 
@@ -69,6 +73,7 @@ impl ToolResult {
             truncated: false,
             metadata: None,
             on_host: false,
+            undo: None,
         }
     }
 
@@ -81,6 +86,7 @@ impl ToolResult {
             truncated: false,
             metadata: Some(metadata),
             on_host: false,
+            undo: None,
         }
     }
 }
@@ -249,6 +255,8 @@ pub enum Event {
         tool_call_id: String,
         result: ToolResult,
     },
+    #[serde(rename = "tool.undone", rename_all = "camelCase")]
+    ToolUndone { call_id: String, path: String },
     #[serde(rename = "context.state", rename_all = "camelCase")]
     ContextState {
         current_tokens: u64,
@@ -623,6 +631,7 @@ impl Event {
             Event::ToolCall { .. } => "tool.call",
             Event::ToolOutput { .. } => "tool.output",
             Event::ToolResult { .. } => "tool.result",
+            Event::ToolUndone { .. } => "tool.undone",
             Event::ContextState { .. } => "context.state",
             Event::ContextCompacted { .. } => "context.compacted",
             Event::RunningChanged { .. } => "running.changed",

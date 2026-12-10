@@ -23,6 +23,7 @@ use crate::notifier::{Notifier, NotifyingLog};
 use crate::protected;
 use crate::sandbox::Sandbox;
 use crate::skills;
+use crate::snapshot::Snapshots;
 use crate::store::SqliteStore;
 use crate::tools::{CanvasTarget, LocalTools};
 use crate::worktree;
@@ -308,6 +309,13 @@ fn build_tools(
     let tools = match project_dir {
         Some(dir) => tools.with_project_dir(dir),
         None => tools,
+    };
+    let in_place = !workdir.starts_with(worktree::root(&settings.db_path));
+    let tools = match session {
+        Some(session) if in_place => {
+            tools.with_snapshots(Snapshots::new(&settings.db_path, &session.id))
+        }
+        _ => tools,
     };
     let tools = match session {
         Some(session) => tools

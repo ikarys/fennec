@@ -5,6 +5,7 @@ use super::args;
 use super::path_guard::{Outside, not_found, resolve_for_writing};
 use crate::domain::event::ToolResult;
 use crate::domain::protection::Protection;
+use crate::snapshot::Snapshots;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -45,8 +46,9 @@ pub(super) fn run(
     workdir: &Path,
     protection: &Protection,
     outside: &Outside,
+    snapshots: Option<&Snapshots>,
 ) -> ToolResult {
-    try_run(args, workdir, protection, outside).unwrap_or_else(ToolResult::failure)
+    try_run(args, workdir, protection, outside, snapshots).unwrap_or_else(ToolResult::failure)
 }
 
 fn try_run(
@@ -54,6 +56,7 @@ fn try_run(
     workdir: &Path,
     protection: &Protection,
     outside: &Outside,
+    snapshots: Option<&Snapshots>,
 ) -> Result<ToolResult, String> {
     let path = args::string(args, "path")?;
     let old_string = args::string(args, "old_string")?;
@@ -123,15 +126,26 @@ fn try_run(
         LineEnding::Lf => replaced,
     };
 
+    let undo = if let Some(snapshots) = snapshots {
+        let undo = snapshots
+            .take(&full_path)
+            .map_err(|e| format!("Could not save an undo copy of {path}: {e}"))?;
+        Some(undo)
+    } else {
+        None
+    };
+
     if let Err(error) = std::fs::write(&full_path, restored) {
         return Err(format!("Failed to write file: {error}"));
     }
 
     let count = if replace_all { occurrences } else { 1 };
-    Ok(ToolResult::success(
+    let mut result = ToolResult::success(
         format!("Successfully replaced {count} occurrence(s) in {path}"),
         false,
-    ))
+    );
+    result.undo = undo;
+    Ok(result)
 }
 
 #[derive(Clone, Copy)]
@@ -272,7 +286,7 @@ mod tests {
             "old_string": "original",
             "new_string": "changed"
         });
-        let result = run(&args, &dir, &Protection::new(None), &Outside::none());
+        let result = run(&args, &dir, &Protection::new(None), &Outside::none(), None);
 
         assert!(!result.success);
         assert!(result.error.unwrap().contains("is protected"));
