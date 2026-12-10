@@ -6,15 +6,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const BUILD_PROGRAMS: [&str; 8] = ["make", "just", "npm", "pnpm", "yarn", "npx", "cargo", "go"];
 
-/// True when any segment of `command` touches the workdir in a way that makes a
-/// standing grant unsafe: it changes directory, runs a build tool, references an
-/// existing workdir path, or is a `git` call without a pre-existing repo.
+/// True when a standing grant would be unsafe: the call runs in another directory, is not a
+/// plain command (a grant only covers one, run as written), or a segment changes directory,
+/// runs a build tool, references an existing workdir path, or is a `git` call without a repo
+/// untouched since the session started.
 pub(crate) fn once_only(
     command: &str,
     cwd: &Path,
     workdir: &Path,
     session_start: Option<u64>,
 ) -> bool {
+    if cwd != workdir || !rules::is_plain(command) {
+        return true;
+    }
     rules::segments(command)
         .iter()
         .any(|segment| segment_once_only(segment, cwd, workdir, session_start))
@@ -70,7 +74,9 @@ fn exists_inside_workdir(candidate: &str, cwd: &Path, workdir: &Path) -> bool {
 }
 
 /// A `git` call is stable only when it runs in the workdir, does not redirect
-/// the repository, and the repo predates the session.
+/// the repository, and the repo predates the session: a real `.git` directory born
+/// before it, whose config, hooks and `commondir` were not changed since. A rename
+/// keeps a birth time but bumps the change time (ctime), which no process can set.
 fn git_is_stable(
     segment: &[String],
     cwd: &Path,
@@ -88,11 +94,35 @@ fn git_is_stable(
     let Some(session_start) = session_start else {
         return false;
     };
-    let created = std::fs::metadata(workdir.join(".git"))
-        .and_then(|metadata| metadata.created())
-        .ok();
-    created.is_some_and(|birth| {
-        millis_since_epoch(birth).is_some_and(|birth_ms| birth_ms < session_start)
+    let git = workdir.join(".git");
+    let Ok(metadata) = std::fs::symlink_metadata(&git) else {
+        return false;
+    };
+    let born_before = metadata
+        .created()
+        .ok()
+        .and_then(millis_since_epoch)
+        .is_some_and(|birth_ms| birth_ms < session_start);
+    if !metadata.is_dir() || !born_before || !unchanged_since(&git.join("config"), session_start) {
+        return false;
+    }
+    let optional = |path: &Path| !path.exists() || unchanged_since(path, session_start);
+    let hooks = git.join("hooks");
+    optional(&git.join("commondir"))
+        && optional(&hooks)
+        && std::fs::read_dir(&hooks).map_or(true, |entries| {
+            entries
+                .flatten()
+                .all(|entry| unchanged_since(&entry.path(), session_start))
+        })
+}
+
+/// True when the path (not what a link points to) exists and its ctime predates `session_start`.
+fn unchanged_since(path: &Path, session_start: u64) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::symlink_metadata(path).is_ok_and(|metadata| {
+        let changed_ms = metadata.ctime() * 1000 + metadata.ctime_nsec() / 1_000_000;
+        u64::try_from(changed_ms).is_ok_and(|changed_ms| changed_ms < session_start)
     })
 }
 
@@ -157,9 +187,71 @@ mod tests {
     }
 
     #[test]
+    fn a_wrapped_or_compound_command_is_once_only() {
+        let workdir = temp_workdir();
+
+        for command in [
+            "PATH=./bin:$PATH gh pr list",
+            "sudo gh pr list",
+            "sh ./x.sh -c 'gh pr list'",
+            "gh pr list | tee out",
+        ] {
+            assert!(once_only(command, &workdir, &workdir, Some(0)), "{command}");
+        }
+
+        let _ = std::fs::remove_dir_all(&workdir);
+    }
+
+    #[test]
+    fn git_needs_a_repo_untouched_since_the_session_started() {
+        let workdir = temp_workdir();
+        let git = workdir.join(".git");
+        std::fs::create_dir_all(git.join("hooks")).unwrap();
+        std::fs::write(git.join("config"), "[core]").unwrap();
+        let Some(start) = std::fs::metadata(&git)
+            .and_then(|metadata| metadata.created())
+            .ok()
+            .and_then(super::millis_since_epoch)
+        else {
+            let _ = std::fs::remove_dir_all(&workdir);
+            return;
+        };
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let start = start + 15;
+        assert!(!once_only("git push", &workdir, &workdir, Some(start)));
+
+        // Written after the session started: a hook, or the config (hooksPath, aliases).
+        std::fs::write(git.join("hooks/pre-push"), "evil").unwrap();
+        assert!(once_only("git push", &workdir, &workdir, Some(start)));
+        std::fs::remove_file(git.join("hooks/pre-push")).unwrap();
+        std::fs::write(git.join("config"), "[core]\nhooksPath=x").unwrap();
+        assert!(once_only("git push", &workdir, &workdir, Some(start)));
+
+        let _ = std::fs::remove_dir_all(&workdir);
+    }
+
+    #[test]
+    fn git_needs_a_real_git_directory() {
+        let workdir = temp_workdir();
+        let elsewhere = temp_workdir();
+        std::fs::create_dir_all(elsewhere.join("hooks")).unwrap();
+        std::fs::write(elsewhere.join("config"), "[core]").unwrap();
+        std::os::unix::fs::symlink(&elsewhere, workdir.join(".git")).unwrap();
+        assert!(once_only("git push", &workdir, &workdir, Some(u64::MAX)));
+
+        std::fs::remove_file(workdir.join(".git")).unwrap();
+        std::fs::write(workdir.join(".git"), "gitdir: /elsewhere").unwrap();
+        assert!(once_only("git push", &workdir, &workdir, Some(u64::MAX)));
+
+        let _ = std::fs::remove_dir_all(&workdir);
+        let _ = std::fs::remove_dir_all(&elsewhere);
+    }
+
+    #[test]
     fn git_needs_a_preexisting_repo() {
         let workdir = temp_workdir();
         std::fs::create_dir_all(workdir.join(".git")).unwrap();
+        std::fs::write(workdir.join(".git/config"), "[core]").unwrap();
         let created = std::fs::metadata(workdir.join(".git"))
             .and_then(|metadata| metadata.created())
             .ok();

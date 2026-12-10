@@ -18,5 +18,5 @@ pub use decide::{Decision, PathRequest, Request};
 pub use rule::{
     Access, Action, NO_RULES, Origin, PathPattern, Rule, Rules, Scope, Target, TargetKind, Under,
 };
-pub use shell::segments;
+pub use shell::{is_plain, segments};
 pub use store::{NewRule, RuleStore, StoreError};

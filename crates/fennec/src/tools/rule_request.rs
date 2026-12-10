@@ -52,17 +52,28 @@ pub(super) fn check<'r>(
         && let Some(command) = argument("command")
     {
         if host_call::is_host_call(args) {
+            // A cwd that does not resolve inside the workdir is another directory: once-only.
+            let cwd = match argument("cwd") {
+                None => Some(workdir.to_path_buf()),
+                Some(cwd) => path_guard::resolve_in_workdir(workdir, cwd).ok(),
+            };
+            let once_only = cwd.is_none_or(|cwd| {
+                super::host_grant::once_only(command, &cwd, workdir, session_start)
+            });
+            // A grant covers the plain call in the workdir it was given for, nothing the model
+            // could have rewritten since: a once-only call asks even when a grant matches.
+            let decision = match rules.decide(&Request::Host(command)) {
+                Decision::Allow(Some(_)) if once_only => Decision::Ask(None),
+                decision => decision,
+            };
             weigh(
-                rules.decide(&Request::Host(command)),
+                decision,
                 Some(rules::proposal(&Request::Host(command))),
                 &|| command.to_string(),
             );
-            let cwd = argument("cwd")
-                .and_then(|cwd| path_guard::resolve_in_workdir(workdir, cwd).ok())
-                .unwrap_or_else(|| workdir.to_path_buf());
             host = Some(HostAsk {
                 reason: host_call::reason(args),
-                once_only: super::host_grant::once_only(command, &cwd, workdir, session_start),
+                once_only,
             });
         } else {
             weigh(
@@ -165,6 +176,49 @@ mod tests {
         assert!(check.host.is_some());
         assert_eq!(check.decision, Decision::Ask(None));
         assert_eq!(check.proposal.unwrap().kind, TargetKind::Host);
+
+        let _ = std::fs::remove_dir_all(&workdir);
+    }
+
+    #[test]
+    fn a_host_grant_does_not_cover_another_directory_or_a_once_only_call() {
+        let workdir = temp_workdir();
+        std::fs::create_dir_all(workdir.join("sub")).unwrap();
+        std::fs::write(workdir.join("deploy.sh"), "echo hi").unwrap();
+        let grant = |pattern: &str| Rule {
+            id: 1,
+            scope: Scope::Global,
+            target: Target::parse(TargetKind::Host, pattern, None).unwrap(),
+            action: Action::Allow,
+            note: None,
+            origin: Origin::Human,
+        };
+        let rules = Rules::new(vec![grant("git push"), grant("bash deploy.sh")]);
+        let place = Place {
+            workdir: &workdir,
+            home: None,
+            session_start: None,
+        };
+        let decide = |args: serde_json::Value| {
+            check(
+                &rules,
+                &place,
+                &Protection::default(),
+                "run_command",
+                &args,
+                &Vec::new,
+            )
+        };
+
+        for args in [
+            json!({"command": "git push", "host": true, "cwd": "sub"}),
+            json!({"command": "git push", "host": true, "cwd": "../elsewhere"}),
+            json!({"command": "bash deploy.sh", "host": true}),
+        ] {
+            let checked = decide(args.clone());
+            assert_eq!(checked.decision, Decision::Ask(None), "{args}");
+            assert!(checked.host.unwrap().once_only, "{args}");
+        }
 
         let _ = std::fs::remove_dir_all(&workdir);
     }

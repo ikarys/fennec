@@ -19,6 +19,13 @@ impl Snapshots {
     /// Copies `path` before it is changed; a missing file records `existed: false` and copies nothing; a file over 10 MiB gives `Undo::TooLarge` and copies nothing.
     pub fn take(&self, path: &Path) -> std::io::Result<Undo> {
         let id = crate::domain::id::new_id();
+        // The real folder, so `restore` can tell when a link has replaced one since.
+        let canonical = path
+            .parent()
+            .and_then(|parent| parent.canonicalize().ok())
+            .zip(path.file_name())
+            .map(|(parent, name)| parent.join(name));
+        let path = canonical.as_deref().unwrap_or(path);
         match std::fs::metadata(path) {
             Ok(metadata) => {
                 if metadata.len() > MAX_SNAPSHOT_BYTES {
@@ -63,8 +70,30 @@ impl Snapshots {
             ));
         }
         let target = Path::new(path);
+        // The model may have swapped the file or a folder above it for a link since the edit:
+        // a folder that no longer resolves to itself is refused, and the file is replaced by a
+        // rename, which replaces a link instead of writing where it points.
+        let parent = target.parent().unwrap_or(Path::new(""));
+        if parent.canonicalize()? != parent {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the folder of this file changed since the edit",
+            ));
+        }
         if existed {
-            std::fs::copy(self.dir.join(snapshot), target)?;
+            let saved = self.dir.join(snapshot);
+            let staged = parent.join(format!(".{snapshot}.undo"));
+            let mut out = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&staged)?;
+            let written = std::io::copy(&mut std::fs::File::open(&saved)?, &mut out)
+                .and_then(|_| std::fs::set_permissions(&staged, saved.metadata()?.permissions()))
+                .and_then(|()| std::fs::rename(&staged, target));
+            if written.is_err() {
+                let _ = std::fs::remove_file(&staged);
+            }
+            written?;
         } else {
             match std::fs::remove_file(target) {
                 Ok(()) => {}
@@ -127,6 +156,46 @@ mod tests {
         std::fs::write(&file, "created").unwrap();
         snapshots.restore(&undo).unwrap();
         assert!(!file.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn restoring_over_a_symlink_replaces_the_link_not_its_target() {
+        let dir = temp_dir();
+        let db = dir.join("fennec.db");
+        let file = dir.join("a.sh");
+        let outside = dir.join("bashrc");
+        std::fs::write(&file, "before").unwrap();
+        std::fs::write(&outside, "human config").unwrap();
+        let snapshots = Snapshots::new(&db, "s1");
+        let undo = snapshots.take(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(&outside, &file).unwrap();
+
+        snapshots.restore(&undo).unwrap();
+
+        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "human config");
+        assert!(!std::fs::symlink_metadata(&file).unwrap().is_symlink());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "before");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_swapped_for_a_link_is_not_restored_through() {
+        let dir = temp_dir();
+        let db = dir.join("fennec.db");
+        let sub = dir.join("cfg");
+        let human = dir.join("human");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::create_dir_all(&human).unwrap();
+        std::fs::write(human.join("config.fish"), "human config").unwrap();
+        let snapshots = Snapshots::new(&db, "s1");
+        let undo = snapshots.take(&sub.join("config.fish")).unwrap();
+        std::fs::remove_dir_all(&sub).unwrap();
+        std::os::unix::fs::symlink(&human, &sub).unwrap();
+
+        assert!(snapshots.restore(&undo).is_err());
+        assert!(human.join("config.fish").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

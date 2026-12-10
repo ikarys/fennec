@@ -81,7 +81,11 @@ impl Rules {
         // A host command runs outside the sandbox. A command the human blocked is blocked
         // everywhere; the kernel's own blocks guard the sandboxed model and do not apply,
         // since the human reads and approves each host call. Otherwise only an exact host
-        // rule allows it, and anything else asks.
+        // rule allows it: the very line the human approved, run as written, never a wrapped
+        // or rewritten form of it (`PATH=… gh`, `sudo gh`, `./gh`). Anything else asks.
+        let granted = |pattern: &crate::CommandPattern| {
+            crate::shell::is_plain(command) && command.trim() == pattern.text()
+        };
         segments(command)
             .iter()
             .map(|segment| {
@@ -95,9 +99,7 @@ impl Rules {
                     )
                 });
                 let host = self.select(Decision::Ask(None), |rule| match &rule.target {
-                    Target::Host(pattern) if rule.action == Action::Allow => {
-                        pattern.matches_exactly(segment)
-                    }
+                    Target::Host(pattern) if rule.action == Action::Allow => granted(pattern),
                     Target::Host(pattern) => pattern.matches(segment),
                     _ => false,
                 });
@@ -452,6 +454,37 @@ mod tests {
 
         let with_flag = rules.decide(&Request::Host("gh pr list --web"));
         assert_eq!(with_flag, Decision::Ask(None));
+    }
+
+    #[test]
+    fn host_allow_never_covers_a_wrapped_or_rewritten_command() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Session("s".into()),
+            Action::Allow,
+            host_target("gh pr list"),
+        )]);
+        for command in [
+            "PATH=./bin:$PATH gh pr list",
+            "LD_PRELOAD=./x.so gh pr list",
+            "sudo gh pr list",
+            "env -i gh pr list",
+            "sh ./evil.sh -c 'gh pr list'",
+            "bash -c 'gh pr list'",
+            "./gh pr list",
+            "gh  pr list",
+            "gh pr list; gh pr list",
+        ] {
+            assert_eq!(
+                rules.decide(&Request::Host(command)),
+                Decision::Ask(None),
+                "{command}"
+            );
+        }
+        assert!(matches!(
+            rules.decide(&Request::Host("  gh pr list  ")),
+            Decision::Allow(Some(rule)) if rule.id == 1
+        ));
     }
 
     #[test]
