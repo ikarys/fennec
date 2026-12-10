@@ -19,6 +19,8 @@ pub struct PathRequest {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Request<'a> {
     Command(&'a str),
+    /// A command asked to run outside the sandbox on the human's machine.
+    Host(&'a str),
     Tool(&'a str),
     Path(&'a PathRequest),
 }
@@ -60,6 +62,7 @@ impl Rules {
     pub fn decide<'r>(&'r self, request: &Request) -> Decision<'r> {
         match request {
             Request::Command(command) => self.decide_command(command),
+            Request::Host(command) => self.decide_host(command),
             Request::Tool(name) => self.decide_tool(name),
             Request::Path(path) => self.decide_path(path),
         }
@@ -72,6 +75,32 @@ impl Rules {
             .map(|segment| self.decide_segment(segment))
             .reduce(Decision::worst)
             .unwrap_or(Decision::Allow(None))
+    }
+
+    fn decide_host<'r>(&'r self, command: &str) -> Decision<'r> {
+        // A host command runs outside the sandbox. A blocked command is blocked everywhere;
+        // otherwise only an exact host rule allows it, and anything else asks.
+        segments(command)
+            .iter()
+            .map(|segment| {
+                let blocked = self.select(Decision::Allow(None), |rule| {
+                    matches!(
+                        &rule.target,
+                        Target::Command(pattern)
+                            if rule.action == Action::Block && pattern.matches(segment)
+                    )
+                });
+                let host = self.select(Decision::Ask(None), |rule| match &rule.target {
+                    Target::Host(pattern) if rule.action == Action::Allow => {
+                        pattern.matches_exactly(segment)
+                    }
+                    Target::Host(pattern) => pattern.matches(segment),
+                    _ => false,
+                });
+                host.worst(blocked)
+            })
+            .reduce(Decision::worst)
+            .unwrap_or(Decision::Ask(None))
     }
 
     fn decide_segment<'r>(&'r self, segment: &[String]) -> Decision<'r> {
@@ -184,6 +213,10 @@ mod tests {
 
     fn command_target(pattern: &str) -> Target {
         Target::parse(TargetKind::Command, pattern, None).unwrap()
+    }
+
+    fn host_target(pattern: &str) -> Target {
+        Target::parse(TargetKind::Host, pattern, None).unwrap()
     }
 
     #[test]
@@ -368,5 +401,64 @@ mod tests {
         };
         let decision = rules.decide(&Request::Path(&outside));
         assert_eq!(decision, Decision::Ask(None));
+    }
+
+    #[test]
+    fn host_asks_by_default() {
+        let rules = Rules::new(Vec::new());
+        let decision = rules.decide(&Request::Host("ssh nas uptime"));
+        assert_eq!(decision, Decision::Ask(None));
+    }
+
+    #[test]
+    fn command_allow_never_authorizes_host() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Session("s".into()),
+            Action::Allow,
+            command_target("ssh nas uptime"),
+        )]);
+        let decision = rules.decide(&Request::Host("ssh nas uptime"));
+        assert_eq!(decision, Decision::Ask(None));
+    }
+
+    #[test]
+    fn command_block_refuses_host() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Project("p".into()),
+            Action::Block,
+            command_target("ssh"),
+        )]);
+        let decision = rules.decide(&Request::Host("ssh nas uptime"));
+        assert!(matches!(decision, Decision::Block(rule) if rule.id == 1));
+    }
+
+    #[test]
+    fn host_allow_matches_exactly() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Session("s".into()),
+            Action::Allow,
+            host_target("gh pr list"),
+        )]);
+
+        let exact = rules.decide(&Request::Host("gh pr list"));
+        assert!(matches!(exact, Decision::Allow(Some(rule)) if rule.id == 1));
+
+        let with_flag = rules.decide(&Request::Host("gh pr list --web"));
+        assert_eq!(with_flag, Decision::Ask(None));
+    }
+
+    #[test]
+    fn host_block_reaches_through_sudo() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Global,
+            Action::Block,
+            host_target("kubectl delete"),
+        )]);
+        let decision = rules.decide(&Request::Host("sudo kubectl delete pod x"));
+        assert!(matches!(decision, Decision::Block(rule) if rule.id == 1));
     }
 }

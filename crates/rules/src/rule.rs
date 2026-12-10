@@ -60,6 +60,8 @@ impl Action {
 #[serde(rename_all = "camelCase")]
 pub enum TargetKind {
     Command,
+    /// A shell command that will run outside the sandbox on the human's machine.
+    Host,
     Tool,
     Path,
 }
@@ -69,6 +71,7 @@ impl TargetKind {
     pub fn as_str(self) -> &'static str {
         match self {
             TargetKind::Command => "command",
+            TargetKind::Host => "host",
             TargetKind::Tool => "tool",
             TargetKind::Path => "path",
         }
@@ -78,6 +81,7 @@ impl TargetKind {
     pub fn parse(text: &str) -> Option<TargetKind> {
         match text {
             "command" => Some(TargetKind::Command),
+            "host" => Some(TargetKind::Host),
             "tool" => Some(TargetKind::Tool),
             "path" => Some(TargetKind::Path),
             _ => None,
@@ -257,6 +261,8 @@ impl PathPattern {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     Command(CommandPattern),
+    /// A shell command that will run outside the sandbox on the human's machine.
+    Host(CommandPattern),
     /// A tool name, e.g. `web_search`.
     Tool(String),
     Path {
@@ -274,6 +280,7 @@ impl Target {
     ) -> Result<Target, PatternError> {
         match kind {
             TargetKind::Command => Ok(Target::Command(CommandPattern::parse(pattern)?)),
+            TargetKind::Host => Ok(Target::Host(CommandPattern::parse(pattern)?)),
             TargetKind::Tool => {
                 let tool = pattern.trim();
                 if tool.is_empty() {
@@ -303,6 +310,7 @@ impl Target {
     pub fn kind(&self) -> TargetKind {
         match self {
             Target::Command(_) => TargetKind::Command,
+            Target::Host(_) => TargetKind::Host,
             Target::Tool(_) => TargetKind::Tool,
             Target::Path { .. } => TargetKind::Path,
         }
@@ -312,6 +320,7 @@ impl Target {
     pub fn pattern(&self) -> String {
         match self {
             Target::Command(command) => command.text().to_string(),
+            Target::Host(command) => command.text().to_string(),
             Target::Tool(tool) => tool.clone(),
             Target::Path { pattern, .. } => pattern.text().to_string(),
         }
@@ -329,6 +338,12 @@ impl Target {
     pub fn describe(&self) -> String {
         match self {
             Target::Command(command) => command.describe(),
+            Target::Host(command) => {
+                format!(
+                    "host command, runs outside the sandbox: {}",
+                    command.describe()
+                )
+            }
             Target::Tool(tool) => format!("tool {tool}"),
             Target::Path { pattern, access } => {
                 let access_text = match access {
@@ -413,6 +428,15 @@ mod tests {
     fn action_serde() {
         let action: Action = serde_json::from_str(r#""block""#).unwrap();
         assert_eq!(action, Action::Block);
+    }
+
+    #[test]
+    fn target_kind_host_round_trips() {
+        assert_eq!(TargetKind::Host.as_str(), "host");
+        assert_eq!(
+            TargetKind::parse(TargetKind::Host.as_str()),
+            Some(TargetKind::Host)
+        );
     }
 
     #[test]
