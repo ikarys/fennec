@@ -306,15 +306,15 @@ graph LR
   m47 -->|1| m48
   m47 -->|1| m57
   m47 -->|1| m56
-  m50 -->|3| m51
+  m50 -->|4| m51
   m50 -->|2| m46
   m50 -->|4| m53
-  m50 -->|51| m48
+  m50 -->|52| m48
   m50 -->|5| m52
   m50 -->|4| m49
-  m50 -->|54| m57
-  m50 -->|51| m54
-  m50 -->|3| m56
+  m50 -->|55| m57
+  m50 -->|52| m54
+  m50 -->|4| m56
   m55 -->|1| m46
   m55 -->|2| m50
   m55 -->|28| m48
@@ -421,7 +421,7 @@ graph LR
 | `web/src/components/rules` | 1 | 0 |  |  |
 | `web/src/components/ui` | 27 | 0 |  |  |
 | `web/src/hooks` | 35 | 1 |  |  |
-| `web/src/components/session` | 67 | 5 |  |  |
+| `web/src/components/session` | 69 | 6 |  |  |
 | `web/src/components/canvas` | 4 | 0 |  |  |
 | `web/src/components/workflow/session` | 11 | 2 |  |  |
 | `web/src/components/preview` | 6 | 0 |  |  |

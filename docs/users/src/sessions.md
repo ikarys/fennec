@@ -100,7 +100,13 @@ The pending plan and anything that blocks the agent appear in a decision bar abo
 
 When the agent asks a question, the turn ends and the answer is the next input. The question appears in the decision bar and shows **Question**, **Yes**, **No**, and **Or answer freely in the input area.**
 
-Rule approvals and waiver requests also pause the turn. You answer in the decision bar. A waiver grants a protected file for 1, 8, or 24 hours in that session and writes an ADR to the session's `docs/adr/`. See [rules](rules.md) and [the review gate](review-gate.md#waivers).
+Rule approvals and waiver requests also pause the turn. You answer in the decision bar. A waiver grants a protected file for 1, 8, or 24 hours in that session and writes an ADR to the session's `docs/adr/`. See [rules](rules.md) and [the review gate](review-gate.md#waivers). A command that would run outside the sandbox always asks; see [the sandbox](sandbox.md#commands-outside-the-sandbox).
+
+### Undoing an edit
+
+In a session working in place, without a worktree, each `write_file` and `edit_file` card has an undo button. It asks for confirmation, then puts the file back as it was before that call, or deletes it if the call created it; any later change to that file is lost. The card then shows **undone**. Each edit can be undone once, never while a turn runs.
+
+A file changed by a shell command has no undo, nor does a file over 10 MiB (its card says it cannot be undone). In a worktree session, the branch is the undo: you integrate or not.
 
 ### Delegated child sessions
 
