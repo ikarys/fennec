@@ -67,6 +67,7 @@ impl Toolbox for RecordingToolbox {
             decision: self.rules.decide(&Request::Tool(name)),
             subject: name.to_string(),
             proposal: None,
+            host: None,
         }
     }
 }

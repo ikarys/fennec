@@ -310,11 +310,13 @@ fn build_tools(
         None => tools,
     };
     let tools = match session {
-        Some(session) => tools.with_canvas(CanvasTarget {
-            db: settings.canvas_path(),
-            project_id: session.project_id.clone(),
-            session_id: session.id.clone(),
-        }),
+        Some(session) => tools
+            .with_session_start(session.created_at)
+            .with_canvas(CanvasTarget {
+                db: settings.canvas_path(),
+                project_id: session.project_id.clone(),
+                session_id: session.id.clone(),
+            }),
         None => tools,
     };
     Ok(tools)

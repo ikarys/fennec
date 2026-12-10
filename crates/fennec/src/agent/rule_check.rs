@@ -98,6 +98,7 @@ mod tests {
             decision: rules::Decision::Block(block),
             subject: "web_search".into(),
             proposal: None,
+            host: None,
         };
         assert!(refusal(&block_check).is_some_and(|r| r.id == 1));
 
@@ -105,6 +106,7 @@ mod tests {
             decision: rules::Decision::Ask(Some(ask)),
             subject: "web_search".into(),
             proposal: None,
+            host: None,
         };
         assert!(refusal(&ask_check).is_some_and(|r| r.id == 2));
 
@@ -112,6 +114,7 @@ mod tests {
             decision: rules::Decision::Ask(None),
             subject: "/outside".into(),
             proposal: None,
+            host: None,
         };
         assert!(refusal(&default_ask_check).is_none());
 
@@ -119,6 +122,7 @@ mod tests {
             decision: rules::Decision::Allow(Some(allow)),
             subject: "web_search".into(),
             proposal: None,
+            host: None,
         };
         assert!(refusal(&allow_check).is_none());
     }
@@ -141,6 +145,7 @@ mod tests {
                 pattern: "touch made".into(),
                 access: None,
             }),
+            host: None,
         };
 
         assert!(matches!(
@@ -168,6 +173,7 @@ mod tests {
             decision: rules::Decision::Ask(None),
             subject: "/outside/file".into(),
             proposal: None,
+            host: None,
         };
 
         assert!(matches!(
@@ -199,6 +205,7 @@ mod tests {
                 pattern: "/outside/file".into(),
                 access: Some(rules::Access::Read),
             }),
+            host: None,
         };
         assert_eq!(named_read(&read_check), Some("/outside/file"));
 
@@ -210,6 +217,7 @@ mod tests {
                 pattern: "/outside/file".into(),
                 access: Some(rules::Access::Write),
             }),
+            host: None,
         };
         assert!(named_read(&write_check).is_none());
 
@@ -217,6 +225,7 @@ mod tests {
             decision: rules::Decision::Ask(None),
             subject: "/outside/file".into(),
             proposal: None,
+            host: None,
         };
         assert!(named_read(&no_proposal).is_none());
     }

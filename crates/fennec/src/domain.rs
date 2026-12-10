@@ -31,6 +31,7 @@ pub mod event;
 pub mod excerpt;
 pub mod frontmatter;
 pub mod home;
+pub mod host_call;
 pub mod id;
 pub mod indicators;
 pub mod integration;

@@ -14,6 +14,7 @@
 mod args;
 mod canvas;
 mod edit_file;
+mod host_grant;
 mod load_skill;
 mod mcp_call;
 mod path_guard;
@@ -64,6 +65,8 @@ pub struct LocalTools {
     canvas: Option<canvas::CanvasTarget>,
     // Sealed MCP OAuth credentials for HTTP servers; applied before connect.
     mcp_vault: Option<crate::mcp::oauth::Vault>,
+    // When the session started (ms): a `.git` born after it may be the model's.
+    session_start: Option<u64>,
 }
 
 impl LocalTools {
@@ -88,7 +91,13 @@ impl LocalTools {
             mcp_offered: false,
             canvas: None,
             mcp_vault: None,
+            session_start: None,
         }
+    }
+
+    pub fn with_session_start(mut self, start: u64) -> LocalTools {
+        self.session_start = Some(start);
+        self
     }
 
     pub fn with_search(mut self, search: SearchPrefs) -> LocalTools {
@@ -222,8 +231,11 @@ impl Toolbox for LocalTools {
         let mcp_name = mcp_call::rule_name(name, args);
         rule_request::check(
             &self.rules,
-            &self.workdir,
-            self.home.as_deref(),
+            &rule_request::Place {
+                workdir: &self.workdir,
+                home: self.home.as_deref(),
+                session_start: self.session_start,
+            },
             &self.protection,
             mcp_name.as_deref().unwrap_or(name),
             args,

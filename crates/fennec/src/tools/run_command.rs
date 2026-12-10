@@ -35,6 +35,14 @@ pub(super) fn definition() -> Value {
                     "timeout": {
                         "type": "number",
                         "description": "Timeout in milliseconds (default: 120000)"
+                    },
+                    "host": {
+                        "type": "boolean",
+                        "description": "Run outside the sandbox, on the human's machine, after the human approves it. Only for a command that needs the host (network, credentials, the real git repository); set reason too."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Required with host: one sentence telling the human why this command must run outside the sandbox."
                     }
                 },
                 "required": ["command"]
