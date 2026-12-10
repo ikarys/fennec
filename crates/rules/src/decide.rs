@@ -1,6 +1,6 @@
 //! Decision logic: turn a request into Allow, Ask, or Block.
 
-use crate::rule::{Access, Action, Rule, Rules, Scope, Target};
+use crate::rule::{Access, Action, Origin, Rule, Rules, Scope, Target};
 use crate::shell::segments;
 
 /// A canonicalized path request from the host.
@@ -78,8 +78,10 @@ impl Rules {
     }
 
     fn decide_host<'r>(&'r self, command: &str) -> Decision<'r> {
-        // A host command runs outside the sandbox. A blocked command is blocked everywhere;
-        // otherwise only an exact host rule allows it, and anything else asks.
+        // A host command runs outside the sandbox. A command the human blocked is blocked
+        // everywhere; the kernel's own blocks guard the sandboxed model and do not apply,
+        // since the human reads and approves each host call. Otherwise only an exact host
+        // rule allows it, and anything else asks.
         segments(command)
             .iter()
             .map(|segment| {
@@ -87,7 +89,9 @@ impl Rules {
                     matches!(
                         &rule.target,
                         Target::Command(pattern)
-                            if rule.action == Action::Block && pattern.matches(segment)
+                            if rule.action == Action::Block
+                                && rule.origin != Origin::Fennec
+                                && pattern.matches(segment)
                     )
                 });
                 let host = self.select(Decision::Ask(None), |rule| match &rule.target {
@@ -198,7 +202,7 @@ fn scope_rank(scope: &Scope) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rule::{Origin, TargetKind};
+    use crate::rule::TargetKind;
 
     fn rule(id: i64, scope: Scope, action: Action, target: Target) -> Rule {
         Rule {
@@ -448,6 +452,21 @@ mod tests {
 
         let with_flag = rules.decide(&Request::Host("gh pr list --web"));
         assert_eq!(with_flag, Decision::Ask(None));
+    }
+
+    #[test]
+    fn kernel_command_block_does_not_refuse_host() {
+        let mut kernel = rule(-1, Scope::Global, Action::Block, command_target("git push"));
+        kernel.origin = Origin::Fennec;
+        let rules = Rules::new(vec![kernel]);
+        assert_eq!(
+            rules.decide(&Request::Host("git push")),
+            Decision::Ask(None)
+        );
+        assert!(matches!(
+            rules.decide(&Request::Command("git push")),
+            Decision::Block(_)
+        ));
     }
 
     #[test]
