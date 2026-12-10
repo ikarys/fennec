@@ -500,6 +500,14 @@ export function answerWaiver(id: string, callId: string, hours: number | null): 
   });
 }
 
+/** Restores the file an in-place write_file / edit_file changed; the server records tool.undone. */
+export function undoToolCall(id: string, callId: string): Promise<void> {
+  return request<void>(`/api/sessions/${encodeURIComponent(id)}/undo`, {
+    method: "POST",
+    body: JSON.stringify({ callId }),
+  });
+}
+
 export function cancelQueued(id: string, queueId: string): Promise<void> {
   return request<void>(
     `/api/sessions/${encodeURIComponent(id)}/queue/${encodeURIComponent(queueId)}/cancel`,

@@ -26,6 +26,10 @@ export interface ToolCallView {
   blockedBy?: { pattern: string; scope: string };
   /** Ran outside the sandbox after the human's approval (fennec's own record: verified). */
   onHost?: boolean;
+  /** Whether fennec kept a copy to undo this edit (fennec's own record: verified). */
+  undo?: 'available' | 'tooLarge';
+  /** The human undid this edit (fennec's own record: verified). */
+  undone?: boolean;
   addedLines?: number;
   removedLines?: number;
   contentPreview?: string[];

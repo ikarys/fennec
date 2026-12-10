@@ -418,6 +418,13 @@ export const fr: Record<MsgKey, string> = {
   hostMeta: 'hors du bac à sable',
   verifiedOnHost: 'vérifié · hors du bac à sable',
   onHostTitle: 'Lancée hors du bac à sable, approuvée par vous',
+  undo: 'Annuler',
+  undoTitle: 'Annuler cette modification : le fichier revient à son état précédent. Toute modification ultérieure de ce fichier sera perdue.',
+  undoConfirmTitle: 'Annuler cette modification ?',
+  verifiedUndone: 'vérifié · annulée',
+  undoneTitle: 'Vous avez annulé cette modification : le fichier a été restauré',
+  cannotUndo: 'non annulable',
+  cannotUndoTitle: 'Le fichier était trop volumineux : fennec n\'en a conservé aucune copie',
   // Settings page and model sections (pages/SettingsPage.tsx, components/settings)
   settingsTitle: 'Réglages',
   settingsSectionsLabel: 'Sections des réglages',

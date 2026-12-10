@@ -130,6 +130,22 @@ describe('createThreadFold', () => {
     expect(tool?.error).toBeUndefined();
   });
 
+  it('folds an undoable edit and its undo', () => {
+    const fold = createThreadFold();
+    fold.apply(ev('tool.call', {
+      messageId: 'a1',
+      toolCall: { id: 't1', name: 'write_file', arguments: { path: 'a.txt' } }
+    }));
+    fold.apply(ev('tool.result', {
+      toolCallId: 't1',
+      result: { success: true, output: 'ok', durationMs: 1, undo: { state: 'available', snapshot: 's1', path: '/w/a.txt', existed: true } }
+    }));
+    expect(toolOf(fold.view().items, 't1')?.undo).toBe('available');
+    expect(toolOf(fold.view().items, 't1')?.undone).toBeUndefined();
+    fold.apply(ev('tool.undone', { callId: 't1', path: '/w/a.txt' }));
+    expect(toolOf(fold.view().items, 't1')?.undone).toBe(true);
+  });
+
   it('sets error status and error message on a failed tool.result', () => {
     const fold = createThreadFold();
     fold.apply(ev('tool.call', {

@@ -314,6 +314,8 @@ export function createThreadFold(lang: Lang = 'en'): ThreadFold {
         tool.error = result.error ? String(result.error) : undefined;
         tool.truncated = Boolean(result.truncated);
         tool.onHost = Boolean(result.onHost);
+        const undo = result.undo?.state;
+        tool.undo = undo === 'available' || undo === 'tooLarge' ? undo : undefined;
         if (tool.name === 'run_command') {
           tool.exitCode = parseExitCode(tool.output);
         }
@@ -321,6 +323,12 @@ export function createThreadFold(lang: Lang = 'en'): ThreadFold {
         if (typeof metadata?.dataUrl === 'string' && typeof metadata?.mimeType === 'string' && metadata.mimeType.startsWith('image/')) {
           tool.image = { dataUrl: metadata.dataUrl, mimeType: metadata.mimeType };
         }
+        break;
+      }
+
+      case 'tool.undone': {
+        const tool = tools.get(String(data.callId ?? ''));
+        if (tool) tool.undone = true;
         break;
       }
 
