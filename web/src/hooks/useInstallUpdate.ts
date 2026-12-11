@@ -18,7 +18,7 @@ export function useInstallUpdate() {
   }, []);
 
   const install = async (check: UpdateCheck) => {
-    if (!check.newer || installing) return;
+    if (!check.newer || !check.installable || installing) return;
     if (!window.confirm(t('updateConfirm', { latest: check.latest }))) return;
 
     setInstalling(true);

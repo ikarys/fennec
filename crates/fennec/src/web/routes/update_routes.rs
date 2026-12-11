@@ -20,7 +20,19 @@ struct UpdateView {
     current: String,
     latest: String,
     newer: bool,
+    /// False when this binary cannot replace itself: the UI then offers no update.
+    installable: bool,
     release_url: String,
+}
+
+/// Why this binary cannot install a release over itself, if it cannot.
+fn not_installable() -> Option<&'static str> {
+    // A development build lives in target/: git updates it, the installer would overwrite it.
+    if cfg!(debug_assertions) {
+        return Some("a development build updates with git, not the installer");
+    }
+    // A local build is installed by `just install`; the GitHub installer would replace it.
+    crate::update::BUILD.map(|_| "a local build updates with just install, not the installer")
 }
 
 fn send_check(stream: &mut TcpStream, check: &crate::update::Check) -> Result<(), HttpError> {
@@ -29,6 +41,7 @@ fn send_check(stream: &mut TcpStream, check: &crate::update::Check) -> Result<()
         current: check.current.to_string(),
         latest: check.latest.clone(),
         newer: check.newer,
+        installable: not_installable().is_none(),
         release_url,
     };
     send_json(stream, 200, &json!(view))
@@ -58,21 +71,8 @@ pub fn check(app: &App, req: &Request, stream: &mut TcpStream) -> Result<(), Htt
 }
 
 pub fn apply(app: &App, stream: &mut TcpStream) -> Result<(), HttpError> {
-    // A development build lives in target/: git updates it, the installer would overwrite it.
-    if cfg!(debug_assertions) {
-        return error(
-            stream,
-            409,
-            "a development build updates with git, not the installer",
-        );
-    }
-    // A local build is installed by `just install`; the GitHub installer would replace it.
-    if crate::update::BUILD.is_some() {
-        return error(
-            stream,
-            409,
-            "a local build updates with just install, not the installer",
-        );
+    if let Some(reason) = not_installable() {
+        return error(stream, 409, reason);
     }
     if !app.turns.running_ids().is_empty() {
         return error(stream, 409, "a turn is running: update when it ends");
