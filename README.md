@@ -149,6 +149,7 @@ A task is framed in a read-only plan session, then the human approves the plan a
 - Skills (`SKILL.md` packages), typed `/compact` and `/<skill>` commands, and a skills panel.
 - Vision: images attached to messages, `read_file` returns images, and a context panel shows what the model saw.
 - Replay of a typed message; the log stays append-only.
+- `!command` in the composer runs a shell command yourself, on your machine and without the model; the composer switches to a visible shell mode, and the output joins the thread for the model's next turn.
 - Web search through SearXNG and an embedded browser skill using Playwright.
 
 ### Workflows

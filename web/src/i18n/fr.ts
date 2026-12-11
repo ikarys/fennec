@@ -420,6 +420,8 @@ export const fr: Record<MsgKey, string> = {
   onHostTitle: 'Lancée hors du bac à sable, approuvée par vous',
   shellRanBy: 'lancée par vous',
   shellRanTitle: 'Vous avez lancé cette commande sur votre machine, hors du bac à sable, dans le dossier de la session. Le modèle lit sa sortie à son prochain tour.',
+  shellBadge: 'Shell',
+  shellRun: 'Lancer sur votre machine',
   shellMode: 'Shell : s’exécute sur votre machine, dans le dossier de la session, sans le modèle',
   shellNeedsSession: 'Une commande ! s’exécute dans une session ouverte : envoyez un premier message, puis la commande.',
   undo: 'Annuler',
