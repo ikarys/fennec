@@ -358,6 +358,7 @@ export function SessionPage({
               contextTokens={context?.tokens}
               error={sendError}
               textareaRef={textareaRef}
+              shellMode={Boolean(sessionId) && text.trimStart().startsWith("!")}
               placeholder={
                 workflowSelection.workflowId && !isChat
                   ? t('sessionPageWorkflowTaskPlaceholder')

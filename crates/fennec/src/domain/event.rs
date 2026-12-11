@@ -257,6 +257,15 @@ pub enum Event {
     },
     #[serde(rename = "tool.undone", rename_all = "camelCase")]
     ToolUndone { call_id: String, path: String },
+    /// A command the human ran themselves with a leading `!` in the composer:
+    /// outside the sandbox, in the session's folder, no model involved.
+    /// `output` is the same report `run_command` gives the model.
+    #[serde(rename = "shell.ran", rename_all = "camelCase")]
+    ShellRan {
+        command: String,
+        output: String,
+        truncated: bool,
+    },
     #[serde(rename = "context.state", rename_all = "camelCase")]
     ContextState {
         current_tokens: u64,
@@ -632,6 +641,7 @@ impl Event {
             Event::ToolOutput { .. } => "tool.output",
             Event::ToolResult { .. } => "tool.result",
             Event::ToolUndone { .. } => "tool.undone",
+            Event::ShellRan { .. } => "shell.ran",
             Event::ContextState { .. } => "context.state",
             Event::ContextCompacted { .. } => "context.compacted",
             Event::RunningChanged { .. } => "running.changed",

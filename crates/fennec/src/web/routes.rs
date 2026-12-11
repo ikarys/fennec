@@ -36,6 +36,7 @@ pub(super) mod session_routes;
 pub(super) mod settings_routes;
 pub(super) mod setup_routes;
 pub(super) mod sheet_input;
+pub(super) mod shell_routes;
 pub(super) mod undo_routes;
 pub(super) mod update_routes;
 pub(super) mod waiver_routes;

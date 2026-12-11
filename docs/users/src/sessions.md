@@ -92,6 +92,8 @@ Slash commands include:
 /<skill>
 ```
 
+A message that starts with `!` runs the rest as a shell command on your machine, in the session's folder, without the model and outside the sandbox: `!git status`, `!ls`. The composer turns yellow and says so before you send. The command, its output and its exit code appear on your side of the thread, and the model reads them on its next turn. A command runs at most 2 minutes, has no terminal (interactive programs do not work), and waits for the end of a turn or an answer to a pending question. It needs an open session: send a first message, then the command.
+
 `/compact` summarizes the conversation to free context. `/<skill>` loads a skill. Skills are `SKILL.md` packages from `~/.agents/skills` and the project's `.agents/skills`. Always-active skills are set on **Settings** > **Skills**.
 
 ### Questions and approvals

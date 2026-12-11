@@ -13,6 +13,7 @@ import { useCallUsage } from './CallUsage';
 import { MessageStatsLine } from './MessageStats';
 import { PlanCard, ReportCard } from './PlanCard';
 import { ToolCard } from './ToolCard';
+import { ShellRunCard } from './ShellRunCard';
 import { NodeDivider } from '../workflow/session/NodeDivider';
 import { RunEndCard } from '../workflow/session/RunEndCard';
 import { markdownComponents } from './markdownComponents';
@@ -250,6 +251,10 @@ export function ThreadItemView({
 
   if (item.kind === 'assistant') {
     return <AssistantItemView item={item} model={model} running={running} showHeader={showHeader} pendingCallId={pendingCallId} />;
+  }
+
+  if (item.kind === 'shell') {
+    return <ShellRunCard item={item} />;
   }
 
   if (item.kind === 'error') {

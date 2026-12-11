@@ -36,6 +36,12 @@ pub fn render_tool_result(result: &ToolResult) -> String {
     }
 }
 
+/// What the model reads of a command the human ran with `!`: who ran it,
+/// where, and its report.
+pub fn render_shell_ran(command: &str, output: &str) -> String {
+    format!("I ran this command myself in the session's folder:\n$ {command}\n{output}")
+}
+
 /// The assistant texts among `events`, in order (start content plus deltas), empty ones skipped.
 pub fn assistant_texts(events: &[Event]) -> Vec<String> {
     let mut texts: Vec<(&str, String)> = Vec::new();
@@ -294,6 +300,12 @@ pub fn fold_messages(events: &[Event]) -> Vec<Value> {
                     "content": content,
                 }));
             }
+            Event::ShellRan {
+                command, output, ..
+            } => messages.push(json!({
+                "role": "user",
+                "content": render_shell_ran(command, output),
+            })),
             _ => {}
         }
     }
@@ -306,6 +318,21 @@ mod tests {
     use super::*;
     use crate::domain::attachment::Attachment;
     use crate::domain::event::{ToolCall, ToolResult};
+
+    #[test]
+    fn a_command_the_human_ran_folds_as_a_user_message() {
+        let events = vec![Event::ShellRan {
+            command: "ls".into(),
+            output: "a.txt\n\n[Exit code: 0]".into(),
+            truncated: false,
+        }];
+        let messages = fold_messages(&events);
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0]["role"], "user");
+        let content = messages[0]["content"].as_str().unwrap();
+        assert!(content.contains("$ ls\na.txt"));
+        assert!(content.starts_with("I ran this command myself"));
+    }
 
     #[test]
     fn last_assistant_text_skips_messages_without_text() {
