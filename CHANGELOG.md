@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/ikarys/fennec/compare/v0.10.0...v0.10.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **update:** offer no update a development or local build cannot install ([#488](https://github.com/ikarys/fennec/issues/488)) ([d886b53](https://github.com/ikarys/fennec/commit/d886b53acdd5168ccaf478995276566f12ea9a15))
+
 ## [0.10.0](https://github.com/ikarys/fennec/compare/v0.9.1...v0.10.0) (2026-12-11)
 
 
