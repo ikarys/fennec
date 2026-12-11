@@ -217,8 +217,8 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
 - `GET /api/config` → `{model, contextWindow, compactAt}`: the resolved parameters of the
   stored preferences; `compactAt` is the fraction at which the session compacts (0 disables)
 - `GET /api/version` → `{version, build, changelogUrl}`: the binary's version, the same string `fennec --version` prints; `build` is the local build's number (`<commits>.<sha>[-dirty]`, set by `just install`), `null` for a release; `changelogUrl` is the changelog on GitHub
-- `GET /api/update[?refresh=1]` → `{current, latest, newer, releaseUrl}`: the latest GitHub release against this
-  binary, cached 6 h (`refresh=1` asks again); 502 `{error}` when no release can be read
+- `GET /api/update[?refresh=1]` → `{current, latest, newer, installable, releaseUrl}`: the latest GitHub release against this
+  binary, cached 6 h (`refresh=1` asks again); `installable` is false on a development or local build, which `POST` refuses; 502 `{error}` when no release can be read
 - `POST /api/update` `{}` → 202 `{restarting, latest}`: installs the latest release over the binary (`install.sh`,
   checksum verified) and restarts the server on it; 409 while a turn runs, when up to date or on a development or local build
 - `GET /api/server` → `{port, runningPort, fromFlag, path, remote, runningRemote, passwordSet, restartNeeded}`: the port

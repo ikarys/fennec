@@ -4,6 +4,8 @@ export interface UpdateCheck {
   current: string;
   latest: string;
   newer: boolean;
+  /** False for a development or local build: it cannot install a release over itself. */
+  installable: boolean;
   releaseUrl: string;
 }
 
