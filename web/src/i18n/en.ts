@@ -389,6 +389,8 @@ export const en = {
   onHostTitle: 'Ran outside the sandbox, approved by you',
   shellRanBy: 'run by you',
   shellRanTitle: 'You ran this command on your machine, outside the sandbox, in the session folder. The model reads its output on its next turn.',
+  shellBadge: 'Shell',
+  shellRun: 'Run on your machine',
   shellMode: 'Shell: runs on your machine, in the session folder, without the model',
   shellNeedsSession: 'A ! command runs in an open session: send a first message, then the command.',
   undo: 'Undo',

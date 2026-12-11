@@ -25,6 +25,7 @@ import { IntentPicker } from "./IntentPicker";
 import { McpPicker } from "./McpPicker";
 import { ModelPicker, modelShortName } from "./ModelPicker";
 import { EffortPicker } from "./EffortPicker";
+import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import type { WorkflowSelection } from "../workflow/session/workflowSelection";
 import { useT } from "../../i18n";
@@ -64,9 +65,11 @@ interface ComposerProps {
   mcpView?: McpSessionView | null;
   onMcpToggle?: (name: string, active: boolean) => void;
   contextTokens?: string | null;
-  /** The text is a `!` command: it runs on the host, so the composer says so. */
-  shellMode?: boolean;
+  /** The text is a `!` command: it runs on the host (`run`), or needs an open session first. */
+  shellMode?: ShellMode | null;
 }
+
+export type ShellMode = "run" | "needsSession";
 
 export function Composer({
   text,
@@ -86,7 +89,7 @@ export function Composer({
   error,
   textareaRef,
   placeholder,
-  shellMode = false,
+  shellMode = null,
   commands,
   agents,
   mode,
@@ -215,9 +218,12 @@ export function Composer({
           </div>
         )}
         {shellMode && (
-          <div className="flex items-center gap-2 px-4 pt-2.5 text-xs text-attention">
-            <TerminalIcon className="h-3.5 w-3.5 shrink-0" />
-            {t("shellMode")}
+          <div className="flex items-center gap-2 rounded-t-lg border-b border-attention/30 bg-attention-soft px-4 py-1.5 text-xs text-attention">
+            <Badge tone="attention" appearance="pill">
+              <TerminalIcon className="h-3 w-3" />
+              {t("shellBadge")}
+            </Badge>
+            {shellMode === "run" ? t("shellMode") : t("shellNeedsSession")}
           </div>
         )}
         {/* The text is the primary surface; send sits beside it so the options below never move it. */}
@@ -263,7 +269,7 @@ export function Composer({
               placeholder ??
               t("composerPlaceholder")
             }
-            className="max-h-60 min-w-0 grow resize-none bg-transparent py-1.5 leading-relaxed outline-none placeholder:text-faint"
+            className={`max-h-60 min-w-0 grow resize-none bg-transparent py-1.5 leading-relaxed outline-none placeholder:text-faint ${shellMode ? "font-mono" : ""}`}
           />
           {running && onPause && (
             <Button
@@ -298,16 +304,22 @@ export function Composer({
             variant={running ? "secondary" : "primary"}
             size="lg"
             iconOnly
-            aria-label={running ? t("queue") : t("send")}
+            aria-label={shellMode ? t("shellRun") : running ? t("queue") : t("send")}
             title={
-              running
-                ? t("queueTitle")
-                : t("sendTitle")
+              shellMode
+                ? t("shellRun")
+                : running
+                  ? t("queueTitle")
+                  : t("sendTitle")
             }
             onClick={onSend}
             disabled={!canSend}
           >
-            <SendIcon className="h-[18px] w-[18px]" />
+            {shellMode ? (
+              <TerminalIcon className="h-[18px] w-[18px]" />
+            ) : (
+              <SendIcon className="h-[18px] w-[18px]" />
+            )}
           </Button>
         </div>
         {/* Left: what will run. Right: what it runs on. */}
