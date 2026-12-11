@@ -32,7 +32,7 @@ export function UpdateNotice() {
     };
   }, []);
 
-  if (!check?.newer && !installing) return null;
+  if (!(check?.newer && check.installable) && !installing) return null;
 
   const title = installing
     ? t('updateInstalling')

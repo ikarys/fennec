@@ -84,9 +84,11 @@ export function VersionSection() {
           >
             {t('versionReleaseLink')}
           </a>
-          <Button variant="primary" size="sm" disabled={installing} onClick={() => void install(check.check)}>
-            {installing ? t('updateInstalling') : t('versionInstall', { latest: check.check.latest })}
-          </Button>
+          {check.check.installable && (
+            <Button variant="primary" size="sm" disabled={installing} onClick={() => void install(check.check)}>
+              {installing ? t('updateInstalling') : t('versionInstall', { latest: check.check.latest })}
+            </Button>
+          )}
         </div>
       )}
       {check && check.kind === 'checked' && !check.check.newer && (
