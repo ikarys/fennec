@@ -4,6 +4,7 @@ use super::args;
 use super::path_guard::{Outside, resolve_for_writing};
 use crate::domain::event::ToolResult;
 use crate::domain::protection::Protection;
+use crate::snapshot::Snapshots;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -40,8 +41,9 @@ pub(super) fn run(
     workdir: &Path,
     protection: &Protection,
     outside: &Outside,
+    snapshots: Option<&Snapshots>,
 ) -> ToolResult {
-    try_run(args, workdir, protection, outside).unwrap_or_else(ToolResult::failure)
+    try_run(args, workdir, protection, outside, snapshots).unwrap_or_else(ToolResult::failure)
 }
 
 fn try_run(
@@ -49,10 +51,20 @@ fn try_run(
     workdir: &Path,
     protection: &Protection,
     outside: &Outside,
+    snapshots: Option<&Snapshots>,
 ) -> Result<ToolResult, String> {
     let path = args::string(args, "path")?;
     let content = args::string(args, "content")?;
     let full_path = resolve_for_writing(workdir, protection, outside, path)?;
+
+    let undo = if let Some(snapshots) = snapshots {
+        let undo = snapshots
+            .take(&full_path)
+            .map_err(|e| format!("Could not save an undo copy of {path}: {e}"))?;
+        Some(undo)
+    } else {
+        None
+    };
 
     if let Some(parent) = full_path.parent()
         && !parent.as_os_str().is_empty()
@@ -68,10 +80,12 @@ fn try_run(
     let line_count = content.split('\n').count();
     let byte_count = content.len();
 
-    Ok(ToolResult::success(
+    let mut result = ToolResult::success(
         format!("Successfully wrote {line_count} lines ({byte_count} bytes) to {path}"),
         false,
-    ))
+    );
+    result.undo = undo;
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -90,7 +104,7 @@ mod tests {
             "path": "Cargo.lock",
             "content": "changed"
         });
-        let result = run(&args, &dir, &Protection::new(None), &Outside::none());
+        let result = run(&args, &dir, &Protection::new(None), &Outside::none(), None);
 
         assert!(!result.success);
         assert!(result.error.unwrap().contains("is protected"));

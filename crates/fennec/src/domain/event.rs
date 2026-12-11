@@ -41,6 +41,12 @@ pub struct ToolResult {
     pub truncated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<ToolResultMetadata>,
+    /// The command ran outside the sandbox, on the human's approval.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_host: bool,
+    /// What a write/edit recorded so the human can undo it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<crate::domain::undo::Undo>,
 }
 
 impl ToolResult {
@@ -53,6 +59,8 @@ impl ToolResult {
             duration_ms: 0,
             truncated,
             metadata: None,
+            on_host: false,
+            undo: None,
         }
     }
 
@@ -64,6 +72,8 @@ impl ToolResult {
             duration_ms: 0,
             truncated: false,
             metadata: None,
+            on_host: false,
+            undo: None,
         }
     }
 
@@ -75,6 +85,8 @@ impl ToolResult {
             duration_ms: 0,
             truncated: false,
             metadata: Some(metadata),
+            on_host: false,
+            undo: None,
         }
     }
 }
@@ -242,6 +254,17 @@ pub enum Event {
         message_id: String,
         tool_call_id: String,
         result: ToolResult,
+    },
+    #[serde(rename = "tool.undone", rename_all = "camelCase")]
+    ToolUndone { call_id: String, path: String },
+    /// A command the human ran themselves with a leading `!` in the composer:
+    /// outside the sandbox, in the session's folder, no model involved.
+    /// `output` is the same report `run_command` gives the model.
+    #[serde(rename = "shell.ran", rename_all = "camelCase")]
+    ShellRan {
+        command: String,
+        output: String,
+        truncated: bool,
     },
     #[serde(rename = "context.state", rename_all = "camelCase")]
     ContextState {
@@ -505,7 +528,7 @@ pub enum Event {
     RuleBlocked {
         call_id: String,
         rule_id: String,
-        /// "command" | "tool" | "path"
+        /// "command" | "host" | "tool" | "path"
         kind: String,
         /// The rule's pattern as the human typed it.
         pattern: String,
@@ -525,7 +548,7 @@ pub enum Event {
         /// The explicit rule that asked, None for the default (a path outside the workdir).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule_id: Option<String>,
-        /// "command" | "tool" | "path"
+        /// "command" | "host" | "tool" | "path"
         kind: String,
         pattern: String,
         /// "read" | "write" | "readWrite" for a path
@@ -536,6 +559,12 @@ pub enum Event {
         /// Empty unless `kind` is a path.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         folders: Vec<String>,
+        /// Why the model asks to run a command outside the sandbox.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        /// Only "once" or "never" can answer: the command names a file the model can rewrite.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        once_only: bool,
     },
     /// The human's answer to a `rule.approval_requested`.
     #[serde(rename = "rule.approval_answered", rename_all = "camelCase")]
@@ -611,6 +640,8 @@ impl Event {
             Event::ToolCall { .. } => "tool.call",
             Event::ToolOutput { .. } => "tool.output",
             Event::ToolResult { .. } => "tool.result",
+            Event::ToolUndone { .. } => "tool.undone",
+            Event::ShellRan { .. } => "shell.ran",
             Event::ContextState { .. } => "context.state",
             Event::ContextCompacted { .. } => "context.compacted",
             Event::RunningChanged { .. } => "running.changed",

@@ -286,11 +286,15 @@ export function getVision(id: string): Promise<SeenImage[]> {
 export interface PendingApproval {
   callId: string;
   subject: string;
-  kind: 'command' | 'tool' | 'path';
+  kind: 'command' | 'tool' | 'path' | 'host';
   pattern: string;
   access: 'read' | 'write' | 'readWrite' | null;
   /** The folders the human may grant instead of `pattern`, narrowest first. */
   folders: string[];
+  /** Why the model asks to run a command outside the sandbox. */
+  reason: string | null;
+  /** Only once or never can answer: the card hides session and always. */
+  onceOnly: boolean;
 }
 
 export interface PendingWaiver {
@@ -493,6 +497,14 @@ export function answerWaiver(id: string, callId: string, hours: number | null): 
   return request<void>(`/api/sessions/${encodeURIComponent(id)}/waiver`, {
     method: "POST",
     body: JSON.stringify(hours === null ? { callId, grant: false } : { callId, grant: true, hours }),
+  });
+}
+
+/** Restores the file an in-place write_file / edit_file changed; the server records tool.undone. */
+export function undoToolCall(id: string, callId: string): Promise<void> {
+  return request<void>(`/api/sessions/${encodeURIComponent(id)}/undo`, {
+    method: "POST",
+    body: JSON.stringify({ callId }),
   });
 }
 

@@ -19,7 +19,9 @@ with camelCase fields.
 | `message.done` | `{messageId, partial?, stats?}`; `stats` (assistant messages): `{model, totalTime (s), prefillTokens, cachedPromptTokens, generationTokens, prefillSpeed, generationSpeed}`, speeds in tokens/s, prefill speed over new (non-cached) tokens |
 | `tool.call` | `{messageId, toolCall: {id, name, arguments, parseError?, rawArguments?}}`; `rawArguments` is the JSON text the model streamed, sent back to it verbatim (re-serialized, the keys would be sorted) |
 | `tool.output` | `{messageId, toolCallId, stream: "stdout"\|"stderr", content}` |
-| `tool.result` | `{messageId, toolCallId, result: {success, output?, error?, durationMs, truncated, metadata?: {mimeType, dataUrl, path, size}}}` (`metadata` when `read_file` returned an image) |
+| `tool.result` | `{messageId, toolCallId, result: {success, output?, error?, durationMs, truncated, metadata?: {mimeType, dataUrl, path, size}, onHost?, undo?}}` (`metadata` when `read_file` returned an image; `onHost` true when the command ran outside the sandbox on the human's approval; `undo` on a `write_file`/`edit_file` in a session working in place: `{state: "available", snapshot, path, existed}`, `existed` false when the edit created the file, or `{state: "tooLarge"}` for a file over 10 MiB, kept without a copy) |
+| `tool.undone` | `{callId, path}`: the human undid that call's edit; `path` (absolute) was restored, or deleted when the edit created it |
+| `shell.ran` | `{command, output, truncated}`: a command the human ran with a leading `!` in the composer, on the host, in the session's folder; `output` is the report `run_command` gives (ends with `[Exit code: N]`); the model reads it as a user message |
 | `context.state` | `{currentTokens, maxTokens, compactAt?}` (`compactAt`: the turn's compaction threshold, 0 = off; absent in older events) |
 | `context.compacted` | `{beforeTokens, afterTokens, summary}`: the cut where a new context window started from `summary`; `afterTokens` is an estimate until the next model call reports the real count |
 | `running.changed` | `{isRunning}` |
@@ -53,7 +55,7 @@ with camelCase fields.
 | `understanding.started` | `{sessionId, head}`: the human opened a comprehension dialogue (the session `sessionId`, on the `understand` agent) on the branch's tip commit `head`; recorded in the reviewed session's log |
 | `agent.suggested` | `{callId, agent, reason, brief}`: the `suggest_agent` tool: an agent suggests the human go on in a new session with another agent; nothing switches until the human opens it |
 | `rule.blocked` | `{callId, ruleId, kind, pattern, scope, subject}`: fennec refused a tool call by one of the human's rules (fennec's own check, verified), before the call's failed `tool.result`; `kind` `command`/`tool`/`path`, `scope` `global`/`project`/`session`, `subject` the command, tool name or path refused (workdir-relative inside it, absolute outside); a negative `ruleId` is one of the kernel's own rules (`GET /api/rules` `fennec`) |
-| `rule.approval_requested` | `{callId, subject, ruleId, kind, pattern, access, folders}`:; `folders` (a path only) the folders the human may grant instead, narrowest first, never `/` or `~/` fennec paused a tool call for the human (an "ask" rule, `ruleId` its id, or a file tool outside the workdir, `ruleId` null); the call stays open, no `tool.result`, and the turn ends `waiting_for_user`; `kind`/`pattern`/`access` are the rule the `session`, `always` and `never` answers store (`access` `read`/`write`/`readWrite` for a path, else null) |
+| `rule.approval_requested` | `{callId, subject, ruleId, kind, pattern, access, folders, reason?, onceOnly?}`: fennec paused a tool call for the human (an "ask" rule, `ruleId` its id, or a file tool outside the workdir, `ruleId` null; `kind` `host` for a command that would run outside the sandbox, always asked unless a `host` grant matches, with the model's `reason`; `onceOnly` true when only `once` or `never` may answer, the command naming a file the model can rewrite); the call stays open, no `tool.result`, and the turn ends `waiting_for_user`; `kind`/`pattern`/`access` are the rule the `session`, `always` and `never` answers store (`access` `read`/`write`/`readWrite` for a path, else null); `folders` (a path only) the folders the human may grant instead, narrowest first, never `/` or `~/` |
 | `rule.approval_answered` | `{callId, choice, ruleId}`: the human's answer (`once`/`session`/`always`/`never`), `ruleId` the rule it stored (null for `once`); fennec then appends the call's `tool.result` (run, or refused for `never`) and the turn goes on |
 | `waiver.requested` | `{callId, path, reason}`: the agent's `request_waiver`: it asks the human to waive the protection of one project file; the call stays open, no `tool.result`, and the turn ends `waiting_for_user` (refused at once while the human is away) |
 | `waiver.answered` | `{callId, granted, expiresAt, adr}`: the human's answer, recorded at the click; a grant exempts exactly `path` from protection (file tools and sandbox) in this session until `expiresAt` (ms), and `adr` is the MADR file written for it (`docs/adr/NNNN-waiver-<slug>.md` in the session's workdir); fennec then appends the call's `tool.result` and the turn goes on |
@@ -768,12 +770,22 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
   A prompt or message starting with `/compact` alone compacts the session
   instead; `/<skill> [text]` asks the model to load that skill; any other text
   is sent as typed. `/compact` takes no attachments (400).
+  A message starting with `!` runs the rest as a shell command instead, on the
+  host, in the session's folder (120 s timeout), with no model turn, and
+  records `shell.ran`; 400 if the command is empty or has attachments, 409 if a
+  turn is running (before or after the command) or a tool call waits for its
+  answer. Not available on `POST /api/sessions`: the first prompt is sent as typed.
 - `POST /api/sessions/{id}/rule-approval` `{callId, choice, pattern?}` → 202; 404 if no
   session; 409 if a turn is running or `no pending approval for this call`; 400
-  for an unknown choice, a `pattern` not among the request's `folders`, or a pattern the rules store refuses. `session` stores an
+  for an unknown choice, a `session` or `always` answer to a `onceOnly` request, a `pattern` not among the request's `folders`, or a pattern the rules store refuses. `session` stores an
   allow rule for the session, `always` an allow rule and `never` a block rule for
   the project (origin: the answer), then a turn records `rule.approval_answered`,
   runs or refuses the recorded call and resumes the loop.
+- `POST /api/sessions/{id}/undo` `{callId}` → 202; 400 without `callId`; 404 if no
+  session or `no such call` in it; 409 if a turn is running, `this edit has no undo
+  copy` or `already undone`; 500 `could not restore <path>: ...` when the file cannot be
+  written back. Restores the file as it was before the call (later changes to it are
+  lost) and records `tool.undone`.
 - `POST /api/sessions/{id}/waiver` `{callId, grant, hours?}` → 202; 404 if no
   session; 409 if a turn is running or `no pending waiver for this call`; 400 when
   a grant has no `hours` between 1 and 168. A grant writes the waiver's ADR into the

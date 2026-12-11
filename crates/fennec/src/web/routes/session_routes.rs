@@ -517,6 +517,12 @@ pub(crate) fn send_message(
     if content.is_empty() && attachments.is_empty() {
         return error(stream, 400, "empty message");
     }
+    if let Some(command) = content.strip_prefix('!') {
+        if !attachments.is_empty() {
+            return error(stream, 400, "a ! command takes no attachments");
+        }
+        return super::shell_routes::run(app, stream, id, command.trim());
+    }
     let store = app.store()?;
     let (session, p) = app.require_session(id)?;
     // Refused before the message is recorded, so the composer keeps the text;

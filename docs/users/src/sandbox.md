@@ -100,9 +100,22 @@ With **Run commands in the sandbox** on, you do not mark a command as sandboxed.
 | `Read-only file system` | Writing outside the folder, a protected file, `.git`, or a mounted `node_modules`. | Write in the worktree. For protected files, the agent asks you for a waiver. For dependencies, see Dependencies. |
 | `Could not resolve host` / `Network is unreachable` | Network is off. | Turn on **Network for commands** in [Settings](settings.md) → **Sandbox & network**, or do the step yourself. |
 | npm `ENOTCACHED` / cargo `--offline was specified` / `failed to download` | Offline mode. | Turn on the network, or install in your checkout. |
-| `No such file or directory` on `~/.ssh/...`, `Permission denied` reading a secret | Secrets are hidden on purpose. | Never give the agent your keys. Push, publish, and deploy are your actions. |
+| `No such file or directory` on `~/.ssh/...`, `Permission denied` reading a secret | Secrets are hidden on purpose. | Never give the agent your keys. A command that needs them asks to run outside the sandbox; see Commands outside the sandbox. |
 | `bwrap: ... Operation not permitted` / "bwrap cannot create its isolated space" | AppArmor on Ubuntu 23.10+ forbids the user namespaces bwrap needs. | The Settings page shows the command to allow bwrap; see [install](install.md) and [troubleshooting](troubleshooting.md). |
 | `Background commands ('&') are not supported` | No background processes. | Use **Try it** for servers. |
+
+### Commands outside the sandbox
+
+Some work needs your machine: `ssh` to a server, `kubectl`, `gh`, `git push`, `git commit`. fennec recognises `ssh`, `scp`, `rsync`, `kubectl`, `gh`, `git push` and `git commit`, even behind `sudo`, `env` or `sh -c`, and the agent can also ask for any other command to run outside, with a reason. Such a command never runs on its own: the turn pauses and the decision bar shows the command and the agent's reason.
+
+- **Once** (Enter) runs it this time only.
+- **This session** runs the same command again without asking, until the session ends.
+- **Always** stores a `host` rule for that exact command (see [rules](rules.md)).
+- **Never** refuses it.
+
+A command that names a file in the workdir, a `cd`, a build tool (`make`, `just`, `npm`...) or `git` in a repository the session created offers only **Once** and **Never**: the agent could rewrite what it runs between two calls. With you away (night mode, queued runs), such a command is refused.
+
+An approved command runs with your environment in the session's folder: it sees your `~/.ssh`, tokens and network, like your own shell. Read it before approving. The transcript marks it as run outside the sandbox.
 
 ### Git and the sandbox
 
@@ -110,7 +123,7 @@ fennec commits the agent's work in its worktree after each turn and cherry-picks
 
 If a check you rely on lives in a hook, such as commit message format or a linter, run it after integrating, or make it a `check:` line in the plan's **Done when** list so fennec runs it in the sandbox before you integrate. See [plans](plans.md).
 
-`git push`, `git update-ref`, `git branch -D`, `git worktree`, and `gh pr merge` are refused to the agent.
+`git update-ref`, `git branch -D` and `git worktree` are refused to the agent. `git push` and `gh pr merge` are refused in the sandbox; outside it they run only once you approve them.
 
 ## Settings
 

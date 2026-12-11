@@ -369,6 +369,28 @@ mod tests {
     }
 
     #[test]
+    fn host_rule_round_trips_the_store() {
+        let store = RuleStore::open_in_memory().unwrap();
+        add(
+            &store,
+            NewRule {
+                scope: Scope::Session("s".into()),
+                kind: TargetKind::Host,
+                pattern: "gh pr list".into(),
+                access: None,
+                action: Action::Allow,
+                note: None,
+                origin: Origin::Human,
+            },
+        );
+
+        let listed = store.list().unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].target.kind(), TargetKind::Host);
+        assert_eq!(listed[0].target.pattern(), "gh pr list");
+    }
+
+    #[test]
     fn add_then_list_round_trips_fields() {
         let store = RuleStore::open_in_memory().unwrap();
         let rule = add(

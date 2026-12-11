@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasModel } from './lib/api';
 import { applyTheme, getStoredTheme, type ThemeId } from './lib/theme';
 import { TopBar } from './components/layout/TopBar';
@@ -6,6 +6,7 @@ import { PAGE_TABS, tabIdForRoute, type PageId } from './lib/route';
 import { Palette } from './components/layout/Palette';
 import { ProjectDialog } from './components/project/ProjectDialog';
 import { DisplayPrefsProvider, defaultDisplayPrefs } from './lib/display';
+import { cacheDisplayPrefs, cachedDisplayPrefs } from './lib/displayCache';
 import { I18nProvider } from './i18n';
 import type { Lang } from './i18n/messages';
 import { useSettings } from './hooks/useSettings';
@@ -34,7 +35,12 @@ export default function App() {
     applyTheme(theme);
   }, [theme]);
 
-  const displayPrefs = settings?.preferences.display ?? defaultDisplayPrefs;
+  const [cachedPrefs] = useState(cachedDisplayPrefs);
+  const loadedPrefs = settings?.preferences.display;
+  const displayPrefs = loadedPrefs ?? cachedPrefs;
+  useEffect(() => {
+    if (loadedPrefs) cacheDisplayPrefs(loadedPrefs);
+  }, [loadedPrefs]);
   // The UI's language: the stored choice, else English (the default).
   const language: Lang = displayPrefs.language ?? 'en';
   const { projects, projectsLoading, projectsError, refreshProjects } = useProjects(language);
@@ -75,8 +81,9 @@ export default function App() {
 
   // The chosen size scales the text only: every text size is in rem, set
   // from the root font size (16px for the default 14px body), while the
-  // layout's spacing stays in px (styles/app.css).
-  useEffect(() => {
+  // layout's spacing stays in px (styles/app.css). Set before paint, so the
+  // first frame already has the cached size.
+  useLayoutEffect(() => {
     document.documentElement.style.fontSize = `${(16 * displayPrefs.fontSize) / defaultDisplayPrefs.fontSize}px`;
   }, [displayPrefs.fontSize]);
 

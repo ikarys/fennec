@@ -313,6 +313,9 @@ export function createThreadFold(lang: Lang = 'en'): ThreadFold {
         tool.output = String(result.output ?? '');
         tool.error = result.error ? String(result.error) : undefined;
         tool.truncated = Boolean(result.truncated);
+        tool.onHost = Boolean(result.onHost);
+        const undo = result.undo?.state;
+        tool.undo = undo === 'available' || undo === 'tooLarge' ? undo : undefined;
         if (tool.name === 'run_command') {
           tool.exitCode = parseExitCode(tool.output);
         }
@@ -320,6 +323,25 @@ export function createThreadFold(lang: Lang = 'en'): ThreadFold {
         if (typeof metadata?.dataUrl === 'string' && typeof metadata?.mimeType === 'string' && metadata.mimeType.startsWith('image/')) {
           tool.image = { dataUrl: metadata.dataUrl, mimeType: metadata.mimeType };
         }
+        break;
+      }
+
+      case 'shell.ran': {
+        const output = String(data.output ?? '');
+        pushItem({
+          kind: 'shell',
+          id: `shell-${index}`,
+          command: String(data.command ?? ''),
+          output,
+          exitCode: parseExitCode(output),
+          truncated: Boolean(data.truncated)
+        });
+        break;
+      }
+
+      case 'tool.undone': {
+        const tool = tools.get(String(data.callId ?? ''));
+        if (tool) tool.undone = true;
         break;
       }
 

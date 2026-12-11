@@ -31,6 +31,9 @@ pub(crate) fn answer_rule_approval(
     let Some(pending) = pending(&events).filter(|pending| pending.call_id == call_id) else {
         return error(stream, 409, "no pending approval for this call");
     };
+    if !choice.fits(&pending) {
+        return error(stream, 400, "this command can only be approved once");
+    }
 
     // Recompute the offered folders from the pending request so the client cannot
     // answer with a folder the server did not offer.

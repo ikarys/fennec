@@ -1,7 +1,7 @@
 //! `run_command`: a shell command run in the working directory, in the
 //! sandbox when the human enabled it; what the model reads back is `report`.
 
-pub(super) mod process;
+pub(crate) mod process;
 mod report;
 
 use super::args;
@@ -35,6 +35,14 @@ pub(super) fn definition() -> Value {
                     "timeout": {
                         "type": "number",
                         "description": "Timeout in milliseconds (default: 120000)"
+                    },
+                    "host": {
+                        "type": "boolean",
+                        "description": "Run outside the sandbox, on the human's machine, after the human approves it. Only for a command that needs the host (network, credentials, the real git repository); set reason too."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Required with host: one sentence telling the human why this command must run outside the sandbox."
                     }
                 },
                 "required": ["command"]
@@ -51,6 +59,41 @@ pub(super) fn run(
     stop: &AtomicBool,
     on_output: &mut dyn FnMut(OutputStream, &str),
 ) -> ToolResult {
+    launch(args, workdir, sandbox, env, stop, on_output, false)
+}
+
+/// Runs an approved host call: outside the sandbox, in the session's workdir (or its `cwd`), with the human's environment.
+pub(super) fn run_on_host(
+    args: &Value,
+    workdir: &Path,
+    env: &[(String, PathBuf)],
+    stop: &AtomicBool,
+    on_output: &mut dyn FnMut(OutputStream, &str),
+) -> ToolResult {
+    launch(args, workdir, &Sandbox::Off, env, stop, on_output, true)
+}
+
+/// Runs a command the human typed after `!` in the composer: on the host, in
+/// `workdir`, with the default timeout. The human's action, never a model's.
+pub(crate) fn run_for_human(command: &str, workdir: &Path) -> ToolResult {
+    run_on_host(
+        &json!({ "command": command }),
+        workdir,
+        &[],
+        &AtomicBool::new(false),
+        &mut |_, _| {},
+    )
+}
+
+fn launch(
+    args: &Value,
+    workdir: &Path,
+    sandbox: &Sandbox,
+    env: &[(String, PathBuf)],
+    stop: &AtomicBool,
+    on_output: &mut dyn FnMut(OutputStream, &str),
+    host: bool,
+) -> ToolResult {
     let (command, cwd, timeout_ms) = match parse(args, workdir) {
         Ok(request) => request,
         Err(error) => return ToolResult::failure(error),
@@ -63,12 +106,17 @@ pub(super) fn run(
             cwd: &cwd,
             sandbox,
             env,
+            host,
         },
         timeout,
         stop,
         on_output,
     ) {
-        Ok(execution) => report::report(execution, timeout_ms),
+        Ok(execution) => {
+            let mut result = report::report(execution, timeout_ms);
+            result.on_host = host;
+            result
+        }
         Err(error) => ToolResult::failure(error),
     }
 }
@@ -165,6 +213,8 @@ fn replace_gt_amp_digit(input: &str) -> String {
 mod tests {
     use crate::domain::event::OutputStream;
     use crate::tools::test_support::{no_output, run_tool, temp_dir};
+    use serde_json::json;
+    use std::sync::atomic::AtomicBool;
 
     #[test]
     fn run_command_echo_stdout_and_exit_code() {
@@ -183,6 +233,43 @@ mod tests {
         assert!(output.contains("hello"));
         assert!(output.contains("[Exit code: 0]"));
         assert!(!chunks.is_empty());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn run_on_host_marks_the_result() {
+        let dir = temp_dir();
+        let mut chunks = Vec::new();
+        let mut on_output = |stream: OutputStream, chunk: &str| {
+            chunks.push((stream, chunk.to_string()));
+        };
+        let result = super::run_on_host(
+            &json!({"command": "echo hi"}),
+            &dir,
+            &[],
+            &AtomicBool::new(false),
+            &mut on_output,
+        );
+        assert!(result.success);
+        assert!(result.on_host);
+        let output = result.output.unwrap();
+        assert!(output.contains("hi"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_sandboxed_run_is_not_on_host() {
+        let dir = temp_dir();
+        let mut chunks = Vec::new();
+        let mut on_output = |stream: OutputStream, chunk: &str| {
+            chunks.push((stream, chunk.to_string()));
+        };
+        let args = json!({"command": "echo hi"});
+        let result = run_tool("run_command", &args, &dir, &mut on_output);
+        assert!(result.success);
+        assert!(!result.on_host);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

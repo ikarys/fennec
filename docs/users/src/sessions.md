@@ -92,6 +92,8 @@ Slash commands include:
 /<skill>
 ```
 
+A message that starts with `!` runs the rest as a shell command on your machine, in the session's folder, without the model and outside the sandbox: `!git status`, `!ls`. Before you send, the composer switches to shell mode: a yellow "Shell" band says where the command runs, the text turns monospace and the send button shows a terminal. In a new session the band says to send a first message instead. The command, its output and its exit code appear on your side of the thread, and the model reads them on its next turn. A command runs at most 2 minutes, has no terminal (interactive programs do not work), and waits for the end of a turn or an answer to a pending question.
+
 `/compact` summarizes the conversation to free context. `/<skill>` loads a skill. Skills are `SKILL.md` packages from `~/.agents/skills` and the project's `.agents/skills`. Always-active skills are set on **Settings** > **Skills**.
 
 ### Questions and approvals
@@ -100,7 +102,13 @@ The pending plan and anything that blocks the agent appear in a decision bar abo
 
 When the agent asks a question, the turn ends and the answer is the next input. The question appears in the decision bar and shows **Question**, **Yes**, **No**, and **Or answer freely in the input area.**
 
-Rule approvals and waiver requests also pause the turn. You answer in the decision bar. A waiver grants a protected file for 1, 8, or 24 hours in that session and writes an ADR to the session's `docs/adr/`. See [rules](rules.md) and [the review gate](review-gate.md#waivers).
+Rule approvals and waiver requests also pause the turn. You answer in the decision bar. A waiver grants a protected file for 1, 8, or 24 hours in that session and writes an ADR to the session's `docs/adr/`. See [rules](rules.md) and [the review gate](review-gate.md#waivers). A command that would run outside the sandbox always asks; see [the sandbox](sandbox.md#commands-outside-the-sandbox).
+
+### Undoing an edit
+
+In a session working in place, without a worktree, each `write_file` and `edit_file` card has an undo button. It asks for confirmation, then puts the file back as it was before that call, or deletes it if the call created it; any later change to that file is lost. The card then shows **undone**. Each edit can be undone once, never while a turn runs.
+
+A file changed by a shell command has no undo, nor does a file over 10 MiB (its card says it cannot be undone). In a worktree session, the branch is the undo: you integrate or not.
 
 ### Delegated child sessions
 

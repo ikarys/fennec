@@ -24,6 +24,12 @@ export interface ToolCallView {
   exitCode?: number;
   /** The human's rule that refused this call (fennec's own check: verified). */
   blockedBy?: { pattern: string; scope: string };
+  /** Ran outside the sandbox after the human's approval (fennec's own record: verified). */
+  onHost?: boolean;
+  /** Whether fennec kept a copy to undo this edit (fennec's own record: verified). */
+  undo?: 'available' | 'tooLarge';
+  /** The human undid this edit (fennec's own record: verified). */
+  undone?: boolean;
   addedLines?: number;
   removedLines?: number;
   contentPreview?: string[];
@@ -94,6 +100,7 @@ export type ThreadItem =
   | AssistantItem
   | { kind: 'mode'; id: string; name: string; color: string }
   | { kind: 'error'; id: string; message: string }
+  | { kind: 'shell'; id: string; command: string; output: string; exitCode?: number; truncated: boolean }
   | { kind: 'note'; id: string; text: string; detail?: string }
   | { kind: 'workflow-node'; id: string; nodeId: string; label: string; nodeKind: NodeKind; pass: number; port?: string; output?: string; command?: string; exitCode?: number; childSessionId?: string; prompt?: string; durationMs?: number; startedAt?: number }
   | { kind: 'workflow-end'; id: string; runId: string; outcome: 'done' | 'blocked' | 'stopped' | 'error'; reason?: string; stats?: WorkflowStats };

@@ -92,6 +92,13 @@ export function useSessionSend(args: UseSessionSendArgs) {
     const images = fromComposer ? attachments : [];
     if (!value && images.length === 0) return;
     setSendError(null);
+    // A `!` command runs in the session's folder: it needs a session and is
+    // never a workflow's prompt.
+    const shell = value.startsWith('!');
+    if (shell && !sessionId) {
+      setSendError(t('shellNeedsSession'));
+      return;
+    }
 
     // Ask for notification permission in the user gesture that starts a turn.
     if ('Notification' in window && Notification.permission === 'default') {
@@ -102,6 +109,7 @@ export function useSessionSend(args: UseSessionSendArgs) {
     // message, not a workflow start.
     const workflowId =
       fromComposer &&
+      !shell &&
       !isChat &&
       workflowSelection.workflowId &&
       !running &&

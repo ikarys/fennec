@@ -74,6 +74,12 @@ Settings → Sandbox has two switches.
 
 "Network for commands" is off by default. On, commands reach the network: package installs, a dev server, `git fetch`. Secrets stay hidden, but a command could then send what it reads in the project elsewhere. `web_search` and `web_fetch` are fennec's own tools and do not depend on this switch.
 
+## Commands outside the sandbox
+
+A `run_command` with `host: true` and a `reason`, or one whose parsed segment starts with `ssh`, `scp`, `rsync`, `kubectl`, `gh`, `git push` or `git commit` (through `env`, `sudo`, `timeout`, `xargs`, `sh -c`), is a host call (`domain/host_call.rs`). It always pauses for the human with a `rule.approval_requested` of `kind` `host`, even when the human named the command, unless a `host` allow rule equals the line as written, a single plain command with no env assignment or wrapper; a `command` allow never covers it, a human `command` block refuses it, fennec's own command blocks do not. A command run in another folder than the workdir, not plain, naming a workdir file, a `cd`, a build tool, or `git` outside a real `.git` folder untouched since the session started is `onceOnly` and asks even when a grant matches (`tools/host_grant.rs`). With the human away it fails without asking.
+
+Approved, it runs `sh -c` in the workdir with the human's environment, no secret stripping, in its own process group, killed when the command exits. Its pid is registered so the server refuses its API calls like a sandboxed one (`sandbox/host_pids.rs`, `sandbox/peer.rs`); on macOS it runs under a Seatbelt profile that denies only fennec's port. The result carries `onHost: true`.
+
 ## Git and the sandbox
 
 fennec commits the agent's work in its worktree after each turn and cherry-picks it at integration, on the host. Because a model could have written a repository's hooks or config, `.git` is read-only in the sandbox and refused to the file tools, and **git hooks never run on fennec's own git commands**: the per-turn commit, the integration's cherry-pick and commit, status, and diff. Your hooks still run on your own `git commit`.

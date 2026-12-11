@@ -6,14 +6,14 @@ import { useState } from 'react';
 import type { ApprovalChoice, PendingApproval } from '../../lib/api/sessions';
 import { shortPath } from '../../lib/shortPath';
 import { DecisionRow } from './DecisionBar';
-import { KeyIcon } from '../ui/Icons';
+import { AlertIcon, ClockIcon, KeyIcon, PinIcon, StopIcon } from '../ui/Icons';
 import { Button } from '../ui/Button';
 import { Select } from '../ui/Field';
 import { useLang, useT } from '../../i18n';
 import { t, type Lang } from '../../i18n/messages';
 
 function approvalAction(lang: Lang, approval: PendingApproval): string {
-  if (approval.kind === 'command') return t(lang, 'runAction');
+  if (approval.kind === 'command' || approval.kind === 'host') return t(lang, 'runAction');
   if (approval.kind === 'tool') return t(lang, 'useAction');
   if (approval.access === 'write') return t(lang, 'writeAction');
   if (approval.access === 'readWrite') return t(lang, 'readWriteAction');
@@ -63,7 +63,7 @@ export function ApprovalDecision({
       title={t('onceTitle')}
       onClick={() => onAnswer('once')}
     >
-      {t('once')}
+      {approval.kind === 'host' ? t('runOnce') : t('once')}
     </Button>
   );
 
@@ -71,10 +71,11 @@ export function ApprovalDecision({
     <DecisionRow
       icon={<KeyIcon className="h-3.5 w-3.5" />}
       title={<span className="font-mono">{approval.kind === 'path' ? shortPath(approval.subject) : approval.subject}</span>}
-      meta={`${t('approvalBadge')} · ${action}`}
+      meta={approval.kind === 'host' ? `${t('approvalBadge')} · ${t('hostMeta')}` : `${t('approvalBadge')} · ${action}`}
       primary={onceButton}
       open={open}
       onToggle={onToggle}
+      onEnter={disabled ? undefined : () => onAnswer('once')}
       footer={
         <>
           <span className="flex-1" />
@@ -82,32 +83,42 @@ export function ApprovalDecision({
             type="button"
             variant="danger"
             size="sm"
+            iconOnly
             disabled={disabled}
+            aria-label={t('never')}
             title={t('neverTitle', { scope: folder !== approval.pattern ? folder : approval.subject })}
             onClick={() => onAnswer('never', folder !== approval.pattern ? folder : undefined)}
           >
-            {t('never')}
+            <StopIcon className="h-3.5 w-3.5" />
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={disabled}
-            title={t('alwaysTitle')}
-            onClick={() => onAnswer('always', folder !== approval.pattern ? folder : undefined)}
-          >
-            {t('always')}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={disabled}
-            title={t('sessionTitle', { scope: scope.pattern + (scope.suffix ?? '') })}
-            onClick={() => onAnswer('session', folder !== approval.pattern ? folder : undefined)}
-          >
-            {t('session')}
-          </Button>
+          {!approval.onceOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              iconOnly
+              disabled={disabled}
+              aria-label={t('always')}
+              title={t('alwaysTitle')}
+              onClick={() => onAnswer('always', folder !== approval.pattern ? folder : undefined)}
+            >
+              <PinIcon className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {!approval.onceOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              iconOnly
+              disabled={disabled}
+              aria-label={t('session')}
+              title={t('sessionTitle', { scope: scope.pattern + (scope.suffix ?? '') })}
+              onClick={() => onAnswer('session', folder !== approval.pattern ? folder : undefined)}
+            >
+              <ClockIcon className="h-3.5 w-3.5" />
+            </Button>
+          )}
           {onceButton}
         </>
       }
@@ -118,6 +129,17 @@ export function ApprovalDecision({
           {approval.subject}
         </span>
       </div>
+      {approval.kind === 'host' && (
+        <div className="mt-2 flex items-start gap-2 rounded-md border border-attention/40 bg-attention-soft px-2.5 py-1.5 text-xs text-attention">
+          <AlertIcon className="mt-px h-3.5 w-3.5 shrink-0" />
+          {t('hostWarning')}
+        </div>
+      )}
+      {approval.kind === 'host' && (
+        <div className="mt-2 text-xs">
+          <span className="text-muted">{t('hostReasonLabel')}</span> <span className="text-text">{approval.reason ?? t('hostNoReason')}</span>
+        </div>
+      )}
       {approval.folders.length > 1 && (
         <div className="mt-2 flex items-center gap-2">
           <span className="text-xs text-muted">{t('folderScopeLabel')}</span>

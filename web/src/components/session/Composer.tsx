@@ -18,12 +18,14 @@ import {
   PaperclipIcon,
   SendIcon,
   StopIcon,
+  TerminalIcon,
 } from "../ui/Icons";
 import { matchCommands, SlashMenu } from "./SlashMenu";
 import { IntentPicker } from "./IntentPicker";
 import { McpPicker } from "./McpPicker";
 import { ModelPicker, modelShortName } from "./ModelPicker";
 import { EffortPicker } from "./EffortPicker";
+import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import type { WorkflowSelection } from "../workflow/session/workflowSelection";
 import { useT } from "../../i18n";
@@ -63,7 +65,11 @@ interface ComposerProps {
   mcpView?: McpSessionView | null;
   onMcpToggle?: (name: string, active: boolean) => void;
   contextTokens?: string | null;
+  /** The text is a `!` command: it runs on the host (`run`), or needs an open session first. */
+  shellMode?: ShellMode | null;
 }
+
+export type ShellMode = "run" | "needsSession";
 
 export function Composer({
   text,
@@ -83,6 +89,7 @@ export function Composer({
   error,
   textareaRef,
   placeholder,
+  shellMode = null,
   commands,
   agents,
   mode,
@@ -172,7 +179,7 @@ export function Composer({
   return (
     <div className="px-6 pt-2 pb-4">
       <div
-        className="mx-auto max-w-page rounded-lg border border-border-strong bg-panel shadow-float transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent-soft"
+        className={`mx-auto max-w-page rounded-lg border bg-panel shadow-float transition-[border-color,box-shadow] focus-within:ring-4 ${shellMode ? "border-attention focus-within:border-attention focus-within:ring-attention/15" : "border-border-strong focus-within:border-accent focus-within:ring-accent-soft"}`}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
@@ -208,6 +215,15 @@ export function Composer({
                 </button>
               </div>
             ))}
+          </div>
+        )}
+        {shellMode && (
+          <div className="flex items-center gap-2 rounded-t-lg border-b border-attention/30 bg-attention-soft px-4 py-1.5 text-xs text-attention">
+            <Badge tone="attention" appearance="pill">
+              <TerminalIcon className="h-3 w-3" />
+              {t("shellBadge")}
+            </Badge>
+            {shellMode === "run" ? t("shellMode") : t("shellNeedsSession")}
           </div>
         )}
         {/* The text is the primary surface; send sits beside it so the options below never move it. */}
@@ -253,7 +269,7 @@ export function Composer({
               placeholder ??
               t("composerPlaceholder")
             }
-            className="max-h-60 min-w-0 grow resize-none bg-transparent py-1.5 leading-relaxed outline-none placeholder:text-faint"
+            className={`max-h-60 min-w-0 grow resize-none bg-transparent py-1.5 leading-relaxed outline-none placeholder:text-faint ${shellMode ? "font-mono" : ""}`}
           />
           {running && onPause && (
             <Button
@@ -288,16 +304,22 @@ export function Composer({
             variant={running ? "secondary" : "primary"}
             size="lg"
             iconOnly
-            aria-label={running ? t("queue") : t("send")}
+            aria-label={shellMode ? t("shellRun") : running ? t("queue") : t("send")}
             title={
-              running
-                ? t("queueTitle")
-                : t("sendTitle")
+              shellMode
+                ? t("shellRun")
+                : running
+                  ? t("queueTitle")
+                  : t("sendTitle")
             }
             onClick={onSend}
             disabled={!canSend}
           >
-            <SendIcon className="h-[18px] w-[18px]" />
+            {shellMode ? (
+              <TerminalIcon className="h-[18px] w-[18px]" />
+            ) : (
+              <SendIcon className="h-[18px] w-[18px]" />
+            )}
           </Button>
         </div>
         {/* Left: what will run. Right: what it runs on. */}

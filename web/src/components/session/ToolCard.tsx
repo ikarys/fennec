@@ -9,6 +9,7 @@ import { toolAnchorId } from '../../lib/vision';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { UndoAction } from './UndoAction';
 import { useLang, useT } from '../../i18n';
 
 /** The action family's hue, per docs/devs/ui.md's thread tone map: blue reads, orange writes, amber executes. */
@@ -122,12 +123,18 @@ export function ToolCard({ tool, awaiting = false }: { tool: ToolCallView; await
             <span className="font-mono text-xs text-muted">−{tool.removedLines ?? 0}</span>
           </>
         )}
+        <UndoAction tool={tool} />
         {tool.name === 'read_file' && lineCount > 0 && (
           <span className="shrink-0 text-xs whitespace-nowrap text-muted">{t('linesCount', { count: lineCount })}</span>
         )}
         {tool.blockedBy && (
           <Badge tone="err" className="shrink-0" title={t('ruleRefusedTitle', { scope: tool.blockedBy.scope === 'global' ? t('ruleScopeGlobal') : t('ruleScopeProject'), pattern: tool.blockedBy.pattern })}>
             {t('verifiedRule')}
+          </Badge>
+        )}
+        {tool.onHost && (
+          <Badge tone="attention" className="shrink-0" title={t('onHostTitle')}>
+            {t('verifiedOnHost')}
           </Badge>
         )}
         {tool.name === 'delegate' && tool.status === 'success' && (
