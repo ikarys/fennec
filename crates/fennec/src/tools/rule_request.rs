@@ -1,48 +1,87 @@
 //! Builds the `rules` crate's requests for one tool call and keeps the worst
 //! decision: the agent loop only enforces the crate's answer.
 
-use crate::agent::ports::RuleCheck;
+use crate::agent::ports::{HostAsk, RuleCheck};
+use crate::domain::host_call;
 use crate::domain::protection::Protection;
 use crate::tools::path_guard;
 use rules::{Access, Decision, Proposal, Request, Rules};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
+/// Where a session's calls run: what the rules resolve paths and host grants against.
+pub(super) struct Place<'a> {
+    pub workdir: &'a Path,
+    pub home: Option<&'a str>,
+    /// When the session started (ms); a `.git` born after it may be the model's.
+    pub session_start: Option<u64>,
+}
+
 pub(super) fn check<'r>(
     rules: &'r Rules,
-    workdir: &Path,
-    home: Option<&str>,
+    place: &Place,
     protection: &Protection,
     name: &str,
     args: &Value,
     own_roots: &dyn Fn() -> Vec<PathBuf>,
 ) -> RuleCheck<'r> {
+    let Place {
+        workdir,
+        home,
+        session_start,
+    } = *place;
     let mut check = RuleCheck {
         decision: rules.decide(&Request::Tool(name)),
         subject: name.to_string(),
         proposal: Some(rules::proposal(&Request::Tool(name))),
+        host: None,
     };
     let mut weigh =
         |decision: Decision<'r>, proposal: Option<Proposal>, subject: &dyn Fn() -> String| {
             let combined = combine(check.decision, decision);
             if combined != check.decision {
-                check = RuleCheck {
-                    decision: combined,
-                    subject: subject(),
-                    proposal,
-                };
+                check.decision = combined;
+                check.subject = subject();
+                check.proposal = proposal;
             }
         };
 
     let argument = |key: &str| args.get(key).and_then(Value::as_str);
+    let mut host = None;
     if name == "run_command"
         && let Some(command) = argument("command")
     {
-        weigh(
-            rules.decide(&Request::Command(command)),
-            Some(rules::proposal(&Request::Command(command))),
-            &|| command.to_string(),
-        );
+        if host_call::is_host_call(args) {
+            // A cwd that does not resolve inside the workdir is another directory: once-only.
+            let cwd = match argument("cwd") {
+                None => Some(workdir.to_path_buf()),
+                Some(cwd) => path_guard::resolve_in_workdir(workdir, cwd).ok(),
+            };
+            let once_only = cwd.is_none_or(|cwd| {
+                super::host_grant::once_only(command, &cwd, workdir, session_start)
+            });
+            // A grant covers the plain call in the workdir it was given for, nothing the model
+            // could have rewritten since: a once-only call asks even when a grant matches.
+            let decision = match rules.decide(&Request::Host(command)) {
+                Decision::Allow(Some(_)) if once_only => Decision::Ask(None),
+                decision => decision,
+            };
+            weigh(
+                decision,
+                Some(rules::proposal(&Request::Host(command))),
+                &|| command.to_string(),
+            );
+            host = Some(HostAsk {
+                reason: host_call::reason(args),
+                once_only,
+            });
+        } else {
+            weigh(
+                rules.decide(&Request::Command(command)),
+                Some(rules::proposal(&Request::Command(command))),
+                &|| command.to_string(),
+            );
+        }
     }
 
     let access = match name {
@@ -75,6 +114,7 @@ pub(super) fn check<'r>(
         );
     }
 
+    check.host = host;
     check
 }
 
@@ -107,7 +147,7 @@ fn has_rule(decision: Decision) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::check;
+    use super::{Place, check};
     use crate::domain::id::new_id;
     use crate::domain::protection::Protection;
     use rules::{
@@ -115,6 +155,73 @@ mod tests {
     };
     use serde_json::json;
     use std::path::PathBuf;
+
+    #[test]
+    fn a_listed_program_is_asked_as_host() {
+        let workdir = temp_workdir();
+        let rules = Rules::new(vec![]);
+
+        let check = check(
+            &rules,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
+            &Protection::default(),
+            "run_command",
+            &json!({"command": "gh pr list"}),
+            &Vec::new,
+        );
+        assert!(check.host.is_some());
+        assert_eq!(check.decision, Decision::Ask(None));
+        assert_eq!(check.proposal.unwrap().kind, TargetKind::Host);
+
+        let _ = std::fs::remove_dir_all(&workdir);
+    }
+
+    #[test]
+    fn a_host_grant_does_not_cover_another_directory_or_a_once_only_call() {
+        let workdir = temp_workdir();
+        std::fs::create_dir_all(workdir.join("sub")).unwrap();
+        std::fs::write(workdir.join("deploy.sh"), "echo hi").unwrap();
+        let grant = |pattern: &str| Rule {
+            id: 1,
+            scope: Scope::Global,
+            target: Target::parse(TargetKind::Host, pattern, None).unwrap(),
+            action: Action::Allow,
+            note: None,
+            origin: Origin::Human,
+        };
+        let rules = Rules::new(vec![grant("git push"), grant("bash deploy.sh")]);
+        let place = Place {
+            workdir: &workdir,
+            home: None,
+            session_start: None,
+        };
+        let decide = |args: serde_json::Value| {
+            check(
+                &rules,
+                &place,
+                &Protection::default(),
+                "run_command",
+                &args,
+                &Vec::new,
+            )
+        };
+
+        for args in [
+            json!({"command": "git push", "host": true, "cwd": "sub"}),
+            json!({"command": "git push", "host": true, "cwd": "../elsewhere"}),
+            json!({"command": "bash deploy.sh", "host": true}),
+        ] {
+            let checked = decide(args.clone());
+            assert_eq!(checked.decision, Decision::Ask(None), "{args}");
+            assert!(checked.host.unwrap().once_only, "{args}");
+        }
+
+        let _ = std::fs::remove_dir_all(&workdir);
+    }
 
     fn temp_workdir() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("fennec-rules-{}", new_id()));
@@ -162,8 +269,11 @@ mod tests {
 
         let refused = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "run_command",
             &json!({"command": "cd x && rm -fr y"}),
@@ -177,8 +287,11 @@ mod tests {
 
         let allowed = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "run_command",
             &json!({"command": "ls"}),
@@ -196,8 +309,11 @@ mod tests {
 
         let refused = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "web_search",
             &json!({}),
@@ -219,8 +335,11 @@ mod tests {
 
         let relative = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "write_file",
             &json!({"path": "secrets/a.txt"}),
@@ -234,8 +353,11 @@ mod tests {
 
         let absolute = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "write_file",
             &json!({"path": workdir.join("secrets/a.txt").to_string_lossy()}),
@@ -249,8 +371,11 @@ mod tests {
 
         let other = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "write_file",
             &json!({"path": "src/a.rs"}),
@@ -270,8 +395,11 @@ mod tests {
 
         let check = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "read_file",
             &json!({"path": outside.to_string_lossy()}),
@@ -303,8 +431,11 @@ mod tests {
 
         let check = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "read_file",
             &json!({"path": file.to_string_lossy()}),
@@ -327,8 +458,11 @@ mod tests {
 
         let check = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &Protection::default(),
             "read_file",
             &json!({
@@ -356,8 +490,11 @@ mod tests {
 
         let check = check(
             &rules,
-            &workdir,
-            Some(home.to_string_lossy().as_ref()),
+            &Place {
+                workdir: &workdir,
+                home: Some(home.to_string_lossy().as_ref()),
+                session_start: None,
+            },
             &Protection::default(),
             "read_file",
             &json!({"path": home.join(".ssh").join("config").to_string_lossy()}),
@@ -380,8 +517,11 @@ mod tests {
 
         let waived = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &protection,
             "write_file",
             &json!({"path": "todo/cli.py"}),
@@ -391,8 +531,11 @@ mod tests {
 
         let other = check(
             &rules,
-            &workdir,
-            None,
+            &Place {
+                workdir: &workdir,
+                home: None,
+                session_start: None,
+            },
             &protection,
             "write_file",
             &json!({"path": "todo/other.py"}),

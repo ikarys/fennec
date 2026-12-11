@@ -11,6 +11,17 @@ pub fn segments(command: &str) -> Vec<Vec<String>> {
     segments_inner(command, 0)
 }
 
+/// True when the line is one simple command that runs as written: no pipe, list or
+/// substitution, no env assignment, wrapper (`sudo`, `env`…) or `sh -c` around it.
+pub fn is_plain(command: &str) -> bool {
+    let mut raw = tokenize(command, 0);
+    if raw.len() != 1 {
+        return false;
+    }
+    let segment = raw.remove(0);
+    process_segment(segment.clone(), 0) == vec![segment]
+}
+
 fn segments_inner(command: &str, depth: usize) -> Vec<Vec<String>> {
     let raw_segments = tokenize(command, depth);
     let mut out = Vec::new();
@@ -463,6 +474,29 @@ fn scan_backtick(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_single_unwrapped_command_is_plain() {
+        for line in [
+            "gh pr list",
+            "git push origin main",
+            "kubectl get pods -n x",
+        ] {
+            assert!(is_plain(line), "{line}");
+        }
+        for line in [
+            "GIT_DIR=sub/.git git commit",
+            "sudo gh pr list",
+            "env gh pr list",
+            "sh ./evil.sh -c 'gh pr list'",
+            "gh pr list | tee out",
+            "gh pr list $(evil)",
+            "find . -exec rm {} ;",
+            "",
+        ] {
+            assert!(!is_plain(line), "{line}");
+        }
+    }
 
     #[test]
     fn a_wrapper_flag_ending_the_line_does_not_panic() {

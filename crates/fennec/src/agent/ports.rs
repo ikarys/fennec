@@ -85,6 +85,17 @@ pub struct RuleCheck<'r> {
     pub decision: rules::Decision<'r>,
     pub subject: String,
     pub proposal: Option<rules::Proposal>,
+    /// Set when the call is a command to run outside the sandbox.
+    pub host: Option<HostAsk>,
+}
+
+/// What the human is asked about a command to run outside the sandbox.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostAsk {
+    /// Why the model says it needs the host; none for a listed program it did not flag.
+    pub reason: Option<String>,
+    /// Only "once" or "never": the model could rewrite what the command runs.
+    pub once_only: bool,
 }
 
 #[cfg(test)]
@@ -95,6 +106,7 @@ impl RuleCheck<'_> {
             decision: rules::Decision::Allow(None),
             subject: String::new(),
             proposal: None,
+            host: None,
         }
     }
 }

@@ -31,6 +31,11 @@ pub fn proposal(request: &Request) -> Proposal {
             pattern: command.trim().to_string(),
             access: None,
         },
+        Request::Host(command) => Proposal {
+            kind: TargetKind::Host,
+            pattern: command.trim().to_string(),
+            access: None,
+        },
         Request::Path(path) => Proposal {
             kind: TargetKind::Path,
             pattern: path_parent_pattern(path),

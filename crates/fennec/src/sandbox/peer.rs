@@ -6,35 +6,46 @@ use std::net::SocketAddr;
 #[cfg(any(target_os = "linux", test))]
 use std::collections::{HashMap, HashSet};
 
-/// True when the TCP client socket of `peer -> server` belongs to a sandbox fennec launched.
+/// True when the TCP client socket of `peer -> server` belongs to a sandbox or a host command
+/// fennec launched.
 #[cfg(target_os = "linux")]
 pub fn is_sandboxed(peer: SocketAddr, server: SocketAddr) -> bool {
     let Some(processes) = crate::procfs::process_table() else {
         return false;
     };
 
+    let host_roots = crate::sandbox::host_pids::roots();
     let my_pid = std::process::id();
-    let roots = processes
+    let mut roots = processes
         .iter()
         .filter(|process| process.ppid == my_pid && process.comm == "bwrap")
         .map(|process| process.pid)
         .collect::<Vec<_>>();
 
-    if roots.is_empty() {
+    if roots.is_empty() && host_roots.is_empty() {
         return false;
     }
+    roots.extend_from_slice(&host_roots);
 
     let parents = processes
         .iter()
         .map(|process| (process.pid, process.ppid))
         .collect::<Vec<_>>();
-    let descendants = descendants(&roots, &parents);
+    // A host command runs in its own process group, whose id is its pid: checking the group as
+    // well catches a grandchild reparented to init once its parent exited.
+    let mut checked = descendants(&roots, &parents);
+    checked.extend(
+        processes
+            .iter()
+            .filter(|process| host_roots.contains(&process.pgrp))
+            .map(|process| process.pid),
+    );
 
     let Some(inode) = socket_inode(peer, server) else {
         return false;
     };
 
-    fd_has_inode(&descendants, inode)
+    fd_has_inode(&checked, inode)
 }
 
 /// Non-Linux targets do not use this procfs check; macOS uses Seatbelt instead.
@@ -119,6 +130,58 @@ fn fd_has_inode(pids: &HashSet<u32>, inode: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "linux")]
+    use crate::sandbox::Sandbox;
+    #[cfg(target_os = "linux")]
+    use crate::tools::run_command::process::{Execution, Launch, execute};
+    #[cfg(target_os = "linux")]
+    use std::net::{TcpListener, TcpStream};
+    #[cfg(target_os = "linux")]
+    use std::path::PathBuf;
+    #[cfg(target_os = "linux")]
+    use std::sync::atomic::AtomicBool;
+    #[cfg(target_os = "linux")]
+    use std::time::{Duration, Instant};
+
+    /// Accepts the first client within `secs`: a client that never connects must fail the test,
+    /// not hang it.
+    #[cfg(target_os = "linux")]
+    fn accept_within(listener: &TcpListener, secs: u64) -> TcpStream {
+        listener.set_nonblocking(true).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(secs);
+        loop {
+            match listener.accept() {
+                Ok((stream, _)) => return stream,
+                Err(_) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(20))
+                }
+                Err(error) => panic!("the client never connected: {error}"),
+            }
+        }
+    }
+
+    /// Runs `script` as a host command on its own thread, so the test can reach it while it runs.
+    #[cfg(target_os = "linux")]
+    fn host_command(
+        dir: PathBuf,
+        script: String,
+    ) -> std::thread::JoinHandle<Result<Execution, String>> {
+        std::thread::spawn(move || {
+            execute(
+                Launch {
+                    command: &script,
+                    workdir: &dir,
+                    cwd: &dir,
+                    sandbox: &Sandbox::Off,
+                    env: &[],
+                    host: true,
+                },
+                Duration::from_secs(10),
+                &AtomicBool::new(false),
+                &mut |_, _| {},
+            )
+        })
+    }
 
     #[test]
     fn descendants_include_grandchildren_and_exclude_unrelated_pids() {
@@ -174,22 +237,85 @@ mod tests {
         let mut child = sandbox.command(&script, &dir, &dir).spawn().unwrap();
 
         // A bwrap that cannot start (AppArmor) must fail the test, not hang it.
-        listener.set_nonblocking(true).unwrap();
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        let stream = loop {
-            match listener.accept() {
-                Ok((stream, _)) => break stream,
-                Err(_) if std::time::Instant::now() < deadline => {
-                    std::thread::sleep(std::time::Duration::from_millis(20))
-                }
-                Err(error) => panic!("the sandboxed client never connected: {error}"),
-            }
-        };
+        let stream = accept_within(&listener, 10);
         let peer = stream.peer_addr().unwrap();
         let server = stream.local_addr().unwrap();
         assert!(is_sandboxed(peer, server));
 
         child.kill().unwrap();
         child.wait().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn e2e_a_host_command_client_is_recognised() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let dir = crate::tools::test_support::temp_dir();
+        let script = format!("bash -c 'exec 3<>/dev/tcp/127.0.0.1/{port}; sleep 2'");
+
+        let running = host_command(dir, script);
+
+        let stream = accept_within(&listener, 10);
+        let peer = stream.peer_addr().unwrap();
+        let server = stream.local_addr().unwrap();
+        assert!(is_sandboxed(peer, server));
+
+        drop(stream);
+        assert!(running.join().unwrap().is_ok());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn e2e_a_reparented_host_grandchild_is_recognised() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let dir = crate::tools::test_support::temp_dir();
+        let script = format!(
+            "bash -c '( (sleep 0.3; exec 3<>/dev/tcp/127.0.0.1/{port}; sleep 2) & ); sleep 2'"
+        );
+
+        let running = host_command(dir, script);
+
+        let stream = accept_within(&listener, 10);
+        let peer = stream.peer_addr().unwrap();
+        let server = stream.local_addr().unwrap();
+        assert!(is_sandboxed(peer, server));
+
+        drop(stream);
+        assert!(running.join().unwrap().is_ok());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_group_is_killed_when_the_host_command_exits() {
+        let dir = crate::tools::test_support::temp_dir();
+        let started = Instant::now();
+        let execution = execute(
+            Launch {
+                command: "sleep 30 & echo $!",
+                workdir: &dir,
+                cwd: &dir,
+                sandbox: &Sandbox::Off,
+                env: &[],
+                host: true,
+            },
+            Duration::from_secs(30),
+            &AtomicBool::new(false),
+            &mut |_, _| {},
+        )
+        .unwrap();
+
+        assert!(started.elapsed() < Duration::from_secs(10));
+
+        let pid: u32 = execution.stdout.trim().parse().unwrap();
+        let gone = || !std::path::Path::new(&format!("/proc/{pid}")).exists();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !gone() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(gone(), "the host command's group outlived it: pid {pid}");
     }
 }

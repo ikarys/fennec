@@ -8,6 +8,12 @@ use std::process::Command;
 
 pub(super) const SANDBOX_EXEC: &str = "/usr/bin/sandbox-exec";
 
+/// The world of a host command on macOS: everything allowed except fennec's
+/// own port, so the command cannot act as the human through fennec's API.
+pub(super) fn host_profile(port: u16) -> String {
+    format!("(version 1)(allow default)(deny network-outbound (remote tcp \"localhost:{port}\"))")
+}
+
 pub(super) fn seatbelt_args(sandbox: &Sandbox, workdir: &Path) -> Vec<OsString> {
     match sandbox {
         Sandbox::Off => Vec::new(),
@@ -185,6 +191,14 @@ fn build_profile(
 mod tests {
     use super::*;
     use crate::tools::test_support::temp_dir;
+
+    #[test]
+    fn host_profile_denies_only_the_server_port() {
+        assert_eq!(
+            host_profile(4096),
+            "(version 1)(allow default)(deny network-outbound (remote tcp \"localhost:4096\"))"
+        );
+    }
 
     fn profile_from_args(args: &[OsString]) -> Option<&str> {
         if args.first().is_some_and(|arg| arg == "-p") {

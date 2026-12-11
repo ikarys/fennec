@@ -1,6 +1,6 @@
 //! Decision logic: turn a request into Allow, Ask, or Block.
 
-use crate::rule::{Access, Action, Rule, Rules, Scope, Target};
+use crate::rule::{Access, Action, Origin, Rule, Rules, Scope, Target};
 use crate::shell::segments;
 
 /// A canonicalized path request from the host.
@@ -19,6 +19,8 @@ pub struct PathRequest {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Request<'a> {
     Command(&'a str),
+    /// A command asked to run outside the sandbox on the human's machine.
+    Host(&'a str),
     Tool(&'a str),
     Path(&'a PathRequest),
 }
@@ -60,6 +62,7 @@ impl Rules {
     pub fn decide<'r>(&'r self, request: &Request) -> Decision<'r> {
         match request {
             Request::Command(command) => self.decide_command(command),
+            Request::Host(command) => self.decide_host(command),
             Request::Tool(name) => self.decide_tool(name),
             Request::Path(path) => self.decide_path(path),
         }
@@ -72,6 +75,38 @@ impl Rules {
             .map(|segment| self.decide_segment(segment))
             .reduce(Decision::worst)
             .unwrap_or(Decision::Allow(None))
+    }
+
+    fn decide_host<'r>(&'r self, command: &str) -> Decision<'r> {
+        // A host command runs outside the sandbox. A command the human blocked is blocked
+        // everywhere; the kernel's own blocks guard the sandboxed model and do not apply,
+        // since the human reads and approves each host call. Otherwise only an exact host
+        // rule allows it: the very line the human approved, run as written, never a wrapped
+        // or rewritten form of it (`PATH=… gh`, `sudo gh`, `./gh`). Anything else asks.
+        let granted = |pattern: &crate::CommandPattern| {
+            crate::shell::is_plain(command) && command.trim() == pattern.text()
+        };
+        segments(command)
+            .iter()
+            .map(|segment| {
+                let blocked = self.select(Decision::Allow(None), |rule| {
+                    matches!(
+                        &rule.target,
+                        Target::Command(pattern)
+                            if rule.action == Action::Block
+                                && rule.origin != Origin::Fennec
+                                && pattern.matches(segment)
+                    )
+                });
+                let host = self.select(Decision::Ask(None), |rule| match &rule.target {
+                    Target::Host(pattern) if rule.action == Action::Allow => granted(pattern),
+                    Target::Host(pattern) => pattern.matches(segment),
+                    _ => false,
+                });
+                host.worst(blocked)
+            })
+            .reduce(Decision::worst)
+            .unwrap_or(Decision::Ask(None))
     }
 
     fn decide_segment<'r>(&'r self, segment: &[String]) -> Decision<'r> {
@@ -169,7 +204,7 @@ fn scope_rank(scope: &Scope) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rule::{Origin, TargetKind};
+    use crate::rule::TargetKind;
 
     fn rule(id: i64, scope: Scope, action: Action, target: Target) -> Rule {
         Rule {
@@ -184,6 +219,10 @@ mod tests {
 
     fn command_target(pattern: &str) -> Target {
         Target::parse(TargetKind::Command, pattern, None).unwrap()
+    }
+
+    fn host_target(pattern: &str) -> Target {
+        Target::parse(TargetKind::Host, pattern, None).unwrap()
     }
 
     #[test]
@@ -368,5 +407,110 @@ mod tests {
         };
         let decision = rules.decide(&Request::Path(&outside));
         assert_eq!(decision, Decision::Ask(None));
+    }
+
+    #[test]
+    fn host_asks_by_default() {
+        let rules = Rules::new(Vec::new());
+        let decision = rules.decide(&Request::Host("ssh nas uptime"));
+        assert_eq!(decision, Decision::Ask(None));
+    }
+
+    #[test]
+    fn command_allow_never_authorizes_host() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Session("s".into()),
+            Action::Allow,
+            command_target("ssh nas uptime"),
+        )]);
+        let decision = rules.decide(&Request::Host("ssh nas uptime"));
+        assert_eq!(decision, Decision::Ask(None));
+    }
+
+    #[test]
+    fn command_block_refuses_host() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Project("p".into()),
+            Action::Block,
+            command_target("ssh"),
+        )]);
+        let decision = rules.decide(&Request::Host("ssh nas uptime"));
+        assert!(matches!(decision, Decision::Block(rule) if rule.id == 1));
+    }
+
+    #[test]
+    fn host_allow_matches_exactly() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Session("s".into()),
+            Action::Allow,
+            host_target("gh pr list"),
+        )]);
+
+        let exact = rules.decide(&Request::Host("gh pr list"));
+        assert!(matches!(exact, Decision::Allow(Some(rule)) if rule.id == 1));
+
+        let with_flag = rules.decide(&Request::Host("gh pr list --web"));
+        assert_eq!(with_flag, Decision::Ask(None));
+    }
+
+    #[test]
+    fn host_allow_never_covers_a_wrapped_or_rewritten_command() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Session("s".into()),
+            Action::Allow,
+            host_target("gh pr list"),
+        )]);
+        for command in [
+            "PATH=./bin:$PATH gh pr list",
+            "LD_PRELOAD=./x.so gh pr list",
+            "sudo gh pr list",
+            "env -i gh pr list",
+            "sh ./evil.sh -c 'gh pr list'",
+            "bash -c 'gh pr list'",
+            "./gh pr list",
+            "gh  pr list",
+            "gh pr list; gh pr list",
+        ] {
+            assert_eq!(
+                rules.decide(&Request::Host(command)),
+                Decision::Ask(None),
+                "{command}"
+            );
+        }
+        assert!(matches!(
+            rules.decide(&Request::Host("  gh pr list  ")),
+            Decision::Allow(Some(rule)) if rule.id == 1
+        ));
+    }
+
+    #[test]
+    fn kernel_command_block_does_not_refuse_host() {
+        let mut kernel = rule(-1, Scope::Global, Action::Block, command_target("git push"));
+        kernel.origin = Origin::Fennec;
+        let rules = Rules::new(vec![kernel]);
+        assert_eq!(
+            rules.decide(&Request::Host("git push")),
+            Decision::Ask(None)
+        );
+        assert!(matches!(
+            rules.decide(&Request::Command("git push")),
+            Decision::Block(_)
+        ));
+    }
+
+    #[test]
+    fn host_block_reaches_through_sudo() {
+        let rules = Rules::new(vec![rule(
+            1,
+            Scope::Global,
+            Action::Block,
+            host_target("kubectl delete"),
+        )]);
+        let decision = rules.decide(&Request::Host("sudo kubectl delete pod x"));
+        assert!(matches!(decision, Decision::Block(rule) if rule.id == 1));
     }
 }

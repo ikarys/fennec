@@ -73,7 +73,7 @@ graph LR
   m15 -->|4| m20
   m15 -->|1| m22
   m15 -->|1| m19
-  m15 -->|21| m27
+  m15 -->|22| m27
   m15 -->|3| m34
   m15 -->|2| m30
   m15 -->|2| m29
@@ -116,12 +116,13 @@ graph LR
   m1 -->|1| m32
   m1 -->|2| m26
   m27 -->|2| m33
-  m27 -->|10| m34
+  m27 -->|11| m34
   m27 -->|1| m30
   m27 -->|1| m29
   m27 -->|1| m32
-  m27 -->|4| m28
+  m27 -->|5| m28
   m27 -->|2| m31
+  m34 -->|1| m27
   m32 -->|3| m27
   m32 -->|2| m34
   m16 -->|2| m15
@@ -146,14 +147,14 @@ graph LR
   m26 -->|3| m34
   m26 -->|1| m29
   m21 -->|1| m23
-  m21 -->|2| m15
+  m21 -->|4| m15
   m21 -->|2| m20
   m21 -->|8| m27
   m21 -->|8| m34
   m21 -->|1| m29
   m21 -->|1| m24
   m21 -->|1| m25
-  m21 -->|2| m28
+  m21 -->|3| m28
   m2 -->|3| m34
   m2 -->|2| m25
   m3 -->|1| m34
@@ -192,19 +193,19 @@ graph LR
   m4 -->|1| m6
   m7 -->|5| m33
   m7 -->|4| m23
-  m7 -->|24| m15
-  m7 -->|12| m20
+  m7 -->|25| m15
+  m7 -->|13| m20
   m7 -->|2| m14
   m7 -->|5| m19
-  m7 -->|30| m27
-  m7 -->|10| m34
+  m7 -->|31| m27
+  m7 -->|11| m34
   m7 -->|4| m29
   m7 -->|2| m32
   m7 -->|2| m24
   m7 -->|1| m8
   m7 -->|2| m25
   m7 -->|6| m26
-  m7 -->|36| m6
+  m7 -->|37| m6
   m7 -->|2| m13
   m7 -->|3| m9
   m7 -->|1| m10
@@ -305,15 +306,15 @@ graph LR
   m47 -->|1| m48
   m47 -->|1| m57
   m47 -->|1| m56
-  m50 -->|3| m51
+  m50 -->|4| m51
   m50 -->|2| m46
   m50 -->|4| m53
-  m50 -->|51| m48
+  m50 -->|52| m48
   m50 -->|5| m52
   m50 -->|4| m49
-  m50 -->|54| m57
-  m50 -->|51| m54
-  m50 -->|3| m56
+  m50 -->|55| m57
+  m50 -->|52| m54
+  m50 -->|4| m56
   m55 -->|1| m46
   m55 -->|2| m50
   m55 -->|28| m48
@@ -377,7 +378,7 @@ graph LR
 | `crates/fennec/src/web/os/terminal` | 2 | 2 |  | Opens the human's own terminal in a session's folder (the worktree when it has one, the project otherwise) or a project's folder. The human's action (trust zone 1), so it runs outside the sandbox; the path comes from the store, never the request. |
 | `crates/fennec/src/web/routes/integration` | 3 | 2 |  | The integration routes (contract: `docs/devs/api.md`): preview the session's branch, integrate it on the human's confirmation, or discard it. `routes.rs` only dispatches here. |
 | `crates/fennec/src/web` | 9 | 7 |  | Web adapter: the server behind the UI. std only, one thread per connection, bound to the configured address. |
-| `crates/fennec/src/web/routes` | 37 | 19 |  | The JSON API (contract: `docs/devs/api.md`) and the UI's pages. |
+| `crates/fennec/src/web/routes` | 38 | 20 |  | The JSON API (contract: `docs/devs/api.md`) and the UI's pages. |
 | `crates/fennec/src/plugins` | 4 | 4 |  | The plugin manager: one sandboxed host per activated plugin, for the server's lifetime. Plugins are global: a host sees every session of every project. It starts hosts on demand, feeds them events, and serves the block data they emit. The core renders those blocks; a plugin never writes a session log and nothing of it runs in fennec's process. |
 | `crates/fennec/src/web/os` | 4 | 2 |  | The human's own tools opened from the UI, and the project's dev servers. |
 | `crates/fennec/src/web/streams` | 3 | 1 |  | Server-Sent Event streams: a session's events and the human's notices. |
@@ -385,19 +386,19 @@ graph LR
 | `crates/fennec/src/web/views` | 10 | 9 |  | Display-ready views: the figures and folds the UI renders as they are. |
 | `crates/fennec/src/web/jobs` | 7 | 3 |  | Background work the server runs outside a request: the idea queue, naming, backfills. |
 | `crates/fennec/src/agent/workflow` | 7 | 3 |  | The workflow engine: walks a run through its graph (docs/devs/workflows.md). The path is decided by domain/workflow/run.rs; this file runs the nodes and records everything in the session's log. |
-| `crates/fennec/src` | 36 | 27 | yes | `fennec`: the composition root. Parses the command line, reads the settings and hands them to the web or terminal adapter. |
+| `crates/fennec/src` | 37 | 28 | yes | `fennec`: the composition root. Parses the command line, reads the settings and hands them to the web or terminal adapter. |
 | `crates/fennec/src/llm` | 3 | 2 |  | Model adapter: OpenAI-compatible endpoints (vLLM, llama.cpp, ...). |
 | `crates/fennec/src/domain/risk` | 2 | 2 |  | Pure risk-zone model and deterministic project risk measurements. |
 | `crates/fennec/src/worktree` | 2 | 2 |  | A session's own git worktree. |
 | `crates/fennec/src/agents` | 2 | 2 |  | Agent discovery: embedded defaults, then `~/.agents/agents`, then the project's `.agents/agents`, which overrides an agent of the same id. Each agent carries where it was found (`AgentOrigin`), and the human's CRUD writes the user ones. |
 | `crates/fennec/src/agent` | 24 | 17 |  | The application layer: the agent loop, written against the ports in `ports` so that storage, model and tools stay replaceable. |
-| `crates/fennec/src/tools` | 12 | 10 |  | The host toolbox: `read_file`, `write_file`, `edit_file` and `run_command`, plus `load_skill`, run inside one working directory, and `web_search`, which queries the human's SearXNG instance: the model only chooses the query, and `web_fetch`, which saves a page in a cache and returns a pointer to it (the model reads the parts it needs with `read_file`). Commands run in the bwrap world when the human enabled it; the file tools keep the in-process path guard. Writes to protected paths are refused; commands see them read-only. A read-only agent's commands see the workdir read-only. `canvas` shows the human a document in fennec's canvas store, never the project, so read-only agents have it too. `mcp_tools` and `mcp_call` reach the human's MCP servers, declared as soon as one is configured so a toggle never changes the frozen tool list. |
+| `crates/fennec/src/tools` | 13 | 11 |  | The host toolbox: `read_file`, `write_file`, `edit_file` and `run_command`, plus `load_skill`, run inside one working directory, and `web_search`, which queries the human's SearXNG instance: the model only chooses the query, and `web_fetch`, which saves a page in a cache and returns a pointer to it (the model reads the parts it needs with `read_file`). Commands run in the bwrap world when the human enabled it; the file tools keep the in-process path guard. Writes to protected paths are refused; commands see them read-only. A read-only agent's commands see the workdir read-only. `canvas` shows the human a document in fennec's canvas store, never the project, so read-only agents have it too. `mcp_tools` and `mcp_call` reach the human's MCP servers, declared as soon as one is configured so a toggle never changes the frozen tool list. |
 | `crates/fennec/src/agent/turn` | 2 | 2 |  | The multi-turn loop. Each round streams the model (`round`), then runs its tool calls, until it answers without one. |
 | `crates/canvas/src` | 6 | 5 | yes | Storage and model for canvas artifacts. |
 | `crates/fennec/src/mcp` | 2 | 2 |  | fennec's side of MCP: connecting a configured server through the sandbox, and caching its tools in the preferences; the protocol lives in `mcp-lite`. |
-| `crates/fennec/src/sandbox` | 3 | 3 |  | fennec's sandbox world for commands (bwrap on Linux, Seatbelt on macOS): what a model runs sees the system read-only, its workdir writable, the human's secrets hidden and, by default, no network. The file tools keep the in-process path guard; this only wraps commands. |
+| `crates/fennec/src/sandbox` | 4 | 4 |  | fennec's sandbox world for commands (bwrap on Linux, Seatbelt on macOS): what a model runs sees the system read-only, its workdir writable, the human's secrets hidden and, by default, no network. The file tools keep the in-process path guard; this only wraps commands. |
 | `crates/fennec/src/store` | 12 | 12 |  | Storage adapter: the SQLite store, `projects`/`sessions`/`events`. The schema is frozen: stored logs depend on it. Implements the agent's `EventLog`. |
-| `crates/fennec/src/domain` | 82 | 80 |  | fennec's vocabulary, free of storage, network and UI: what a session is made of and how its log reads back as a conversation. |
+| `crates/fennec/src/domain` | 84 | 82 |  | fennec's vocabulary, free of storage, network and UI: what a session is made of and how its log reads back as a conversation. |
 | `crates/rules/src` | 8 | 7 | yes | Fennec's rule engine. |
 | `crates/fennec/src/domain/preferences` | 2 | 2 |  | What the human chose on the Settings page, stored as JSON. |
 | `crates/fennec/src/domain/module_map` | 4 | 4 |  | The project map: a project's modules and the dependencies between them, read from the import lines of its source files (Rust and TypeScript or JavaScript). Deterministic: no model involved. |
@@ -420,7 +421,7 @@ graph LR
 | `web/src/components/rules` | 1 | 0 |  |  |
 | `web/src/components/ui` | 27 | 0 |  |  |
 | `web/src/hooks` | 35 | 1 |  |  |
-| `web/src/components/session` | 66 | 4 |  |  |
+| `web/src/components/session` | 69 | 6 |  |  |
 | `web/src/components/canvas` | 4 | 0 |  |  |
 | `web/src/components/workflow/session` | 11 | 2 |  |  |
 | `web/src/components/preview` | 6 | 0 |  |  |

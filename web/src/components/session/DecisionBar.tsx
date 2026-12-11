@@ -53,6 +53,13 @@ export function DecisionBar({
   );
 }
 
+/** What a key on a focused row does: Enter gives the row's default answer when it has one, else Enter and Space toggle the row. */
+export function rowKeyAction(key: string, hasDefault: boolean): 'default' | 'toggle' | null {
+  if (key === 'Enter') return hasDefault ? 'default' : 'toggle';
+  if (key === ' ') return 'toggle';
+  return null;
+}
+
 export function DecisionRow({
   icon,
   title,
@@ -62,6 +69,7 @@ export function DecisionRow({
   onToggle,
   footer,
   danger,
+  onEnter,
   children
 }: {
   icon: ReactNode;
@@ -72,6 +80,8 @@ export function DecisionRow({
   onToggle: () => void;
   footer: ReactNode;
   danger?: boolean;
+  /** The row's default answer, given by Enter on the focused row. */
+  onEnter?: () => void;
   /** The opened row's content; a row whose title says it all has none. */
   children?: ReactNode;
 }) {
@@ -82,7 +92,11 @@ export function DecisionRow({
 
   const handleKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
-    if (event.key === 'Enter' || event.key === ' ') {
+    const action = rowKeyAction(event.key, onEnter != null);
+    if (action === 'default') {
+      event.preventDefault();
+      onEnter?.();
+    } else if (action === 'toggle') {
       event.preventDefault();
       onToggle();
     }
