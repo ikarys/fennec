@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.0](https://github.com/ikarys/fennec/compare/v0.9.1...v0.10.0) (2026-12-11)
+
+
+### Features
+
+* run a ! command as the human from the composer ([#483](https://github.com/ikarys/fennec/issues/483)) ([38bcbfa](https://github.com/ikarys/fennec/commit/38bcbfab62f3b29590c17c6c9c01acf2041585f7))
+* **ui:** make the composer's shell mode unmistakable ([#485](https://github.com/ikarys/fennec/issues/485)) ([bb0cc7b](https://github.com/ikarys/fennec/commit/bb0cc7b16705322d0b76f13dc1d63f4aaf857e30))
+* work outside a project (host commands on approval, undo for in-place edits) ([#482](https://github.com/ikarys/fennec/issues/482)) ([8b72ec2](https://github.com/ikarys/fennec/commit/8b72ec2bdfbccb861e5669bd8d94f0e91d15ef44))
+
+
+### Bug Fixes
+
+* **ui:** apply the text size and language on the first render ([#484](https://github.com/ikarys/fennec/issues/484)) ([81569cf](https://github.com/ikarys/fennec/commit/81569cf22017cbf740694ecf48f34e702fdba5fb))
+
 ## [0.9.1](https://github.com/ikarys/fennec/compare/v0.9.0...v0.9.1) (2026-11-26)
 
 
