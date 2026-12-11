@@ -18,6 +18,7 @@ import {
   PaperclipIcon,
   SendIcon,
   StopIcon,
+  TerminalIcon,
 } from "../ui/Icons";
 import { matchCommands, SlashMenu } from "./SlashMenu";
 import { IntentPicker } from "./IntentPicker";
@@ -63,6 +64,8 @@ interface ComposerProps {
   mcpView?: McpSessionView | null;
   onMcpToggle?: (name: string, active: boolean) => void;
   contextTokens?: string | null;
+  /** The text is a `!` command: it runs on the host, so the composer says so. */
+  shellMode?: boolean;
 }
 
 export function Composer({
@@ -83,6 +86,7 @@ export function Composer({
   error,
   textareaRef,
   placeholder,
+  shellMode = false,
   commands,
   agents,
   mode,
@@ -172,7 +176,7 @@ export function Composer({
   return (
     <div className="px-6 pt-2 pb-4">
       <div
-        className="mx-auto max-w-page rounded-lg border border-border-strong bg-panel shadow-float transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent-soft"
+        className={`mx-auto max-w-page rounded-lg border bg-panel shadow-float transition-[border-color,box-shadow] focus-within:ring-4 ${shellMode ? "border-attention focus-within:border-attention focus-within:ring-attention/15" : "border-border-strong focus-within:border-accent focus-within:ring-accent-soft"}`}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
@@ -208,6 +212,12 @@ export function Composer({
                 </button>
               </div>
             ))}
+          </div>
+        )}
+        {shellMode && (
+          <div className="flex items-center gap-2 px-4 pt-2.5 text-xs text-attention">
+            <TerminalIcon className="h-3.5 w-3.5 shrink-0" />
+            {t("shellMode")}
           </div>
         )}
         {/* The text is the primary surface; send sits beside it so the options below never move it. */}

@@ -130,6 +130,13 @@ describe('createThreadFold', () => {
     expect(tool?.error).toBeUndefined();
   });
 
+  it('folds a command the human ran with its exit code', () => {
+    const fold = createThreadFold();
+    fold.apply(ev('shell.ran', { command: 'ls', output: 'a.txt\n\n[Exit code: 2]', truncated: false }));
+    const item = fold.view().items.at(-1);
+    expect(item).toMatchObject({ kind: 'shell', command: 'ls', exitCode: 2, truncated: false });
+  });
+
   it('folds an undoable edit and its undo', () => {
     const fold = createThreadFold();
     fold.apply(ev('tool.call', {

@@ -326,6 +326,19 @@ export function createThreadFold(lang: Lang = 'en'): ThreadFold {
         break;
       }
 
+      case 'shell.ran': {
+        const output = String(data.output ?? '');
+        pushItem({
+          kind: 'shell',
+          id: `shell-${index}`,
+          command: String(data.command ?? ''),
+          output,
+          exitCode: parseExitCode(output),
+          truncated: Boolean(data.truncated)
+        });
+        break;
+      }
+
       case 'tool.undone': {
         const tool = tools.get(String(data.callId ?? ''));
         if (tool) tool.undone = true;
