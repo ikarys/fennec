@@ -73,6 +73,18 @@ pub(super) fn run_on_host(
     launch(args, workdir, &Sandbox::Off, env, stop, on_output, true)
 }
 
+/// Runs a command the human typed after `!` in the composer: on the host, in
+/// `workdir`, with the default timeout. The human's action, never a model's.
+pub(crate) fn run_for_human(command: &str, workdir: &Path) -> ToolResult {
+    run_on_host(
+        &json!({ "command": command }),
+        workdir,
+        &[],
+        &AtomicBool::new(false),
+        &mut |_, _| {},
+    )
+}
+
 fn launch(
     args: &Value,
     workdir: &Path,

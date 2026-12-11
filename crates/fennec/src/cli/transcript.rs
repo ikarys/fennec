@@ -91,6 +91,9 @@ impl Transcript {
                 writeln!(out, "{mark} {first} ({} ms)", result.duration_ms)
             }
             Event::ToolUndone { path, .. } => writeln!(out, "↶ undone: {path}"),
+            Event::ShellRan {
+                command, output, ..
+            } => writeln!(out, "\n$ {command}\n{output}"),
             Event::ContextCompacted {
                 before_tokens,
                 after_tokens,
