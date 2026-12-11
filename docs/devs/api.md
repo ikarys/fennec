@@ -21,6 +21,7 @@ with camelCase fields.
 | `tool.output` | `{messageId, toolCallId, stream: "stdout"\|"stderr", content}` |
 | `tool.result` | `{messageId, toolCallId, result: {success, output?, error?, durationMs, truncated, metadata?: {mimeType, dataUrl, path, size}, onHost?, undo?}}` (`metadata` when `read_file` returned an image; `onHost` true when the command ran outside the sandbox on the human's approval; `undo` on a `write_file`/`edit_file` in a session working in place: `{state: "available", snapshot, path, existed}`, `existed` false when the edit created the file, or `{state: "tooLarge"}` for a file over 10 MiB, kept without a copy) |
 | `tool.undone` | `{callId, path}`: the human undid that call's edit; `path` (absolute) was restored, or deleted when the edit created it |
+| `shell.ran` | `{command, output, truncated}`: a command the human ran with a leading `!` in the composer, on the host, in the session's folder; `output` is the report `run_command` gives (ends with `[Exit code: N]`); the model reads it as a user message |
 | `context.state` | `{currentTokens, maxTokens, compactAt?}` (`compactAt`: the turn's compaction threshold, 0 = off; absent in older events) |
 | `context.compacted` | `{beforeTokens, afterTokens, summary}`: the cut where a new context window started from `summary`; `afterTokens` is an estimate until the next model call reports the real count |
 | `running.changed` | `{isRunning}` |
@@ -769,6 +770,11 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
   A prompt or message starting with `/compact` alone compacts the session
   instead; `/<skill> [text]` asks the model to load that skill; any other text
   is sent as typed. `/compact` takes no attachments (400).
+  A message starting with `!` runs the rest as a shell command instead, on the
+  host, in the session's folder (120 s timeout), with no model turn, and
+  records `shell.ran`; 400 if the command is empty or has attachments, 409 if a
+  turn is running (before or after the command) or a tool call waits for its
+  answer. Not available on `POST /api/sessions`: the first prompt is sent as typed.
 - `POST /api/sessions/{id}/rule-approval` `{callId, choice, pattern?}` → 202; 404 if no
   session; 409 if a turn is running or `no pending approval for this call`; 400
   for an unknown choice, a `session` or `always` answer to a `onceOnly` request, a `pattern` not among the request's `folders`, or a pattern the rules store refuses. `session` stores an
