@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.0](https://github.com/ikarys/fennec/compare/v0.10.1...v0.11.0) (2026-12-14)
+
+
+### Features
+
+* **mcp:** accept a registered OAuth client for an http server ([81e5a1c](https://github.com/ikarys/fennec/commit/81e5a1ca219db8147c99f15636eabe3543058b59))
+* **mcp:** show why an MCP server refused with a 401 ([4d9b0a3](https://github.com/ikarys/fennec/commit/4d9b0a3f93646f49b103daf05360eee2fd52cd1b))
+* **mcp:** show why an MCP server refused with a 401 ([7c736e1](https://github.com/ikarys/fennec/commit/7c736e1f2add6959a3d736f6bf58b978dbd3fe5d))
+
 ## [0.10.1](https://github.com/ikarys/fennec/compare/v0.10.0...v0.10.1) (2026-12-11)
 
 
