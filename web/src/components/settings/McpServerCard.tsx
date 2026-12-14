@@ -119,7 +119,7 @@ export function McpServerCard({
                   </Button>
                 </div>
               </div>
-              {actionError ? <p className="m-0 mt-2 text-xs text-err">{actionError}</p> : null}
+              {actionError ? <p className="m-0 mt-2 text-xs text-err break-words">{actionError}</p> : null}
             </div>
             <div className="mt-3 grid grid-cols-[140px_1fr] items-center gap-x-4 gap-y-3">
               <label htmlFor={nameId} className="text-xs font-medium text-muted">
