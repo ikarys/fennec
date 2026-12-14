@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.1](https://github.com/ikarys/fennec/compare/v0.11.0...v0.11.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** update crates and packages with published advisories ([d0f30fd](https://github.com/ikarys/fennec/commit/d0f30fd3a1b94b1d886ed460f460733e7037e330))
+* **deps:** update dependencies with published advisories ([f6ac00c](https://github.com/ikarys/fennec/commit/f6ac00ce5a2707ec163dfa5534d4ea2b64a36398))
+
 ## [0.11.0](https://github.com/ikarys/fennec/compare/v0.10.1...v0.11.0) (2026-12-14)
 
 
