@@ -433,6 +433,33 @@ fn validate_accepts_a_well_formed_mcp_server() {
 }
 
 #[test]
+fn validate_refuses_an_oauth_callback_that_is_not_local() {
+    let server = |redirect_uri: &str| McpServer {
+        name: "api".into(),
+        transport: McpTransport::Http,
+        url: Some("http://127.0.0.1:1/mcp".into()),
+        oauth: Some(mcp_lite::McpOauthClient {
+            redirect_uri: Some(redirect_uri.into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+
+    let mut p = valid();
+    p.mcp = vec![server("http://evil.example:9000/cb")];
+    let error = p.validate().unwrap_err();
+    assert!(error.contains("api"), "{error}");
+    assert!(
+        error.contains("the OAuth redirect URI must look like"),
+        "{error}"
+    );
+
+    let mut p = valid();
+    p.mcp = vec![server("http://localhost:9000/callback")];
+    assert!(p.validate().is_ok());
+}
+
+#[test]
 fn validate_rejects_an_mcp_server_name_with_a_space() {
     let mut p = valid();
     p.mcp = vec![McpServer {

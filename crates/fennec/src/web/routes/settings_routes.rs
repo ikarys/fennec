@@ -443,4 +443,60 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&base);
     }
+
+    #[test]
+    fn registered_oauth_client_settings_are_stored_and_read_back() {
+        let base = std::env::temp_dir().join(format!("fennec-settings-route-{}", new_id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let app = app(base.join("fennec.db"));
+        let req = Request {
+            method: "PUT".into(),
+            path: "/api/settings".into(),
+            query: String::new(),
+            headers: Vec::new(),
+            body: json!({
+                "mcp": [{
+                    "name": "api",
+                    "transport": "http",
+                    "url": "http://127.0.0.1:1/mcp",
+                    "oauth": {
+                        "clientId": "  my-client  ",
+                        "redirectUri": "  http://localhost:9000/callback  ",
+                        "scope": "  read write  "
+                    }
+                }]
+            })
+            .to_string()
+            .into_bytes(),
+        };
+
+        let response = response(|stream| save_settings(&app, &req, stream).unwrap());
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+
+        let stored = app.store().unwrap().preferences().unwrap();
+        let oauth = stored
+            .mcp
+            .first()
+            .and_then(|server| server.oauth.as_ref())
+            .expect("the registered client settings");
+        assert_eq!(oauth.client_id.as_deref(), Some("my-client"));
+        assert_eq!(
+            oauth.redirect_uri.as_deref(),
+            Some("http://localhost:9000/callback")
+        );
+        assert_eq!(oauth.scope.as_deref(), Some("read write"));
+
+        // The response carries the same trimmed values, not the padded ones.
+        assert!(
+            response.contains("\"clientId\":\"my-client\""),
+            "{response}"
+        );
+        assert!(
+            response.contains("\"redirectUri\":\"http://localhost:9000/callback\""),
+            "{response}"
+        );
+        assert!(response.contains("\"scope\":\"read write\""), "{response}");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

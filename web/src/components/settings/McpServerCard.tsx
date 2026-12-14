@@ -7,6 +7,7 @@ import { Switch } from '../ui/Switch';
 import { Segmented } from '../ui/Segmented';
 import { TextInput } from '../ui/Field';
 import { ChevronRightIcon, KeyIcon, RefreshIcon, SpinnerIcon, TrashIcon } from '../ui/Icons';
+import { McpOauthFields } from './McpOauthFields';
 import { enabledToolStats, McpTools } from './McpTools';
 import type { McpServer } from '../../lib/api';
 import type { McpToolSummary } from '../../lib/api/settings';
@@ -119,7 +120,7 @@ export function McpServerCard({
                   </Button>
                 </div>
               </div>
-              {actionError ? <p className="m-0 mt-2 text-xs text-err">{actionError}</p> : null}
+              {actionError ? <p className="m-0 mt-2 text-xs text-err break-words">{actionError}</p> : null}
             </div>
             <div className="mt-3 grid grid-cols-[140px_1fr] items-center gap-x-4 gap-y-3">
               <label htmlFor={nameId} className="text-xs font-medium text-muted">
@@ -209,6 +210,13 @@ export function McpServerCard({
                 </p>
               </div>
             </div>
+            {server.transport === 'http' ? (
+              <McpOauthFields
+                index={index}
+                oauth={server.oauth}
+                onChange={(oauth) => onPatch({ oauth })}
+              />
+            ) : null}
           </div>
 
           <div className="border-t border-border px-4 py-4">

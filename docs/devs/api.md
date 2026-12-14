@@ -284,9 +284,13 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
 - `POST /api/settings/mcp/authorize` with `{name}` → 200 `{url}`: starts the
   OAuth authorization (MCP authorization spec) of a stored http server:
   discovery from its 401, dynamic client registration, PKCE S256; `url` is the
-  server's consent page, opened by the UI in a new tab. 400 for a stdio server
-  or a config problem; 404 for an unknown server; 502 when discovery or
-  registration fails
+  server's consent page, opened by the UI in a new tab. A server with registered
+  client settings (`oauth`: `clientId`, `redirectUri`, `scope`) uses that client
+  and callback: fennec opens a temporary listener on the registered loopback
+  address for the sign-in and closes it after the callback or after five
+  minutes. 400 for a stdio server, a config problem, or a redirect URI that is
+  not a local loopback; 404 for an unknown server; 502 when discovery or
+  registration fails, or the callback port is taken
 - `GET /api/mcp/oauth/callback?code&state` → an HTML page: the redirect target
   of the consent page. Exchanges the code, stores the tokens sealed with
   `secret.key` (`settings` row `mcp_oauth:{name}`), then connects as

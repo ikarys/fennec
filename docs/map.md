@@ -173,16 +173,16 @@ graph LR
   m5 -->|2| m6
   m5 -->|1| m19
   m13 -->|3| m33
-  m13 -->|4| m15
+  m13 -->|5| m15
   m13 -->|4| m20
   m13 -->|1| m14
-  m13 -->|5| m27
+  m13 -->|6| m27
   m13 -->|2| m34
   m13 -->|3| m29
   m13 -->|2| m31
   m13 -->|3| m16
   m13 -->|5| m26
-  m13 -->|1| m5
+  m13 -->|2| m5
   m13 -->|1| m32
   m9 -->|1| m15
   m9 -->|2| m27
@@ -193,7 +193,7 @@ graph LR
   m3 -->|1| m5
   m6 -->|5| m33
   m6 -->|4| m23
-  m6 -->|25| m15
+  m6 -->|26| m15
   m6 -->|14| m20
   m6 -->|2| m14
   m6 -->|5| m18
@@ -207,7 +207,7 @@ graph LR
   m6 -->|6| m26
   m6 -->|1| m8
   m6 -->|38| m5
-  m6 -->|2| m13
+  m6 -->|3| m13
   m6 -->|3| m9
   m6 -->|1| m10
   m6 -->|7| m12
@@ -318,10 +318,10 @@ graph LR
   m50 -->|4| m56
   m55 -->|1| m46
   m55 -->|2| m50
-  m55 -->|28| m48
+  m55 -->|29| m48
   m55 -->|2| m49
-  m55 -->|29| m57
-  m55 -->|24| m54
+  m55 -->|30| m57
+  m55 -->|25| m54
   m55 -->|3| m56
   m48 -->|2| m49
   m48 -->|5| m57
@@ -385,7 +385,7 @@ graph LR
 | `crates/fennec/src/web/streams` | 3 | 1 |  | Server-Sent Event streams: a session's events and the human's notices. |
 | `crates/fennec/src/web/views/run_view` | 2 | 2 |  | The server-side run view: the run the server serves pre-calculated, so the UI renders it as it is. |
 | `crates/fennec/src/web/views` | 10 | 9 |  | Display-ready views: the figures and folds the UI renders as they are. |
-| `crates/fennec/src/web/jobs` | 7 | 3 |  | Background work the server runs outside a request: the idea queue, naming, backfills. |
+| `crates/fennec/src/web/jobs` | 8 | 4 |  | Background work the server runs outside a request: the idea queue, naming, backfills. |
 | `crates/fennec/src/agent/workflow` | 7 | 3 |  | The workflow engine: walks a run through its graph (docs/devs/workflows.md). The path is decided by domain/workflow/run.rs; this file runs the nodes and records everything in the session's log. |
 | `crates/fennec/src` | 37 | 28 | yes | `fennec`: the composition root. Parses the command line, reads the settings and hands them to the web or terminal adapter. |
 | `crates/fennec/src/llm` | 3 | 2 |  | Model adapter: OpenAI-compatible endpoints (vLLM, llama.cpp, ...). |
@@ -399,7 +399,7 @@ graph LR
 | `crates/fennec/src/mcp` | 2 | 2 |  | fennec's side of MCP: connecting a configured server through the sandbox, and caching its tools in the preferences; the protocol lives in `mcp-lite`. |
 | `crates/fennec/src/sandbox` | 4 | 4 |  | fennec's sandbox world for commands (bwrap on Linux, Seatbelt on macOS): what a model runs sees the system read-only, its workdir writable, the human's secrets hidden and, by default, no network. The file tools keep the in-process path guard; this only wraps commands. |
 | `crates/fennec/src/store` | 12 | 12 |  | Storage adapter: the SQLite store, `projects`/`sessions`/`events`. The schema is frozen: stored logs depend on it. Implements the agent's `EventLog`. |
-| `crates/fennec/src/domain` | 84 | 82 |  | fennec's vocabulary, free of storage, network and UI: what a session is made of and how its log reads back as a conversation. |
+| `crates/fennec/src/domain` | 85 | 83 |  | fennec's vocabulary, free of storage, network and UI: what a session is made of and how its log reads back as a conversation. |
 | `crates/rules/src` | 8 | 7 | yes | Fennec's rule engine. |
 | `crates/fennec/src/domain/preferences` | 2 | 2 |  | What the human chose on the Settings page, stored as JSON. |
 | `crates/fennec/src/domain/module_map` | 4 | 4 |  | The project map: a project's modules and the dependencies between them, read from the import lines of its source files (Rust and TypeScript or JavaScript). Deterministic: no model involved. |
@@ -427,7 +427,7 @@ graph LR
 | `web/src/components/workflow/session` | 11 | 2 |  |  |
 | `web/src/components/preview` | 6 | 0 |  |  |
 | `web/src/lib` | 53 | 21 |  |  |
-| `web/src/components/settings` | 30 | 1 |  |  |
+| `web/src/components/settings` | 31 | 1 |  |  |
 | `web/src/lib/api` | 22 | 0 |  |  |
 | `web/src/i18n` | 5 | 1 |  |  |
 | `crates/fennec` | 1 | 0 |  |  |

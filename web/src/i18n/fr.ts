@@ -730,6 +730,13 @@ export const fr: Record<MsgKey, string> = {
   mcpReconnect: 'Reconnecter',
   mcpRemoveServer: 'Supprimer ce serveur',
   mcpTokenLabel: 'Jeton',
+  mcpOauthClient: 'Client OAuth enregistré (optionnel)',
+  mcpOauthClientHint: 'Seulement pour un serveur qui refuse l’enregistrement automatique : les valeurs données par son administrateur. Laissé vide, fennec s’enregistre lui-même.',
+  mcpOauthClientId: 'ID client',
+  mcpOauthRedirect: 'URI de redirection',
+  mcpOauthRedirectHint: 'Exactement comme enregistrée, sur localhost ou 127.0.0.1 avec un port. fennec n’y écoute que pendant la connexion.',
+  mcpOauthScope: 'Scopes',
+  mcpOauthScopeHint: 'Séparés par des espaces. Laissé vide, fennec demande ceux que le serveur annonce.',
   // Context panel pages (components/settings/PanelPagesSection.tsx)
   reset: 'Réinitialiser',
   // Project: ideas board (components/project/ideas)

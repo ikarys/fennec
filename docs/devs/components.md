@@ -360,7 +360,10 @@ older per-tool definitions re-freezes once (`mcp-lite`, `domain/mcp_notice.rs`, 
 MCP crate, done: the client (stdio and streamable HTTP, no async runtime), the lazy layer and the OAuth flow
 live in the reusable crate `mcp-lite`, in its own repository and on crates.io (core without I/O always on, `client` default, `oauth` optional),
 fennec keeps the sandboxed spawn, the tool cache and the Vault that seals tokens; automatic token refresh now
-opens the sealed refresh token first (`mcp-lite`, `mcp.rs`, `mcp/oauth.rs`).
+opens the sealed refresh token first (`mcp-lite`, `mcp.rs`, `mcp/oauth.rs`). An http server can register its OAuth
+client beforehand (`oauth.clientId`, `oauth.redirectUri`, `oauth.scope`); fennec then uses that client and listens on
+the registered loopback callback only for the sign-in, closing the port once the callback arrives
+(`domain/oauth_callback.rs`, `web/jobs/oauth_listener.rs`).
 
 One choice in the composer, done: one picker, "What do you want?", replaces the agent and workflow pickers. Ask
 (the `ask` agent, no workflow), Change (`plan`, Plan, build, verify) and Quick change (`builder`, Quick build) come

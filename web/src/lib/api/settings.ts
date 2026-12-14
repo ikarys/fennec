@@ -163,6 +163,13 @@ export interface McpToolSummary {
   tokens: number;
 }
 
+/** The OAuth client a human registered beforehand with the server's authorization server. */
+export interface McpOauthClient {
+  clientId?: string | null;
+  redirectUri?: string | null;
+  scope?: string | null;
+}
+
 /** One MCP server as the human configured it on the Settings page. */
 export interface McpServer {
   name: string;
@@ -174,6 +181,8 @@ export interface McpServer {
   headers: Record<string, string>;
   /** Optional auth token: Bearer header (http) / `MCP_AUTH_TOKEN` env var (stdio). */
   authToken?: string | null;
+  /** The OAuth client registered beforehand; without it fennec registers itself. */
+  oauth?: McpOauthClient | null;
   /** Globally off: the server's tools are not sent to the model. */
   disabled: boolean;
   /** Hidden from the composer dropdown; independent of `disabled`. */

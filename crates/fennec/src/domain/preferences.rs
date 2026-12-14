@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 use super::agent_style::AgentStyle;
 use super::editor::Editor;
 use super::lang::Lang;
-use super::mcp::McpServer;
+use super::mcp::{McpServer, McpTransport};
+use super::oauth_callback::LoopbackCallback;
 pub use llm_providers_connector::{
     ApiKey, ModelParams, ModelPrefs, ModelRef, Provider, ReasoningEffort,
 };
@@ -276,6 +277,7 @@ impl Preferences {
                 };
                 *token = bare.to_string();
             }
+            normalize_oauth(server);
         }
     }
 
@@ -347,6 +349,15 @@ impl Preferences {
             if let Some(problem) = server.problems().into_iter().next() {
                 return Err(format!("mcp server {:?}: {problem}", server.name));
             }
+            if server.transport == McpTransport::Http
+                && let Some(redirect) = server
+                    .oauth
+                    .as_ref()
+                    .and_then(|oauth| oauth.redirect_uri.as_deref())
+                && let Err(problem) = LoopbackCallback::parse(redirect)
+            {
+                return Err(format!("mcp server {:?}: {problem}", server.name));
+            }
         }
         super::shortcut::check(&self.shortcuts)?;
         Ok(())
@@ -404,6 +415,28 @@ impl Preferences {
         let window = listed_window(&selected);
         ModelParams::resolve(defaults, selected, prefs, window)
     }
+}
+
+/// Trims the registered client's three OAuth fields; a blank one becomes
+/// `None`, and when all three are `None` the server's `oauth` is dropped.
+fn normalize_oauth(server: &mut McpServer) {
+    let Some(oauth) = server.oauth.as_mut() else {
+        return;
+    };
+    oauth.client_id = trim_field(oauth.client_id.take());
+    oauth.redirect_uri = trim_field(oauth.redirect_uri.take());
+    oauth.scope = trim_field(oauth.scope.take());
+    let all_none =
+        oauth.client_id.is_none() && oauth.redirect_uri.is_none() && oauth.scope.is_none();
+    if all_none {
+        server.oauth = None;
+    }
+}
+
+fn trim_field(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
 }
 
 #[cfg(test)]
