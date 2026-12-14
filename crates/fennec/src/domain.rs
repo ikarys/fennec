@@ -44,6 +44,7 @@ pub mod model_choice;
 pub mod modified_files;
 pub mod module_map;
 pub mod named_paths;
+pub mod oauth_callback;
 pub mod open_calls;
 pub mod password;
 pub mod plan;

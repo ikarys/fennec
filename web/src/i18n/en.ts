@@ -699,6 +699,13 @@ export const en = {
   mcpReconnect: 'Reconnect',
   mcpRemoveServer: 'Delete this server',
   mcpTokenLabel: 'Token',
+  mcpOauthClient: 'Registered OAuth client (optional)',
+  mcpOauthClientHint: 'Only for a server that accepts no automatic registration: the values its administrator gives you. Left empty, fennec registers itself.',
+  mcpOauthClientId: 'Client ID',
+  mcpOauthRedirect: 'Redirect URI',
+  mcpOauthRedirectHint: 'Exactly as registered, on localhost or 127.0.0.1 with a port. fennec listens there only during the sign-in.',
+  mcpOauthScope: 'Scopes',
+  mcpOauthScopeHint: 'Separated by spaces. Left empty, fennec asks for those the server announces.',
   // Context panel pages (components/settings/PanelPagesSection.tsx)
   reset: 'Reset',
   // Project: ideas board (components/project/ideas)

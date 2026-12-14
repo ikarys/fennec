@@ -110,15 +110,22 @@ impl Vault {
     }
 }
 
+/// The URL the human opens and the state the callback carries back.
+pub struct Started {
+    pub url: String,
+    pub state: String,
+}
+
 /// Start the OAuth flow for one saved HTTP MCP server and return the URL the
-/// human opens in a browser.
-pub fn begin(server: &McpServer, redirect: &str) -> Result<String, String> {
+/// human opens in a browser, with the state the callback carries.
+pub fn begin(server: &McpServer, redirect: &str) -> Result<Started, String> {
     let authorization = oauth::begin(server, redirect, &INFO).map_err(|e| e.to_string())?;
-    lock(&PENDING).insert(
-        authorization.state.clone(),
-        (server.name.clone(), authorization.pending),
-    );
-    Ok(authorization.url)
+    let state = authorization.state;
+    lock(&PENDING).insert(state.clone(), (server.name.clone(), authorization.pending));
+    Ok(Started {
+        url: authorization.url,
+        state,
+    })
 }
 
 /// Complete the OAuth flow after the browser redirects back: exchange the code,
