@@ -1443,6 +1443,8 @@ export const fr: Record<MsgKey, string> = {
   runRailStateStopped: 'Arrêté',
   // components/session/IntentPicker.tsx
   intentLabel: 'Que veux-tu ?',
+  intentDirect: 'Direct',
+  intentDirectDescription: 'Travaille directement dans ton dossier : coder, déboguer, configurer, analyser. Sans plan ni étapes.',
   intentAsk: 'Demander',
   intentAskDescription: 'Pose une question sur le projet. Ne change rien.',
   intentChange: 'Plan',

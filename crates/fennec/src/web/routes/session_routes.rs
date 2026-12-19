@@ -5,7 +5,7 @@ use crate::agent::ports::EventLog;
 use crate::agent::workflow::WorkflowJob;
 use crate::agents;
 use crate::chat;
-use crate::domain::agent::{resolve as agent_resolve, switch_to};
+use crate::domain::agent::{resolve as agent_resolve, starting_mode, switch_to};
 use crate::domain::agent_suggestion;
 use crate::domain::agents_md;
 use crate::domain::attachment::{Attachment, from_data_url};
@@ -125,15 +125,12 @@ pub(crate) fn create_session(
     if let Err(refusal) = app.settings.require_model(&prefs, model_ref.as_ref()) {
         return error(stream, 409, &refusal);
     }
-    let mode = body.get("mode").and_then(Value::as_str).map(str::to_string);
-    let mode_event = match &mode {
-        Some(mode) => {
-            let list = agents::discover(Path::new(&project.workdir));
-            match switch_to(&list, &[], mode) {
-                Ok(event) => event,
-                Err(e) => return error(stream, 400, &e),
-            }
-        }
+    let list = agents::discover(Path::new(&project.workdir));
+    let mode_event = match starting_mode(&list, body.get("mode").and_then(Value::as_str)) {
+        Some(mode) => match switch_to(&list, &[], mode) {
+            Ok(event) => event,
+            Err(e) => return error(stream, 400, &e),
+        },
         None => None,
     };
     let mcp_disabled = crate::web::routes::mcp_routes::disabled_servers(&body["mcpDisabled"]);
@@ -794,8 +791,8 @@ pub(crate) fn append_human_event(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::web::test_support::app;
-    use std::net::TcpListener;
+    use crate::domain::agent::{NEW_SESSION_AGENT, UNNAMED_AGENT, chosen_mode};
+    use crate::web::test_support::{app, response};
 
     fn call(run_id: &str, at_ms: i64) -> token_usage::Call {
         token_usage::Call {
@@ -836,50 +833,96 @@ mod tests {
         );
     }
 
-    #[test]
-    fn create_session_routes_chat_id_to_the_scratch_project() {
-        // Its own store directory: the scratch root is `chat/` next to the
-        // database, so a shared `/tmp/chat` would race with other tests.
+    /// An app on a store directory of its own: the scratch root is `chat/`
+    /// next to the database, so a shared `/tmp/chat` would race with other tests.
+    fn app_of_its_own() -> (App, std::path::PathBuf) {
         let base = std::env::temp_dir().join(format!("fennec-chat-route-{}", new_id()));
         std::fs::create_dir_all(&base).unwrap();
-        let db_path = base.join("fennec.db");
-        let scratch = chat::workdir(&db_path);
-        let _ = std::fs::remove_dir_all(&scratch);
-        let app = app(db_path.clone());
-        let store = app.store().unwrap();
+        (app(base.join("fennec.db")), base)
+    }
 
+    /// Creates a chat session from `body` and returns the events its log starts with.
+    fn created(app: &App, mut body: Value) -> Vec<Event> {
+        body["projectId"] = json!(chat::ID);
         let req = Request {
             method: "POST".into(),
             path: "/api/sessions".into(),
             query: String::new(),
             headers: Vec::new(),
-            body: json!({ "prompt": "hello", "projectId": "chat" })
+            body: body.to_string().into_bytes(),
+        };
+        response(|stream| create_session(app, &req, stream).unwrap());
+        let store = app.store().unwrap();
+        let sessions = store.sessions(Some(chat::ID)).unwrap();
+        assert_eq!(sessions.len(), 1);
+        store.events(&sessions[0].id).unwrap()
+    }
+
+    #[test]
+    fn create_session_routes_chat_id_to_the_scratch_project() {
+        let (app, base) = app_of_its_own();
+        let scratch = chat::workdir(&app.settings.db_path);
+
+        created(&app, json!({ "prompt": "hello" }));
+
+        // The chat project now exists with the scratch workdir and holds a session.
+        let chat = app
+            .store()
+            .unwrap()
+            .project(chat::ID)
+            .unwrap()
+            .expect("chat project created");
+        assert_eq!(chat.workdir, scratch.display().to_string());
+        // Talking creates nothing on disk: the scratch appears only when a
+        // tool first needs it.
+        assert!(!scratch.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_session_created_without_an_agent_records_direct() {
+        let (app, base) = app_of_its_own();
+
+        let events = created(&app, json!({ "prompt": "hello" }));
+
+        assert_eq!(chosen_mode(&events), Some(NEW_SESSION_AGENT));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_session_created_as_the_unnamed_agent_records_nothing() {
+        let (app, base) = app_of_its_own();
+
+        // A log naming no agent already resolves to it: nothing to record.
+        let events = created(&app, json!({ "prompt": "hello", "mode": UNNAMED_AGENT }));
+
+        assert_eq!(chosen_mode(&events), None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_session_created_as_an_unknown_agent_is_refused() {
+        let (app, base) = app_of_its_own();
+        let req = Request {
+            method: "POST".into(),
+            path: "/api/sessions".into(),
+            query: String::new(),
+            headers: Vec::new(),
+            body: json!({ "prompt": "hello", "projectId": chat::ID, "mode": "nobody" })
                 .to_string()
                 .into_bytes(),
         };
 
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        let client = TcpStream::connect(addr).unwrap();
-        let mut server = listener.accept().unwrap().0;
-        {
-            let _client = &client;
-            create_session(&app, &req, &mut server).unwrap();
-        }
+        let answer = response(|stream| create_session(&app, &req, stream).unwrap());
 
-        // The chat project now exists with the scratch workdir and holds a session.
-        let chat = store
-            .project(chat::ID)
-            .unwrap()
-            .expect("chat project created");
-        assert_eq!(
-            chat.workdir,
-            chat::workdir(&app.settings.db_path).display().to_string()
+        assert!(answer.starts_with("HTTP/1.1 400"), "{answer}");
+        assert!(
+            app.store()
+                .unwrap()
+                .sessions(Some(chat::ID))
+                .unwrap()
+                .is_empty()
         );
-        assert_eq!(store.sessions(Some(chat::ID)).unwrap().len(), 1);
-        // Talking creates nothing on disk: the scratch appears only when a
-        // tool first needs it.
-        assert!(!scratch.exists());
         let _ = std::fs::remove_dir_all(&base);
     }
 }
