@@ -18,9 +18,9 @@ the project's `.agents/skills` (SKILL.md packages), listed in the prompt and
 read with `load_skill`; `/compact` and `/<skill>` typed in a message, with
 a composer menu.
 Agents, done: `*.agent.md` files (embedded defaults, `~/.agents/agents`,
-the project's `.agents/agents`); two modes, plan (read-only by construction,
-the default) and builder, with a fixed plan and report format rendered as
-cards. Vision: images attached to a message, and read_file returns images.
+the project's `.agents/agents`); plan (read-only by construction) and
+builder, with a fixed plan and report format rendered as cards, and direct,
+the agent a new session starts as (last paragraph). Vision: images attached to a message, and read_file returns images.
 Replay: a typed message sent again, through an append-only `session.rewound`.
 Skills panel, done: the skills of a session in the context panel, those
 loaded so far and those still active (in the model's view: not dropped by
@@ -393,3 +393,5 @@ dismisses a finding on a protected file in its report instead of requesting a wa
 integration box instead of stalling on a permission (`docs/devs/dogfooding.md`).
 
 Work outside a project (ADR 0008): a command the sandbox cannot serve, `ssh`, `kubectl`, `gh`, `git push` or one the model flags `host: true` with a reason, pauses for the human, who answers once, for the session, always (a `host` rule for that exact command) or never; a command the model could rewrite between two calls (a workdir file, a build tool, a fresh repository) is once only, and with the human away it is refused. Approved, it runs with the human's environment, its process group killed on exit and its API calls refused like a sandboxed one's (`docs/devs/sandbox.md`). A message starting with `!` is the human's own command: `shell_routes.rs` runs it on the host in the session's folder, with no model turn and no approval, records its report as `shell.ran`, and the model reads it as a user message on its next turn; it is refused while a turn runs or a tool call waits, so it never splits a call from its result. In a session working in place, `write_file` and `edit_file` keep a copy of the file before the change (up to 10 MiB, deleted with the session), and the card's undo button puts it back once, recorded as `tool.undone`.
+
+Direct sessions (ADR 0009, proposed): a session created in the UI starts as the `direct` agent, which works in the human's folder on whatever is asked (code, debugging, infrastructure, configuration, documentation, analysis) with no plan, no workflow and no worktree; a workflow starts only when the human picks one. Session creation records `direct` in the log (`mode.changed`); a log that names no agent still resolves to `plan`, so a stored session, a CLI run and a child session keep their agent. A command that changes a shared system in a way nothing undoes (`terraform apply`, `kubectl delete`, `helm upgrade`, `flux reconcile`, `argocd app sync`: the closed table of `domain/irreversible.rs`) is a host call whatever the model flagged and asks the human every time: once or never, no session or always answer, and an existing `host` rule does not cover it. Its approval card names the act; with the human away it is refused like any host call. A doubtful command counts as the act (`--dry-run` included); what the table does not name is listed in `SECURITY.md`.

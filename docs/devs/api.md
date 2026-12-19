@@ -317,7 +317,8 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
     (`next` `{id, text, title} | null`); a running queue first, then most `yours`, most `ready`, then by name
 - `GET /api/projects/{id}/commands` → `[{name, description, kind}]`: the slash commands the composer offers (`compact`, then the project's skills); `kind` is `command` or `skill`; 404 if no project
 - `GET /api/projects/{id}/agents` → `[{id, name, description, color, subagent, composer, phase, workflow, origin}]`: the
-  project's agents ordered by `phase` (`start`, `frame`, `build`, `understand`, `check`; null last, for
+  project's agents, `direct` first (the agent a new session starts as: the UI takes the first one for a draft
+  session), then ordered by `phase` (`start`, `frame`, `build`, `understand`, `check`; null last, for
   sub-agents and agents without one), discovery order within a phase (`color` null when unset; `workflow` the
   id of the workflow a message to this agent starts by default in the composer, null when the frontmatter
   names none); the composer's
@@ -758,7 +759,8 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
   of MCP server names recorded as `mcp.disabled` before the first turn;
   the turn starts at once; `mode` is optional, validated against the
   project's agents before the session is created (400 if unknown) and applied
-  before the first turn; `attachments` is `[{filename, data}]` (data a
+  before the first turn; without it the session starts as `direct`, recorded as `mode.changed` (a log that
+  names no agent resolves to `plan`, so sessions stored before `direct` keep their agent); `attachments` is `[{filename, data}]` (data a
   base64 data URL; images only, 5 MB each, at most 10); `prompt` may be empty
   when attachments are present (400 `empty prompt` only if both are empty); a
   new session's title is the first attachment's filename when the prompt is

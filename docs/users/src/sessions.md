@@ -18,7 +18,7 @@ Click a row to reopen a session, or click **New session** ③ to start one.
 
 ![Inside a session: thread, composer, context rail](images/sessions-2.png)
 
-1. In the composer ② at the bottom, the mode button (**Mode: Plan**) lists under **Workflows** **Plan** (the **Plan, build, verify** workflow), **Build** (a small change built and checked without a plan) and the project's other workflows; under **Agents** **Ask** (answers about the project with sources, changes nothing); and in the folded **Expert** group the other agents and **No workflow** (talk to the agent directly); see [workflows](workflows.md).
+1. In the composer ② at the bottom, the mode button (**Mode: Direct** in a new session) lists under **Agents** **Direct** (works straight in your folder on what you ask: code, debug, configure, analyse, with no plan and no steps) and **Ask** (answers about the project with sources, changes nothing); under **Workflows** **Plan** (the **Plan, build, verify** workflow), **Build** (a small change built and checked without a plan) and the project's other workflows; and in the folded **Expert** group the other agents and **No workflow** (talk to the agent directly); see [workflows](workflows.md).
 2. Optional: change the model next to it; **⋯** holds **Step by step** (the workflow stops before each step and waits for you; offered when a workflow is chosen), the reasoning effort (**auto**) and the MCP tools.
 3. Type your message: `@` points to a file, `/` opens commands and skills.
 4. Press `Enter` to send, or press `Shift+Enter` to add a line.
@@ -60,15 +60,16 @@ Session states include **Running**, **Complete**, **Stopped**, **Error**, **Trun
 
 An agent is a session mode: its method and the tools it may use. fennec provides embedded agents, you can add yours in `~/.agents/agents`, and a project can define agents in `.agents/agents`.
 
-The composer's mode menu offers three main choices: **Plan** (the Plan agent inside **Plan, build, verify**), **Build** (the Builder inside **Quick build**) and **Ask** (the Question agent). **Expert** lists every other agent and workflow.
+The composer's mode menu offers four main choices: **Direct** (the Direct agent, with no workflow: what a new session starts on), **Ask** (the Question agent), **Plan** (the Plan agent inside **Plan, build, verify**) and **Build** (the Builder inside **Quick build**). **Expert** lists every other agent and workflow. A workflow starts only when you pick one.
 
 | Agent | Use | Access |
 | --- | --- | --- |
+| Direct | Work on what you ask, in your folder: code, debugging, infrastructure, configuration, documentation, analysis | Write allowed |
 | Plan | Explore the codebase and frame a plan | Read-only |
 | Builder | Implement the task and verify it | Write allowed |
 | Question | Answer a project question with sources | Read-only |
 
-Switch the session agent from the composer's mode button, under **Expert** for the agents that are not one of the three main choices. You can also change the model and the **Reasoning effort** for a session from the composer; **⋯** holds the **Reasoning effort** picker. It offers **Auto (no effort)** and the efforts the session's model accepts. The choice wins over the agent's and the model's effort; a choice the current model does not accept falls back to auto. Changing it can make a local server re-read the whole context. Agents marked **Subagent** run only inside workflow nodes and are not offered as free session modes.
+Switch the session agent from the composer's mode button, under **Expert** for the agents that are not one of the four main choices. You can also change the model and the **Reasoning effort** for a session from the composer; **⋯** holds the **Reasoning effort** picker. It offers **Auto (no effort)** and the efforts the session's model accepts. The choice wins over the agent's and the model's effort; a choice the current model does not accept falls back to auto. Changing it can make a local server re-read the whole context. Agents marked **Subagent** run only inside workflow nodes and are not offered as free session modes.
 
 See [extending](extending.md) for writing your own agents.
 
