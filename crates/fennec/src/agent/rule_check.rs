@@ -55,6 +55,10 @@ pub(super) fn approval(call_id: &str, rule: Option<&Rule>, check: &RuleCheck) ->
         folders,
         reason: check.host.as_ref().and_then(|host| host.reason.clone()),
         once_only: check.host.as_ref().is_some_and(|host| host.once_only),
+        irreversible: check
+            .host
+            .as_ref()
+            .and_then(|host| host.irreversible.clone()),
     }
 }
 
@@ -72,7 +76,7 @@ pub(super) fn event(call_id: &str, rule: &Rule, subject: &str) -> Event {
 #[cfg(test)]
 mod tests {
     use super::{approval, event, named_read, refusal};
-    use crate::agent::ports::RuleCheck;
+    use crate::agent::ports::{HostAsk, RuleCheck};
     use crate::domain::event::Event;
     use rules::{Action, Origin, Proposal, Rule, Rules, Scope, Target, TargetKind};
 
@@ -166,6 +170,34 @@ mod tests {
                 && kind == "command"
                 && pattern == "touch made"
                 && access.is_none()
+        ));
+    }
+
+    #[test]
+    fn approval_names_the_irreversible_act_and_takes_one_answer() {
+        let check = RuleCheck {
+            decision: rules::Decision::Ask(None),
+            subject: "terraform apply tfplan".into(),
+            proposal: Some(Proposal {
+                kind: TargetKind::Host,
+                pattern: "terraform apply tfplan".into(),
+                access: None,
+            }),
+            host: Some(HostAsk {
+                reason: None,
+                once_only: true,
+                irreversible: Some("terraform apply".into()),
+            }),
+        };
+
+        assert!(matches!(
+            approval("c3", None, &check),
+            Event::RuleApprovalRequested {
+                kind,
+                once_only: true,
+                irreversible: Some(act),
+                ..
+            } if kind == "host" && act == "terraform apply"
         ));
     }
 

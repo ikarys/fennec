@@ -416,6 +416,8 @@ export const fr: Record<MsgKey, string> = {
   hostReasonLabel: 'Raison :',
   hostNoReason: 'aucune raison donnée',
   hostMeta: 'hors du bac à sable',
+  irreversibleMeta: 'acte irréversible',
+  irreversibleWarning: 'Acte irréversible sur un système partagé ({act}) : fennec vous demande à chaque fois, aucune autorisation durable.',
   verifiedOnHost: 'vérifié · hors du bac à sable',
   onHostTitle: 'Lancée hors du bac à sable, approuvée par vous',
   shellRanBy: 'lancée par vous',

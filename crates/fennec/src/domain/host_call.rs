@@ -1,5 +1,6 @@
 //! Classifies a `run_command` call as a host call and extracts its reason.
 
+use crate::domain::irreversible;
 use rules::segments;
 use serde_json::Value;
 
@@ -7,7 +8,8 @@ pub const HOST_PROGRAMS: [&str; 5] = ["ssh", "scp", "rsync", "kubectl", "gh"];
 pub const HOST_GIT_VERBS: [&str; 2] = ["push", "commit"];
 
 /// True when the call must run outside the sandbox: either the model flagged it
-/// with `host: true`, or a segment invokes a host program or a host git verb.
+/// with `host: true`, the command performs an irreversible act on a shared system, or a
+/// segment invokes a host program or a host git verb.
 pub fn is_host_call(args: &Value) -> bool {
     if args.get("host").and_then(Value::as_bool) == Some(true) {
         return true;
@@ -15,9 +17,10 @@ pub fn is_host_call(args: &Value) -> bool {
     let Some(command) = args.get("command").and_then(Value::as_str) else {
         return false;
     };
-    segments(command)
-        .iter()
-        .any(|segment| segment_is_host(segment))
+    irreversible::act(command).is_some()
+        || segments(command)
+            .iter()
+            .any(|segment| segment_is_host(segment))
 }
 
 /// The model's one-sentence justification, flattened to a single line and
@@ -84,6 +87,16 @@ mod tests {
     #[test]
     fn others_are_not() {
         for command in ["git status", "ls", "echo ssh"] {
+            assert!(!is_host_call(&json!({"command": command})), "{command}");
+        }
+    }
+
+    #[test]
+    fn an_irreversible_act_is_host() {
+        for command in ["terraform apply", "sudo helm upgrade web ./chart"] {
+            assert!(is_host_call(&json!({"command": command})), "{command}");
+        }
+        for command in ["terraform plan", "helm list"] {
             assert!(!is_host_call(&json!({"command": command})), "{command}");
         }
     }

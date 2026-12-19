@@ -35,6 +35,7 @@ pub mod host_call;
 pub mod id;
 pub mod indicators;
 pub mod integration;
+pub mod irreversible;
 pub mod kernel_rules;
 pub mod lang;
 pub mod map_doc;

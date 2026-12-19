@@ -295,6 +295,8 @@ export interface PendingApproval {
   reason: string | null;
   /** Only once or never can answer: the card hides session and always. */
   onceOnly: boolean;
+  /** The irreversible act the command performs on a shared system ("terraform apply"), else null: asked every time. */
+  irreversible: string | null;
 }
 
 export interface PendingWaiver {

@@ -562,9 +562,14 @@ pub enum Event {
         /// Why the model asks to run a command outside the sandbox.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
-        /// Only "once" or "never" can answer: the command names a file the model can rewrite.
+        /// Only "once" or "never" can answer: the command names a file the model can
+        /// rewrite, or is an irreversible act.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         once_only: bool,
+        /// The irreversible act the command performs on a shared system
+        /// ("terraform apply"): asked each time, whatever was granted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        irreversible: Option<String>,
     },
     /// The human's answer to a `rule.approval_requested`.
     #[serde(rename = "rule.approval_answered", rename_all = "camelCase")]

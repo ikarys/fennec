@@ -385,6 +385,8 @@ export const en = {
   hostReasonLabel: 'Reason:',
   hostNoReason: 'no reason given',
   hostMeta: 'outside the sandbox',
+  irreversibleMeta: 'irreversible act',
+  irreversibleWarning: 'Irreversible act on a shared system ({act}): fennec asks you every time, no standing grant.',
   verifiedOnHost: 'verified · outside the sandbox',
   onHostTitle: 'Ran outside the sandbox, approved by you',
   shellRanBy: 'run by you',

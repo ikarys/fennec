@@ -73,6 +73,7 @@ impl Toolbox for RecordingToolbox {
                 host: Some(HostAsk {
                     reason: Some("needs the network".into()),
                     once_only: false,
+                    irreversible: None,
                 }),
             };
         }
