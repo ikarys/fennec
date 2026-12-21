@@ -3,7 +3,7 @@
 
 use crate::agents;
 use crate::chat;
-use crate::domain::agent::resolve_mode as agent_resolve_mode;
+use crate::domain::agent::{NEW_SESSION_AGENT, resolve_mode as agent_resolve_mode};
 use crate::domain::chat_link;
 use crate::domain::project::Project;
 use crate::domain::slash::commands;
@@ -142,8 +142,16 @@ pub(crate) fn list_agents(app: &App, stream: &mut TcpStream, id: &str) -> Result
     let store = app.store()?;
     let project = require_project(&store, id)?;
     let mut list = agents::discover(Path::new(&project.workdir));
-    // The menu follows a project's order, so phase comes first.
-    list.sort_by_key(|agent| (agent.phase.is_none(), agent.phase));
+    // The agent a new session starts as comes first (the UI takes the first
+    // agent as a draft session's agent), then the menu follows a project's
+    // order, so phase comes first.
+    list.sort_by_key(|agent| {
+        (
+            agent.id != NEW_SESSION_AGENT,
+            agent.phase.is_none(),
+            agent.phase,
+        )
+    });
     let out: Vec<Value> = list
         .iter()
         .map(|agent| {
@@ -201,6 +209,32 @@ mod tests {
         assert_eq!(chat_json["chat"], true);
         assert_eq!(other_json["chat"], false);
         assert_eq!(chat_json["sessionWorktree"], false);
+    }
+
+    #[test]
+    fn list_agents_offers_direct_first() {
+        let db_path = std::env::temp_dir().join(format!("fennec-routes-test-{}.db", new_id()));
+        let app = app(db_path.clone());
+        let store = app.store().unwrap();
+        let project = store.project_for("/tmp/list-agents").unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let client = TcpStream::connect(addr).unwrap();
+        let mut server = listener.accept().unwrap().0;
+        {
+            let mut client = client;
+            list_agents(&app, &mut client, &project.id).unwrap();
+        }
+        let mut body = String::new();
+        server.read_to_string(&mut body).unwrap();
+        let json = body
+            .rsplit("\r\n\r\n")
+            .next()
+            .expect("a response body after the headers");
+        let agents: Value = serde_json::from_str(json).unwrap();
+        assert_eq!(agents[0]["id"], "direct");
+        let _ = std::fs::remove_file(&db_path);
     }
 
     #[test]

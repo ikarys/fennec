@@ -89,7 +89,7 @@ export function useSessionPlan({
           [],
           planSource.content,
         );
-        // The next message gets the default workflow again.
+        // The launch spent the selection: the session's agent decides the next one.
         setWorkflowSelection(defaultWorkflowSelection(workflows));
       } else {
         await runPlanBuildAlone();

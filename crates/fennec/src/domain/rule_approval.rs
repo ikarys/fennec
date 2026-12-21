@@ -56,6 +56,8 @@ pub struct Pending {
     pub reason: Option<String>,
     /// Only "once" or "never" can answer.
     pub once_only: bool,
+    /// The irreversible act the command performs on a shared system, when it is one.
+    pub irreversible: Option<String>,
 }
 
 /// The pattern an answer stores: the folder the human picked, else for "never" on a path the exact path asked (a refusal must not spread to its folder), else the proposal.
@@ -95,6 +97,7 @@ pub fn pending(events: &[Event]) -> Option<Pending> {
             folders,
             reason,
             once_only,
+            irreversible,
             ..
         } if open.contains(call_id) && !answered.contains(call_id.as_str()) => view
             .iter()
@@ -118,6 +121,7 @@ pub fn pending(events: &[Event]) -> Option<Pending> {
                 folders: folders.clone(),
                 reason: reason.clone(),
                 once_only: *once_only,
+                irreversible: irreversible.clone(),
             }),
         _ => None,
     })
@@ -176,6 +180,7 @@ mod tests {
             folders,
             reason,
             once_only: true,
+            irreversible: None,
         }
     }
 
@@ -190,6 +195,7 @@ mod tests {
             folders: Vec::new(),
             reason: None,
             once_only: false,
+            irreversible: None,
         }
     }
 
@@ -251,6 +257,7 @@ mod tests {
             folders: vec![pattern.into()],
             reason: None,
             once_only: false,
+            irreversible: None,
         }
     }
 

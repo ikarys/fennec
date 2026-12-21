@@ -121,8 +121,7 @@ export function SessionPage({
       framingIdea,
       mode: sessionId ? detail?.mode : null,
     });
-  // A chat has no folder: it starts in `builder` (talk, act on request), not
-  // in the project's framing agent, and the header shows "Chat".
+  // A chat starts like any new session: the server lists the starting agent first.
   const isChat = detail?.project.chat ?? projectId === "chat";
   const {
     modelChoices,
@@ -140,9 +139,7 @@ export function SessionPage({
     sessionId,
     viewMode: view.mode,
     detailMode: detail?.mode ?? null,
-    fallbackMode: isChat
-      ? (agents.find((agent) => agent.id === "builder")?.id ?? agents[0]?.id ?? null)
-      : (agents[0]?.id ?? null),
+    fallbackMode: agents[0]?.id ?? null,
     detailModel: detail?.model ?? null,
     onError: setSendError,
     onModelApplied: reloadDetail,

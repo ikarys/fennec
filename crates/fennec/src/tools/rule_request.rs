@@ -3,6 +3,7 @@
 
 use crate::agent::ports::{HostAsk, RuleCheck};
 use crate::domain::host_call;
+use crate::domain::irreversible;
 use crate::domain::protection::Protection;
 use crate::tools::path_guard;
 use rules::{Access, Decision, Proposal, Request, Rules};
@@ -57,11 +58,14 @@ pub(super) fn check<'r>(
                 None => Some(workdir.to_path_buf()),
                 Some(cwd) => path_guard::resolve_in_workdir(workdir, cwd).ok(),
             };
-            let once_only = cwd.is_none_or(|cwd| {
-                super::host_grant::once_only(command, &cwd, workdir, session_start)
-            });
+            let irreversible = irreversible::act(command);
+            let once_only = irreversible.is_some()
+                || cwd.is_none_or(|cwd| {
+                    super::host_grant::once_only(command, &cwd, workdir, session_start)
+                });
             // A grant covers the plain call in the workdir it was given for, nothing the model
-            // could have rewritten since: a once-only call asks even when a grant matches.
+            // could have rewritten since, and never an irreversible act: a once-only call asks
+            // even when a grant matches.
             let decision = match rules.decide(&Request::Host(command)) {
                 Decision::Allow(Some(_)) if once_only => Decision::Ask(None),
                 decision => decision,
@@ -74,6 +78,7 @@ pub(super) fn check<'r>(
             host = Some(HostAsk {
                 reason: host_call::reason(args),
                 once_only,
+                irreversible,
             });
         } else {
             weigh(
@@ -219,6 +224,53 @@ mod tests {
             assert_eq!(checked.decision, Decision::Ask(None), "{args}");
             assert!(checked.host.unwrap().once_only, "{args}");
         }
+
+        let _ = std::fs::remove_dir_all(&workdir);
+    }
+
+    #[test]
+    fn an_irreversible_act_asks_each_time_even_with_a_grant() {
+        let workdir = temp_workdir();
+        let grant = |pattern: &str| Rule {
+            id: 1,
+            scope: Scope::Global,
+            target: Target::parse(TargetKind::Host, pattern, None).unwrap(),
+            action: Action::Allow,
+            note: None,
+            origin: Origin::Human,
+        };
+        let rules = Rules::new(vec![
+            grant("terraform apply tfplan"),
+            grant("ssh nas uptime"),
+        ]);
+        let place = Place {
+            workdir: &workdir,
+            home: None,
+            session_start: None,
+        };
+
+        let act = check(
+            &rules,
+            &place,
+            &Protection::default(),
+            "run_command",
+            &json!({"command": "terraform apply tfplan"}),
+            &Vec::new,
+        );
+        assert_eq!(act.decision, Decision::Ask(None));
+        let host = act.host.unwrap();
+        assert!(host.once_only);
+        assert_eq!(host.irreversible.as_deref(), Some("terraform apply"));
+
+        let plain = check(
+            &rules,
+            &place,
+            &Protection::default(),
+            "run_command",
+            &json!({"command": "ssh nas uptime"}),
+            &Vec::new,
+        );
+        assert_eq!(plain.host.unwrap().irreversible, None);
 
         let _ = std::fs::remove_dir_all(&workdir);
     }

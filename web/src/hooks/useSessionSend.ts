@@ -146,7 +146,7 @@ export function useSessionSend(args: UseSessionSendArgs) {
           );
           onSessionCreated(created.id, pseudoTabId);
         }
-        // The next message gets the default workflow again.
+        // The launch spent the selection: the session's agent decides the next one.
         setWorkflowSelection(defaultWorkflowSelection(workflows));
       } else if (sessionId) {
         await sendMessage(sessionId, value, images);

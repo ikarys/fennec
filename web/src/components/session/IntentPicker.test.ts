@@ -27,6 +27,7 @@ function agent(id: string, workflow: string | null): Agent {
 }
 
 const agents: Agent[] = [
+  agent('direct', null),
   agent('ask', null),
   agent('plan', 'plan-build-verify'),
   agent('builder', 'quick'),
@@ -44,12 +45,12 @@ function selection(workflowId: string | null): WorkflowSelection {
 describe('offeredPrimaries', () => {
   it('drops a primary whose agent is missing', () => {
     const offered = offeredPrimaries(agents.filter((item) => item.id !== 'builder'), workflows);
-    expect(offered.map((primary) => primary.agent)).toEqual(['plan', 'ask']);
+    expect(offered.map((primary) => primary.agent)).toEqual(['direct', 'plan', 'ask']);
   });
 
   it('drops a primary whose workflow is missing', () => {
     const offered = offeredPrimaries(agents, workflows.filter((item) => item.id !== 'quick'));
-    expect(offered.map((primary) => primary.agent)).toEqual(['plan', 'ask']);
+    expect(offered.map((primary) => primary.agent)).toEqual(['direct', 'plan', 'ask']);
   });
 });
 
@@ -86,6 +87,10 @@ describe('currentIntent', () => {
 
   it('checks the agent when a primary agent has no workflow', () => {
     expect(currentIntent('ask', selection(null), primaries)).toBe('agent:ask');
+  });
+
+  it('checks direct when it is offered without a workflow', () => {
+    expect(currentIntent('direct', selection(null), primaries)).toBe('agent:direct');
   });
 
   it('checks a non-primary agent without a workflow', () => {

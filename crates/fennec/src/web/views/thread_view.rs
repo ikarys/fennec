@@ -28,6 +28,8 @@ pub struct ApprovalView {
     pub reason: Option<String>,
     /// Only "once" or "never" can answer: the card hides the other two.
     pub once_only: bool,
+    /// The irreversible act the command performs on a shared system: the card marks it.
+    pub irreversible: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -88,6 +90,7 @@ impl From<rule_approval::Pending> for ApprovalView {
             folders: pending.folders,
             reason: pending.reason,
             once_only: pending.once_only,
+            irreversible: pending.irreversible,
         }
     }
 }
@@ -321,6 +324,7 @@ mod tests {
                 folders: vec!["folder".into()],
                 reason: None,
                 once_only: false,
+                irreversible: None,
             },
         ];
 
@@ -337,6 +341,7 @@ mod tests {
                 folders: vec!["folder".into()],
                 reason: None,
                 once_only: false,
+                irreversible: None,
             })
         );
         assert!(view.pending_waiver.is_none());
@@ -362,6 +367,7 @@ mod tests {
                 folders: vec!["folder".into()],
                 reason: None,
                 once_only: false,
+                irreversible: None,
             },
             Event::RuleApprovalAnswered {
                 call_id: "call-1".into(),

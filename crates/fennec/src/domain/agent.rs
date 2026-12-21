@@ -121,9 +121,12 @@ pub const KNOWN_TOOLS: [&str; 17] = [
     "canvas",
 ];
 
-/// The default agent: a new session plans first,
-/// nothing is written before the human switches to the builder.
-pub const DEFAULT_AGENT: &str = "plan";
+/// The agent a new session starts as: it works directly on what the human
+/// asks, in place; session creation records it in the log.
+pub const NEW_SESSION_AGENT: &str = "direct";
+/// The agent of a log that names none: sessions created before `direct`
+/// planned first, and a stored session never changes agent on its own.
+pub const UNNAMED_AGENT: &str = "plan";
 /// `color ?? '#6b7280'` for the reminder metadata.
 pub const DEFAULT_COLOR: &str = "#6b7280";
 
@@ -298,14 +301,14 @@ pub fn chosen_mode(events: &[Event]) -> Option<&str> {
 }
 
 /// The top-level agent a turn runs as: the chosen mode when it names a known
-/// top-level (non-subagent) agent, else DEFAULT_AGENT, else the first top-level agent.
+/// top-level (non-subagent) agent, else UNNAMED_AGENT, else the first top-level agent.
 /// None only when there is no top-level agent at all.
 pub fn resolve<'a>(agents: &'a [AgentDefinition], events: &[Event]) -> Option<&'a AgentDefinition> {
     resolve_mode(agents, chosen_mode(events))
 }
 
 /// The top-level agent for a chosen mode: that agent when it is a known
-/// top-level one, else DEFAULT_AGENT, else the first top-level agent. None
+/// top-level one, else UNNAMED_AGENT, else the first top-level agent. None
 /// only when there is no top-level agent at all.
 pub fn resolve_mode<'a>(
     agents: &'a [AgentDefinition],
@@ -313,8 +316,23 @@ pub fn resolve_mode<'a>(
 ) -> Option<&'a AgentDefinition> {
     let top_level = || agents.iter().filter(|agent| !agent.subagent);
     mode.and_then(|mode| top_level().find(|agent| agent.id == mode))
-        .or_else(|| top_level().find(|agent| agent.id == DEFAULT_AGENT))
+        .or_else(|| top_level().find(|agent| agent.id == UNNAMED_AGENT))
         .or_else(|| top_level().next())
+}
+
+/// The mode a new session records: the requested one when given (validation
+/// stays `switch_to`'s job), else NEW_SESSION_AGENT when `agents` has a
+/// top-level agent of that id, else None (the log then names none).
+pub fn starting_mode<'a>(
+    agents: &[AgentDefinition],
+    requested: Option<&'a str>,
+) -> Option<&'a str> {
+    requested.or_else(|| {
+        agents
+            .iter()
+            .any(|agent| !agent.subagent && agent.id == NEW_SESSION_AGENT)
+            .then_some(NEW_SESSION_AGENT)
+    })
 }
 
 /// The event that switches a session to `requested`, None when it already
@@ -726,6 +744,18 @@ body
     }
 
     #[test]
+    fn resolve_falls_back_to_plan_without_a_mode_even_with_direct() {
+        let agents = vec![
+            agent("direct", "Direct", false, &[]),
+            agent("plan", "Plan", false, &[]),
+        ];
+        assert_eq!(
+            resolve(&agents, &[]).map(|agent| agent.id.as_str()),
+            Some("plan")
+        );
+    }
+
+    #[test]
     fn last_reminder_latest_wins() {
         let events = vec![
             reminder("Plan", ReminderKind::Definition),
@@ -807,5 +837,38 @@ body
             switch_to(&agents, &[], "verifier"),
             Err("unknown agent: verifier (valid: plan)".to_string())
         );
+    }
+
+    #[test]
+    fn switch_to_returns_an_event_for_direct() {
+        let agents = vec![
+            agent("direct", "Direct", false, &[]),
+            agent("plan", "Plan", false, &[]),
+        ];
+        let event = switch_to(&agents, &[], "direct")
+            .unwrap()
+            .expect("a switch");
+        assert_mode_event(&event, "direct");
+    }
+
+    #[test]
+    fn starting_mode_returns_the_requested_mode() {
+        let agents = vec![agent("direct", "Direct", false, &[])];
+        assert_eq!(starting_mode(&agents, Some("plan")), Some("plan"));
+    }
+
+    #[test]
+    fn starting_mode_defaults_to_direct_when_none_is_requested_and_it_exists() {
+        let agents = vec![agent("direct", "Direct", false, &[])];
+        assert_eq!(starting_mode(&agents, None), Some("direct"));
+    }
+
+    #[test]
+    fn starting_mode_is_none_when_direct_is_missing_or_a_subagent() {
+        let missing = vec![agent("plan", "Plan", false, &[])];
+        assert_eq!(starting_mode(&missing, None), None);
+
+        let subagent = vec![agent("direct", "Direct", true, &[])];
+        assert_eq!(starting_mode(&subagent, None), None);
     }
 }

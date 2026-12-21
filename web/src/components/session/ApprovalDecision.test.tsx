@@ -19,6 +19,7 @@ function host(overrides: Partial<PendingApproval> = {}): PendingApproval {
     folders: [],
     reason: 'needs the network',
     onceOnly: false,
+    irreversible: null,
     ...overrides
   };
 }
@@ -57,6 +58,19 @@ describe('ApprovalDecision', () => {
     expect(full).toContain('aria-label="Always"');
     expect(full).toContain('aria-label="Session"');
     expect(full).toContain('Run once');
+  });
+
+  it('an irreversible act is marked and offers only once and never', () => {
+    const html = renderApproval(
+      host({ subject: 'terraform apply tfplan', onceOnly: true, irreversible: 'terraform apply' })
+    );
+    expect(html).toContain('irreversible act');
+    expect(html).toContain('Irreversible act on a shared system (terraform apply)');
+    expect(html).toContain('Run once');
+    expect(html).toContain('aria-label="Never"');
+    expect(html).not.toContain('aria-label="Session"');
+    expect(html).not.toContain('aria-label="Always"');
+    expect(renderApproval(host())).not.toContain('Irreversible act');
   });
 
   it('Enter answers once', () => {

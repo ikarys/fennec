@@ -1,4 +1,4 @@
-// The composer's default workflow: the agent's own, none for an agent that only talks.
+// The composer's default workflow: the agent's own, none for an agent that talks or works directly.
 import { describe, expect, it } from 'vitest';
 import type { Agent } from '../../../lib/api';
 import type { WorkflowSummary } from '../../../lib/workflow';
@@ -28,7 +28,7 @@ describe('defaultWorkflowSelection', () => {
     expect(defaultWorkflowSelection(workflows, agent('x', 'gone')).workflowId).toBeNull();
   });
 
-  it('falls back to the project default while the agent is unknown', () => {
-    expect(defaultWorkflowSelection(workflows).workflowId).toBe(DEFAULT_WORKFLOW_ID);
+  it('starts no workflow while the agent is unknown', () => {
+    expect(defaultWorkflowSelection(workflows).workflowId).toBeNull();
   });
 });

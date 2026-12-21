@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::domain::agent::{AgentDefinition, AgentOrigin, parse_agent_md};
 
-pub(crate) const DEFAULTS: [&str; 12] = [
+pub(crate) const DEFAULTS: [&str; 13] = [
     include_str!("../agents/plan.agent.md"),
     include_str!("../agents/builder.agent.md"),
     include_str!("../agents/tests.agent.md"),
@@ -21,6 +21,7 @@ pub(crate) const DEFAULTS: [&str; 12] = [
     include_str!("../agents/audit-architecture.agent.md"),
     include_str!("../agents/audit-security.agent.md"),
     include_str!("../agents/remedy.agent.md"),
+    include_str!("../agents/direct.agent.md"),
 ];
 
 pub mod crud;
@@ -260,6 +261,23 @@ mod tests {
         assert!(!plan.allows("write_file"));
         assert!(!plan.allows("edit_file"));
         assert!(plan.allows("run_command"));
+    }
+
+    #[test]
+    fn direct_default_is_top_level_read_write_and_offered() {
+        let (_root, _home, workdir) = fixture();
+        let agents = discover_in(None, &workdir);
+        let direct = agents.iter().find(|agent| agent.id == "direct").unwrap();
+
+        assert!(!direct.subagent);
+        assert!(direct.composer);
+        assert_eq!(direct.workflow, None);
+        assert_eq!(direct.commands, CommandAccess::ReadWrite);
+        for tool in ["write_file", "edit_file", "run_command", "ask_user"] {
+            assert!(direct.allows(tool), "{tool}");
+        }
+        assert!(!direct.allows("submit_report"));
+        assert!(!direct.allows("propose_plan"));
     }
 
     #[test]

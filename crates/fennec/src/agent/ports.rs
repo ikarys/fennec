@@ -94,8 +94,12 @@ pub struct RuleCheck<'r> {
 pub struct HostAsk {
     /// Why the model says it needs the host; none for a listed program it did not flag.
     pub reason: Option<String>,
-    /// Only "once" or "never": the model could rewrite what the command runs.
+    /// Only "once" or "never": the model could rewrite what the command runs,
+    /// or the command is an irreversible act.
     pub once_only: bool,
+    /// The irreversible act the command performs on a shared system, when it
+    /// is one: asked each time.
+    pub irreversible: Option<String>,
 }
 
 #[cfg(test)]

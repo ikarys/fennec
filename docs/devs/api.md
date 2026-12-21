@@ -55,7 +55,7 @@ with camelCase fields.
 | `understanding.started` | `{sessionId, head}`: the human opened a comprehension dialogue (the session `sessionId`, on the `understand` agent) on the branch's tip commit `head`; recorded in the reviewed session's log |
 | `agent.suggested` | `{callId, agent, reason, brief}`: the `suggest_agent` tool: an agent suggests the human go on in a new session with another agent; nothing switches until the human opens it |
 | `rule.blocked` | `{callId, ruleId, kind, pattern, scope, subject}`: fennec refused a tool call by one of the human's rules (fennec's own check, verified), before the call's failed `tool.result`; `kind` `command`/`tool`/`path`, `scope` `global`/`project`/`session`, `subject` the command, tool name or path refused (workdir-relative inside it, absolute outside); a negative `ruleId` is one of the kernel's own rules (`GET /api/rules` `fennec`) |
-| `rule.approval_requested` | `{callId, subject, ruleId, kind, pattern, access, folders, reason?, onceOnly?}`: fennec paused a tool call for the human (an "ask" rule, `ruleId` its id, or a file tool outside the workdir, `ruleId` null; `kind` `host` for a command that would run outside the sandbox, always asked unless a `host` grant matches, with the model's `reason`; `onceOnly` true when only `once` or `never` may answer, the command naming a file the model can rewrite); the call stays open, no `tool.result`, and the turn ends `waiting_for_user`; `kind`/`pattern`/`access` are the rule the `session`, `always` and `never` answers store (`access` `read`/`write`/`readWrite` for a path, else null); `folders` (a path only) the folders the human may grant instead, narrowest first, never `/` or `~/` |
+| `rule.approval_requested` | `{callId, subject, ruleId, kind, pattern, access, folders, reason?, onceOnly?, irreversible?}`: fennec paused a tool call for the human (an "ask" rule, `ruleId` its id, or a file tool outside the workdir, `ruleId` null; `kind` `host` for a command that would run outside the sandbox, always asked unless a `host` grant matches, with the model's `reason`; `onceOnly` true when only `once` or `never` may answer, the command naming a file the model can rewrite or being an irreversible act; `irreversible` the act it performs on a shared system, e.g. `terraform apply`, absent otherwise); the call stays open, no `tool.result`, and the turn ends `waiting_for_user`; `kind`/`pattern`/`access` are the rule the `session`, `always` and `never` answers store (`access` `read`/`write`/`readWrite` for a path, else null); `folders` (a path only) the folders the human may grant instead, narrowest first, never `/` or `~/` |
 | `rule.approval_answered` | `{callId, choice, ruleId}`: the human's answer (`once`/`session`/`always`/`never`), `ruleId` the rule it stored (null for `once`); fennec then appends the call's `tool.result` (run, or refused for `never`) and the turn goes on |
 | `waiver.requested` | `{callId, path, reason}`: the agent's `request_waiver`: it asks the human to waive the protection of one project file; the call stays open, no `tool.result`, and the turn ends `waiting_for_user` (refused at once while the human is away) |
 | `waiver.answered` | `{callId, granted, expiresAt, adr}`: the human's answer, recorded at the click; a grant exempts exactly `path` from protection (file tools and sandbox) in this session until `expiresAt` (ms), and `adr` is the MADR file written for it (`docs/adr/NNNN-waiver-<slug>.md` in the session's workdir); fennec then appends the call's `tool.result` and the turn goes on |
@@ -317,7 +317,8 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
     (`next` `{id, text, title} | null`); a running queue first, then most `yours`, most `ready`, then by name
 - `GET /api/projects/{id}/commands` → `[{name, description, kind}]`: the slash commands the composer offers (`compact`, then the project's skills); `kind` is `command` or `skill`; 404 if no project
 - `GET /api/projects/{id}/agents` → `[{id, name, description, color, subagent, composer, phase, workflow, origin}]`: the
-  project's agents ordered by `phase` (`start`, `frame`, `build`, `understand`, `check`; null last, for
+  project's agents, `direct` first (the agent a new session starts as: the UI takes the first one for a draft
+  session), then ordered by `phase` (`start`, `frame`, `build`, `understand`, `check`; null last, for
   sub-agents and agents without one), discovery order within a phase (`color` null when unset; `workflow` the
   id of the workflow a message to this agent starts by default in the composer, null when the frontmatter
   names none); the composer's
@@ -758,7 +759,8 @@ cookie: without it `/api/*` answers 401 `{error: "login required"}` and any othe
   of MCP server names recorded as `mcp.disabled` before the first turn;
   the turn starts at once; `mode` is optional, validated against the
   project's agents before the session is created (400 if unknown) and applied
-  before the first turn; `attachments` is `[{filename, data}]` (data a
+  before the first turn; without it the session starts as `direct`, recorded as `mode.changed` (a log that
+  names no agent resolves to `plan`, so sessions stored before `direct` keep their agent); `attachments` is `[{filename, data}]` (data a
   base64 data URL; images only, 5 MB each, at most 10); `prompt` may be empty
   when attachments are present (400 `empty prompt` only if both are empty); a
   new session's title is the first attachment's filename when the prompt is

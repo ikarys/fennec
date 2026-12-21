@@ -369,8 +369,34 @@ fn old_events_without_the_new_fields_still_parse() {
         Event::RuleApprovalRequested {
             reason: None,
             once_only: false,
+            irreversible: None,
             ..
         }
     ));
     assert_eq!(serde_json::to_value(&event).unwrap(), approval);
+}
+
+#[test]
+fn an_irreversible_act_is_named_on_the_wire() {
+    let wire = json!({
+        "type": "rule.approval_requested",
+        "data": {
+            "callId": "c1",
+            "subject": "terraform apply tfplan",
+            "kind": "host",
+            "pattern": "terraform apply tfplan",
+            "onceOnly": true,
+            "irreversible": "terraform apply"
+        }
+    });
+    let event: Event = serde_json::from_value(wire.clone()).unwrap();
+    assert!(matches!(
+        &event,
+        Event::RuleApprovalRequested {
+            once_only: true,
+            irreversible: Some(act),
+            ..
+        } if act == "terraform apply"
+    ));
+    assert_eq!(serde_json::to_value(&event).unwrap(), wire);
 }

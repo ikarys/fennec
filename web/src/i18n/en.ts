@@ -385,6 +385,8 @@ export const en = {
   hostReasonLabel: 'Reason:',
   hostNoReason: 'no reason given',
   hostMeta: 'outside the sandbox',
+  irreversibleMeta: 'irreversible act',
+  irreversibleWarning: 'Irreversible act on a shared system ({act}): fennec asks you every time, no standing grant.',
   verifiedOnHost: 'verified · outside the sandbox',
   onHostTitle: 'Ran outside the sandbox, approved by you',
   shellRanBy: 'run by you',
@@ -1408,6 +1410,8 @@ export const en = {
   runRailStateStopped: 'Stopped',
   // components/session/IntentPicker.tsx
   intentLabel: 'What do you want?',
+  intentDirect: 'Direct',
+  intentDirectDescription: 'Work directly in your folder: code, debug, configure, analyse. No plan, no steps.',
   intentAsk: 'Ask',
   intentAskDescription: 'Ask about the project. Changes nothing.',
   intentChange: 'Plan',

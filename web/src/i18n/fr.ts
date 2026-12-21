@@ -416,6 +416,8 @@ export const fr: Record<MsgKey, string> = {
   hostReasonLabel: 'Raison :',
   hostNoReason: 'aucune raison donnée',
   hostMeta: 'hors du bac à sable',
+  irreversibleMeta: 'acte irréversible',
+  irreversibleWarning: 'Acte irréversible sur un système partagé ({act}) : fennec vous demande à chaque fois, aucune autorisation durable.',
   verifiedOnHost: 'vérifié · hors du bac à sable',
   onHostTitle: 'Lancée hors du bac à sable, approuvée par vous',
   shellRanBy: 'lancée par vous',
@@ -1443,6 +1445,8 @@ export const fr: Record<MsgKey, string> = {
   runRailStateStopped: 'Arrêté',
   // components/session/IntentPicker.tsx
   intentLabel: 'Que veux-tu ?',
+  intentDirect: 'Direct',
+  intentDirectDescription: 'Travaille directement dans ton dossier : coder, déboguer, configurer, analyser. Sans plan ni étapes.',
   intentAsk: 'Demander',
   intentAskDescription: 'Pose une question sur le projet. Ne change rien.',
   intentChange: 'Plan',

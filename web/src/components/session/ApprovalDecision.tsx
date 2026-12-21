@@ -71,7 +71,13 @@ export function ApprovalDecision({
     <DecisionRow
       icon={<KeyIcon className="h-3.5 w-3.5" />}
       title={<span className="font-mono">{approval.kind === 'path' ? shortPath(approval.subject) : approval.subject}</span>}
-      meta={approval.kind === 'host' ? `${t('approvalBadge')} · ${t('hostMeta')}` : `${t('approvalBadge')} · ${action}`}
+      meta={
+        approval.irreversible
+          ? `${t('approvalBadge')} · ${t('irreversibleMeta')}`
+          : approval.kind === 'host'
+            ? `${t('approvalBadge')} · ${t('hostMeta')}`
+            : `${t('approvalBadge')} · ${action}`
+      }
       primary={onceButton}
       open={open}
       onToggle={onToggle}
@@ -133,6 +139,12 @@ export function ApprovalDecision({
         <div className="mt-2 flex items-start gap-2 rounded-md border border-attention/40 bg-attention-soft px-2.5 py-1.5 text-xs text-attention">
           <AlertIcon className="mt-px h-3.5 w-3.5 shrink-0" />
           {t('hostWarning')}
+        </div>
+      )}
+      {approval.irreversible && (
+        <div className="mt-2 flex items-start gap-2 rounded-md border border-err/40 bg-err-soft px-2.5 py-1.5 text-xs text-err">
+          <AlertIcon className="mt-px h-3.5 w-3.5 shrink-0" />
+          {t('irreversibleWarning', { act: approval.irreversible })}
         </div>
       )}
       {approval.kind === 'host' && (

@@ -114,14 +114,14 @@ The play button's servers and the preview still bind 127.0.0.1: open them throug
 
 Claude Code and Codex optimise how fast an agent writes code. fennec optimises you staying the author of that code: a different job, not a better one.
 
-- **No commit reaches your branch without you.** The model cannot commit: `.git` is read-only in its sandbox. Workflows and tasks run in their own `fennec/` worktree, and only your "Integrate" click, after the review gate, cherry-picks the work. In other tools the agent works in your checkout and permissions decide, and they can be switched off. A direct Build session edits your files in place, but still cannot commit.
+- **No commit reaches your branch without you.** The model cannot commit: `.git` is read-only in its sandbox. Workflows and tasks run in their own `fennec/` worktree, and only your "Integrate" click, after the review gate, cherry-picks the work. In other tools the agent works in your checkout and permissions decide, and they can be switched off. A Direct session edits your files in place, but still cannot commit on its own.
 - **Checked, not trusted.** The approved plan's "Done when" criteria run as commands fennec executes itself, and fresh agents that did not write the code verify and review it. The review gate flags silenced lints or tests, removed assertions, protected files touched, and architecture rule violations.
 - **Provenance is shown.** Everything the UI shows is marked *verified* (computed by fennec) or *indicative* (written by a model).
 - **Local-first and frugal.** Any OpenAI-compatible endpoint, a local model included, is a first-class target. The prompt only grows, so the inference cache is reused turn after turn. A usage ledger and per-project monthly budgets keep paid models in check.
 - **Tasks and night runs leave a paper trail.** A queue runs your ready tasks unattended at night, within per-task caps on time and tokens. Every decision is recorded with its reason, a morning report follows, and integrating stays your click, one task at a time.
 - **Yours.** One Rust binary with an embedded web UI and SQLite, running on your machine, under AGPL-3.0.
 
-**When to pick something else.** With a frontier model, Claude Code and Codex are more mature and more polished agents, with a larger ecosystem. For a quick change you want done now they are more direct; fennec has a direct Build mode for that, but its strength is framed, checked work. fennec is early, and runs on Windows only through WSL2.
+**When to pick something else.** With a frontier model, Claude Code and Codex are more mature and more polished agents, with a larger ecosystem. For a quick change you want done now they are more direct; fennec has a Direct mode for that, the one a new session starts on, but its strength is framed, checked work. fennec is early, and runs on Windows only through WSL2.
 
 ## How it works
 
@@ -144,7 +144,7 @@ A task is framed in a read-only plan session, then the human approves the plan a
 - Agent loop on the command line and in a web UI with session tabs, a command palette, home, and themes.
 - Human pause with `ask_user`; clean stop; open tool calls are closed after a stop or crash.
 - Automatic and manual compaction; the new window opens from the model's summary plus facts from the log.
-- One choice in the composer: Ask (read-only answers), Build (a small change), Plan (plan, build, verify); Expert lists every agent and workflow.
+- One choice in the composer: Direct (the default: work in your folder, no plan), Ask (read-only answers), Build (a small change), Plan (plan, build, verify); Expert lists every agent and workflow. A workflow starts only when you pick one.
 - Agents (`*.agent.md`) with fixed plan and report formats.
 - Skills (`SKILL.md` packages), typed `/compact` and `/<skill>` commands, and a skills panel.
 - Vision: images attached to messages, `read_file` returns images, and a context panel shows what the model saw.

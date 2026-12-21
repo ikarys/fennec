@@ -7,6 +7,7 @@ import type { WorkflowSummary } from '../../lib/workflow';
 import type { WorkflowSelection } from '../workflow/session/workflowSelection';
 
 export const PRIMARY_INTENTS = [
+  { agent: 'direct', workflow: null, labelKey: 'intentDirect', descriptionKey: 'intentDirectDescription' },
   { agent: 'plan', workflow: 'plan-build-verify', labelKey: 'intentChange', descriptionKey: 'intentChangeDescription' },
   { agent: 'builder', workflow: 'quick', labelKey: 'intentQuick', descriptionKey: 'intentQuickDescription' },
   { agent: 'ask', workflow: null, labelKey: 'intentAsk', descriptionKey: 'intentAskDescription' },
@@ -85,8 +86,8 @@ export function IntentPicker({
   const agentChoices = primaries.filter((primary) => primary.workflow === null).map(primaryChoice);
 
   const groups: ChoiceGroup[] = [];
-  if (workflowChoices.length > 0) groups.push({ label: t('intentWorkflows'), choices: workflowChoices });
   if (agentChoices.length > 0) groups.push({ label: t('intentAgents'), choices: agentChoices });
+  if (workflowChoices.length > 0) groups.push({ label: t('intentWorkflows'), choices: workflowChoices });
 
   const expertChoices: Choice[] = [
     ...experts.map((agent) => ({

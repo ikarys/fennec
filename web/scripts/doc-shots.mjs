@@ -74,7 +74,7 @@ async function connectModel(page) {
   await fix.click();
   const baseUrlInput = page.locator('input').nth(1);
   await baseUrlInput.waitFor();
-  const apiKeySelect = page.locator('select').nth(1);
+  const apiKeySelect = page.locator('select').first();
   await shot(page, 'connect-model-2', [[baseUrlInput, 1], [apiKeySelect, 2]]);
   await apiKeySelect.selectOption({ label: 'Stored key (encrypted)' });
   const passwordInput = page.locator('input[type=password]');
@@ -176,10 +176,13 @@ async function changesPage(page) {
 // A real run against the model: each human gate of Plan, build, verify, then the integration.
 async function firstSession(page) {
   await page.locator('button', { hasText: 'New session' }).click();
+  // A new session starts on Direct: the guide picks Plan, the workflow this page walks through.
+  const workflow = page.getByRole('button', { name: 'What do you want?', exact: true });
+  await workflow.click();
+  await page.getByRole('menuitem', { name: /^Plan\b/ }).click();
   const composer = page.getByPlaceholder('Describe the workflow task…');
   await composer.waitFor();
   await composer.fill('Add an add_todo(title) function to src/main.py that stores the to-do in an in-memory list, and make list_todos return that list.');
-  const workflow = page.getByRole('button', { name: 'What do you want?', exact: true });
   const model = page.locator('button[title*=" · "]').last(); // title: provider · model
   await shot(page, 'first-session-1', [[composer, 1], [workflow, 2], [model, 3]]);
   await composer.press('Enter');

@@ -115,6 +115,8 @@ Some work needs your machine: `ssh` to a server, `kubectl`, `gh`, `git push`, `g
 
 A command that names a file in the workdir, a `cd`, a build tool (`make`, `just`, `npm`...) or `git` in a repository the session created offers only **Once** and **Never**: the agent could rewrite what it runs between two calls. With you away (night mode, queued runs), such a command is refused.
 
+The same holds for an irreversible act on a shared system: `terraform apply` or `destroy`, `kubectl delete`, `helm upgrade`, `flux reconcile`, `argocd app sync` and their like (also `tofu` and `terragrunt`). fennec recognises them without the agent asking, marks the card **irreversible act**, and asks you every time: no session or standing grant covers them. Reading commands (`terraform plan`, `kubectl get`, `helm diff`) are not concerned. A script, a `make` target or a cloud CLI that does the same thing is not recognised: read what you approve.
+
 An approved command runs with your environment in the session's folder: it sees your `~/.ssh`, tokens and network, like your own shell. Read it before approving. The transcript marks it as run outside the sandbox.
 
 ### Git and the sandbox
