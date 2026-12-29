@@ -68,6 +68,7 @@ When you are not writing. A key that changes something only selects its button: 
 |---|---|
 | `j` `k`, arrows | Next and previous item |
 | `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
+| `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
 | `n` | New request, in the folder of the open session |
 | `r` `p` `f` `t` `l` | Parts of the session: what stands now, preview, files, tasks, log |
 | `g` `a` `c` `s` `h` | Go or Start, Accept, Commit, Stop, hand over |

@@ -10,7 +10,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 |---|---|
 | `GET /api/conversations?find=WORDS&only=you` | Every session under its project, in the groups the user made. `find` keeps the ones that have these words in their title, project or group; `only` is `you` or `working` |
 | `POST /api/conversations {"source", "group"?}` | New conversation in a folder, "" for none, in a group of its project when given. The folder is copied |
-| `GET /api/conversations/ID` | All its page shows: where it stands, its `tabs` and the one in `front`, the questions, the sheet, the log, the last `reply` when it is worth a line, the files that wait, what the line can do, the pages made, where its `app` stands, what it is `prepared` from while it waits to be started, the last session it prepared that waits `beside` it |
+| `GET /api/conversations/ID` | All its page shows: where it stands, its `tabs` and the one in `front`, the questions, the sheet, the log, the last `reply` when it is worth a line, the files that wait, what the line can do and the `next` message it offers, the pages made, where its `app` stands, what it is `prepared` from while it waits to be started, the last session it prepared that waits `beside` it |
 | `POST …/ID/messages {"text"}` | Says something. While it works: a note for the next task. When it is blocked: the answer, and the work resumes |
 | `POST …/ID/handoff {"text"?}` | "I leave you to it", with a last word or none: the agent prepares the plan |
 | `POST …/ID/answers {"answers": [str]}` | Answers to its questions, in their order: the ones of the talk become a message, the ones of the plan go into it |

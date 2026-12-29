@@ -29,6 +29,7 @@ const NOWHERE: Place = { folder: "", label: "", group: "" };
 const fresh = ({ label, group }: Place): ComposerState => ({
   target: ["New", ...(label === "" ? [] : ["in", label]), ...(group === "" ? [] : ["/", group])].join(" "),
   placeholder: "Say what you want",
+  next: "",
   leave: "",
   can_send: true,
   can_stop: false,

@@ -32,7 +32,7 @@ export function Composer(props: ComposerProps) {
     if (line === null) return;
     line.style.height = "auto";
     line.style.height = `${Math.min(220, line.scrollHeight)}px`;
-  }, [text]);
+  }, [text, state.next]);
 
   const give = async (to: (text: string) => Promise<boolean>): Promise<void> => {
     const said = text.trim();
@@ -46,10 +46,18 @@ export function Composer(props: ComposerProps) {
   const send = async (): Promise<void> => {
     if (text.trim() !== "" && state.can_send) await give(onSend);
   };
+  const takeNext = (): void => {
+    setText(state.next);
+    field.current?.focus();
+  };
+  const offers = text === "" && state.next !== "";
   const press = (event: KeyboardEvent): void => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void send();
+    } else if (offers && event.key === "Tab" && !event.shiftKey) {
+      event.preventDefault();
+      takeNext();
     } else if (text === "" && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       onMove(event.key === "ArrowDown" ? 1 : -1);
@@ -77,7 +85,7 @@ export function Composer(props: ComposerProps) {
           className="composer__input"
           rows={1}
           aria-label="Message"
-          placeholder={state.placeholder}
+          placeholder={state.next || state.placeholder}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={press}
@@ -86,6 +94,11 @@ export function Composer(props: ComposerProps) {
           <kbd className="composer__hint" aria-hidden="true">
             /
           </kbd>
+          {offers && (
+            <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>
+              Use <kbd>Tab</kbd>
+            </Button>
+          )}
           {state.can_stop && (
             <Button kind="danger" hot="s" arm onPress={onStop}>
               <Icon name="stop" />

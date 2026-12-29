@@ -179,6 +179,8 @@ pub struct Conversation {
     pub proposal: Option<Proposal>,
     /// A proved work is accepted and committed without asking.
     pub auto_commit: bool,
+    /// What the user will probably say next, in the agent's opinion. Until they speak.
+    pub next: String,
     /// What it starts from, when another session prepared it and the user has not started it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prepared: Option<Prepared>,
@@ -305,6 +307,7 @@ impl Conversation {
                 }
                 self.say(Role::User, text, now);
                 self.asked.clear();
+                self.next.clear();
                 self.prepared = None;
                 if self.messages.len() == 1 {
                     self.title = shorten(text, TITLE_WIDTH);
@@ -366,6 +369,7 @@ impl Conversation {
         }
         self.busy = true;
         self.asked.clear();
+        self.next.clear();
         self.phase = Phase::Framing;
         self.activity = "Preparing the frame".into();
         Ok(())
@@ -553,6 +557,7 @@ impl Conversation {
         self.phase = Phase::Chat;
         self.frame = None;
         self.asked.clear();
+        self.next.clear();
         self.report = None;
         self.say(Role::System, "Its changes are gone.", now);
     }

@@ -83,6 +83,7 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                     c.answer(read.said, turn.steps, now());
                 }
                 c.asked = read.asked;
+                c.next = read.next;
                 brief = read.plan;
                 session = read.session;
             }
@@ -118,12 +119,14 @@ struct Reading {
     plan: Option<Brief>,
     /// The session it prepared.
     session: Option<Prepared>,
+    /// What it expects the user to say next.
+    next: String,
 }
 
 /// Tells an answer in `c` from questions, a request for a plan, a plan given at once, and another session.
 fn read(said: &str, c: &Conversation) -> Reading {
     let wants_plan = said.contains(reply::HANDOFF);
-    let said = said.replace(reply::HANDOFF, "").trim().to_owned();
+    let (said, next) = reply::next_step(said.replace(reply::HANDOFF, "").trim());
     let written = reply::object(&said).unwrap_or_default();
     // It sometimes answers a correction with the new plan itself.
     let frame = Frame::read(&written);
@@ -152,6 +155,7 @@ fn read(said: &str, c: &Conversation) -> Reading {
         return Reading {
             said,
             plan,
+            next,
             ..Reading::default()
         };
     }
@@ -160,6 +164,8 @@ fn read(said: &str, c: &Conversation) -> Reading {
         asked: frame.questions,
         plan,
         session,
+        // The answers to its questions come first.
+        next: String::new(),
     }
 }
 
@@ -189,6 +195,11 @@ mod tests {
         assert_eq!(
             read(r#"Look: {"a": 1}"#, &Conversation::default()).said,
             r#"Look: {"a": 1}"#
+        );
+        let next = read("Done.\n[[NEXT: add the tests]]", &Conversation::default());
+        assert_eq!(
+            (next.said.as_str(), next.next.as_str()),
+            ("Done.", "add the tests")
         );
         let asking = read(
             "See.\n```json\n{\"questions\": [{\"q\": \"Which?\"}, {}]}\n```",

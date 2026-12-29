@@ -191,6 +191,7 @@ export interface Approval {
 export interface ComposerState {
   target: string;
   placeholder: string;
+  next: string;
   leave: string;
   can_send: boolean;
   can_stop: boolean;

@@ -218,7 +218,8 @@ fn change_list(app: &Fennec, id: &str, raw: &Map<String, Value>) -> Result<()> {
 fn note(app: &Fennec, id: &str, raw: &Map<String, Value>) -> Result<()> {
     let notes = Notes::read(raw);
     app.store.update(id, |c| {
-        c.report.iter_mut().for_each(|report| report.note(&notes))
+        c.report.iter_mut().for_each(|report| report.note(&notes));
+        c.next = reply::offered(&reply::text(raw, "next"));
     })
 }
 

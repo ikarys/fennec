@@ -7,6 +7,11 @@ use serde_json::{Map, Value};
 /// What a model answers instead of starting big work: it wants to be asked for a plan.
 pub const HANDOFF: &str = "[[HANDOFF]]";
 
+/// What opens the next message a model expects from the user, at the end of its answer.
+const NEXT: &str = "[[NEXT:";
+/// Longest next message worth offering: it has to be read at a glance.
+const NEXT_WIDTH: usize = 140;
+
 /// Why a reply cannot be used. The text is sent back to the model for its next attempt.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ReplyError {
@@ -35,6 +40,29 @@ pub fn around(text: &str) -> String {
     };
     let (before, after) = (text[..whole.start].trim(), text[whole.end..].trim());
     format!("{before}\n\n{after}").trim().to_owned()
+}
+
+/// Tells an answer from the next message it ends with, "" when there is none worth offering.
+pub fn next_step(text: &str) -> (String, String) {
+    let Some(start) = text.rfind(NEXT) else {
+        return (text.to_owned(), String::new());
+    };
+    let after = &text[start + NEXT.len()..];
+    // It sometimes forgets to close it: the line then ends it.
+    let end = after.find("]]").or_else(|| after.find('\n'));
+    let next = offered(&after[..end.unwrap_or(after.len())]);
+    let rest = end.map_or("", |end| after[end..].trim_start_matches("]]"));
+    (format!("{}{rest}", &text[..start]).trim().to_owned(), next)
+}
+
+/// A next message on one line, "" when it is too long to be read at a glance.
+pub fn offered(next: &str) -> String {
+    let line = next.split_whitespace().collect::<Vec<_>>().join(" ");
+    let line = line.trim_matches('"');
+    if line.chars().count() > NEXT_WIDTH {
+        return String::new();
+    }
+    line.to_owned()
 }
 
 /// Where the object stands, with what delimits it and without.
@@ -130,6 +158,24 @@ mod tests {
         assert_eq!(around("Pick one.\n```json\n{}\n```\n"), "Pick one.");
         assert_eq!(around("a {\"b\": {}} c"), "a\n\nc");
         assert_eq!(around(" hello "), "hello");
+    }
+
+    #[test]
+    fn the_next_step_is_told_from_the_answer() {
+        let split = |text: &str| {
+            let (said, next) = next_step(text);
+            [said, next]
+        };
+        assert_eq!(split("Done."), ["Done.", ""]);
+        assert_eq!(
+            split("Done.\n\n[[NEXT: add  the\ntests]]"),
+            ["Done.", "add the tests"]
+        );
+        assert_eq!(split("Done.\n[[NEXT: \"test it\""), ["Done.", "test it"]);
+        assert_eq!(split("a [[NEXT: b]]\n{}"), ["a \n{}", "b"]);
+        assert_eq!(split("Done. [[NEXT:]]"), ["Done.", ""]);
+        let long = format!("Done. [[NEXT: {}]]", "x".repeat(141));
+        assert_eq!(split(&long), ["Done.", ""]);
     }
 
     #[test]

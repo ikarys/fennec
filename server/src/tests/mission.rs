@@ -31,7 +31,8 @@ fn a_work_is_proved_by_its_command_and_says_what_was_lost() {
         &id,
         plan("grep -q two a.txt", &json!([])),
         |place| {
-            let notes = r#", "choices": ["a choice"], "unchecked": ["a page"]}"#;
+            let notes =
+                r#", "choices": ["a choice"], "unchecked": ["a page"], "next": "add three"}"#;
             place.writes("a.txt", "two\n", done("changed").replace('}', notes));
             place.says(r#"{"removed": ["the first line"]}"#);
         },
@@ -39,6 +40,7 @@ fn a_work_is_proved_by_its_command_and_says_what_was_lost() {
     assert_eq!(c["sheet"]["proves_nothing"], false);
     let c = place.until(&id, |c| c["phase"] == "done");
     assert_eq!(report(&c)["proof"][0]["trust"], "verified");
+    assert_eq!(c["composer"]["next"], "add three");
     assert_eq!(
         (&report(&c)["removed"][0], &report(&c)["choices"][0]),
         (&json!("the first line"), &json!("a choice"))

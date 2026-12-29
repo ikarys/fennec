@@ -15,6 +15,7 @@ End with ONLY a JSON object:
  "choices": ["at most two, one short sentence each: only choices the user could want otherwise"],
  "unchecked": ["what you did not see work yourself, one short sentence each: a page you never opened, a program you never ran; else empty"],
  "list_changes": {"add": [{"title": "...", "proof": "...", "check": "", "after": [], "why": "..."}], "drop": [{"id": "t3", "why": "..."}]},
+ "next": "the message the user would type next to have this taken one step further, once they accept it: in their voice, an order under twelve words that names the real thing; empty when nothing stands out",
  "session": "only when a note above asks for another session: the object you always describe one with; else leave it out"}
 Current task list: <<tasks>>
 Write in the user's language.

@@ -8,13 +8,14 @@ use super::place::{Place, log, plan};
 fn an_answer_keeps_its_session_and_what_it_made_waits() {
     let place = Place::new();
     let id = place.conversation("~/project");
-    place.writes("b.txt", "new\n", "hello");
+    place.writes("b.txt", "new\n", "hello\n\n[[NEXT: make c]]");
     let c = place.talk(&id, "  make b  \n");
     assert_eq!(
         (log(&c)[1], c["title"].as_str().unwrap()),
         ("hello", "make b")
     );
     assert_eq!(c["messages"][1]["steps"], json!(["shell ls"]));
+    assert_eq!(c["composer"]["next"], "make c");
     assert_eq!(
         (&c["approval"]["count"], &c["approval"]["tree"][0]["path"]),
         (&json!(1), &json!("b.txt"))

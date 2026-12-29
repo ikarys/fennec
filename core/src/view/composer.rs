@@ -12,6 +12,8 @@ pub struct Composer {
     pub target: &'static str,
     /// What to write.
     pub placeholder: &'static str,
+    /// What they will probably say next, one key away. "" when nothing is worth offering.
+    pub next: String,
     /// What happens if the user leaves now, "" when it depends on them.
     pub leave: &'static str,
     /// A message can be sent now.
@@ -43,10 +45,16 @@ impl Composer {
             (_, _, true) => "Noted. It will read it when it starts the next task.",
             _ => "Noted. It will do it before it finishes.",
         };
+        let talks = matches!(c.phase, Phase::Chat | Phase::Done) && c.questions().is_empty();
         let runs = c.busy || c.phase.under_way();
         Self {
             target,
             placeholder,
+            next: if talks && !runs {
+                c.next.clone()
+            } else {
+                String::new()
+            },
             leave,
             can_send: c.phase.under_way() || !(c.busy || c.phase == Phase::Framing),
             can_stop: runs,
@@ -111,6 +119,26 @@ mod tests {
                 .ends_with("the next task.")
         );
         assert_eq!(composer(Phase::Done, noted).leave, "");
+    }
+
+    #[test]
+    fn a_next_step_is_offered_when_the_user_is_free_to_talk() {
+        let next = |phase, edit: fn(&mut Conversation)| {
+            composer(phase, |c| {
+                c.next = "test it".into();
+                edit(c);
+            })
+            .next
+        };
+        assert_eq!(next(Phase::Chat, |_| ()), "test it");
+        assert_eq!(next(Phase::Done, |_| ()), "test it");
+        assert_eq!(next(Phase::Chat, |c| c.busy = true), "");
+        assert_eq!(next(Phase::Chat, |c| c.asked = vec![<_>::default()]), "");
+        for phase in [Phase::Ready, Phase::Blocked, Phase::Working] {
+            assert_eq!(next(phase, |_| ()), "");
+        }
+        let said = |c: &mut Conversation| assert!(c.hear("no, stop here", 1.0).is_ok());
+        assert_eq!(next(Phase::Chat, said), "");
     }
 
     #[test]
