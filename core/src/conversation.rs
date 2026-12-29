@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::changes::Change;
-use crate::plan::{Frame, TaskStatus};
+use crate::plan::{Choice, Frame, TaskStatus};
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::text::shorten;
 
@@ -284,10 +284,12 @@ impl Conversation {
             if matches!(task.status, TaskStatus::Blocked | TaskStatus::Failed) {
                 task.status = TaskStatus::Todo;
                 task.options.clear();
+                task.picture.clear();
             }
         }
         if let Some(report) = &mut self.report {
             report.options.clear();
+            report.picture.clear();
         }
         self.queue_again(text, now);
     }
@@ -393,6 +395,7 @@ impl Conversation {
         report.ended = now;
         report.removed = Some(Vec::new());
         report.options.clear();
+        report.picture.clear();
         report.question.clear();
         report.proof_ok = false;
         if !matches!(ending, Ending::Stopped) || !summaries.is_empty() {
@@ -405,7 +408,7 @@ impl Conversation {
                 (Outcome::Stopped, Phase::Chat)
             }
             Ending::Blocked => {
-                (report.question, report.options) = asked_of(&frame, &last);
+                (report.question, report.options, report.picture) = asked_of(&frame, &last);
                 (Outcome::Blocked, Phase::Blocked)
             }
             Ending::OffTrack { error } => {
@@ -512,18 +515,27 @@ fn summary_of(frame: &Frame, summaries: &[String]) -> String {
 }
 
 /// The questions of a blocked work. Ready answers only make sense for a single one.
-fn asked_of(frame: &Frame, last: &ItemResult) -> (String, Vec<String>) {
+fn asked_of(frame: &Frame, last: &ItemResult) -> (String, Vec<Choice>, String) {
     let blocked: Vec<_> = frame
         .tasks
         .iter()
         .filter(|task| task.status == TaskStatus::Blocked)
         .collect();
     match blocked.as_slice() {
-        [] if last.status == ItemStatus::Blocked => (last.question.clone(), last.options.clone()),
-        [task] => (task.question.clone(), task.options.clone()),
+        [] if last.status == ItemStatus::Blocked => (
+            last.question.clone(),
+            last.options.clone(),
+            last.picture.clone(),
+        ),
+        [task] => (
+            task.question.clone(),
+            task.options.clone(),
+            task.picture.clone(),
+        ),
         tasks => (
             join(tasks.iter().map(|task| task.question.as_str()).collect()),
             Vec::new(),
+            String::new(),
         ),
     }
 }
@@ -571,7 +583,7 @@ mod tests {
             summary: format!("did {id}"),
             question: format!("{id}?"),
             evidence: format!("{id}!"),
-            options: vec!["a".into()],
+            options: vec![Choice::default()],
             ..Task::default()
         }
     }
@@ -688,7 +700,7 @@ mod tests {
         c.last_item = Some(ItemResult {
             status: ItemStatus::Blocked,
             question: "which?".into(),
-            options: vec!["a".into()],
+            options: vec![Choice::default()],
             ..ItemResult::default()
         });
         c.end_work(Ending::Blocked, &[], 3.0);

@@ -59,6 +59,46 @@ pub struct Question {
     pub q: String,
     /// What depends on the answer.
     pub why: String,
+    /// Ready answers, the recommended one first; empty when the answer is open.
+    pub options: Vec<Choice>,
+    /// A picture that compares them, as a path in the folder; "" without one.
+    pub picture: String,
+}
+
+/// A ready answer to a question.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Written")]
+pub struct Choice {
+    /// The answer, in a few words.
+    pub label: String,
+    /// What it gives or costs, "" when it says enough.
+    pub why: String,
+}
+
+/// The ways a ready answer is written: models, and older states, often give a bare text.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Written {
+    /// Only the answer.
+    Bare(String),
+    /// With its reason.
+    Full {
+        /// The answer.
+        label: String,
+        /// The reason.
+        #[serde(default)]
+        why: String,
+    },
+}
+
+impl From<Written> for Choice {
+    fn from(written: Written) -> Self {
+        let (label, why) = match written {
+            Written::Bare(label) => (label, String::new()),
+            Written::Full { label, why } => (label, why),
+        };
+        Self { label, why }
+    }
 }
 
 /// One step of the plan.
@@ -84,7 +124,9 @@ pub struct Task {
     /// What proved it, or what went wrong.
     pub evidence: String,
     /// Ready answers to the question.
-    pub options: Vec<String>,
+    pub options: Vec<Choice>,
+    /// A picture that compares them, "" without one.
+    pub picture: String,
 }
 
 /// Where a task stands.
@@ -121,6 +163,8 @@ impl Frame {
             .map(|item| Question {
                 q: reply::text(item, "q"),
                 why: reply::text(item, "why"),
+                options: read_options(item),
+                picture: read_picture(item),
             })
             .collect();
         Self {
@@ -248,11 +292,23 @@ impl Frame {
 }
 
 /// Non-empty ready answers, the first ones only.
-pub fn read_options(raw: &Map<String, Value>) -> Vec<String> {
-    let mut options = reply::texts(raw, "options");
-    options.retain(|option| !option.trim().is_empty());
-    options.truncate(MAX_OPTIONS);
-    options
+pub fn read_options(raw: &Map<String, Value>) -> Vec<Choice> {
+    let written = raw
+        .get("options")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten();
+    written
+        .filter_map(|option| Choice::deserialize(option).ok())
+        .filter(|option| !option.label.trim().is_empty())
+        .take(MAX_OPTIONS)
+        .collect()
+}
+
+/// The picture that goes with a question, as a path in the folder.
+pub fn read_picture(raw: &Map<String, Value>) -> String {
+    let path = reply::text(raw, "picture");
+    path.strip_prefix("/work/").unwrap_or(&path).to_owned()
 }
 
 /// One task as the model wrote it, without its id.
@@ -427,7 +483,12 @@ mod tests {
     fn options_are_cleaned() {
         let options = |value: Value| read_options(json!({ "options": value }).as_object().unwrap());
         assert!(options(json!("the first")).is_empty());
-        assert_eq!(options(json!(["one", 1, " ", null, "two"])), ["one", "two"]);
+        let found = options(json!(["one", 1, " ", null, { "label": "two", "why": "cheap" }]));
+        let read: Vec<_> = found
+            .iter()
+            .map(|option| (option.label.as_str(), option.why.as_str()))
+            .collect();
+        assert_eq!(read, [("one", ""), ("two", "cheap")]);
         assert_eq!(options(json!(["1", "2", "3", "4", "5"])).len(), 4);
     }
 

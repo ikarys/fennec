@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::plan::{TaskStatus, read_options};
+use crate::plan::{Choice, TaskStatus, read_options, read_picture};
 use crate::reply;
 
 /// Choices left on the page after the last reading of a work.
@@ -35,7 +35,9 @@ pub struct Report {
     /// What it needs from the user, when blocked.
     pub question: String,
     /// Ready answers, when a single question is asked.
-    pub options: Vec<String>,
+    pub options: Vec<Choice>,
+    /// A picture that compares them, "" without one.
+    pub picture: String,
     /// Whether the proof passed.
     pub proof_ok: bool,
     /// What the proof said, or what went wrong.
@@ -61,6 +63,7 @@ impl Default for Report {
             summary: String::new(),
             question: String::new(),
             options: Vec::new(),
+            picture: String::new(),
             proof_ok: false,
             evidence: String::new(),
             choices: Vec::new(),
@@ -200,7 +203,9 @@ pub struct ItemResult {
     /// What proved it, or what went wrong.
     pub evidence: String,
     /// Ready answers to the question.
-    pub options: Vec<String>,
+    pub options: Vec<Choice>,
+    /// A picture that compares them, "" without one.
+    pub picture: String,
 }
 
 /// The ways one piece of work can end.
@@ -239,6 +244,7 @@ impl ItemResult {
             question: reply::text(raw, "question"),
             evidence: String::new(),
             options: read_options(raw),
+            picture: read_picture(raw),
         }
     }
 
@@ -318,7 +324,7 @@ mod tests {
         let mut first = Report {
             started: 5.0,
             question: "which?".into(),
-            options: vec!["a".into()],
+            options: vec![Choice::default()],
             ..noted()
         };
         first.removed = None;
@@ -345,15 +351,16 @@ mod tests {
 
     #[test]
     fn a_blocked_reply_keeps_its_question_and_options() {
-        let raw = json!({"question": "which?", "options": ["a", ""], "summary": 3});
+        let raw =
+            json!({"question": "which?", "options": ["a", ""], "picture": "/work/.fennec/a.png"});
         let result = ItemResult::blocked(raw.as_object().unwrap());
         assert_eq!(
             (result.status.of_task(), result.question.as_str()),
             (TaskStatus::Blocked, "which?")
         );
         assert_eq!(
-            (result.options, result.summary),
-            (vec!["a".to_owned()], String::new())
+            (result.options[0].label.as_str(), result.picture.as_str()),
+            ("a", ".fennec/a.png")
         );
     }
 }

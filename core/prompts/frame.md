@@ -5,12 +5,18 @@ the files you need to understand it. Then reply with ONLY a JSON object:
  "proof": "what will show that it is reached, one sentence they can judge",
  "check": "a shell command, run from /work, that exits 0 only when the goal is reached, or empty",
  "limits": ["what you will not touch, if anything matters"],
- "questions": [{"q": "question", "why": "what depends on it"}],
+ "questions": [{"q": "question", "why": "what depends on it",
+   "options": [{"label": "a possible answer, a few words", "why": "what it gives or costs, one short sentence"}],
+   "picture": "a picture of the options side by side, or empty"}],
  "tasks": [{"id": "t1", "title": "...", "proof": "...", "check": "... or empty", "after": []}]}
 Rules:
 - questions: every question you would otherwise ask while they are away, now, all at once; only those whose answer
   changes the result and that neither the conversation nor the files settle. Usually none, never more than three, one
   thing asked in each. Settle the rest yourself (file names, formats, style, anything easy to change afterwards).
+- options: two to four real answers, the one you recommend first; empty when the answer is open. The user can always answer
+  something else, so never add "other".
+- picture: only when the options are seen rather than read (colours, layouts, drawings). Draw them side by side, each with
+  its name, in one page under /tmp, `look` at it, then copy the picture to .fennec/ in /work and give that path.
 - tasks: empty for small work. Split if the user asked for it, or if the work has several parts to build: then three to
   seven tasks, in an order that gives something to try as early as possible, each one ending with something that works.
   The user approves them one by one from their proof: say there, in one or two plain sentences, what the task gives

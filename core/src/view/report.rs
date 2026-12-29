@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::plan::Frame;
+use crate::plan::{Choice, Frame};
 use crate::report::{Outcome, Report};
 use crate::text::plural;
 
@@ -12,7 +12,9 @@ pub struct ReportView<'a> {
     /// The result, or the question.
     pub heading: &'a str,
     /// Ready answers to the question.
-    pub options: &'a [String],
+    pub options: &'a [Choice],
+    /// A picture that compares them, "" without one.
+    pub picture: &'a str,
     /// What was done, one line per task.
     pub done: Vec<&'a str>,
     /// What proves it, and what nobody checked.
@@ -72,6 +74,7 @@ impl<'a> ReportView<'a> {
                 Outcome::Stopped => "Stopped",
             },
             options: &report.options,
+            picture: &report.picture,
             done: report
                 .summary
                 .lines()

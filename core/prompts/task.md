@@ -10,7 +10,8 @@ then remove what only served to try it: test data, databases, logs, screenshots,
 End with ONLY a JSON object:
 {"status": "done" or "blocked", "summary": "the result in one short sentence, for the user: no path, no list of files",
  "question": "only when blocked: what you need from the user",
- "options": ["only when blocked: two to four possible answers, a few words each, the one you recommend first; empty when the answer is open"],
+ "options": [{"label": "only when blocked: a possible answer, a few words; two to four of them, the one you recommend first; none when the answer is open", "why": "what it gives or costs, one short sentence"}],
+ "picture": "only when the options are seen rather than read: a picture of them side by side, each with its name, saved in .fennec/; else empty",
  "choices": ["at most two, one short sentence each: only choices the user could want otherwise"],
  "unchecked": ["what you did not see work yourself, one short sentence each: a page you never opened, a program you never ran; else empty"],
  "list_changes": {"add": [{"title": "...", "proof": "...", "check": "", "after": [], "why": "..."}], "drop": [{"id": "t3", "why": "..."}]}}
