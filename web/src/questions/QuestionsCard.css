@@ -1,0 +1,101 @@
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.question + .question {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.question__tag {
+  align-self: flex-start;
+  padding: 0.05rem 0.55rem;
+  color: var(--amber);
+  background: var(--amber-soft);
+  border-radius: 1rem;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* A legend sits on the edge of its fieldset unless told to float in the flow. */
+.question__text {
+  float: left;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.question__why {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.question__own {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  background: var(--code-bg);
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+}
+
+.question__own:focus-visible {
+  border-color: var(--amber);
+  outline: none;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.45rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--surface2);
+}
+
+.option:has(input:checked) {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.option input {
+  flex: none;
+  margin: 0.2rem 0 0;
+  accent-color: var(--amber);
+  outline: none;
+}
+
+.option__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.option__label {
+  font-weight: 600;
+}
+
+.option__note {
+  color: var(--soft);
+}
+
+.option__why {
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
+}

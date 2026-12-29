@@ -1,0 +1,99 @@
+:root {
+  color-scheme: dark;
+  --ground: #12100d;
+  --panel: #14120f;
+  --surface: #1b1915;
+  --surface2: #26221b;
+  --ink: #eee7d9;
+  --soft: #a89e8d;
+  --faint: #8a8172;
+  --line: #2e2a23;
+  --line2: #3a352b;
+  --amber: #e8a33d;
+  --amber-soft: rgb(232 163 61 / 14%);
+  --on-amber: #1a1408;
+  --ok: #8fcb9b;
+  --bad: #e58a7a;
+  --code-bg: #100e0b;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+:is(h1, h2, h3, h4, p) {
+  margin: 0;
+}
+
+button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+:is(code, pre, kbd) {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+code {
+  padding: 0.05em 0.3em;
+  background: var(--code-bg);
+  border-radius: 3px;
+}
+
+pre {
+  margin: 0.4rem 0;
+  padding: 0.5rem 0.7rem;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border-radius: 5px;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 0.3em;
+  text-align: center;
+  text-transform: uppercase;
+  line-height: 1.35;
+  color: var(--soft);
+  background: var(--code-bg);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+}
+
+:is(input[type="text"], textarea) {
+  font: inherit;
+  color: var(--ink);
+}

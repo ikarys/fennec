@@ -1,0 +1,67 @@
+.approval__place {
+  min-width: 0;
+  margin-left: auto;
+  padding: 0.05rem 0.5rem;
+  overflow: hidden;
+  color: var(--soft);
+  background: var(--surface2);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* The end of the path tells the project: the start is cut. */
+  direction: rtl;
+}
+
+.approval__analysis {
+  padding: 0.5rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.approval__files {
+  max-height: 24rem;
+  padding: 0.3rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.approval__message {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  background: var(--code-bg);
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.approval__message:focus-visible {
+  border-color: var(--amber);
+  outline: none;
+}
+
+.approval__refusal {
+  color: var(--soft);
+}
+
+.approval__auto {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-right: auto;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.approval__auto input {
+  margin: 0;
+  accent-color: var(--amber);
+}

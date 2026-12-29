@@ -1,0 +1,94 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.app__top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.9rem;
+  height: 36px;
+  padding: 0 0.75rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.app__brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.app__logo {
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+}
+
+.app__new {
+  flex: none;
+  margin-left: auto;
+}
+
+.app__shell {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 22rem minmax(0, 1fr);
+  min-height: 0;
+}
+
+.app__queue {
+  min-height: 0;
+  padding: 0.2rem 0 1rem;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+.app__detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app__main {
+  flex: 1;
+  min-height: 0;
+  padding: 1rem 1.2rem 2.5rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 720px) {
+  .app__shell {
+    grid-template-rows: minmax(150px, 34dvh) minmax(0, 1fr);
+    grid-template-columns: 1fr;
+  }
+
+  .app__queue {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+/* The viewer takes its place beside the conversation; the queue gives some of its own, and keeps it for titles. */
+@media (min-width: 64rem) {
+  .app--viewing {
+    margin-right: var(--shown);
+  }
+
+  .app--viewing .app__shell {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .app--viewing .entry__project {
+    display: none;
+  }
+}

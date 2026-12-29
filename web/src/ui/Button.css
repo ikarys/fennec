@@ -1,0 +1,71 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.button kbd {
+  margin-right: 0.45em;
+}
+
+.button[data-arm]:focus {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+.button--primary,
+.button--plain {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+
+.button--primary {
+  background: var(--amber);
+  color: var(--on-amber);
+  font-weight: 600;
+}
+
+.button--primary:hover:enabled {
+  filter: brightness(1.08);
+}
+
+.button--primary kbd {
+  background: none;
+  color: inherit;
+  border-color: rgb(26 20 8 / 40%);
+}
+
+.button--plain {
+  background: var(--surface2);
+  border-color: var(--line2);
+}
+
+.button--quiet {
+  padding: 0.25rem 0;
+  color: var(--soft);
+}
+
+.button--quiet:hover:enabled {
+  color: var(--ink);
+}
+
+.button--icon {
+  justify-content: center;
+  min-width: 1.9rem;
+  min-height: 1.9rem;
+  border-radius: 5px;
+  color: var(--soft);
+}
+
+.button--icon:hover:enabled {
+  color: var(--amber);
+}

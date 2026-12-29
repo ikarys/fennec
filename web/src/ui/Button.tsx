@@ -1,0 +1,47 @@
+import { useState } from "react";
+import type { ReactNode } from "react";
+import "./Button.css";
+
+/** Props for {@link Button}. */
+export interface ButtonProps {
+  /** `primary` for the one expected action, `quiet` for a way out, `icon` for a drawing alone. */
+  kind: "primary" | "plain" | "quiet" | "icon";
+  /** What it does. It stays disabled until done. */
+  onPress: () => void | Promise<unknown>;
+  children: ReactNode;
+  /** The key that presses it, shown on it. */
+  hot?: string;
+  /** The key only selects it and Enter confirms: one stray key never changes files or stops a work. */
+  arm?: boolean;
+  disabled?: boolean;
+  /** Its name, when it only holds a drawing; its explanation otherwise. */
+  title?: string;
+}
+
+/** A button that shows its key and cannot be pressed twice. */
+export function Button({ kind, onPress, children, hot, arm = false, disabled = false, title }: ButtonProps) {
+  const [running, setRunning] = useState(false);
+  const press = async (): Promise<void> => {
+    setRunning(true);
+    try {
+      await onPress();
+    } finally {
+      setRunning(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      className={`button button--${kind}`}
+      data-hot={hot}
+      data-arm={arm || undefined}
+      disabled={disabled || running}
+      title={title}
+      aria-label={kind === "icon" ? title : undefined}
+      onClick={() => void press()}
+    >
+      {hot !== undefined && <kbd>{hot}</kbd>}
+      <span className="button__label">{children}</span>
+    </button>
+  );
+}

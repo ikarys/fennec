@@ -1,0 +1,138 @@
+.track {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 8px;
+  max-width: 40rem;
+  margin: 0.2rem 0 0.35rem;
+}
+
+.track__step {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  background: var(--line2);
+  border-radius: 2px;
+}
+
+.track__step--done {
+  background: var(--ok);
+}
+
+.track__step--needs {
+  background: var(--amber);
+}
+
+.track__step--bad {
+  background: var(--bad);
+}
+
+.track__step--now {
+  background: rgb(232 163 61 / 30%);
+}
+
+.track__step--now::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: var(--amber);
+  border-radius: 2px;
+  animation: sweep 3.8s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  50% {
+    left: 55%;
+  }
+}
+
+.track__where {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 40rem;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.tasks > summary::after {
+  content: none;
+}
+
+.tasks__list {
+  max-width: 60rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.task {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.task > .icon {
+  margin-top: 2px;
+  color: var(--soft);
+}
+
+.task--done > .icon {
+  color: var(--ok);
+}
+
+.task--doing > .icon,
+.task--blocked > .icon {
+  color: var(--amber);
+}
+
+.task--failed > .icon {
+  color: var(--bad);
+}
+
+.task__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.task[aria-current] .task__title,
+.task[aria-current] summary {
+  font-weight: 600;
+}
+
+.task .fold > summary,
+.plan .fold > summary {
+  color: var(--ink);
+}
+
+.task__more {
+  margin: 0.15rem 0 0.25rem;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.task__state {
+  flex: none;
+  color: var(--amber);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.task--failed .task__state {
+  color: var(--bad);
+}
+
+.task--dropped .task__state {
+  color: var(--soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track__step--now::after {
+    animation: none;
+  }
+}

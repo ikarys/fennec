@@ -1,0 +1,137 @@
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.meter-label {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.meter-value {
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-spark {
+  display: block;
+  width: 100%;
+  height: 20px;
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.profile-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.profile-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.profile-group-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-error {
+  margin: 0;
+  color: var(--bad);
+}
+
+.profile-reading {
+  margin: 0;
+  color: var(--soft);
+}
+
+.profile-note {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.profile-count {
+  margin: 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.profile-gpus {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.profile-timings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-timings-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.profile-table th,
+.profile-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.profile-table th {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.profile-table th:not(:first-child),
+.profile-table td:not(:first-child) {
+  text-align: right;
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: flex-end;
+}

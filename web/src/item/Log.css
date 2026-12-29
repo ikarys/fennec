@@ -1,0 +1,36 @@
+.log {
+  margin-top: 1.4rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.said {
+  max-width: 80ch;
+  margin: 0.8rem 0;
+}
+
+.said--user {
+  position: relative;
+  padding-left: 1rem;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+.said--user::before {
+  content: "›";
+  position: absolute;
+  left: 0;
+  color: var(--amber);
+}
+
+.said--system {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.said__steps {
+  margin: 0.2rem 0 0.2rem 1.2rem;
+  padding: 0;
+  color: var(--soft);
+  font-size: 12px;
+}

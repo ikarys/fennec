@@ -1,0 +1,70 @@
+.composer {
+  flex: none;
+  padding: 0.4rem 1.2rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.composer:focus-within {
+  background: var(--surface);
+  border-bottom-color: var(--amber);
+}
+
+.composer__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.composer__target {
+  flex: none;
+  max-width: 40%;
+  padding: 0.2rem 0;
+  overflow: hidden;
+  color: var(--amber);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2rem 0;
+  background: none;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+
+.composer__input::placeholder {
+  color: var(--faint);
+}
+
+.composer__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 1.9rem;
+}
+
+.composer:focus-within .composer__hint {
+  display: none;
+}
+
+.composer__error,
+.composer__leave {
+  margin-top: 0.3rem;
+  font-size: 12px;
+}
+
+.composer__error {
+  color: var(--bad);
+}
+
+.composer__leave {
+  color: var(--soft);
+}

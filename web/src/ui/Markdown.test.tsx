@@ -1,0 +1,33 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { FilesContext, Markdown } from "./Markdown";
+
+const show = vi.fn<(path: string) => void>();
+const view = (text: string) =>
+  render(
+    <FilesContext value={{ url: "http://0a.localhost:4780/", show }}>
+      <Markdown text={text} />
+    </FilesContext>,
+  );
+
+test("a page of the conversation is shown beside it, the web opens in a new tab", () => {
+  view("[it](/work/site/a%20b.html), [web](https://example.org) and [code](src/main.rs)");
+  fireEvent.click(screen.getByRole("button", { name: "it" }));
+  expect(show).toHaveBeenCalledWith("site/a b.html");
+  expect(screen.getByRole("link", { name: "web" }).getAttribute("target")).toBe("_blank");
+  expect(screen.queryByRole("link", { name: "code" })).toBeNull();
+});
+
+test("a picture of the conversation is framed with its caption", () => {
+  view("![Two plates](.fennec/plates.png)");
+  expect(screen.getByRole("img").getAttribute("src")).toBe("http://0a.localhost:4780/.fennec/plates.png");
+  fireEvent.error(screen.getByRole("img"));
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.getByText("Two plates")).toBeTruthy();
+});
+
+test("a picture of the web is never loaded, and a script address leads nowhere", () => {
+  const { container } = view("![pixel](https://evil.example/?q=secret) [run](javascript:alert(1)) <img src=x>");
+  expect(container.querySelector("img")).toBeNull();
+  expect(container.innerHTML).not.toContain("javascript:");
+});

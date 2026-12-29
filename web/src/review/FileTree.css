@@ -1,0 +1,145 @@
+.file-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.file-tree__children {
+  list-style: none;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.file-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 1.6rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+}
+
+.file-tree__row:hover {
+  background: var(--surface2);
+}
+
+.file-tree__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.file-tree__chevron--open {
+  transform: rotate(90deg);
+}
+
+.file-tree__spacer {
+  width: 1rem;
+  flex: 0 0 auto;
+}
+
+.file-tree__checkbox {
+  width: 0.85rem;
+  height: 0.85rem;
+  margin: 0;
+  accent-color: var(--amber);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.file-tree__checkbox:disabled {
+  cursor: default;
+}
+
+.file-tree__name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.file-tree__name-button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-tree__count {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.file-tree__kind {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.file-tree__kind--added {
+  color: var(--ok);
+}
+
+.file-tree__kind--modified {
+  color: var(--amber);
+}
+
+.file-tree__kind--deleted {
+  color: var(--bad);
+}
+
+.file-tree__stats {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-tree__added {
+  color: var(--ok);
+}
+
+.file-tree__removed {
+  color: var(--bad);
+}
+
+.file-tree__detail {
+  padding: 0.4rem 0.4rem 0.4rem 1.6rem;
+  color: var(--soft);
+  font-size: 12px;
+}
+
+.file-tree__chevron:focus-visible,
+.file-tree__name-button:focus-visible,
+.file-tree__checkbox:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 1px;
+}
