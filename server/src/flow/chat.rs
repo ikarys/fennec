@@ -127,10 +127,21 @@ fn read(said: &str) -> Reading {
         };
     }
     Reading {
-        said: reply::around(&said),
+        said: without_pictures(&reply::around(&said), &frame.questions),
         asked: frame.questions,
         plan,
     }
+}
+
+/// What is said, without the pictures the card already shows.
+fn without_pictures(said: &str, asked: &[Question]) -> String {
+    let shown = |line: &&str| {
+        let mut pictures = asked.iter().map(|question| question.picture.as_str());
+        line.trim_start().starts_with("![")
+            && pictures.any(|path| !path.is_empty() && line.contains(path))
+    };
+    let kept: Vec<&str> = said.lines().filter(|line| !shown(line)).collect();
+    kept.join("\n").trim().to_owned()
 }
 
 #[cfg(test)]
@@ -148,6 +159,10 @@ mod tests {
         assert_eq!(read(r#"Look: {"a": 1}"#).said, r#"Look: {"a": 1}"#);
         let asking = read("See.\n```json\n{\"questions\": [{\"q\": \"Which?\"}, {}]}\n```");
         assert_eq!((asking.said.as_str(), asking.asked.len()), ("See.", 1));
+        let twice = read(
+            "See.\n\n![Both](.fennec/a.png)\n{\"questions\": [{\"q\": \"Which?\", \"picture\": \".fennec/a.png\"}]}",
+        );
+        assert_eq!(twice.said, "See.");
         let given = read(r#"{"goal": "g", "proof": "p"}"#);
         assert_eq!(given.said, "");
         assert_eq!(given.plan.unwrap().given.unwrap().goal, "g");
