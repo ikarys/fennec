@@ -1,0 +1,99 @@
+//! What Fennec says to the model. The texts live in `prompts/*.md`; `<<name>>` marks a value to fill in.
+
+/// Asks for the plan of a work: goal, proof, questions, tasks.
+pub const FRAME: &str = include_str!("../prompts/frame.md");
+/// Added to a message sent while a plan waits for the user's approval.
+pub const PLAN_NOTE: &str = include_str!("../prompts/plan_note.md");
+/// Hands one task over.
+pub const TASK: &str = include_str!("../prompts/task.md");
+/// Asks a fresh reader whether a work holds what it claims.
+pub const REVIEW: &str = include_str!("../prompts/review.md");
+/// Asks a fresh reader to sort the notes of a work made of several tasks.
+pub const CLOSE: &str = include_str!("../prompts/close.md");
+/// Asks a fresh reader what the user no longer has.
+pub const LOSS: &str = include_str!("../prompts/loss.md");
+/// Asks a fresh reader for a commit proposal.
+pub const COMMIT: &str = include_str!("../prompts/commit.md");
+/// The engine's standing rules.
+pub const RULES: &str = include_str!("../prompts/rules.md");
+/// More rules, when a browser is there to look at pages.
+pub const LOOK_RULES: &str = include_str!("../prompts/look_rules.md");
+
+/// Fills the `<<name>>` marks of a prompt. What is filled in is never read again for marks.
+pub fn fill(prompt: &str, values: &[(&str, &str)]) -> String {
+    let (mut out, mut rest) = (String::with_capacity(prompt.len()), prompt);
+    while let Some(start) = rest.find("<<") {
+        let after = &rest[start + 2..];
+        let known = after.find(">>").and_then(|end| {
+            values
+                .iter()
+                .find(|(name, _)| *name == &after[..end])
+                .map(|(_, value)| (end, value))
+        });
+        match known {
+            Some((end, value)) => {
+                out.push_str(&rest[..start]);
+                out.push_str(value);
+                rest = &after[end + 2..];
+            }
+            None => {
+                out.push_str(&rest[..start + 2]);
+                rest = after;
+            }
+        }
+    }
+    out + rest
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_are_filled_once() {
+        assert_eq!(
+            fill("a <<x>> << b <<y>>", &[("x", "<<y>>"), ("y", "2")]),
+            "a <<y>> << b 2"
+        );
+    }
+
+    #[test]
+    fn every_mark_of_the_prompts_is_known() {
+        let names = [
+            "today",
+            "extra",
+            "goal",
+            "limits",
+            "title",
+            "proof",
+            "check_line",
+            "notes",
+            "retry",
+            "tasks",
+            "summary",
+            "said",
+            "files",
+            "check",
+            "done",
+            "choices",
+            "unchecked",
+            "diff",
+            "asked",
+            "log",
+            "url",
+            "model",
+            "props",
+        ];
+        let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
+        for prompt in [
+            FRAME, PLAN_NOTE, TASK, REVIEW, CLOSE, LOSS, COMMIT, RULES, LOOK_RULES,
+        ] {
+            let filled = fill(prompt, &values);
+            assert!(
+                !filled.contains("<<"),
+                "a mark is left in: {}",
+                &filled[..60]
+            );
+        }
+    }
+}

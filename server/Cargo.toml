@@ -1,0 +1,14 @@
+[package]
+name = "fennec"
+description = "Fennec: hand work over to a local agent, come back to a result you can check."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fennec-core.workspace = true
+
+[lints]
+workspace = true

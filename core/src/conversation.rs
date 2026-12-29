@@ -1,0 +1,855 @@
+//! A conversation: what was said, the work it led to, and the moves from one phase to the next.
+
+use serde::{Deserialize, Serialize};
+
+use crate::changes::Change;
+use crate::plan::{Frame, TaskStatus};
+use crate::report::{ItemResult, ItemStatus, Outcome, Report};
+use crate::text::shorten;
+
+/// Longest title taken from a first message.
+const TITLE_WIDTH: usize = 90;
+
+/// Where a conversation stands.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    /// Just talking.
+    #[default]
+    Chat,
+    /// The plan is being written.
+    Framing,
+    /// The plan needs answers.
+    Questions,
+    /// The plan waits for the user's go.
+    Ready,
+    /// Approved, in line behind another work.
+    Queued,
+    /// Being worked on.
+    Working,
+    /// Finished and proved.
+    Done,
+    /// Waits for the user.
+    Blocked,
+    /// Stopped, not proved.
+    OffTrack,
+}
+
+impl Phase {
+    /// The work is approved and not ended.
+    pub fn under_way(self) -> bool {
+        matches!(self, Self::Queued | Self::Working)
+    }
+
+    /// Changed files can be reviewed in this phase.
+    pub fn reviewable(self) -> bool {
+        matches!(
+            self,
+            Self::Chat | Self::Done | Self::Blocked | Self::OffTrack
+        )
+    }
+}
+
+/// Who speaks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// The person.
+    User,
+    /// The model.
+    Agent,
+    /// Fennec itself.
+    System,
+}
+
+/// One message of the log.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    /// Who speaks.
+    pub role: Role,
+    /// What is said, in Markdown for the agent.
+    pub text: String,
+    /// Tools the agent used before it answered.
+    #[serde(default)]
+    pub steps: Vec<String>,
+    /// When, in Unix seconds.
+    #[serde(default)]
+    pub at: f64,
+}
+
+/// Tokens, as the engine counted them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Usage {
+    /// Read since the start, side questions included.
+    pub input: u64,
+    /// Written since the start, side questions included.
+    pub output: u64,
+    /// Size of the last exchange.
+    pub context: u64,
+}
+
+/// What the agent proposes for the commit of the files that wait.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Proposal {
+    /// What these files hold together, for the user.
+    pub analysis: String,
+    /// The whole commit message.
+    pub message: String,
+}
+
+/// Why a move is refused now. The text is for the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct Refused(pub &'static str);
+
+/// What to do with a message the user just sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heard {
+    /// Kept for the work that runs, or that goes on because of it.
+    Noted,
+    /// To be answered. `planned`: a plan waits for approval, so nothing may be built.
+    Answer {
+        /// A plan waits.
+        planned: bool,
+    },
+}
+
+/// How a mission ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ending {
+    /// The user stopped it.
+    Stopped,
+    /// It needs the user.
+    Blocked,
+    /// A task failed; `error` when it is Fennec that broke.
+    OffTrack {
+        /// What broke, "" otherwise.
+        error: String,
+    },
+    /// The proof of the whole work was looked at.
+    Judged {
+        /// Whether it passed.
+        passed: bool,
+        /// What it said.
+        evidence: String,
+        /// What the user no longer has; `None` when it could not be told.
+        removed: Option<Vec<String>>,
+    },
+}
+
+/// A conversation as it is kept on disk. The fields renamed with `_` are Fennec's own memory.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Conversation {
+    /// `c_` and eight hexadecimal digits.
+    pub id: String,
+    /// Name shown in the queue.
+    pub title: String,
+    /// The user's folder, when there is one.
+    pub source: Option<String>,
+    /// Creation, in Unix seconds.
+    pub created: f64,
+    /// Last change, in Unix seconds.
+    pub updated: f64,
+    /// Where it stands.
+    pub phase: Phase,
+    /// The engine is running for it.
+    pub busy: bool,
+    /// What the engine is doing now, as it says it.
+    pub activity: String,
+    /// The log, oldest first.
+    pub messages: Vec<Message>,
+    /// The plan.
+    pub frame: Option<Frame>,
+    /// The result.
+    pub report: Option<Report>,
+    /// Files changed in the copy, not accepted yet.
+    pub pending: Vec<Change>,
+    /// Tokens, absent until the engine answered once.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<Usage>,
+    /// Proposed commit for the files that wait.
+    pub proposal: Option<Proposal>,
+    /// A proved work is accepted and committed without asking.
+    pub auto_commit: bool,
+    /// The engine's session.
+    #[serde(rename = "_session")]
+    pub session: Option<String>,
+    /// What the user said that the agent has not read yet.
+    #[serde(rename = "_notes")]
+    pub notes: Vec<String>,
+    /// Since when it is in line.
+    #[serde(rename = "_queued_at")]
+    pub queued_at: f64,
+    /// Tasks the agent added by itself.
+    #[serde(rename = "_additions")]
+    pub additions: usize,
+    /// Result of a work in one piece.
+    #[serde(rename = "_last_item")]
+    pub last_item: Option<ItemResult>,
+}
+
+impl Conversation {
+    /// An empty conversation.
+    pub fn new(id: String, source: Option<String>, now: f64) -> Self {
+        Self {
+            id,
+            source,
+            title: "New conversation".into(),
+            created: now,
+            updated: now,
+            ..Self::default()
+        }
+    }
+
+    /// Adds a message to the log.
+    pub fn say(&mut self, role: Role, text: impl Into<String>, now: f64) {
+        self.messages.push(Message {
+            role,
+            text: text.into(),
+            steps: Vec::new(),
+            at: now,
+        });
+    }
+
+    /// Adds the agent's answer, with the tools it used.
+    pub fn answer(&mut self, text: String, steps: Vec<String>, now: f64) {
+        self.messages.push(Message {
+            role: Role::Agent,
+            text,
+            steps,
+            at: now,
+        });
+    }
+
+    /// The engine is no longer running for it.
+    pub fn rest(&mut self) {
+        self.busy = false;
+        self.activity.clear();
+    }
+
+    /// Refuses when something runs.
+    pub fn at_rest(&self) -> Result<(), Refused> {
+        if self.busy || self.phase.under_way() {
+            Err(Refused("conversation is busy"))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Takes a message from the user: a note for the work, or something to answer.
+    pub fn hear(&mut self, text: &str, now: f64) -> Result<Heard, Refused> {
+        match self.phase {
+            Phase::Queued | Phase::Working => {
+                self.say(Role::User, text, now);
+                self.notes.push(text.to_owned());
+                Ok(Heard::Noted)
+            }
+            Phase::Blocked | Phase::OffTrack => {
+                self.say(Role::User, text, now);
+                self.resume(text, now);
+                Ok(Heard::Noted)
+            }
+            phase => {
+                if self.busy || phase == Phase::Framing {
+                    return Err(Refused("conversation is busy"));
+                }
+                self.say(Role::User, text, now);
+                if self.messages.len() == 1 {
+                    self.title = shorten(text, TITLE_WIDTH);
+                }
+                self.busy = true;
+                Ok(Heard::Answer {
+                    planned: matches!(phase, Phase::Questions | Phase::Ready),
+                })
+            }
+        }
+    }
+
+    /// Sends a stopped work back in line with what the user just said.
+    fn resume(&mut self, text: &str, now: f64) {
+        let asked = match (&self.report, self.phase) {
+            (Some(report), Phase::Blocked) => report.question.clone(),
+            _ => String::new(),
+        };
+        self.notes.push(if asked.is_empty() {
+            text.to_owned()
+        } else {
+            format!(
+                "You asked: {asked}\nThe answer is: {text}\nUse it and go on, do not ask it again."
+            )
+        });
+        for task in self.frame.iter_mut().flat_map(|frame| &mut frame.tasks) {
+            if matches!(task.status, TaskStatus::Blocked | TaskStatus::Failed) {
+                task.status = TaskStatus::Todo;
+                task.options.clear();
+            }
+        }
+        if let Some(report) = &mut self.report {
+            report.options.clear();
+        }
+        self.queue_again(text, now);
+    }
+
+    /// Back in line; a list already done gets one more task.
+    fn queue_again(&mut self, text: &str, now: f64) {
+        if let Some(frame) = self.frame.as_mut().filter(|frame| frame.all_settled()) {
+            frame.add_fix(text);
+        }
+        self.enqueue(now);
+    }
+
+    /// Takes its place in line.
+    fn enqueue(&mut self, now: f64) {
+        self.phase = Phase::Queued;
+        self.queued_at = now;
+    }
+
+    /// The agent starts to write the plan.
+    pub fn begin_plan(&mut self) -> Result<(), Refused> {
+        self.at_rest()?;
+        self.busy = true;
+        self.phase = Phase::Framing;
+        self.activity = "Preparing the frame".into();
+        Ok(())
+    }
+
+    /// The plan is ready to be read.
+    pub fn propose(&mut self, frame: Frame) {
+        self.rest();
+        self.phase = if frame.questions.is_empty() {
+            Phase::Ready
+        } else {
+            Phase::Questions
+        };
+        if !frame.title.is_empty() {
+            self.title.clone_from(&frame.title);
+        }
+        self.frame = Some(frame);
+        self.report = None;
+        self.additions = 0;
+        self.last_item = None;
+    }
+
+    /// The user approves the plan.
+    pub fn approve(&mut self, now: f64) -> Result<(), Refused> {
+        if self.busy || self.phase != Phase::Ready {
+            return Err(Refused("frame is not ready"));
+        }
+        self.enqueue(now);
+        Ok(())
+    }
+
+    /// The user drops the plan.
+    pub fn drop_plan(&mut self) -> Result<(), Refused> {
+        if self.busy || self.phase.under_way() {
+            return Err(Refused("cannot cancel while running"));
+        }
+        self.frame = None;
+        self.phase = Phase::Chat;
+        Ok(())
+    }
+
+    /// The work starts, or goes on. False when it is not in line any more.
+    pub fn begin_work(&mut self, now: f64) -> bool {
+        if self.phase != Phase::Queued {
+            return false;
+        }
+        self.report = Some(Report::begin(self.report.as_ref(), now));
+        self.phase = Phase::Working;
+        self.busy = true;
+        self.activity = "Working".into();
+        true
+    }
+
+    /// Takes a work out of the line: back to its plan when it never started, stopped otherwise.
+    pub fn leave_line(&mut self, now: f64) {
+        if self.phase != Phase::Queued {
+            return;
+        }
+        if self
+            .report
+            .as_ref()
+            .is_some_and(|report| report.started > 0.0)
+        {
+            self.end_work(Ending::Stopped, &[], now);
+        } else {
+            self.phase = Phase::Ready;
+        }
+    }
+
+    /// Ends the work. A note nobody read yet sends it back in line instead.
+    pub fn end_work(&mut self, ending: Ending, summaries: &[String], now: f64) {
+        self.rest();
+        if matches!(ending, Ending::Judged { .. }) && !self.notes.is_empty() {
+            let notes = self.notes.join(" ");
+            self.queue_again(&notes, now);
+            return;
+        }
+        let frame = self.frame.clone().unwrap_or_default();
+        let last = self.last_item.clone().unwrap_or_default();
+        let mut report = self.report.take().unwrap_or_default();
+        report.ended = now;
+        report.removed = Some(Vec::new());
+        report.options.clear();
+        report.question.clear();
+        report.proof_ok = false;
+        if !matches!(ending, Ending::Stopped) || !summaries.is_empty() {
+            report.summary = summary_of(&frame, summaries);
+        }
+        (report.outcome, self.phase) = match ending {
+            Ending::Stopped => {
+                self.frame.iter_mut().for_each(Frame::release);
+                self.say(Role::System, "Stopped.", now);
+                (Outcome::Stopped, Phase::Chat)
+            }
+            Ending::Blocked => {
+                (report.question, report.options) = asked_of(&frame, &last);
+                (Outcome::Blocked, Phase::Blocked)
+            }
+            Ending::OffTrack { error } => {
+                if !error.is_empty() {
+                    self.say(Role::System, format!("Mission error: {error}"), now);
+                }
+                report.evidence = if error.is_empty() {
+                    failures_of(&frame, &last)
+                } else {
+                    error
+                };
+                (Outcome::OffTrack, Phase::OffTrack)
+            }
+            Ending::Judged {
+                passed,
+                evidence,
+                removed,
+            } => {
+                report.proof_ok = passed;
+                report.evidence = evidence;
+                report.removed = removed;
+                if passed {
+                    (Outcome::Done, Phase::Done)
+                } else {
+                    (Outcome::OffTrack, Phase::OffTrack)
+                }
+            }
+        };
+        self.report = Some(report);
+    }
+
+    /// Puts it back on its feet after a restart. True when something changed.
+    pub fn recover(&mut self, now: f64) -> bool {
+        let (was_busy, phase) = (self.busy, self.phase);
+        if was_busy {
+            self.rest();
+        }
+        match phase {
+            Phase::Framing => {
+                self.phase = Phase::Chat;
+                self.say(Role::System, "Framing was interrupted by a restart.", now);
+            }
+            Phase::Working => {
+                self.frame.iter_mut().for_each(Frame::release);
+                self.enqueue(now);
+            }
+            Phase::Queued => {}
+            _ if was_busy => {
+                self.say(
+                    Role::System,
+                    "The answer was interrupted by a restart. Say it again.",
+                    now,
+                );
+            }
+            _ => return false,
+        }
+        was_busy || phase != Phase::Queued
+    }
+
+    /// New list of files that wait. A proposal written for other changes no longer holds.
+    pub fn set_pending(&mut self, pending: Vec<Change>) {
+        if self.pending != pending {
+            self.proposal = None;
+        }
+        self.pending = pending;
+    }
+
+    /// Everything was accepted: back to talking, the result staying in the log.
+    pub fn accepted(&mut self, now: f64) {
+        self.phase = Phase::Chat;
+        let summary = self
+            .report
+            .as_ref()
+            .map(|report| report.summary.clone())
+            .unwrap_or_default();
+        if !summary.is_empty() {
+            self.answer(summary, Vec::new(), now);
+        }
+    }
+
+    /// The changes, the plan and the result are dropped.
+    pub fn discarded(&mut self, now: f64) {
+        self.phase = Phase::Chat;
+        self.frame = None;
+        self.report = None;
+        self.say(Role::System, "Its changes are gone.", now);
+    }
+}
+
+/// What was done: the tasks', else what the attempts said.
+fn summary_of(frame: &Frame, summaries: &[String]) -> String {
+    let done: Vec<&str> = frame
+        .tasks
+        .iter()
+        .filter(|task| task.status == TaskStatus::Done)
+        .map(|task| task.summary.as_str())
+        .collect();
+    let told = if done.is_empty() {
+        summaries.iter().map(String::as_str).collect()
+    } else {
+        done
+    };
+    join(told)
+}
+
+/// The questions of a blocked work. Ready answers only make sense for a single one.
+fn asked_of(frame: &Frame, last: &ItemResult) -> (String, Vec<String>) {
+    let blocked: Vec<_> = frame
+        .tasks
+        .iter()
+        .filter(|task| task.status == TaskStatus::Blocked)
+        .collect();
+    match blocked.as_slice() {
+        [] if last.status == ItemStatus::Blocked => (last.question.clone(), last.options.clone()),
+        [task] => (task.question.clone(), task.options.clone()),
+        tasks => (
+            join(tasks.iter().map(|task| task.question.as_str()).collect()),
+            Vec::new(),
+        ),
+    }
+}
+
+/// What went wrong in a work that is off track.
+fn failures_of(frame: &Frame, last: &ItemResult) -> String {
+    let failed = frame
+        .tasks
+        .iter()
+        .filter(|task| task.status == TaskStatus::Failed);
+    let told = join(failed.map(|task| task.evidence.as_str()).collect());
+    if told.is_empty() {
+        last.evidence.clone()
+    } else {
+        told
+    }
+}
+
+/// The non-empty texts, one per line.
+fn join(texts: Vec<&str>) -> String {
+    texts
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::changes::ChangeKind;
+    use crate::plan::{Question, Task};
+
+    fn conversation(phase: Phase) -> Conversation {
+        Conversation {
+            phase,
+            ..Conversation::new("c_00000001".into(), None, 1.0)
+        }
+    }
+
+    fn task(id: &str, status: TaskStatus) -> Task {
+        Task {
+            id: id.into(),
+            status,
+            summary: format!("did {id}"),
+            question: format!("{id}?"),
+            evidence: format!("{id}!"),
+            options: vec!["a".into()],
+            ..Task::default()
+        }
+    }
+
+    fn working(tasks: Vec<Task>) -> Conversation {
+        let mut c = conversation(Phase::Queued);
+        c.frame = Some(Frame {
+            goal: "g".into(),
+            proof: "p".into(),
+            tasks,
+            ..Frame::default()
+        });
+        assert!(c.begin_work(2.0));
+        c
+    }
+
+    fn judged(passed: bool) -> Ending {
+        Ending::Judged {
+            passed,
+            evidence: "seen".into(),
+            removed: Some(vec!["x".into()]),
+        }
+    }
+
+    #[test]
+    fn the_first_message_names_the_conversation() {
+        let mut c = conversation(Phase::Chat);
+        assert_eq!(
+            c.hear("  do\nit ", 2.0),
+            Ok(Heard::Answer { planned: false })
+        );
+        assert_eq!((c.title.as_str(), c.busy), ("do it", true));
+        assert!(c.hear("again", 3.0).is_err());
+        c.rest();
+        c.hear("more", 3.0).unwrap();
+        assert_eq!(c.title, "do it");
+    }
+
+    #[test]
+    fn nothing_is_built_while_a_plan_waits() {
+        for phase in [Phase::Questions, Phase::Ready] {
+            assert_eq!(
+                conversation(phase).hear("x", 1.0),
+                Ok(Heard::Answer { planned: true })
+            );
+        }
+        assert!(conversation(Phase::Framing).hear("x", 1.0).is_err());
+    }
+
+    #[test]
+    fn a_plan_names_the_work_and_asks_first() {
+        let mut c = conversation(Phase::Chat);
+        c.begin_plan().unwrap();
+        assert!(c.begin_plan().is_err());
+        c.propose(Frame {
+            title: "Short name".into(),
+            questions: vec![Question::default()],
+            ..Frame::default()
+        });
+        assert_eq!(
+            (c.title.as_str(), c.phase, c.busy),
+            ("Short name", Phase::Questions, false)
+        );
+        assert!(c.approve(1.0).is_err());
+        c.propose(Frame::default());
+        assert_eq!((c.title.as_str(), c.phase), ("Short name", Phase::Ready));
+        c.approve(4.0).unwrap();
+        assert_eq!((c.phase, c.queued_at), (Phase::Queued, 4.0));
+        assert!(c.drop_plan().is_err());
+    }
+
+    #[test]
+    fn an_answer_sends_a_blocked_work_back_in_line() {
+        let mut c = working(vec![
+            task("t1", TaskStatus::Done),
+            task("t2", TaskStatus::Blocked),
+        ]);
+        c.end_work(Ending::Blocked, &[], 3.0);
+        let report = c.report.clone().unwrap();
+        assert_eq!(
+            (
+                report.question.as_str(),
+                report.options.len(),
+                report.outcome
+            ),
+            ("t2?", 1, Outcome::Blocked)
+        );
+        assert_eq!(c.hear("the first", 4.0), Ok(Heard::Noted));
+        assert_eq!(
+            (c.phase, c.frame.as_ref().unwrap().tasks[1].status),
+            (Phase::Queued, TaskStatus::Todo)
+        );
+        assert!(c.notes[0].contains("t2?") && c.notes[0].contains("the first"));
+        assert!(c.report.as_ref().unwrap().options.is_empty());
+    }
+
+    #[test]
+    fn several_questions_have_no_ready_answer() {
+        let mut c = working(vec![
+            task("t1", TaskStatus::Blocked),
+            task("t2", TaskStatus::Blocked),
+        ]);
+        c.end_work(Ending::Blocked, &[], 3.0);
+        let report = c.report.unwrap();
+        assert_eq!(
+            (report.question.as_str(), report.options.len()),
+            ("t1?\nt2?", 0)
+        );
+    }
+
+    #[test]
+    fn a_work_in_one_piece_asks_too() {
+        let mut c = working(vec![]);
+        c.last_item = Some(ItemResult {
+            status: ItemStatus::Blocked,
+            question: "which?".into(),
+            options: vec!["a".into()],
+            ..ItemResult::default()
+        });
+        c.end_work(Ending::Blocked, &[], 3.0);
+        let report = c.report.unwrap();
+        assert_eq!(
+            (report.question.as_str(), report.options.len()),
+            ("which?", 1)
+        );
+    }
+
+    #[test]
+    fn a_late_note_adds_a_task_and_goes_on() {
+        let mut c = working(vec![
+            task("t1", TaskStatus::Done),
+            task("t2", TaskStatus::Dropped),
+        ]);
+        c.hear("in blue", 3.0).unwrap();
+        c.end_work(judged(true), &[], 4.0);
+        assert_eq!(c.phase, Phase::Queued);
+        assert_eq!(c.frame.as_ref().unwrap().tasks[2].title, "in blue");
+        let mut stopped = working(vec![
+            task("t1", TaskStatus::Doing),
+            task("t2", TaskStatus::Todo),
+        ]);
+        stopped.hear("in blue", 3.0).unwrap();
+        stopped.end_work(Ending::Stopped, &[], 4.0);
+        assert_eq!(
+            (stopped.phase, stopped.report.unwrap().outcome),
+            (Phase::Chat, Outcome::Stopped)
+        );
+        assert_eq!(stopped.frame.unwrap().tasks[0].status, TaskStatus::Todo);
+    }
+
+    #[test]
+    fn the_proof_decides_the_outcome() {
+        let mut c = working(vec![
+            task("t1", TaskStatus::Done),
+            task("t2", TaskStatus::Done),
+        ]);
+        c.end_work(judged(true), &["ignored".into()], 4.0);
+        let report = c.report.unwrap();
+        assert_eq!(
+            (c.phase, report.proof_ok, report.summary.as_str()),
+            (Phase::Done, true, "did t1\ndid t2")
+        );
+        assert_eq!(report.removed, Some(vec!["x".into()]));
+        let mut bad = working(vec![]);
+        bad.end_work(judged(false), &["tried".into()], 4.0);
+        assert_eq!(
+            (bad.phase, bad.report.unwrap().summary.as_str()),
+            (Phase::OffTrack, "tried")
+        );
+    }
+
+    #[test]
+    fn off_track_says_what_went_wrong() {
+        let evidence = |c: Conversation| c.report.unwrap().evidence;
+        let mut failed = working(vec![
+            task("t1", TaskStatus::Failed),
+            task("t2", TaskStatus::Todo),
+        ]);
+        failed.end_work(
+            Ending::OffTrack {
+                error: String::new(),
+            },
+            &[],
+            4.0,
+        );
+        assert_eq!(evidence(failed), "t1!");
+        let mut single = working(vec![]);
+        single.last_item = Some(ItemResult::failed(" no \n"));
+        single.end_work(
+            Ending::OffTrack {
+                error: String::new(),
+            },
+            &[],
+            4.0,
+        );
+        assert_eq!(evidence(single), "no");
+        let mut broken = working(vec![]);
+        broken.end_work(
+            Ending::OffTrack {
+                error: "disk".into(),
+            },
+            &[],
+            4.0,
+        );
+        assert_eq!(broken.messages.last().unwrap().text, "Mission error: disk");
+        assert_eq!(evidence(broken), "disk");
+    }
+
+    #[test]
+    fn leaving_the_line_depends_on_whether_it_started() {
+        let mut fresh = conversation(Phase::Queued);
+        fresh.leave_line(2.0);
+        assert_eq!(
+            (fresh.phase, fresh.report.is_none(), fresh.messages.len()),
+            (Phase::Ready, true, 0)
+        );
+        let mut started = working(vec![
+            task("t1", TaskStatus::Done),
+            task("t2", TaskStatus::Todo),
+        ]);
+        started.enqueue(3.0);
+        started.leave_line(4.0);
+        let report = started.report.unwrap();
+        assert_eq!(
+            (started.phase, report.outcome, report.ended),
+            (Phase::Chat, Outcome::Stopped, 4.0)
+        );
+        assert_eq!(started.messages.last().unwrap().text, "Stopped.");
+    }
+
+    #[test]
+    fn a_restart_leaves_nothing_hanging() {
+        let mut chat = Conversation {
+            busy: true,
+            ..conversation(Phase::Chat)
+        };
+        assert!(chat.recover(2.0) && !chat.busy && chat.messages.len() == 1);
+        let mut framing = Conversation {
+            busy: true,
+            ..conversation(Phase::Framing)
+        };
+        assert!(
+            framing.recover(2.0) && framing.phase == Phase::Chat && framing.messages.len() == 1
+        );
+        let mut work = working(vec![
+            task("t1", TaskStatus::Doing),
+            task("t2", TaskStatus::Todo),
+        ]);
+        assert!(work.recover(2.0) && work.phase == Phase::Queued && work.messages.is_empty());
+        assert_eq!(work.frame.unwrap().tasks[0].status, TaskStatus::Todo);
+        assert!(
+            !conversation(Phase::Done).recover(2.0) && !conversation(Phase::Queued).recover(2.0)
+        );
+    }
+
+    #[test]
+    fn a_proposal_holds_for_its_own_changes_only() {
+        let change = |path: &str| Change::new(path, ChangeKind::Added);
+        let mut c = conversation(Phase::Done);
+        c.set_pending(vec![change("a")]);
+        c.proposal = Some(Proposal::default());
+        c.set_pending(vec![change("a")]);
+        assert!(c.proposal.is_some());
+        c.set_pending(vec![change("b")]);
+        assert!(c.proposal.is_none());
+    }
+
+    #[test]
+    fn a_conversation_of_the_first_version_reads_back() {
+        let saved = r#"{"id": "c_00000001", "title": "t", "source": null, "created": 1.5, "updated": 2, "phase": "off_track",
+            "busy": false, "activity": "", "messages": [{"role": "user", "text": "hi", "steps": [], "at": 1.5}],
+            "frame": null, "report": {"outcome": "off_track"}, "pending": [{"path": "a", "kind": "added"}],
+            "_session": null, "_notes": [], "_last_item": {"status": "failed", "list_changes": {}, "choices": []}}"#;
+        let c: Conversation = serde_json::from_str(saved).unwrap();
+        assert_eq!(
+            (c.phase, c.pending.len(), c.messages[0].role),
+            (Phase::OffTrack, 1, Role::User)
+        );
+        assert!(serde_json::to_value(&c).unwrap().get("_notes").is_some());
+    }
+}

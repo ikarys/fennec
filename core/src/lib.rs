@@ -1,0 +1,13 @@
+//! The Fennec domain: what a conversation, a plan and a report are, how they change, and what an
+//! interface shows of them. Nothing here touches the disk, the network or a clock.
+
+#![cfg_attr(test, allow(clippy::unwrap_used))]
+
+pub mod changes;
+pub mod conversation;
+pub mod plan;
+pub mod prompts;
+pub mod reply;
+pub mod report;
+pub mod text;
+pub mod view;
