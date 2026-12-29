@@ -4,6 +4,7 @@ import { listFolders } from "../api/client";
 import type { Folders } from "../api/types";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
+import { Icon } from "../ui/Icon";
 import "./NewRequestDialog.css";
 
 /** Props for the dialog that picks the folder a new request works in. */
@@ -165,11 +166,12 @@ export function NewRequestDialog({ initial, onStart, onClose }: NewRequestDialog
           </p>
         ) : null}
         <div className="new-request__actions">
+          <Button kind="primary" onPress={start}>
+            <Icon name="play" />
+            Start
+          </Button>
           <Button kind="quiet" onPress={onClose}>
             Cancel
-          </Button>
-          <Button kind="primary" onPress={start}>
-            Start
           </Button>
         </div>
       </div>

@@ -1,63 +1,47 @@
 .approval__place {
   display: flex;
-  gap: 0.6rem;
+  gap: 14px;
   min-width: 0;
-  margin-left: auto;
-  padding: 0.05rem 0.5rem;
   color: var(--soft);
-  background: var(--surface2);
-  border-radius: 4px;
-  font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13.5px;
+}
+
+.approval__branch,
+.approval__folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .approval__branch {
   flex: none;
   max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .approval__folder {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   /* The end of the path tells the project: the start is cut. */
   direction: rtl;
 }
 
 .approval__analysis {
-  padding: 0.5rem 0.7rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.approval__files {
-  max-height: 24rem;
-  padding: 0.3rem;
-  overflow-y: auto;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  max-width: 76ch;
+  color: var(--soft);
 }
 
 .approval__message {
   display: block;
   width: 100%;
-  padding: 0.5rem 0.7rem;
-  background: var(--code-bg);
-  border: 1px solid var(--line2);
-  border-radius: 6px;
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.55;
+  max-width: 720px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 450 13px/1.6 var(--mono);
   resize: vertical;
 }
 
 .approval__message:focus-visible {
-  border-color: var(--amber);
+  border-color: var(--you);
   outline: none;
 }
 
@@ -68,13 +52,13 @@
 .approval__auto {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  margin-right: auto;
+  gap: 7px;
+  margin-left: 6px;
   color: var(--soft);
+  font-size: 13.5px;
   cursor: pointer;
 }
 
 .approval__auto input {
   margin: 0;
-  accent-color: var(--amber);
 }

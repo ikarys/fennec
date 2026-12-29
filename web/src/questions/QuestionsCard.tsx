@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import type { Question } from "../api/types";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { Icon } from "../ui/Icon";
 import { Picture } from "../ui/Picture";
 import { QuestionField } from "./QuestionField";
 import "./QuestionsCard.css";
@@ -41,14 +42,16 @@ export function QuestionsCard({ questions, filesUrl, onSubmit, onCancel }: Quest
         calls
         footer={
           <>
+            <Button kind="primary" hot="↵" disabled={!ready} onPress={submit}>
+              <Icon name="check" />
+              Submit
+            </Button>
             {onCancel !== undefined && (
-              <Button kind="plain" hot="x" arm onPress={onCancel}>
+              <Button kind="danger" hot="x" arm onPress={onCancel}>
+                <Icon name="close" />
                 Cancel
               </Button>
             )}
-            <Button kind="primary" hot="↵" disabled={!ready} onPress={submit}>
-              Submit
-            </Button>
           </>
         }
       >

@@ -6,8 +6,8 @@
 }
 
 .composer:focus-within {
-  background: var(--surface);
-  border-bottom-color: var(--amber);
+  background: var(--raised);
+  border-bottom-color: var(--you);
 }
 
 .composer__row {
@@ -21,9 +21,9 @@
   max-width: 40%;
   padding: 0.2rem 0;
   overflow: hidden;
-  color: var(--amber);
+  color: var(--you);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.65;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -58,7 +58,7 @@
 .composer__error,
 .composer__leave {
   margin-top: 0.3rem;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .composer__error {

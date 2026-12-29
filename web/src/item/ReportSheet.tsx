@@ -1,5 +1,7 @@
 import type { Proof, Report, Sheet } from "../api/types";
 import { Fold } from "../ui/Fold";
+import { Icon } from "../ui/Icon";
+import type { IconName } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { took } from "../ui/text";
 import { Tasks } from "./Tasks";
@@ -18,7 +20,7 @@ export function ReportSheet({ sheet: { progress, report, started, ended }, past 
   return (
     <>
       <Tasks progress={progress} time={ended ? `Took ${took(started, ended)}` : ""} />
-      <section className={past ? "sheet sheet--past" : "sheet"}>
+      <section className="sheet">
         {/* The card below asks the question itself when it comes with answers. */}
         {!asks && <h2>{report.heading}</h2>}
         <Done lines={report.done} />
@@ -47,24 +49,30 @@ function Done({ lines }: { lines: string[] }) {
   );
 }
 
+/** How each degree of trust is drawn. */
+const TRUST: Record<Proof["trust"], IconName> = { verified: "proof", judged: "warning", failed: "alert" };
+
 /** What proves the result, and how far to trust it. */
 function Proofs({ proofs }: { proofs: Proof[] }) {
   return (
-    <dl className="proofs">
+    <div className="proofs">
       {proofs.map((proof, at) => (
-        <div key={at} className="proofs__line">
-          <dt className={`proofs__label proofs__label--${proof.trust}`}>{proof.label}</dt>
-          <dd>
-            <Markdown text={proof.text} inline />
-            {proof.command !== "" && (
-              <div>
-                <code>{proof.command}</code>
-              </div>
-            )}
-          </dd>
+        <div key={at} className={`proof proof--${proof.trust}`}>
+          <Icon name={TRUST[proof.trust]} />
+          <dl>
+            <dt>{proof.label}</dt>
+            <dd>
+              <Markdown text={proof.text} inline />
+              {proof.command !== "" && (
+                <div>
+                  <code>{proof.command}</code>
+                </div>
+              )}
+            </dd>
+          </dl>
         </div>
       ))}
-    </dl>
+    </div>
   );
 }
 

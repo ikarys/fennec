@@ -1,5 +1,6 @@
 import type { Frame } from "../api/types";
 import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { TaskTitle } from "./Tasks";
 import "./sheets.css";
@@ -46,7 +47,12 @@ export function PlanSheet({ frame, provesNothing, onGo, onDrop }: PlanSheetProps
           Checked by a command that Fennec runs itself: <code>{frame.check}</code>
         </p>
       )}
-      {provesNothing && <p className="sheet__warn">This check already passes today, so it proves nothing.</p>}
+      {provesNothing && (
+        <p className="sheet__warn">
+          <Icon name="warning" />
+          This check already passes today, so it proves nothing.
+        </p>
+      )}
       {frame.limits.length > 0 && (
         <>
           <h3>My limits</h3>
@@ -59,10 +65,12 @@ export function PlanSheet({ frame, provesNothing, onGo, onDrop }: PlanSheetProps
       )}
       <div className="sheet__actions">
         <Button kind="primary" hot="g" arm onPress={onGo}>
+          <Icon name="play" />
           Go
         </Button>
-        <Button kind="quiet" hot="x" arm onPress={onDrop}>
-          Not yet
+        <Button kind="danger" hot="x" arm onPress={onDrop}>
+          <Icon name="close" />
+          Drop the plan
         </Button>
       </div>
     </section>

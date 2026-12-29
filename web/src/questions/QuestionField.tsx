@@ -34,34 +34,36 @@ export function QuestionField({ question: { tag, q, why, options }, answer, onAn
         </p>
       )}
       {options.length === 0 && write}
-      {options.map((option, at) => (
-        <Option
-          key={option.label}
-          group={id}
-          label={option.label}
-          note={at === 0 ? "advised" : ""}
-          why={option.why}
-          hot={keys ? String(at + 1) : undefined}
-          picked={!other && answer === option.label}
-          onPick={() => {
-            setOther(false);
-            onAnswer(option.label);
-          }}
-        />
-      ))}
       {options.length > 0 && (
-        <Option
-          group={id}
-          label="Other"
-          note=""
-          why=""
-          hot={keys ? String(options.length + 1) : undefined}
-          picked={other}
-          onPick={() => {
-            setOther(true);
-            onAnswer("");
-          }}
-        />
+        <div className="question__options">
+          {options.map((option, at) => (
+            <Option
+              key={option.label}
+              group={id}
+              label={option.label}
+              note={at === 0 ? "advised" : ""}
+              why={option.why}
+              hot={keys ? String(at + 1) : undefined}
+              picked={!other && answer === option.label}
+              onPick={() => {
+                setOther(false);
+                onAnswer(option.label);
+              }}
+            />
+          ))}
+          <Option
+            group={id}
+            label="Other"
+            note=""
+            why=""
+            hot={keys ? String(options.length + 1) : undefined}
+            picked={other}
+            onPick={() => {
+              setOther(true);
+              onAnswer("");
+            }}
+          />
+        </div>
       )}
       {other && write}
     </fieldset>

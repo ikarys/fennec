@@ -46,7 +46,7 @@ export function Meter({ label, value, values, max }: MeterProps) {
           <polyline
             points={points(values, max)}
             fill="none"
-            stroke="var(--amber)"
+            stroke="var(--you)"
             strokeWidth={1.5}
             vectorEffect="non-scaling-stroke"
           />

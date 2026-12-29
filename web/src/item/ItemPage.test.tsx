@@ -25,7 +25,7 @@ test("a plan is approved or put off", async () => {
   const page = show({ phase: "ready", sheet: { kind: "plan", frame, proves_nothing: true } });
   expect(page.text()).toContain("proves nothing");
   await press(/Go/);
-  await press(/Not yet/);
+  await press(/Drop the plan/);
   expect(page.act.mock.calls.map(([action]) => action)).toEqual(["start", "cancel"]);
 });
 

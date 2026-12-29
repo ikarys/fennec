@@ -10,7 +10,7 @@
   gap: 0.25rem 0.7rem;
   margin: 0.15rem 0 0.9rem;
   color: var(--soft);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .item__badge {
@@ -20,7 +20,7 @@
 .item__activity {
   margin: 0.8rem 0;
   overflow: hidden;
-  color: var(--amber);
+  color: var(--you);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

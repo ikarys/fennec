@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ModelStatus, Queue } from "../api/types";
-import { Spinner } from "../ui/Spinner";
+import { Icon } from "../ui/Icon";
 import { ModelLine } from "./ModelLine";
 import type { ModelLineProps } from "./ModelLine";
 import "./KeysBar.css";
@@ -25,7 +25,7 @@ export function KeysBar({ queue, model, usage, online, onOpen, onProfile }: Keys
       <span className={armed ? "keys__hint keys__hint--armed" : "keys__hint"}>{text}</span>
       {running !== null && (
         <button type="button" className="keys__running" title="Open what runs" onClick={() => onOpen(running.id)}>
-          <Spinner />
+          <Icon name="work" spins />
           {running.title || "Untitled"} — {running.standing.label}
         </button>
       )}

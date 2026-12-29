@@ -5,7 +5,7 @@ import type { Accepted, Item, Sheet } from "../api/types";
 import { QuestionsCard } from "../questions/QuestionsCard";
 import { ApprovalCard } from "../review/ApprovalCard";
 import { DiscardDialog } from "../review/DiscardDialog";
-import { Spinner } from "../ui/Spinner";
+import { Icon } from "../ui/Icon";
 import { ago } from "../ui/text";
 import { Log } from "./Log";
 import { PlanSheet } from "./PlanSheet";
@@ -48,7 +48,7 @@ export function ItemPage({ item, act, accept }: ItemPageProps) {
       {!past && shown}
       {activity !== null && (
         <p className="item__activity" aria-live="polite" title={activity.raw}>
-          <Spinner />
+          <Icon name="work" spins />
           {activity.plain}
         </p>
       )}

@@ -8,7 +8,7 @@
   color: var(--soft);
   background: var(--panel);
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -20,7 +20,7 @@
 }
 
 .keys__hint--armed {
-  color: var(--amber);
+  color: var(--you);
   font-weight: 600;
 }
 
@@ -34,11 +34,11 @@
 
 .keys__running:hover,
 .keys__model:hover {
-  color: var(--amber);
+  color: var(--you);
 }
 
 .keys__full {
-  color: var(--amber);
+  color: var(--you);
 }
 
 .keys__lost {

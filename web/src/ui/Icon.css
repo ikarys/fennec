@@ -1,14 +1,26 @@
 .icon {
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  width: 1.15em;
+  height: 1.15em;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.icon--dot {
-  fill: currentColor;
+.icon--spins {
+  animation: spin 1.6s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon--spins {
+    animation: none;
+  }
 }

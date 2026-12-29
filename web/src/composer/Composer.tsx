@@ -75,7 +75,8 @@ export function Composer(props: ComposerProps) {
             /
           </kbd>
           {state.can_stop && (
-            <Button kind="quiet" hot="s" arm onPress={onStop}>
+            <Button kind="danger" hot="s" arm onPress={onStop}>
+              <Icon name="stop" />
               Stop
             </Button>
           )}

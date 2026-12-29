@@ -4,7 +4,7 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--raised);
 }
 
 .viewer__bar {
@@ -22,7 +22,7 @@
   min-width: 0;
   overflow: hidden;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -30,16 +30,16 @@
 select.viewer__name {
   padding: 0.2rem;
   color: var(--ink);
-  background: var(--surface);
+  background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 4px;
 }
 
 .viewer__body {
   display: flex;
   flex: 1;
   min-height: 0;
-  background: var(--surface);
+  background: var(--raised);
 }
 
 .viewer__frame {
@@ -60,13 +60,13 @@ select.viewer__name {
 }
 
 .passage--new {
-  background: rgb(143 203 155 / 8%);
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
   border-left-color: var(--ok);
 }
 
 .passage--gone {
   color: var(--faint);
-  background: rgb(229 138 122 / 8%);
+  background: color-mix(in srgb, var(--bad) 8%, transparent);
   border-left-color: var(--bad);
   text-decoration: line-through;
 }
@@ -94,7 +94,7 @@ select.viewer__name {
 
 .grip:hover::after,
 .resizing .grip::after {
-  background: var(--amber);
+  background: var(--you);
 }
 
 .resizing {
@@ -115,7 +115,7 @@ select.viewer__name {
   .viewer {
     left: auto;
     width: var(--shown);
-    border-left: 1px solid var(--line2);
+    border-left: 1px solid var(--line);
   }
 
   .grip {

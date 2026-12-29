@@ -6,10 +6,10 @@ import "./Tasks.css";
 
 /** How each state of a task is drawn and said. */
 const STATES: Record<TaskStatus, { icon: IconName; word: string }> = {
-  todo: { icon: "ring", word: "to do" },
-  doing: { icon: "dot", word: "now" },
-  done: { icon: "check", word: "done" },
-  blocked: { icon: "dot", word: "needs you" },
+  todo: { icon: "clock", word: "to do" },
+  doing: { icon: "work", word: "now" },
+  done: { icon: "done", word: "done" },
+  blocked: { icon: "question", word: "needs you" },
   failed: { icon: "close", word: "failed" },
   dropped: { icon: "minus", word: "dropped" },
 };
@@ -70,7 +70,7 @@ function TaskRow({ task, current }: TaskTitleProps & { current: boolean }) {
   const troubled = task.status === "blocked" || task.status === "failed" || task.status === "dropped";
   return (
     <li className={`task task--${task.status}`} aria-current={current ? "step" : undefined}>
-      <Icon name={icon} label={word} />
+      <Icon name={icon} label={word} spins={task.status === "doing"} />
       <div className="task__title">
         <TaskTitle task={task} />
       </div>

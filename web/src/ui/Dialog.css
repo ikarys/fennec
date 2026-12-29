@@ -1,11 +1,11 @@
 .dialog {
   width: 100%;
   max-width: min(34rem, 92vw);
-  padding: 1rem 1.1rem;
-  background: var(--surface);
+  padding: 12px 16px 14px;
+  background: var(--panel);
   color: var(--ink);
-  border: 1px solid var(--line2);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .dialog::backdrop {
@@ -13,6 +13,14 @@
 }
 
 .dialog__title {
-  margin-bottom: 0.7rem;
+  margin-bottom: 10px;
   font-size: 15px;
+  font-weight: 650;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
 }

@@ -1,29 +1,23 @@
 .diff {
-  padding: 0.3rem 0;
+  padding: 6px 0 8px;
   overflow-x: auto;
-  background: var(--code-bg);
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  background: var(--bg);
 }
 
 .diff__line {
   min-width: max-content;
-  padding: 0 0.7rem;
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 12px;
-  line-height: 1.45;
+  padding: 0 12px;
+  font: 450 12.5px/1.65 var(--mono);
   white-space: pre;
 }
 
+/* The sign at the start of the line says it too. */
 .diff__line--new {
-  color: var(--ok);
-  background: rgb(143 203 155 / 12%);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
 }
 
 .diff__line--gone {
-  color: var(--bad);
-  background: rgb(229 138 122 / 12%);
+  background: color-mix(in srgb, var(--bad) 16%, transparent);
 }
 
 .diff__line--where {

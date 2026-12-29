@@ -4,7 +4,7 @@
   width: 100%;
   padding: 0.6rem 0.75rem 0.2rem;
   color: var(--faint);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -33,12 +33,12 @@
 }
 
 .entry:hover {
-  background: var(--surface);
+  background: var(--raised);
 }
 
 .entry[aria-current] {
-  background: var(--surface2);
-  border-left-color: var(--amber);
+  background: var(--hover);
+  border-left-color: var(--you);
 }
 
 .entry:focus-visible {
@@ -54,7 +54,7 @@
 
 .entry__age {
   color: var(--faint);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -62,7 +62,7 @@
 .entry__state {
   grid-column: 2 / 4;
   color: var(--soft);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .entry__mark {
@@ -73,8 +73,8 @@
 }
 
 .entry__mark--needs {
-  background: var(--amber);
-  border-color: var(--amber);
+  background: var(--you);
+  border-color: var(--you);
 }
 
 .entry__mark--bad {
@@ -91,13 +91,13 @@
 .entry__mark--running {
   width: 0.6rem;
   height: 0.6rem;
-  border: 2px solid var(--line2);
-  border-top-color: var(--amber);
+  border: 2px solid var(--line);
+  border-top-color: var(--you);
   animation: spin 1s linear infinite;
 }
 
 .tone--needs {
-  color: var(--amber);
+  color: var(--you);
 }
 
 .tone--bad {

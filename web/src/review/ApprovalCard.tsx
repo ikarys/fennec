@@ -62,6 +62,30 @@ export function ApprovalCard(props: ApprovalCardProps) {
       }
       footer={
         later && branch === null ? undefined : <>
+          {!later && branch !== null && (
+            <Button
+              kind={unproved ? "plain" : "primary"}
+              hot="c"
+              arm
+              disabled={none || message.trim() === ""}
+              onPress={() => accept(true)}
+            >
+              <Icon name="commit" />
+              Confirm & commit{anyway}
+            </Button>
+          )}
+          {!later && (
+            <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
+              <Icon name="check" />
+              {branch === null ? `Accept${anyway}` : "Accept without commit"}
+            </Button>
+          )}
+          {!later && (
+            <Button kind="danger" hot="d" disabled={!open} onPress={onDiscard}>
+              <Icon name="drop" />
+              Discard
+            </Button>
+          )}
           {branch !== null && (
             <label className="approval__auto" title="A proved work is accepted and committed without asking">
               <input
@@ -71,28 +95,6 @@ export function ApprovalCard(props: ApprovalCardProps) {
               />
               Auto-approve commits
             </label>
-          )}
-          {!later && (
-            <Button kind="quiet" hot="d" disabled={!open} onPress={onDiscard}>
-              Discard
-            </Button>
-          )}
-          {!later && (
-            <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
-              {branch === null ? `Accept${anyway}` : "Accept without commit"}
-            </Button>
-          )}
-          {!later && branch !== null && (
-            <Button
-              kind={unproved ? "plain" : "primary"}
-              hot="c"
-              arm
-              disabled={none || message.trim() === ""}
-              onPress={() => accept(true)}
-            >
-              <Icon name="check" />
-              Confirm & commit{anyway}
-            </Button>
           )}
         </>
       }
@@ -104,15 +106,13 @@ export function ApprovalCard(props: ApprovalCardProps) {
         </CardPart>
       )}
       <CardPart title={later || branch === null ? "Files" : "Files to stage"} note={later ? undefined : `${paths.length} selected of ${count}`}>
-        <div className="approval__files">
-          <FileTree
-            nodes={tree}
-            out={out}
-            onChange={setOut}
-            disabled={!open}
-            renderFile={(path) => <Diff id={id} path={path} version={version} />}
-          />
-        </div>
+        <FileTree
+          nodes={tree}
+          out={out}
+          onChange={setOut}
+          disabled={!open}
+          renderFile={(path) => <Diff id={id} path={path} version={version} />}
+        />
       </CardPart>
       {!later && branch !== null && (
         <CardPart

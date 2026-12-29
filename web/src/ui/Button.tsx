@@ -4,8 +4,8 @@ import "./Button.css";
 
 /** Props for {@link Button}. */
 export interface ButtonProps {
-  /** `primary` for the one expected action, `quiet` for a way out, `icon` for a drawing alone. */
-  kind: "primary" | "plain" | "quiet" | "icon";
+  /** `primary` for the one expected action, `danger` for what stops or removes, `icon` for a drawing alone. */
+  kind: "primary" | "plain" | "danger" | "quiet" | "icon";
   /** What it does. It stays disabled until done. */
   onPress: () => void | Promise<unknown>;
   children: ReactNode;
@@ -34,14 +34,15 @@ export function Button({ kind, onPress, children, hot, arm = false, disabled = f
       type="button"
       className={`button button--${kind}`}
       data-hot={hot}
+      aria-keyshortcuts={hot === "↵" ? "Enter" : hot}
       data-arm={arm || undefined}
       disabled={disabled || running}
       title={title}
       aria-label={kind === "icon" ? title : undefined}
       onClick={() => void press()}
     >
-      {hot !== undefined && <kbd>{hot}</kbd>}
       <span className="button__label">{children}</span>
+      {hot !== undefined && <kbd aria-hidden="true">{hot}</kbd>}
     </button>
   );
 }

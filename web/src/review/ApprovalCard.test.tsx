@@ -78,7 +78,7 @@ test("a message written by the user is not replaced by a new proposal", () => {
 
 test("without a repository, or when it takes no commit, files are only accepted", () => {
   const { rerender } = render(card({ place: { folder: "~/shop", git: null } }));
-  expect(button(/^aAccept$/)).toBeTruthy();
+  expect(button(/^Accept$/)).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
   rerender(card({ place: { folder: "~/shop", git: { branch: "main", refusal: "a merge is not finished" } } }));
   expect(screen.getByText(/a merge is not finished/)).toBeTruthy();
