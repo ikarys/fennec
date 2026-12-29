@@ -57,7 +57,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
           <span className="approval__folder">
             <bdi>{place.folder}</bdi>
           </span>
-          {branch !== null && <span>{branch}</span>}
+          {branch !== null && <span className="approval__branch">{branch}</span>}
         </span>
       }
       footer={
