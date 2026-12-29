@@ -25,6 +25,7 @@ a model that reads images. Without them it works, but it cannot look at its page
 | `FENNEC_DATA` | `~/.local/share/new-fennec` |
 | `FENNEC_MODEL_URL` | `http://127.0.0.1:8000/v1` |
 | `FENNEC_MODEL` | `glimmer` |
+| `FENNEC_HOMINFER` | `http://127.0.0.1:8090` |
 | `FENNEC_OPENCODE` | `~/.opencode/bin/opencode` |
 
 The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
@@ -44,6 +45,17 @@ first start.
 
 Ask for another session at any time ("open another session for X"): it is prepared in the same group, with what this
 one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
+
+## The model and its effort
+
+Pick them next to "Say": they hold for the session, from the next message on, and the next new session starts with
+them. An agent of the factory has its own, on its page.
+
+- The models are the ones of [Hominfer](https://github.com/ikarys/hominfer), which loads them. Without it, there is
+  only the model of `FENNEC_MODEL_URL`.
+- A model that is not loaded is loaded when its turn comes, not when you pick it. The page says before which ones that
+  stops. It is reserved while it works.
+- The efforts are the ones the model really tells apart. They are known once it has been loaded a first time.
 
 ## Sessions
 

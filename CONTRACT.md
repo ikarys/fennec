@@ -10,7 +10,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 |---|---|
 | `GET /api/conversations?find=WORDS&only=you` | Every session under its project, in the groups the user made. `find` keeps the ones that have these words in their title, project or group; `only` is `you` or `working`. `serving` is the session whose app runs, `works` how many works of the factory wait for the user |
 | `POST /api/conversations {"source", "group"?}` | New conversation in a folder, "" for none, in a group of its project when given. The folder is copied |
-| `GET /api/conversations/ID` | All its page shows: where it stands, its `tabs` and the one in `front`, the questions, the sheet, the log, the last `reply` when it is worth a line, the files that wait, what the line can do and the `next` message it offers, the pages made, where its `app` stands, what it is `prepared` from while it waits to be started, the last session it prepared that waits `beside` it, and its `job` when the factory has it: who has it now, the workflow with how far it is, and what each one did |
+| `GET /api/conversations/ID` | All its page shows: where it stands, its `tabs` and the one in `front`, the questions, the sheet, the log, the last `reply` when it is worth a line, the files that wait, what the line can do and the `next` message it offers, the pages made, the models and efforts to pick from (`brain`, `null` for a work of the factory), where its `app` stands, what it is `prepared` from while it waits to be started, the last session it prepared that waits `beside` it, and its `job` when the factory has it: who has it now, the workflow with how far it is, and what each one did |
 | `POST …/ID/messages {"text"}` | Says something. While it works: a note for the next task. When it is blocked: the answer, and the work resumes |
 | `POST …/ID/handoff {"text"?}` | "I leave you to it", with a last word or none: the agent prepares the plan. Refused for a work of the factory: it has its steps |
 | `POST …/ID/answers {"answers": [str]}` | Answers to its questions, in their order: the ones of the talk become a message, the ones of the plan go into it |
@@ -20,7 +20,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `POST …/ID/cancel {}` | Drops the questions of the talk, else the plan |
 | `POST …/ID/stop {}` | Stops what runs. The files made so far still wait for a decision |
 | `POST …/ID/proposal {}` | Has the analysis and the commit message written |
-| `POST …/ID/settings {"auto_commit"?: bool, "group"?: str}` | Commits a proved work without asking (refused for a work of the factory, unless its agent works alone and may commit; `approval.auto_commit` is then `null`); moves the session to a group of its project, "" for none |
+| `POST …/ID/settings {"auto_commit"?: bool, "group"?: str, "model"?: str, "effort"?: str}` | Commits a proved work without asking (refused for a work of the factory, unless its agent works alone and may commit; `approval.auto_commit` is then `null`); moves the session to a group of its project, "" for none; picks the model and the effort from the next message on, which the next new session takes too (refused for a work of the factory: each agent has its own) |
 | `POST …/ID/accept {"paths"?, "commit"?: {"message", "branch"}}` | Puts the files in the folder, all of them without `paths`, and commits them when asked. Returns `{applied, conflicts, commit, commit_error, left_out, said}`. A refused commit leaves the files in place. `branch` is the one the user saw: the commit is refused when it changed |
 | `POST …/ID/discard {}` | Drops the changes |
 | `GET …/ID/diff?path=P` | `{"diff"}`: what changed in a file |
@@ -34,6 +34,8 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `POST /api/groups/remove {"project", "name"}` | Removes a group. Its sessions stay, right under the project |
 | `GET /api/folders?path=P` | Folders to pick from, inside the home |
 | `GET /api/status` | The model: the one asked for, the ones served, its context, the number of tokens from which it gets `tight`, whether it answers |
+| `GET /api/mind` | The models and the efforts a new session can pick from, the ones it would take marked, and a `note` when the model has to be loaded: what that stops |
+| `POST /api/mind {"model"?, "effort"?}` | Changes what a new session takes |
 | `GET /api/profile` | CPU, memory and GPU over the last ten minutes, and where the time goes |
 | `POST /api/wake {}` | The user is there: wakes the model up |
 | `GET /api/events` | Server-sent events, one at each change: `{"id"?, "call"?: {"title", "body"}}`. Without `id`, everything may have changed. `call` when the user is wanted |
@@ -49,7 +51,7 @@ not in the list of the sessions. The shapes are in `web/src/api/factory-types.ts
 | `POST /api/factory/halt {"on": bool}` | Pauses everything, or goes on. What runs ends its step first |
 | `POST /api/factory/start-up {}` | Hires a ready team with two workflows. Refused when somebody is there |
 | `POST /api/factory/agents {}` | New agent, at rest. Returns `{"id"}` |
-| `POST …/agents/ID {"name"?, "role"?, "face"?, "mission"?, "done"?, "check"?, "wake"?, "projects"?, "limit"?, "write"?, "run"?, "commit"?}` | Changes an agent. What is absent stays. `wake` is `work`, `commit`, `quarter`, `night` or `monday`; `limit` is in minutes |
+| `POST …/agents/ID {"name"?, "role"?, "face"?, "mission"?, "done"?, "check"?, "wake"?, "projects"?, "limit"?, "write"?, "run"?, "commit"?, "model"?, "effort"?}` | Changes an agent. What is absent stays. `wake` is `work`, `commit`, `quarter`, `night` or `monday`; `limit` is in minutes; `model` is "" for the one already loaded, `effort` "" for its usual one |
 | `POST …/agents/ID/on {"on": bool}` | Starts or pauses an agent. Refused without a mission and a way to know it is done |
 | `POST …/agents/ID/run {}` | Has it do its mission now, in each of its projects |
 | `POST …/agents/ID/remove {}` | Takes it out of the team and of the workflows. Its works go on |
