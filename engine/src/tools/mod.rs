@@ -1,6 +1,14 @@
 //! What the model can do. A tool is what it is told of it, and what it does.
 
 pub mod args;
+pub mod edit;
+mod files;
+pub mod read;
+pub mod search;
+pub mod shell;
+#[cfg(test)]
+mod testing;
+pub mod write;
 
 use serde_json::{Value, json};
 

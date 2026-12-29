@@ -11,6 +11,7 @@ authors.workspace = true
 base64 = "0.23"
 fennec-core.workspace = true
 llm-providers-connector = "0.3"
+rustix = { version = "1", features = ["process"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
