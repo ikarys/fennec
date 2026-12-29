@@ -8,6 +8,20 @@
   border-radius: 4px;
 }
 
+/* Its tools are over its title. */
+.dialog--wide {
+  max-width: 96vw;
+  max-height: 96vh;
+  overflow: hidden;
+}
+
+.dialog--wide .dialog__title {
+  padding-right: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dialog::backdrop {
   background: rgb(0 0 0 / 55%);
 }

@@ -1,0 +1,30 @@
+.viewer__tools {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A flex box would cut the start of a picture larger than it: margins centre it instead. */
+.viewer {
+  display: grid;
+  height: calc(94vh - 62px);
+  overflow: auto;
+}
+
+/* A small picture is enlarged too: this is what one clicks for. */
+.viewer img {
+  width: 100%;
+  height: calc(94vh - 62px);
+  margin: auto;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+.viewer--real img {
+  width: auto;
+  height: auto;
+  cursor: zoom-out;
+}

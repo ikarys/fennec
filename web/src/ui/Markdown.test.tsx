@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { FilesContext, Markdown } from "./Markdown";
 
@@ -30,4 +30,17 @@ test("a picture of the web is never loaded, and a script address leads nowhere",
   const { container } = view("![pixel](https://evil.example/?q=secret) [run](javascript:alert(1)) <img src=x>");
   expect(container.querySelector("img")).toBeNull();
   expect(container.innerHTML).not.toContain("javascript:");
+});
+
+test("a picture is enlarged in the page, and its link still opens a tab", () => {
+  view("![Two plates](plates.png)");
+  const link = screen.getByRole("link");
+  expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(fireEvent.click(link)).toBe(false);
+  const large = within(screen.getByRole("dialog", { name: "Two plates" }));
+  fireEvent.click(large.getByRole("img"));
+  expect(large.getByRole("button", { name: "Fit to the window" })).toBeTruthy();
+  fireEvent.click(large.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

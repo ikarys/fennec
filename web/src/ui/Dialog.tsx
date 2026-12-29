@@ -7,11 +7,13 @@ export interface DialogProps {
   title: string;
   /** Asked by Escape. The owner takes the dialog away. */
   onClose: () => void;
+  /** It takes the whole window. */
+  wide?: boolean;
   children: ReactNode;
 }
 
 /** A window above the page, open as long as it is mounted. */
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({ title, onClose, wide = false, children }: DialogProps) {
   const box = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useEffect(() => {
@@ -24,7 +26,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
     onClose();
   };
   return (
-    <dialog ref={box} className="dialog" aria-labelledby={heading} onCancel={cancel}>
+    <dialog ref={box} className={wide ? "dialog dialog--wide" : "dialog"} aria-labelledby={heading} onCancel={cancel}>
       <h2 id={heading} className="dialog__title">
         {title}
       </h2>

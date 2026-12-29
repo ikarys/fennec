@@ -11,6 +11,7 @@
 .picture a {
   display: block;
   padding: 0.5rem;
+  cursor: zoom-in;
 }
 
 .picture img {
