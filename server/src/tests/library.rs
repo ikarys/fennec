@@ -1,0 +1,174 @@
+//! How the user arranges their sessions: order and pins of the projects, groups inside them.
+
+use serde_json::{Value, json};
+
+use super::place::Place;
+
+/// The tree in short: each project with its pin, its own sessions and its groups.
+fn drawn(tree: &Value) -> Vec<String> {
+    let titles = |branch: &Value| {
+        let sessions = branch["sessions"].as_array().unwrap().iter();
+        let ids: Vec<_> = sessions.map(|one| one["id"].as_str().unwrap()).collect();
+        ids.join(",")
+    };
+    let projects = tree["projects"].as_array().unwrap().iter();
+    projects
+        .map(|project| {
+            let groups = project["groups"].as_array().unwrap().iter();
+            let groups: String = groups
+                .map(|group| format!(" {}[{}]", group["name"].as_str().unwrap(), titles(group)))
+                .collect();
+            let pin = if project["pinned"] == true { "*" } else { "" };
+            let label = project["label"].as_str().unwrap();
+            format!("{pin}{label}[{}]{groups}", titles(project))
+        })
+        .collect()
+}
+
+/// The whole tree, in short.
+fn tree(place: &Place) -> Vec<String> {
+    drawn(&place.get("/api/tree").body)
+}
+
+/// Posts something that must be done.
+fn done(place: &Place, path: &str, body: &Value) {
+    let answer = place.post(path, body);
+    assert_eq!(answer.status, 200, "{path}: {answer:?}");
+}
+
+/// The folder of the test, as projects are named.
+fn key(place: &Place) -> String {
+    place.project().display().to_string()
+}
+
+#[test]
+fn a_session_lives_in_a_group_of_its_project_and_follows_its_name() {
+    let place = Place::new();
+    let (id, key) = (place.conversation("~/project"), key(&place));
+    let before = place.show(&id)["updated"].clone();
+    done(
+        &place,
+        "/api/groups",
+        &json!({ "project": key, "name": " UI " }),
+    );
+    assert_eq!(tree(&place), [format!("project[{id}] UI[]")]);
+
+    place.act(&id, "settings", &json!({ "group": "UI" }));
+    assert_eq!(tree(&place), [format!("project[] UI[{id}]")]);
+    done(
+        &place,
+        "/api/groups/rename",
+        &json!({ "project": key, "name": "UI", "to": "Screens" }),
+    );
+    assert_eq!(tree(&place), [format!("project[] Screens[{id}]")]);
+    assert_eq!(place.show(&id)["updated"], before, "a move is not a change");
+
+    done(
+        &place,
+        "/api/groups/remove",
+        &json!({ "project": key, "name": "Screens" }),
+    );
+    assert_eq!(tree(&place), [format!("project[{id}]")]);
+}
+
+#[test]
+fn a_new_session_starts_in_the_group_it_was_asked_in() {
+    let place = Place::new();
+    let (first, key) = (place.conversation("~/project"), key(&place));
+    done(
+        &place,
+        "/api/groups",
+        &json!({ "project": key, "name": "UI" }),
+    );
+    let made = place.post(
+        "/api/conversations",
+        &json!({ "source": "~/project", "group": "UI" }),
+    );
+    let id = made.body["id"].as_str().unwrap();
+    assert_eq!(tree(&place), [format!("project[{first}] UI[{id}]")]);
+
+    let refused = place.post(
+        "/api/conversations",
+        &json!({ "source": "~/project", "group": "Nope" }),
+    );
+    assert_eq!(refused.status, 409);
+    assert_eq!(tree(&place), [format!("project[{first}] UI[{id}]")]);
+}
+
+#[test]
+fn projects_keep_the_place_and_the_pin_the_user_gave() {
+    let place = Place::new();
+    let (loose, own) = (place.conversation(""), place.conversation("~/project"));
+    let (none, project) = (format!("No folder[{loose}]"), format!("project[{own}]"));
+    assert_eq!(tree(&place), [project.clone(), none.clone()]);
+    done(
+        &place,
+        "/api/projects/pin",
+        &json!({ "key": "none", "on": true }),
+    );
+    assert_eq!(tree(&place), [format!("*{none}"), project.clone()]);
+    done(
+        &place,
+        "/api/projects/place",
+        &json!({ "key": key(&place), "beside": "none", "after": false }),
+    );
+    let arranged = [format!("*{project}"), format!("*{none}")];
+    assert_eq!(tree(&place), arranged);
+    assert_eq!(tree(&place.restart()), arranged);
+}
+
+#[test]
+fn what_makes_no_sense_is_refused() {
+    let place = Place::new();
+    let (id, key) = (place.conversation("~/project"), key(&place));
+    let group = |name: &str| json!({ "project": key, "name": name });
+    done(&place, "/api/groups", &group("UI"));
+    for (path, body) in [
+        ("/api/groups", group("  ")),
+        ("/api/groups", group("ui")),
+        ("/api/groups/remove", group("Nope")),
+        (
+            "/api/groups/rename",
+            json!({ "project": key, "name": "UI", "to": "" }),
+        ),
+    ] {
+        assert_eq!(place.post(path, &body).status, 409, "{path} {body}");
+    }
+    let settings = format!("/api/conversations/{id}/settings");
+    assert_eq!(
+        place.post(&settings, &json!({ "group": "Nope" })).status,
+        409
+    );
+    for (path, body) in [
+        ("/api/groups", json!({ "project": "/nope", "name": "UI" })),
+        ("/api/projects/pin", json!({ "key": "/nope", "on": true })),
+        (
+            "/api/projects/place",
+            json!({ "key": key, "beside": "/nope", "after": true }),
+        ),
+    ] {
+        assert_eq!(place.post(path, &body).status, 404, "{path} {body}");
+    }
+    assert_eq!(tree(&place), [format!("project[{id}] UI[]")]);
+}
+
+#[test]
+fn the_tree_keeps_what_is_looked_for() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.writes("b.txt", "new\n", "done");
+    place.talk(&id, "Paint the door");
+    let quiet = place.conversation("");
+    let found = |query: &str| drawn(&place.get(&format!("/api/tree?{query}")).body);
+    let door = [format!("project[{id}]")];
+    assert_eq!(found("find=DOOR%20project"), door);
+    assert_eq!(found("only=you"), door);
+    assert_eq!(found("find=window"), Vec::<String>::new());
+    assert_eq!(
+        found("find="),
+        [door[0].clone(), format!("No folder[{quiet}]")]
+    );
+    let all = place.get("/api/tree?only=working").body;
+    assert_eq!((&all["you"], &all["working"]), (&json!(1), &json!(0)));
+    assert_eq!(all["empty"], "Nothing here now.");
+}

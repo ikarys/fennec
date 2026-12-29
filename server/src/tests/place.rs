@@ -146,9 +146,20 @@ impl Place {
     /// Starts one, with `project/a.txt` in the home.
     pub fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("home/project");
+        fs::create_dir_all(&project).unwrap();
+        fs::write(project.join("a.txt"), "one\n").unwrap();
+        Self::on(dir)
+    }
+
+    /// Stops this one and starts another on the same data.
+    pub fn restart(self) -> Self {
+        Self::on(self.dir)
+    }
+
+    /// Starts one on a folder that holds a home, and maybe data.
+    fn on(dir: tempfile::TempDir) -> Self {
         let home = dir.path().join("home");
-        fs::create_dir_all(home.join("project")).unwrap();
-        fs::write(home.join("project/a.txt"), "one\n").unwrap();
         let (runtime, script) = (Runtime::new().unwrap(), Arc::new(Script::default()));
         let listener = runtime
             .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))

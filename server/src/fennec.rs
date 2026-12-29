@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::config::Config;
 use crate::engine::Engine;
 use crate::flow::wake::Idle;
+use crate::library::Shelves;
 use crate::preview::app::Apps;
 use crate::profile::sampler::Sampler;
 use crate::store::Store;
@@ -16,6 +17,8 @@ pub struct Fennec {
     pub config: Config,
     /// The conversations.
     pub store: Store,
+    /// How they are arranged.
+    pub library: Shelves,
     /// What does the work.
     pub engine: Arc<dyn Engine>,
     /// The app being shown.
@@ -31,6 +34,7 @@ impl Fennec {
     pub fn open(config: Config, engine: Arc<dyn Engine>) -> io::Result<Arc<Self>> {
         Ok(Arc::new(Self {
             store: Store::open(config.data.clone())?,
+            library: Shelves::open(&config.data)?,
             config,
             engine,
             apps: Apps::default(),

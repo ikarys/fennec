@@ -7,7 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
 use fennec_core::view::item::Item;
-use fennec_core::view::queue::Queue;
+use fennec_core::view::queue::{NO_FOLDER, Queue, key_of};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -17,6 +17,7 @@ use crate::flow::framing::{self, Brief};
 use crate::flow::{self, chat};
 use crate::http::blocking;
 use crate::http::body::Body;
+use crate::http::library;
 use crate::http::machine::At;
 use crate::preview::pages::{self, Pages};
 use crate::profile::timing;
@@ -55,6 +56,8 @@ struct Shown<'a> {
 pub struct New {
     /// The user's folder, "" for none.
     source: String,
+    /// A group of this folder's project, "" for none.
+    group: String,
 }
 
 /// Something the user says.
@@ -71,11 +74,14 @@ pub struct Answers {
     answers: Vec<String>,
 }
 
-/// What the user chose for a conversation.
-#[derive(Debug, Deserialize)]
+/// What the user chose for a conversation. What is absent stays as it is.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     /// A proved work is accepted and committed without asking.
-    auto_commit: bool,
+    auto_commit: Option<bool>,
+    /// The group it is in, "" for none.
+    group: Option<String>,
 }
 
 /// The queue.
@@ -103,7 +109,14 @@ pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode
                 "This folder is too big to copy (over 1 GB)",
             ));
         }
+        let project = source.as_ref().map(|path| path.display().to_string());
+        let project = project.as_deref().unwrap_or(NO_FOLDER);
+        if !new.group.is_empty() {
+            // Before the copy: a refusal leaves nothing behind.
+            app.library.read().known(project, &new.group)?;
+        }
         let c = app.store.create(source.as_deref())?;
+        library::file(app, &c.id, project, &new.group)?;
         shown(app, &c.id)
     });
     Ok((StatusCode::CREATED, Json(made.await?)))
@@ -251,8 +264,13 @@ pub async fn settle(
     Body(settings): Body<Settings>,
 ) -> Result<Json<Value>> {
     act(app, id, move |app, id| {
-        app.store
-            .update(id, |c| c.auto_commit = settings.auto_commit)
+        if let Some(group) = &settings.group {
+            library::file(app, id, key_of(&app.store.get(id)?), group)?;
+        }
+        if let Some(auto_commit) = settings.auto_commit {
+            app.store.update(id, |c| c.auto_commit = auto_commit)?;
+        }
+        Ok(())
     })
     .await
 }

@@ -118,7 +118,7 @@ impl Queue {
 
 impl Entry {
     /// The line of a conversation.
-    fn of(c: &Conversation) -> Self {
+    pub(super) fn of(c: &Conversation) -> Self {
         let standing = Standing::of(c);
         let question = c
             .report
@@ -168,7 +168,7 @@ impl Entry {
 }
 
 /// Rank of a phase in its group.
-fn urgency(phase: Phase) -> u8 {
+pub(super) fn urgency(phase: Phase) -> u8 {
     match phase {
         Phase::Blocked | Phase::Working => 0,
         Phase::OffTrack | Phase::Queued => 1,
@@ -180,7 +180,7 @@ fn urgency(phase: Phase) -> u8 {
 }
 
 /// Project key of a conversation.
-fn key_of(c: &Conversation) -> &str {
+pub fn key_of(c: &Conversation) -> &str {
     c.source.as_deref().unwrap_or(NO_FOLDER)
 }
 
@@ -199,7 +199,7 @@ fn projects(conversations: &[Conversation]) -> Vec<Project> {
 }
 
 /// What waits, in words.
-fn summary(all: usize, needs: usize) -> String {
+pub(super) fn summary(all: usize, needs: usize) -> String {
     match (all, needs) {
         (0, _) => String::new(),
         (_, 0) => "Nothing waits for you".into(),

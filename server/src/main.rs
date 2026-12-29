@@ -9,6 +9,7 @@ mod events;
 mod fennec;
 mod flow;
 mod http;
+mod library;
 mod preview;
 mod profile;
 mod review;

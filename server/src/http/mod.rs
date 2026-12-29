@@ -5,6 +5,7 @@ mod client;
 mod conversations;
 mod events;
 mod guard;
+mod library;
 mod machine;
 mod own;
 
@@ -49,6 +50,12 @@ fn router(app: Arc<Fennec>) -> Router {
             get(conversations::list).post(conversations::create),
         )
         .nest("/api/conversations/{id}", conversation)
+        .route("/api/tree", get(library::tree))
+        .route("/api/projects/place", post(library::place))
+        .route("/api/projects/pin", post(library::pin))
+        .route("/api/groups", post(library::add))
+        .route("/api/groups/rename", post(library::rename))
+        .route("/api/groups/remove", post(library::remove))
         .route("/api/folders", get(machine::folders))
         .route("/api/status", get(machine::status))
         .route("/api/profile", get(machine::profile))

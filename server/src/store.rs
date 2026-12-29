@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::SystemTime;
 
 use fennec_core::conversation::{Conversation, Phase};
+use serde::Serialize;
 
 use crate::error::{ApiError, Result};
 use crate::events::Events;
@@ -61,6 +62,13 @@ pub fn now() -> f64 {
 /// Locks, even after a thread panicked: a change is applied to a copy, so the state is never half written.
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Writes a value aside, then puts it in place: a cut never leaves half a file.
+pub fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
+    let aside = path.with_extension("tmp");
+    fs::write(&aside, serde_json::to_vec_pretty(value)?)?;
+    fs::rename(aside, path)
 }
 
 impl Store {
@@ -209,12 +217,12 @@ impl Store {
             .insert(id, Arc::new(slot));
     }
 
-    /// Writes a state aside, then puts it in place: a cut never leaves half a file.
+    /// Writes the state of a conversation.
     fn save(&self, conversation: &Conversation) -> io::Result<()> {
-        let path = self.data.join(&conversation.id).join("state.json");
-        let aside = path.with_extension("tmp");
-        fs::write(&aside, serde_json::to_vec_pretty(conversation)?)?;
-        fs::rename(aside, path)
+        write(
+            &self.data.join(&conversation.id).join("state.json"),
+            conversation,
+        )
     }
 }
 

@@ -1,4 +1,4 @@
-//! Tells the open pages that a conversation changed.
+//! Tells the open pages that something changed.
 
 use fennec_core::conversation::{Conversation, Phase};
 use serde::Serialize;
@@ -7,11 +7,12 @@ use tokio::sync::broadcast;
 /// Events a slow page can be late by. One that misses some reloads everything anyway.
 const BACKLOG: usize = 256;
 
-/// A conversation changed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// Something changed: a conversation, or how they are arranged.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Event {
-    /// Which one.
-    pub id: String,
+    /// Which conversation, absent for the arrangement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// Set when it now calls the user back.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub call: Option<Call>,
@@ -58,9 +59,14 @@ impl Events {
     pub fn publish(&self, before: Phase, c: &Conversation) {
         // An error only means that no page is open.
         let _ = self.0.send(Event {
-            id: c.id.clone(),
+            id: Some(c.id.clone()),
             call: Call::of(before, c),
         });
+    }
+
+    /// Tells that the sessions are arranged another way.
+    pub fn arranged(&self) {
+        let _ = self.0.send(Event::default());
     }
 
     /// What a page listens to.

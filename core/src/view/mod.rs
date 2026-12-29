@@ -8,3 +8,4 @@ pub mod progress;
 pub mod queue;
 pub mod report;
 pub mod standing;
+pub mod tree;

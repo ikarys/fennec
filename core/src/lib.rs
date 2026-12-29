@@ -5,6 +5,7 @@
 
 pub mod changes;
 pub mod conversation;
+pub mod library;
 pub mod plan;
 pub mod prompts;
 pub mod reply;

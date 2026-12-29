@@ -2,6 +2,7 @@
 
 mod chat;
 mod commit;
+mod library;
 mod mission;
 mod place;
 mod preview;
