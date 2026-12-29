@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../api/client";
 import { listen } from "../api/events";
-import type { Accepted, Change, Item, ModelStatus, Search, Tree } from "../api/types";
+import type { Accepted, Brain, Change, Item, MindChange, ModelStatus, Search, Tree } from "../api/types";
 import { call } from "./call";
 import { isBlank, open, useAddress } from "./useAddress";
 import { useAttempt } from "./useAttempt";
@@ -22,6 +22,10 @@ export interface Fennec {
   /** The same, once read; the one before stays until then. */
   item: Item | null;
   model: ModelStatus | null;
+  /** Who will answer in a new request. */
+  brain: Brain | null;
+  /** Chooses who answers: in the open conversation, else in a new request. */
+  think: (change: MindChange) => Promise<unknown>;
   online: boolean;
   /** What went wrong last. */
   error: string;
@@ -41,6 +45,7 @@ export function useFennec(): Fennec {
   const [tree, setTree] = useState<Tree | null>(null);
   const [item, setItem] = useState<Item | null>(null);
   const [model, setModel] = useState<ModelStatus | null>(null);
+  const [next, setNext] = useState<Brain | null>(null);
   const [online, setOnline] = useState(true);
   const { error, attempt, forget } = useAttempt();
   // What is wanted now: an answer that comes too late is for something else.
@@ -82,6 +87,8 @@ export function useFennec(): Fennec {
     if (id === null) {
       setItem(null);
       forget();
+      // The last choice may come from the session that was left.
+      void api.getBrain().then(setNext, () => undefined);
       return;
     }
     void attempt(() => api.getItem(id).then(keep));
@@ -104,10 +111,15 @@ export function useFennec(): Fennec {
   }, [readTree]);
 
   useEffect(() => {
-    const look = (): void => void api.getStatus().then(setModel, () => setModel(null));
+    const look = (): void => {
+      void api.getStatus().then(setModel, () => setModel(null));
+      void api.getBrain().then(setNext, () => undefined);
+    };
     const back = (): void => {
       look();
       void api.wake();
+      // Models can be loaded and stopped from elsewhere: the menus of the open session change with them.
+      void refresh();
     };
     const timer = setInterval(look, LOOK_AT_MODEL);
     window.addEventListener("focus", back);
@@ -154,6 +166,8 @@ export function useFennec(): Fennec {
     id,
     item,
     model,
+    brain: next,
+    think: (change) => (item === null ? attempt(() => api.think(change).then(setNext)) : act("settings", change)),
     online,
     error,
     act,

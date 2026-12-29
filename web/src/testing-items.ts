@@ -1,7 +1,17 @@
 import type { AgentSheet, Face, Factory, FlowSheet, Row, Step } from "./api/factory-types";
-import type { Branch, Entry, Item, Page, Standing, Tree } from "./api/types";
+import type { Brain, Branch, Entry, Item, Page, Standing, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
+
+/** Two models, the second one loaded. */
+export const brain: Brain = {
+  models: [
+    { value: "glimmer", label: "Glimmer", on: false, off_limits: false },
+    { value: "qwen", label: "Qwen4", on: true, off_limits: false },
+  ],
+  efforts: [{ value: "high", label: "high", on: true, off_limits: false }],
+  note: "",
+};
 
 /** A conversation for a test: only what matters there is given. */
 export const makeItem = (changes: Partial<Item> = {}): Item => ({
@@ -10,6 +20,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
   group: "",
   groups: [],
+  brain: null,
   phase: "chat",
   updated: 1,
   standing,
@@ -124,6 +135,17 @@ export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
   can_start: false,
   can_pause: true,
   flows: [],
+  brain: {
+    models: [
+      { value: "", label: "The one already loaded", on: true, off_limits: false },
+      { value: "glimmer", label: "Glimmer", on: false, off_limits: false },
+    ],
+    efforts: [
+      { value: "", label: "usual", on: true, off_limits: false },
+      { value: "low", label: "low", on: false, off_limits: false },
+    ],
+    note: "",
+  },
   wakes: [
     { value: "work", label: "When you give it work", on: true, off_limits: false },
     { value: "night", label: "Every night at 02:00", on: false, off_limits: false },

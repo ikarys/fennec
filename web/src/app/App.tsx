@@ -106,8 +106,10 @@ export function App() {
     <footer className="app__foot">
       <Composer
         state={of?.composer ?? fresh(place)}
+        brain={of === null ? fennec.brain : of.brain}
         closed={of?.prepared != null}
         error={fennec.error}
+        onMind={fennec.think}
         onSend={(text) => fennec.say(text, place.folder, place.group)}
         onStop={() => act("stop")}
         onHandOver={(text) => act("handoff", { text })}

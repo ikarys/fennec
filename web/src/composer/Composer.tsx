@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import type { ComposerState } from "../api/types";
+import type { Brain, ComposerState, MindChange } from "../api/types";
+import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Line } from "./Line";
@@ -9,10 +10,14 @@ import "./Composer.css";
 /** Props for {@link Composer}. */
 export interface ComposerProps {
   state: ComposerState;
+  /** Who answers, `null` when that is not chosen here. */
+  brain: Brain | null;
   /** Nothing can be said here: only what went wrong shows. What was typed stays. */
   closed: boolean;
   /** What went wrong last, "" when nothing did. */
   error: string;
+  /** Chooses who answers, from the next message on. */
+  onMind: (change: MindChange) => Promise<unknown>;
   /** Sends; resolves to whether it went. */
   onSend: (text: string) => Promise<boolean>;
   onStop: () => Promise<unknown>;
@@ -24,7 +29,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { state, closed, error, onSend, onStop, onHandOver, onMove } = props;
+  const { state, brain, closed, error, onMind, onSend, onStop, onHandOver, onMove } = props;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -68,6 +73,11 @@ export function Composer(props: ComposerProps) {
           {state.leave}
         </p>
       )}
+      {!closed && brain !== null && brain.note !== "" && (
+        <p className="composer__leave" aria-live="polite">
+          {brain.note}
+        </p>
+      )}
       <div className="composer__box" hidden={closed}>
         <Line
           id={id}
@@ -83,6 +93,7 @@ export function Composer(props: ComposerProps) {
           <label className="composer__target" htmlFor={id}>
             {state.target}
           </label>
+          {brain !== null && <MindMenus brain={brain} onChange={onMind} />}
           {offers && (
             <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>
               Use <kbd>Tab</kbd>

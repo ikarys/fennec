@@ -1,0 +1,41 @@
+/* Quiet: read at a glance, changed once in a while. */
+.mind {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mind select {
+  min-width: 0;
+  max-width: 260px;
+  height: 26px;
+  padding: 0 4px;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mind select:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.mind option {
+  color: var(--ink);
+  background: var(--raised);
+}
+
+/* A line of their own, else nothing is left to read. */
+@media (max-width: 720px) {
+  .mind {
+    flex-basis: 100%;
+    order: -1;
+    margin-left: -4px;
+  }
+}

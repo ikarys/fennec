@@ -5,7 +5,7 @@ import type { Factory } from "../api/factory-types";
 import type { Listener } from "../api/events";
 import { listen } from "../api/events";
 import { App } from "../app/App";
-import { makeAgent, makeFace, makeFactory, makeFlow, makeItem, makeRow, makeTree } from "../testing-items";
+import { brain, makeAgent, makeFace, makeFactory, makeFlow, makeItem, makeRow, makeTree } from "../testing-items";
 
 vi.mock("../api/client");
 vi.mock("../api/events");
@@ -18,6 +18,7 @@ beforeEach(() => {
   });
   vi.mocked(api.wake).mockResolvedValue(undefined);
   vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, tight: 80, reachable: true });
+  vi.mocked(api.getBrain).mockResolvedValue(brain);
   vi.mocked(api.getTree).mockImplementation(async () => makeTree([], { works: 1 }));
   vi.mocked(api.getFactory).mockResolvedValue(makeFactory());
   vi.mocked(api.manage).mockResolvedValue("");
@@ -129,6 +130,8 @@ test("the rules of an agent are kept when they are left, before what is pressed 
   await act(async () => void fireEvent.click(screen.getByRole("checkbox", { name: "zoo" })));
   await act(async () => void fireEvent.click(screen.getByRole("checkbox", { name: "Write in a private copy" })));
   fireEvent.change(screen.getByRole("combobox", { name: "Starts" }), { target: { value: "night" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Model" }), { target: { value: "glimmer" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Effort" }), { target: { value: "low" } });
   await press("owl");
   expect(vi.mocked(api.manage).mock.calls).toEqual([
     ["agents/a1", { mission: "Write better code" }],
@@ -136,6 +139,8 @@ test("the rules of an agent are kept when they are left, before what is pressed 
     ["agents/a1", { projects: ["/home/me/shop", "/home/me/zoo"] }],
     ["agents/a1", { write: false }],
     ["agents/a1", { wake: "night" }],
+    ["agents/a1", { model: "glimmer" }],
+    ["agents/a1", { effort: "low" }],
     ["agents/a1", { face: "owl" }],
   ]);
 });

@@ -1,5 +1,5 @@
 import type { Factory } from "./factory-types";
-import type { Accepted, AppView, Folders, Item, ModelStatus, Passage, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, Folders, Item, MindChange, ModelStatus, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -78,6 +78,12 @@ export const listFolders = (path: string): Promise<Folders> => ask(`folders${at(
 
 /** The model that answers. */
 export const getStatus = (): Promise<ModelStatus> => ask("status");
+
+/** What a new session thinks with. */
+export const getBrain = (): Promise<Brain> => ask("mind");
+
+/** Chooses what new sessions think with. */
+export const think = (change: MindChange): Promise<Brain> => ask("mind", change);
 
 /** What Fennec costs, and where the time goes. */
 export const getProfile = (): Promise<Profile> => ask("profile");

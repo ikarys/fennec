@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
 import { listen } from "../api/events";
-import { makeBranch, makeEntry, makeItem, makeTree } from "../testing-items";
+import { brain, makeBranch, makeEntry, makeItem, makeTree } from "../testing-items";
 import { App } from "./App";
 
 vi.mock("../api/client");
@@ -19,6 +19,7 @@ beforeEach(() => {
   });
   vi.mocked(api.wake).mockResolvedValue(undefined);
   vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, tight: 80, reachable: true });
+  vi.mocked(api.getBrain).mockResolvedValue(brain);
   vi.mocked(api.getTree).mockResolvedValue(shop);
   vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}` }));
 });
@@ -192,4 +193,22 @@ test("what is being typed is still there after a look at the figures, and no key
   expect(api.act).not.toHaveBeenCalled();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Sessions/ })));
   expect(line().value).toBe("a long message");
+});
+
+test("the model is chosen before the first words, then for the open session", async () => {
+  vi.mocked(api.think).mockResolvedValue({ ...brain, note: "Glimmer is not loaded: it loads first." });
+  await start();
+  const pick = (value: string) => act(async () => void fireEvent.change(screen.getByRole("combobox", { name: "Model" }), { target: { value } }));
+  await pick("glimmer");
+  expect(api.think).toHaveBeenCalledWith({ model: "glimmer" });
+  expect(screen.getByText(/loads first/)).toBeTruthy();
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", brain }));
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_1", brain }));
+  await act(async () => {
+    window.location.hash = "c_1";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(screen.queryByText(/loads first/)).toBeNull();
+  await pick("glimmer");
+  expect(api.act).toHaveBeenCalledWith("c_1", "settings", { model: "glimmer" });
 });

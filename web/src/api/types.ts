@@ -243,6 +243,29 @@ export interface Prepared {
   from_title: string;
 }
 
+/** Something to choose. */
+export interface Pick {
+  value: string;
+  label: string;
+  on: boolean;
+  off_limits: boolean;
+}
+
+/** Who can answer: the models, and how long the chosen one thinks. */
+export interface Brain {
+  models: Pick[];
+  /** Empty when it has no such setting. */
+  efforts: Pick[];
+  /** What using it does to the machine, "" for nothing. */
+  note: string;
+}
+
+/** Another model, another effort. What is absent stays as it is. */
+export interface MindChange {
+  model?: string;
+  effort?: string;
+}
+
 /** Everything the page of a conversation shows. */
 export interface Item {
   id: string;
@@ -252,6 +275,8 @@ export interface Item {
   group: string;
   /** The groups of its project. */
   groups: string[];
+  /** `null` for a work of the factory: each agent has its own. */
+  brain: Brain | null;
   phase: string;
   updated: number;
   standing: Standing;

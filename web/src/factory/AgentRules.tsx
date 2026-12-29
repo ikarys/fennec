@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import type { AgentChange, AgentSheet, Pick } from "../api/factory-types";
+import type { AgentChange, AgentSheet } from "../api/factory-types";
+import type { Pick } from "../api/types";
 import type { Looked } from "../app/useAddress";
+import { Choice } from "../ui/Choice";
 import { Field } from "../ui/Field";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
@@ -54,6 +56,17 @@ export function AgentRules({ agent, onChange, onLook }: AgentRulesProps) {
           ))}
         </Rule>
       )}
+      {agent.brain.models.length > 0 && (
+        <Rule icon="model" name="Model">
+          <Choice label="Model" picks={agent.brain.models} onPick={(model) => onChange({ model })} />
+          {agent.brain.note !== "" && <span className="rules__none">{agent.brain.note}</span>}
+        </Rule>
+      )}
+      {agent.brain.efforts.length > 0 && (
+        <Rule icon="usage" name="Effort">
+          <Choice label="Effort" picks={agent.brain.efforts} onPick={(effort) => onChange({ effort })} />
+        </Rule>
+      )}
       <Rule icon="timer" name="Gives up after">
         <Choice label="Gives up after" picks={agent.limits} onPick={(limit) => onChange({ limit: Number(limit) })} />
       </Rule>
@@ -86,19 +99,6 @@ function Rule({ icon, name, children }: { icon: IconName; name: string; children
       </dt>
       <dd>{children}</dd>
     </div>
-  );
-}
-
-/** One of several. */
-function Choice({ label, picks, onPick }: { label: string; picks: Pick[]; onPick: (value: string) => Promise<unknown> }) {
-  return (
-    <select aria-label={label} value={picks.find((pick) => pick.on)?.value} onChange={(event) => void onPick(event.target.value)}>
-      {picks.map(({ value, label: name }) => (
-        <option key={value} value={value}>
-          {name}
-        </option>
-      ))}
-    </select>
   );
 }
 

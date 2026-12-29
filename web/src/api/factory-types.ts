@@ -1,6 +1,6 @@
 /** What the server sends about the factory. The rules behind each field live in `fennec-core`, never here. */
 
-import type { Project, Sign, StepMark, Tone } from "./types";
+import type { Brain, Pick, Project, Sign, StepMark, Tone } from "./types";
 
 /** Someone who takes part: an agent, or the user. */
 export interface Face {
@@ -118,14 +118,6 @@ export interface Lot {
   rows: Row[];
 }
 
-/** Something to choose. */
-export interface Pick {
-  value: string;
-  label: string;
-  on: boolean;
-  off_limits: boolean;
-}
-
 /** Everything the user can set in an agent. */
 export interface AgentSheet {
   id: string;
@@ -144,6 +136,8 @@ export interface AgentSheet {
   can_pause: boolean;
   flows: Pick[];
   wakes: Pick[];
+  /** The models and the efforts there are. */
+  brain: Brain;
   limits: Pick[];
   folders: Pick[];
   rights: Pick[];
@@ -160,6 +154,8 @@ export interface AgentChange {
   check?: string;
   wake?: string;
   projects?: string[];
+  model?: string;
+  effort?: string;
   limit?: number;
   write?: boolean;
   run?: boolean;

@@ -1,18 +1,21 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { ComposerState } from "../api/types";
+import type { Brain, ComposerState, MindChange } from "../api/types";
 import { Composer } from "./Composer";
 
 const state: ComposerState = {
   target: "Say", placeholder: "Say what you want", next: "", leave: "", can_send: true, can_stop: false, can_hand_over: true,
 };
-const setup = (changes: Partial<ComposerState> = {}, sent = true) => {
+const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain | null = null) => {
+  const onMind = vi.fn<(change: MindChange) => Promise<unknown>>().mockResolvedValue(undefined);
   const onSend = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onMove = vi.fn<(step: 1 | -1) => void>();
   const onHandOver = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   render(
     <Composer
       state={{ ...state, ...changes }}
+      brain={brain}
+      onMind={onMind}
       closed={false}
       error=""
       onSend={onSend}
@@ -21,7 +24,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true) => {
       onHandOver={onHandOver}
     />,
   );
-  return { onSend, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onMind, onSend, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
@@ -91,4 +94,21 @@ test("the line offers what can be done now", () => {
   setup({ can_stop: true, can_hand_over: false });
   expect(screen.getByRole("button", { name: /Stop/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /leave you/ })).toBeNull();
+});
+
+test("the model and its effort are chosen beside the words, and what that stops is said", () => {
+  const pick = (value: string, on: boolean) => ({ value, label: value.toUpperCase(), on, off_limits: false });
+  const note = "Glimmer is not loaded: loading it stops Qwen4.";
+  const { onMind } = setup({}, true, { models: [pick("glimmer", true), pick("qwen", false)], efforts: [pick("low", false), pick("high", true)], note });
+  const menu = (name: RegExp) => screen.getByRole<HTMLSelectElement>("combobox", { name });
+  expect([menu(/Model/).value, menu(/Effort/).value]).toEqual(["glimmer", "high"]);
+  expect(screen.getByText(note)).toBeTruthy();
+  fireEvent.change(menu(/Model/), { target: { value: "qwen" } });
+  fireEvent.change(menu(/Effort/), { target: { value: "low" } });
+  expect(onMind.mock.calls).toEqual([[{ model: "qwen" }], [{ effort: "low" }]]);
+});
+
+test("a model without efforts has one menu", () => {
+  setup({}, true, { models: [{ value: "m", label: "M", on: true, off_limits: false }], efforts: [], note: "" });
+  expect(screen.getAllByRole("combobox")).toHaveLength(1);
 });
