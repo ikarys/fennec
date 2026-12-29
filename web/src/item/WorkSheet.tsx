@@ -1,4 +1,5 @@
 import type { Sheet } from "../api/types";
+import { Card } from "../ui/Card";
 import { ago } from "../ui/text";
 import { TaskList, Track } from "./Tasks";
 import "./sheets.css";
@@ -11,16 +12,15 @@ export interface WorkSheetProps {
 /** Where a work is while it runs. */
 export function WorkSheet({ sheet: { progress, now, started } }: WorkSheetProps) {
   return (
-    <>
+    <Card icon="work" title={now.title}>
       <Track progress={progress} time={started ? `Started ${ago(started)}` : ""} />
-      <section className="now">
-        <h2 className={now.title.length > 90 ? "now__title now__title--long" : "now__title"}>{now.title}</h2>
+      <div>
         {now.gives !== "" && <p className="now__gives">{now.gives}</p>}
         <p className="now__step" aria-live="polite">
           {now.step}
         </p>
-      </section>
+      </div>
       <TaskList progress={progress} />
-    </>
+    </Card>
   );
 }

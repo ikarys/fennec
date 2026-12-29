@@ -1,14 +1,3 @@
-.sheet {
-  max-width: 860px;
-  margin: 14px 0;
-}
-
-.sheet h2 {
-  margin-bottom: 6px;
-  font-size: 15px;
-  font-weight: 650;
-}
-
 .sheet h3 {
   margin: 14px 0 2px;
   font-size: 13.5px;
@@ -53,32 +42,12 @@
   font-weight: 600;
 }
 
-.sheet__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.now {
-  margin: 14px 0;
-}
-
-.now__title {
-  margin-bottom: 2px;
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 1.4;
-}
-
 .now__gives {
   max-width: 76ch;
   color: var(--soft);
 }
 
 .now__step {
-  margin-top: 6px;
   overflow: hidden;
   color: var(--run);
   text-overflow: ellipsis;
@@ -122,4 +91,12 @@
 
 .proof--failed > .icon {
   color: var(--bad);
+}
+
+.sheet > :first-child {
+  margin-top: 0;
+}
+
+.sheet > :last-child {
+  margin-bottom: 0;
 }

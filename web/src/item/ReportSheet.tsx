@@ -1,4 +1,5 @@
 import type { Proof, Report, Sheet } from "../api/types";
+import { Card } from "../ui/Card";
 import { Fold } from "../ui/Fold";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
@@ -15,11 +16,10 @@ export interface ReportSheetProps {
 /** The result of a work: what it gives, what proves it, what was lost or chosen on the way. */
 export function ReportSheet({ sheet: { progress, report, started, ended } }: ReportSheetProps) {
   return (
-    <>
+    // The card below asks the question itself when it comes with answers.
+    <Card icon={report.went_wrong ? "alert" : "tasks"} title={report.options.length === 0 ? report.heading : "So far"}>
       <Track progress={progress} time={ended ? `Took ${took(started, ended)}` : ""} />
-      <section className="sheet">
-        {/* The card below asks the question itself when it comes with answers. */}
-        {report.options.length === 0 && <h2>{report.heading}</h2>}
+      <div className="sheet">
         <Done lines={report.done} />
         {report.proof.length > 0 && <Proofs proofs={report.proof} />}
         {report.evidence !== "" && (
@@ -30,8 +30,8 @@ export function ReportSheet({ sheet: { progress, report, started, ended } }: Rep
           </Fold>
         )}
         <Losses report={report} />
-      </section>
-    </>
+      </div>
+    </Card>
   );
 }
 

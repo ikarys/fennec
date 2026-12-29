@@ -9,6 +9,7 @@ import { QuestionsCard } from "../questions/QuestionsCard";
 import { ApprovalCard } from "../review/ApprovalCard";
 import { DiscardDialog } from "../review/DiscardDialog";
 import { useDraft } from "../review/useDraft";
+import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { FilesContext, Markdown } from "../ui/Markdown";
 import { ago } from "../ui/text";
@@ -87,7 +88,12 @@ export function ItemPage({ item, context, act, accept, begin }: ItemPageProps) {
         />
       ),
     files: () => review,
-    tasks: () => sheet?.kind === "report" && <TaskList progress={sheet.progress} />,
+    tasks: () =>
+      sheet?.kind === "report" && (
+        <Card icon="tasks" title="Tasks">
+          <TaskList progress={sheet.progress} />
+        </Card>
+      ),
     log: () => <Log messages={item.messages} />,
   };
   const show = (path: string): void => {

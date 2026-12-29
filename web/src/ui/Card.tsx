@@ -16,7 +16,7 @@ export interface CardProps {
   footer?: ReactNode;
 }
 
-/** A decision asked in the conversation: what it is about, what to look at, what to press. */
+/** A block of a session, set apart from the page: what it is about, what to look at, what to press. */
 export function Card({ icon, title, aside, calls = false, children, footer }: CardProps) {
   return (
     <section className={calls ? "card card--calls" : "card"} aria-label={title}>

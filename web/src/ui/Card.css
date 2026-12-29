@@ -1,13 +1,28 @@
 .card {
   max-width: 860px;
-  margin: 16px 0;
+  margin: 0 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.card--calls {
+  border-left: 3px solid var(--you);
+}
+
+/* What is set into a card goes one step darker than it. */
+.card pre {
+  background: var(--bg);
 }
 
 .card__head {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  padding: 7px 14px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+  border-radius: 3px 3px 0 0;
 }
 
 .card__head > .icon {
@@ -19,7 +34,6 @@
 }
 
 .card__title {
-  flex: none;
   font-size: 15px;
   font-weight: 650;
 }
@@ -28,6 +42,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  padding: 10px 14px;
 }
 
 .card__label {
@@ -53,5 +68,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
 }

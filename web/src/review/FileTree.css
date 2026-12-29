@@ -3,7 +3,7 @@
   padding: 0;
   overflow: hidden;
   list-style: none;
-  background: var(--panel);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 4px;
 }

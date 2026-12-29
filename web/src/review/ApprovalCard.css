@@ -1,5 +1,7 @@
 .approval__place {
   display: flex;
+  /* From nothing up: the path gives way, never the title. */
+  flex: 1 1 0;
   gap: 14px;
   min-width: 0;
   color: var(--soft);
@@ -32,7 +34,7 @@ textarea.approval__message {
   display: block;
   width: 100%;
   padding: 8px 10px;
-  background: var(--panel);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 4px;
   font: 450 13px/1.6 var(--mono);
