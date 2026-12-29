@@ -15,7 +15,7 @@
 .factory__name {
   flex: 0 1 auto;
   min-width: 0;
-  margin-right: auto;
+  margin: 0 auto 0 -4px;
   font-size: 16px;
   font-weight: 650;
 }
@@ -24,7 +24,6 @@
   width: auto;
   min-width: 60px;
   max-width: 100%;
-  margin-left: -4px;
 }
 
 .factory__status {
@@ -44,7 +43,7 @@
   overflow-y: auto;
 }
 
-.factory__body > .rules + .lot {
+.factory__body > :is(.rules, .flow) + .lot {
   margin-top: 8px;
 }
 

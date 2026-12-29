@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import * as api from "../api/client";
 import type { RowAct } from "../api/factory-types";
@@ -16,6 +16,9 @@ import { TeamList } from "./TeamList";
 import { useFactory } from "./useFactory";
 import { Works } from "./Works";
 import "./FactoryScreen.css";
+
+/** Heavy, and seldom needed: it is loaded when a workflow is opened. */
+const CanvasEditor = lazy(async () => ({ default: (await import("../canvas/CanvasEditor")).CanvasEditor }));
 
 /** What each action of a line asks to the server. */
 const ASKED: Record<RowAct, (id: string) => Promise<unknown>> = {
@@ -157,6 +160,11 @@ export function FactoryScreen({ shown, at, tree, work, foot }: FactoryScreenProp
                     onLook={openFactory}
                   />
                 </>
+              )}
+              {flow !== null && (
+                <Suspense>
+                  <CanvasEditor key={flow.id} flow={flow} onEdit={(edit) => run(() => api.manage(own, edit))} />
+                </Suspense>
               )}
               {factory.blank && all && <Welcome onTeam={() => run(() => api.manage("start-up"))} onAgent={() => add("agents", "agent")} />}
               <Works lots={factory.lots} onOpen={openWork} onAct={(act, of) => run(() => ASKED[act](of))} />

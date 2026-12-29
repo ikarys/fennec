@@ -38,7 +38,7 @@ impl<'a> JobView<'a> {
     pub fn of(c: &'a Conversation) -> Option<Self> {
         let job = c.job.as_ref()?;
         let graph = job.graph.as_ref();
-        let canvas = |graph| Canvas::live(graph, &job.team, c.frame.as_ref(), works(c));
+        let canvas = |graph| Canvas::live(graph, job, c.frame.as_ref(), works(c));
         let trail = job.trail.iter().map(|pass| Turn {
             face: Face::find(&job.team, &pass.who),
             ok: pass.ok,
@@ -91,6 +91,11 @@ mod tests {
         let job = Job::through(&team.flows[1], &team.agents);
         c.enlist(job, Role::User, "a bug", "a bug".into(), 1.0);
         c.begin_work(2.0);
+        let taken = |c: &Conversation| -> Vec<usize> {
+            let links = JobView::of(c).unwrap().canvas.unwrap().links;
+            links.iter().map(|link| link.taken).collect()
+        };
+        assert_eq!(taken(&c).iter().sum::<usize>(), 1);
         let mark = |c: &Conversation, id: &str| {
             let view = JobView::of(c).unwrap();
             let steps = view.canvas.unwrap().steps;
@@ -106,6 +111,7 @@ mod tests {
         );
         c.frame.as_mut().unwrap().tasks[0].status = ItemStatus::Done.of_task();
         c.hand_on("s1", ItemStatus::Done, "fixed", 5.0);
+        assert_eq!(taken(&c).iter().sum::<usize>(), 2);
         c.hand_on("s2", ItemStatus::Refused, "still there", 9.0);
         let view = JobView::of(&c).unwrap();
         assert_eq!((view.face.name.as_str(), view.flow), ("Sam", "Quick fix"));
@@ -114,6 +120,9 @@ mod tests {
             ("Sam", "still there")
         );
         assert_eq!(mark(&c, "start"), None);
+        let sent = JobView::of(&c).unwrap().canvas.unwrap().links;
+        let sent = sent.iter().find(|link| link.edge.back).unwrap();
+        assert_eq!(serde_json::to_value(sent).unwrap()["taken"], 1);
         c.end_work(Ending::Stopped, &[], 10.0);
         assert_eq!(mark(&c, "s1"), Some(Mark::Todo));
     }

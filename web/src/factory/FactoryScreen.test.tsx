@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
+import type { Factory } from "../api/factory-types";
 import type { Listener } from "../api/events";
 import { listen } from "../api/events";
 import { App } from "../app/App";
-import { makeAgent, makeFace, makeFactory, makeItem, makeRow, makeTree } from "../testing-items";
+import { makeAgent, makeFace, makeFactory, makeFlow, makeItem, makeRow, makeTree } from "../testing-items";
 
 vi.mock("../api/client");
 vi.mock("../api/events");
@@ -148,4 +149,27 @@ test("an empty factory offers a ready team", async () => {
   await start("factory");
   await press("Start with a ready team");
   expect(api.manage).toHaveBeenCalledWith("start-up");
+});
+
+test("a workflow is drawn on its page, and each change goes to it", async () => {
+  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ flow: makeFlow() }));
+  await start("factory/flow/w1");
+  fireEvent.click(await screen.findByRole("button", { name: "Tidy up" }));
+  await vi.waitFor(() => expect(api.manage).toHaveBeenCalledWith("flows/w1", { do: "tidy" }));
+});
+
+test("an action is over only once what it changed is shown, even when another reading overtook its own", async () => {
+  await start("factory");
+  const answers: ((factory: Factory) => void)[] = [];
+  vi.mocked(api.getFactory).mockImplementation(() => new Promise((done) => answers.push(done)));
+  await press("Pause all");
+  await act(async () => server.onChange({}));
+  expect(answers).toHaveLength(2);
+  const waits = () => screen.getByRole<HTMLButtonElement>("button", { name: /all$/ }).disabled;
+  await act(async () => answers[0]?.(makeFactory({ status: "Before" })));
+  expect(screen.queryByText("Before")).toBeNull();
+  expect(waits()).toBe(true);
+  await act(async () => answers[1]?.(makeFactory({ status: "After" })));
+  expect(screen.getByText("After")).toBeTruthy();
+  expect(waits()).toBe(false);
 });

@@ -1,4 +1,4 @@
-import type { AgentSheet, Face, Factory, Row } from "./api/factory-types";
+import type { AgentSheet, Face, Factory, FlowSheet, Row, Step } from "./api/factory-types";
 import type { Branch, Entry, Item, Page, Standing, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
@@ -135,6 +135,45 @@ export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
   ],
   rights: [{ value: "write", label: "Write in a private copy", on: true, off_limits: false }],
   faces: ["fox", "owl"],
+  ...changes,
+});
+
+/** A step of a workflow. Without a `face`, one of its two ends. */
+export const makeStep = (id: string, changes: Partial<Step> = {}): Step => ({
+  id,
+  who: "",
+  does: "",
+  x: 0,
+  y: 0,
+  wide: 154,
+  tall: 94,
+  face: null,
+  loose: "",
+  onward: [],
+  back: [],
+  mark: null,
+  ...changes,
+});
+
+/** The request, Sam who writes, Ada who may send it back, the decision. */
+export const makeFlow = (changes: Partial<FlowSheet> = {}): FlowSheet => ({
+  id: "w1",
+  name: "Feature",
+  canvas: {
+    steps: [
+      makeStep("start"),
+      makeStep("end", { x: 600 }),
+      makeStep("s1", { x: 160, who: "a1", does: "Writes it", face: makeFace("a1", "Sam", "Developer"), onward: ["end"] }),
+      makeStep("s2", { x: 380, who: "a2", does: "Tests it", face: makeFace("a2", "Ada", "Tests"), back: ["s1"] }),
+    ],
+    links: [
+      { from: "start", to: "s1", back: false, taken: 0 },
+      { from: "s1", to: "s2", back: false, taken: 0 },
+      { from: "s2", to: "end", back: false, taken: 0 },
+      { from: "s2", to: "s1", back: true, taken: 0 },
+    ],
+  },
+  people: [makeFace("a1", "Sam", "Developer"), makeFace("a2", "Ada", "Tests")],
   ...changes,
 });
 

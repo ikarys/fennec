@@ -19,13 +19,17 @@ export interface FactoryState {
 export function useFactory(shown: boolean, { agent = "", flow = "" }: Look, tree: Tree | null): FactoryState {
   const [factory, setFactory] = useState<Factory | null>(null);
   const { error, attempt, forget } = useAttempt();
-  const last = useRef(0);
+  const last = useRef<Promise<void>>(undefined);
 
-  const read = useCallback(async (): Promise<void> => {
-    // An answer that another one overtook is old.
-    const turn = ++last.current;
-    const next = await api.getFactory({ agent, flow });
-    if (turn === last.current) setFactory(next);
+  /** Resolves once what is shown is at least as new as this call. */
+  const read = useCallback((): Promise<void> => {
+    const turn: Promise<void> = api.getFactory({ agent, flow }).then((next) => {
+      // An answer that another one overtook is old: the other one is waited for.
+      if (last.current !== turn) return last.current;
+      setFactory(next);
+    });
+    last.current = turn;
+    return turn;
   }, [agent, flow]);
 
   useEffect(() => {

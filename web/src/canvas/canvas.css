@@ -1,0 +1,399 @@
+@import "@xyflow/react/dist/base.css";
+
+/* Steps are the only things with a body: links and dots stay quiet until they are used. */
+.canvas {
+  position: relative;
+  background: var(--bg);
+}
+
+.canvas--edits {
+  height: clamp(280px, 46vh, 540px);
+  border-bottom: 1px solid var(--line);
+}
+
+.canvas--live {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.canvas .react-flow {
+  background: none;
+}
+
+:is(.canvas__bar, .canvas__strip) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 41px;
+  padding: 5px 12px 5px 16px;
+  font-size: 13.5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.canvas__bar > span {
+  margin-right: 6px;
+  color: var(--faint);
+}
+
+.canvas__bar > .button {
+  margin-left: auto;
+}
+
+.canvas__strip {
+  gap: 6px 10px;
+}
+
+.canvas__strip select {
+  width: 180px;
+  height: 28px;
+  background: var(--raised);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.canvas__strip > select {
+  font-weight: 600;
+}
+
+.canvas__strip > .field {
+  flex: 1;
+  width: auto;
+  min-width: 180px;
+  border-color: var(--line);
+}
+
+.canvas__strip > .field:focus {
+  border-color: var(--you);
+}
+
+.canvas__strip label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+}
+
+.canvas__strip > .button {
+  margin-left: auto;
+}
+
+.canvas__hint {
+  color: var(--faint);
+}
+
+.crew {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 7px 0 4px;
+  color: var(--soft);
+  border-radius: 4px;
+  cursor: grab;
+}
+
+.crew:hover {
+  color: var(--ink);
+  background: var(--raised);
+}
+
+.crew__menu {
+  position: absolute;
+  z-index: 10;
+  display: grid;
+  width: 200px;
+  max-height: 240px;
+  padding: 4px;
+  overflow-y: auto;
+  font-size: 13.5px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+}
+
+.crew__menu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 3px;
+}
+
+.crew__menu > button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+
+.crew__menu i {
+  overflow: hidden;
+  color: var(--faint);
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 7px 8px;
+  font-size: 13.5px;
+  line-height: 17px;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--faint) 45%, var(--line));
+  border-radius: 4px;
+}
+
+.step > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step > header > span:not(.face) {
+  flex: 1;
+  min-width: 0;
+}
+
+.step > header :is(b, i) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step b {
+  font-size: 14.5px;
+}
+
+.step i {
+  color: var(--faint);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 15px;
+}
+
+.step > p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--soft);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.step > p > .icon {
+  margin-right: 5px;
+  color: var(--bad);
+  vertical-align: -0.2em;
+}
+
+.step--edge {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--raised);
+}
+
+.step--edge > .icon {
+  color: var(--soft);
+}
+
+.step--loose {
+  background: var(--bg);
+  border-style: dashed;
+}
+
+.step--todo {
+  opacity: 0.7;
+}
+
+.step--now {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.step--needs {
+  border-color: var(--you);
+  box-shadow: 0 0 0 1px var(--you);
+}
+
+.step--bad {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 1px var(--bad);
+}
+
+.step--done > header > .icon {
+  color: var(--ok);
+}
+
+.step--needs > header > .icon {
+  color: var(--you);
+}
+
+.step--bad > header > .icon {
+  color: var(--bad);
+}
+
+.canvas--edits .react-flow__node {
+  cursor: grab;
+}
+
+.canvas--edits .react-flow__node:hover .step {
+  border-color: var(--faint);
+}
+
+.canvas .react-flow__node.selected .step {
+  border-color: var(--you);
+  box-shadow: 0 0 0 1px var(--you);
+}
+
+.canvas .react-flow__handle {
+  width: 11px;
+  height: 11px;
+  background: var(--bg);
+  border: 2px solid var(--faint);
+  border-radius: 50%;
+}
+
+/* Easier to catch than it looks. */
+.canvas .react-flow__handle::after {
+  position: absolute;
+  inset: -8px;
+  content: "";
+}
+
+.canvas .react-flow__handle.target:not(.is-wide) {
+  opacity: 0;
+}
+
+.canvas .react-flow__handle[data-handleid="refusal"] {
+  border-color: var(--bad);
+}
+
+.canvas .is-spare:not(:hover, .connectingfrom) {
+  opacity: 0.45;
+}
+
+.canvas .react-flow__handle.source:is(:hover, .connectingfrom) {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.canvas .react-flow__handle[data-handleid="refusal"]:is(:hover, .connectingfrom) {
+  background: var(--bad);
+  border-color: var(--bad);
+}
+
+/* While a link is drawn, a whole step can receive it. */
+.canvas .react-flow__handle.is-wide {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: none;
+  border-color: transparent;
+  border-radius: 4px;
+  transform: none;
+}
+
+.canvas .react-flow__handle.is-wide.valid {
+  border-color: var(--you);
+}
+
+.canvas--live .react-flow__handle {
+  visibility: hidden;
+}
+
+.canvas .react-flow__edge-path {
+  stroke: var(--faint);
+  stroke-width: 1.5;
+}
+
+.canvas .is-done .react-flow__edge-path {
+  stroke: var(--soft);
+  stroke-width: 2.25;
+}
+
+.canvas .is-back .react-flow__edge-path {
+  stroke: var(--bad);
+  stroke-dasharray: 5 4;
+}
+
+.canvas--edits .react-flow__edge:hover .react-flow__edge-path {
+  stroke-width: 2.5;
+}
+
+.canvas .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--you);
+  stroke-width: 3;
+}
+
+.canvas .react-flow__connection-path {
+  stroke: var(--you);
+  stroke-width: 2;
+}
+
+.refusal {
+  position: absolute;
+  padding: 0 5px;
+  color: var(--bad);
+  font-size: 13px;
+  line-height: 15px;
+  white-space: nowrap;
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.refusal--taken {
+  font-weight: 700;
+}
+
+.canvas .react-flow__controls {
+  display: flex;
+  flex-direction: row;
+  margin: 8px;
+  overflow: hidden;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.canvas .react-flow__controls-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+}
+
+.canvas .react-flow__controls-button:hover {
+  background: var(--hover);
+}
+
+.canvas .react-flow__controls-button svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.canvas .react-flow__attribution {
+  padding: 1px 5px;
+  color: var(--faint);
+  font-size: 10.5px;
+  background: none;
+}
+
+.canvas .react-flow__attribution a {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .canvas__strip :is(select, label) {
+    flex: 1;
+  }
+}

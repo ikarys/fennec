@@ -3,7 +3,8 @@
 use serde::Serialize;
 
 use crate::factory::agent::Agent;
-use crate::factory::graph::{Edge, Graph, ME, Node};
+use crate::factory::graph::{Edge, Graph, ME, Node, START};
+use crate::factory::job::Job;
 use crate::plan::Frame;
 use crate::view::progress::Mark;
 
@@ -79,13 +80,23 @@ pub struct Step {
     pub mark: Option<Mark>,
 }
 
+/// A link on the canvas.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Link<'a> {
+    /// What it links.
+    #[serde(flatten)]
+    pub edge: &'a Edge,
+    /// How many times a work went that way. What is to do again no longer counts, a refusal always does.
+    pub taken: usize,
+}
+
 /// A whole workflow.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Canvas<'a> {
     /// The steps, and the two ends.
     pub steps: Vec<Step>,
     /// The links.
-    pub links: &'a [Edge],
+    pub links: Vec<Link<'a>>,
 }
 
 impl<'a> Canvas<'a> {
@@ -109,13 +120,17 @@ impl<'a> Canvas<'a> {
         };
         Self {
             steps: graph.nodes.iter().map(step).collect(),
-            links: &graph.edges,
+            links: graph
+                .edges
+                .iter()
+                .map(|edge| Link { edge, taken: 0 })
+                .collect(),
         }
     }
 
     /// Draws how far a work is. Nothing can be changed there.
-    pub fn live(graph: &'a Graph, agents: &[Agent], frame: Option<&Frame>, works: bool) -> Self {
-        let mut canvas = Self::of(graph, agents);
+    pub fn live(graph: &'a Graph, job: &Job, frame: Option<&Frame>, works: bool) -> Self {
+        let mut canvas = Self::of(graph, &job.team);
         let now = frame.filter(|_| works);
         let now = now.and_then(|frame| frame.tasks.get(frame.current()?));
         canvas.steps.retain(|step| step.loose.is_empty());
@@ -126,6 +141,18 @@ impl<'a> Canvas<'a> {
                 Some(now) if now.id == task.id => Mark::Now,
                 _ => Mark::of(task.status),
             });
+        }
+        let Self { steps, links } = &mut canvas;
+        let step = |id: &str| steps.iter().find(|step| step.node.id == id);
+        links.retain(|link| step(&link.edge.from).is_some() && step(&link.edge.to).is_some());
+        for Link { edge, taken } in links {
+            *taken = if edge.back {
+                let refused = job.trail.iter().filter(|pass| !pass.ok);
+                refused.filter(|pass| pass.step == edge.from).count()
+            } else {
+                let done = step(&edge.from).is_some_and(|step| step.mark == Some(Mark::Done));
+                usize::from(done || edge.from == START)
+            };
         }
         canvas
     }

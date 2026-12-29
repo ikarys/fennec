@@ -32,11 +32,17 @@ export interface Step {
   mark: StepMark | null;
 }
 
-/** A link between two steps. `back` for what is refused. */
-export interface Link {
+/** What a link joins. `back` for what is refused. */
+export interface Joined {
   from: string;
   to: string;
   back: boolean;
+}
+
+/** A link between two steps. */
+export interface Link extends Joined {
+  /** How many times a work went that way. */
+  taken: number;
 }
 
 /** A whole workflow. */
@@ -185,7 +191,7 @@ export type FlowEdit =
   | { do: "move"; steps: { id: string; x: number; y: number }[] }
   | { do: "link"; from: string; to: string }
   | { do: "refuse"; from: string; to: string }
-  | { do: "remove"; steps: string[]; links: Link[] }
+  | { do: "remove"; steps: string[]; links: Joined[] }
   | { do: "tidy" };
 
 /** The line that gives work. */
