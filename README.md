@@ -51,6 +51,22 @@ Every session stands under its project, the folder it works in, and in a group w
 move it, a session to change its group; the menu on the title line does the same from the keyboard. A pinned project
 stays at the top.
 
+## The factory
+
+The second screen of the bar on the left: agents that work without a session. You set them up, leave, and come back
+to decide. "Start with a ready team" hires five of them and two workflows.
+
+- **An agent** has a mission, a way to know it is done, and rights: write in a private copy, run commands, commit
+  without you. It starts when you give it work, at each commit, every 15 minutes, every night or every Monday.
+- **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to
+  approve before it goes on. After two refusals the work calls you.
+- **A work** opens on the same page as a session: what stands now, the files, the log, and where it is on its workflow.
+- Works go one at a time, after your sessions: there is one model.
+- Your files do not change until you accept. The one exception is a right you give: an agent alone, with a proof
+  command that passes, may commit by itself. A workflow never does.
+- An agent does not wake up again while a work of its own waits for you, and pauses after two failures in a row.
+- A work keeps the team and the workflow it started with: changing them never disturbs it.
+
 ## Commits
 
 - Only the selected files are committed, on the branch shown on the card. What you had staged stays staged. Nothing
@@ -70,7 +86,7 @@ When you are not writing. A key that changes something only selects its button: 
 | `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
 | `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
 | `n` | New request, in the folder of the open session |
-| `r` `p` `f` `t` `l` | Parts of the session: what stands now, preview, files, tasks, log |
+| `r` `p` `f` `t` `w` `l` | Parts of the session: what stands now, preview, files, tasks, workflow, log |
 | `g` `a` `c` `s` `h` | Go or Start, Accept, Commit, Stop, hand over |
 | `1` `2` `3` | A ready answer |
 | `d` | Discard, which asks first |
