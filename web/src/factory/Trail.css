@@ -1,0 +1,48 @@
+.trail {
+  max-width: 860px;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 13.5px;
+  list-style: none;
+}
+
+.trail > li {
+  display: grid;
+  grid-template-columns: 20px 64px minmax(0, 1fr) auto;
+  gap: 9px;
+  padding: 5px 0;
+}
+
+.trail > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.trail b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trail > li > span:not(.face) {
+  color: var(--soft);
+}
+
+.trail small {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.trail__refused strong {
+  color: var(--bad);
+}
+
+.trail strong > .icon {
+  margin-right: 5px;
+  vertical-align: -0.2em;
+}
+
+.trail__none {
+  margin-top: 12px;
+  color: var(--faint);
+  font-size: 13.5px;
+}

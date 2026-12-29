@@ -26,6 +26,30 @@
 
 .app__back {
   display: none;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px 0;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.app__back--always {
+  display: flex;
+}
+
+.app__back:hover {
+  color: var(--ink);
+}
+
+.app__back > .icon {
+  transform: rotate(180deg);
+}
+
+.app__back > em {
+  color: var(--you);
+  font-style: normal;
+  font-weight: 700;
 }
 
 .app__foot {
@@ -59,21 +83,5 @@
 
   .app__back {
     display: flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 16px 0;
-    color: var(--soft);
-    font-size: 13.5px;
-  }
-
-  .app__back > .icon {
-    transform: rotate(180deg);
-  }
-
-  .app__back > em {
-    color: var(--you);
-    font-style: normal;
-    font-weight: 700;
   }
 }

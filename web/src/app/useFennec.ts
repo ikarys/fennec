@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../api/client";
 import { listen } from "../api/events";
 import type { Accepted, Change, Item, ModelStatus, Search, Tree } from "../api/types";
-import { reason } from "../ui/text";
 import { call } from "./call";
-import { open, useAddress } from "./useAddress";
+import { isBlank, open, useAddress } from "./useAddress";
+import { useAttempt } from "./useAttempt";
 
 /** The model server can swap models at any time. */
 const LOOK_AT_MODEL = 60_000;
@@ -42,7 +42,7 @@ export function useFennec(): Fennec {
   const [item, setItem] = useState<Item | null>(null);
   const [model, setModel] = useState<ModelStatus | null>(null);
   const [online, setOnline] = useState(true);
-  const [error, setError] = useState("");
+  const { error, attempt, forget } = useAttempt();
   // What is wanted now: an answer that comes too late is for something else.
   const wanted = useRef({ id, search });
   wanted.current = { id, search };
@@ -58,17 +58,6 @@ export function useFennec(): Fennec {
     const next = await api.getTree(asked);
     if (asked === wanted.current.search) setTree(next);
     return next;
-  }, []);
-
-  /** Runs something the user asked, and says what went wrong. */
-  const attempt = useCallback(async <T>(action: () => Promise<T>): Promise<T | undefined> => {
-    setError("");
-    try {
-      return await action();
-    } catch (problem) {
-      setError(reason(problem));
-      return undefined;
-    }
   }, []);
 
   // Changes come in bursts while an agent works: one reading at a time, and one more when something came meanwhile.
@@ -92,11 +81,11 @@ export function useFennec(): Fennec {
   useEffect(() => {
     if (id === null) {
       setItem(null);
-      setError("");
+      forget();
       return;
     }
     void attempt(() => api.getItem(id).then(keep));
-  }, [id, attempt, keep]);
+  }, [id, attempt, forget, keep]);
 
   useEffect(() => {
     void readTree().catch(() => undefined);
@@ -105,10 +94,10 @@ export function useFennec(): Fennec {
   // Opens on what waits for the user; with nothing waiting, on a new request.
   useEffect(() => {
     void api.wake();
-    if (wanted.current.id !== null) return;
+    if (!isBlank()) return;
     readTree().then(
       ({ next }) => {
-        if (next !== null && wanted.current.id === null) open(next);
+        if (next !== null && isBlank()) open(next);
       },
       () => undefined,
     );

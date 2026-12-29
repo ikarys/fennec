@@ -9,6 +9,7 @@ const PARTS: Record<Part, { icon: IconName; key: string }> = {
   preview: { icon: "groups", key: "p" },
   files: { icon: "files", key: "f" },
   tasks: { icon: "tasks", key: "t" },
+  workflow: { icon: "workflow", key: "w" },
   log: { icon: "log", key: "l" },
 };
 

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import * as api from "../api/client";
-import type { ComposerState } from "../api/types";
+import type { ComposerState, Item } from "../api/types";
 import { Composer } from "../composer/Composer";
+import { FactoryScreen } from "../factory/FactoryScreen";
 import { ItemPage } from "../item/ItemPage";
 import { Hint } from "../keys/Hint";
 import { ModelLine } from "../keys/ModelLine";
@@ -16,7 +17,7 @@ import { Side } from "../tree/Side";
 import { Icon } from "../ui/Icon";
 import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
-import { open } from "./useAddress";
+import { open, openFactory, useFactoryAddress } from "./useAddress";
 import { useFennec } from "./useFennec";
 import "./App.css";
 
@@ -41,14 +42,22 @@ const fresh = ({ label, group }: Place): ComposerState => ({
 export function App() {
   const fennec = useFennec();
   const { tree, id, item, act, attempt } = fennec;
-  const [screen, setScreen] = useState<Screen>("sessions");
+  const factoryAt = useFactoryAddress();
+  const [usage, setUsage] = useState(false);
+  // A work can be opened by its own address too, from a notification: it still belongs to the factory.
+  const work = item !== null && item.id === id && item.job !== null ? item : null;
+  const session = work === null && factoryAt === null ? id : null;
+  const screen: Screen = usage ? "usage" : work !== null || factoryAt !== null ? "factory" : "sessions";
+  /** The session to go back to. */
+  const left = useRef<string | null>(null);
+  if (screen === "sessions" && (id === null || item?.id === id)) left.current = id;
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
 
   const start = (where: Place): void => {
     // The line must be there to be written in.
     flushSync(() => {
-      setScreen("sessions");
+      setUsage(false);
       setPlace(where);
       open(null);
     });
@@ -74,6 +83,41 @@ export function App() {
     if (id === null && untouched) write();
   }, [id, untouched]);
 
+  const show = (to: Screen): void => {
+    setUsage(to === "usage");
+    if (to === "sessions" && screen !== "sessions" && (factoryAt !== null || work !== null)) open(left.current);
+    // From one of its pages too: the button leads to all the work.
+    if (to === "factory") openFactory();
+  };
+
+  const page = (of: Item) => (
+    <main className="app__main">
+      <ItemPage
+        key={of.id}
+        item={of}
+        model={fennec.model}
+        act={act}
+        accept={fennec.accept}
+        begin={(other) => attempt(() => api.act(other, "start"))}
+      />
+    </main>
+  );
+  const line = (of: Item | null) => (
+    <footer className="app__foot">
+      <Composer
+        state={of?.composer ?? fresh(place)}
+        closed={of?.prepared != null}
+        error={fennec.error}
+        onSend={(text) => fennec.say(text, place.folder, place.group)}
+        onStop={() => act("stop")}
+        onHandOver={(text) => act("handoff", { text })}
+        onMove={move}
+      />
+      <Hint />
+    </footer>
+  );
+  const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => setUsage(true)} />;
+
   const sessions = (
     <>
       <Side
@@ -81,14 +125,12 @@ export function App() {
         search={fennec.search}
         onSearch={fennec.setSearch}
         onNew={startHere}
-        foot={
-          <ModelLine model={fennec.model} online={fennec.online} onUsage={() => setScreen("usage")} />
-        }
+        foot={model}
       >
         {tree !== null && (
           <SessionTree
             tree={tree}
-            current={id}
+            current={session}
             onOpen={open}
             onNew={start}
             onArrange={(what, body) => attempt(() => api.arrange(what, body))}
@@ -98,41 +140,47 @@ export function App() {
         )}
       </Side>
       <section className="app__work">
-        {id !== null && (
+        {session !== null && (
           <button type="button" className="app__back" onClick={() => open(null)}>
             <Icon name="chevron" />
             Sessions{" "}
             {tree !== null && tree.you > 0 && <em>{tree.you}</em>}
           </button>
         )}
-        <main className="app__main">
-          {id === null && <Home place={place} onPick={() => setPicking(true)} onNowhere={() => start(NOWHERE)} />}
-          {id !== null && item !== null && <ItemPage key={item.id} item={item} model={fennec.model} act={act} accept={fennec.accept} begin={(other) => attempt(() => api.act(other, "start"))} />}
-        </main>
-        <footer className="app__foot">
-          <Composer
-            state={item?.composer ?? fresh(place)}
-            closed={id !== null && item?.prepared != null}
-            error={fennec.error}
-            onSend={(text) => fennec.say(text, place.folder, place.group)}
-            onStop={() => act("stop")}
-            onHandOver={(text) => act("handoff", { text })}
-            onMove={move}
-          />
-          <Hint />
-        </footer>
+        {session !== null && item !== null && item.job === null ? (
+          page(item)
+        ) : (
+          <main className="app__main">
+            {session === null && <Home place={place} onPick={() => setPicking(true)} onNowhere={() => start(NOWHERE)} />}
+          </main>
+        )}
+        {line(session === null ? null : item)}
       </section>
     </>
   );
   return (
     <>
       <div className="app">
-        <Dock screen={screen} waiting={tree?.you ?? 0} onPick={setScreen} />
+        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} onPick={show} />
         {screen === "usage" && <UsageScreen />}
         {/* Hidden, not removed: what is being typed stays. */}
-        <div className={id === null ? "app__sessions" : "app__sessions app__sessions--open"} hidden={screen !== "sessions"}>
+        <div className={session === null ? "app__sessions" : "app__sessions app__sessions--open"} hidden={screen !== "sessions"}>
           {sessions}
         </div>
+        <FactoryScreen
+          shown={screen === "factory"}
+          at={work === null ? (factoryAt ?? "") : `work/${work.id}`}
+          tree={tree}
+          work={
+            work && (
+              <>
+                {page(work)}
+                {line(work)}
+              </>
+            )
+          }
+          foot={model}
+        />
       </div>
       {picking && (
         <NewRequestDialog

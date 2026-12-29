@@ -11,7 +11,11 @@ export interface KeyActions {
 const STRAY = 800;
 
 /** Puts the cursor where the user writes: the request of a prepared session, else the line. */
-export const write = (): void => (document.getElementById("request") ?? document.getElementById("composer"))?.focus();
+export const write = (): void => {
+  // Several screens have a line: only one is shown.
+  const lines = [...document.querySelectorAll<HTMLElement>("#request, .composer__input")];
+  lines.find((line) => line.closest("[hidden]") === null)?.focus();
+};
 
 /** Whether letters typed here are text. */
 const isField = (target: Element): boolean => target.matches('input:not([type="radio"], [type="checkbox"]), textarea, select');

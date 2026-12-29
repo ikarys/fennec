@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { arrange } from "../api/client";
 import type { Action, Decision } from "../api/client";
 import type { Accepted, Item, ModelStatus, Part, Tab } from "../api/types";
+import { WorkflowPart } from "../factory/WorkflowPart";
+import { Portrait } from "../factory/Portrait";
 import { Preview } from "../preview/Preview";
 import { usePreview } from "../preview/usePreview";
 import { QuestionsCard } from "../questions/QuestionsCard";
@@ -94,6 +96,7 @@ export function ItemPage({ item, model, act, accept, begin }: ItemPageProps) {
           <TaskList progress={sheet.progress} />
         </Card>
       ),
+    workflow: () => item.job && <WorkflowPart job={item.job} />,
     log: () => <Log messages={item.messages} />,
   };
   const show = (path: string): void => {
@@ -108,15 +111,22 @@ export function ItemPage({ item, model, act, accept, begin }: ItemPageProps) {
           {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
           <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
           {item.usage !== null && <Tokens usage={item.usage} model={model} />}
-          <GroupPicker
-            group={item.group}
-            groups={item.groups}
-            onPick={(group) => act("settings", { group })}
-            onNew={async (name) => {
-              await arrange("groups", { project: item.project.key, name });
-              await act("settings", { group: name });
-            }}
-          />
+          {item.job === null ? (
+            <GroupPicker
+              group={item.group}
+              groups={item.groups}
+              onPick={(group) => act("settings", { group })}
+              onNew={async (name) => {
+                await arrange("groups", { project: item.project.key, name });
+                await act("settings", { group: name });
+              }}
+            />
+          ) : (
+            <span className="item__who">
+              <Portrait face={item.job.face} />
+              {[item.job.face.name, item.job.flow].filter((part) => part !== "").join(", ")}
+            </span>
+          )}
         </div>
       </header>
       <Tabs tabs={tabs} current={part} onPick={go} />

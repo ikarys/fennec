@@ -158,7 +158,7 @@ test("a request in a picked folder is written right away", async () => {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
   expect(api.createItem).toHaveBeenCalledWith("~/shop", "");
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(document.activeElement?.id).toBe("composer");
+  expect(document.activeElement?.className).toBe("composer__input");
 });
 
 test("nothing is said to a prepared session, and a new request is ready to be typed from it", async () => {

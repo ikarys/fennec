@@ -11,7 +11,7 @@ function Page() {
   useKeys(actions);
   return (
     <>
-      <textarea id="composer" />
+      <textarea className="composer__input" />
       <button type="button" data-hot="a" data-arm onClick={accept}>
         Accept
       </button>
@@ -38,7 +38,7 @@ test("letters act out of a field, and are text inside", () => {
   press("p");
   expect(show).toHaveBeenCalledOnce();
   press("/");
-  expect(document.activeElement?.id).toBe("composer");
+  expect(document.activeElement?.className).toBe("composer__input");
   press("n");
   expect(actions.start).not.toHaveBeenCalled();
   press("Escape");

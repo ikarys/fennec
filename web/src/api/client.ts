@@ -1,3 +1,4 @@
+import type { Factory } from "./factory-types";
 import type { Accepted, AppView, Folders, Item, ModelStatus, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
@@ -58,6 +59,19 @@ export const getDiff = async (id: string, path: string): Promise<string> =>
 
 /** A Markdown file, with what changed in it. */
 export const getText = (id: string, path: string): Promise<Passage[]> => ask(`conversations/${id}/text${at(path)}`);
+
+/** What is looked at in the factory: an agent, a workflow, or everything. */
+export interface Look {
+  agent?: string;
+  flow?: string;
+}
+
+/** The screen of the factory. */
+export const getFactory = (look: Look): Promise<Factory> => ask(`factory?${new URLSearchParams({ ...look })}`);
+
+/** Does something in the factory. Gives the id of what was added, "" for nothing. */
+export const manage = async (what: string, body: object = {}): Promise<string> =>
+  (await ask<{ id?: string }>(`factory/${what}`, body)).id ?? "";
 
 /** Folders to pick from. */
 export const listFolders = (path: string): Promise<Folders> => ask(`folders${at(path)}`);

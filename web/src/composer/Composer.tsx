@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { ComposerState } from "../api/types";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { Line } from "./Line";
 import "./Composer.css";
 
 /** Props for {@link Composer}. */
@@ -27,12 +28,7 @@ export function Composer(props: ComposerProps) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const line = field.current;
-    if (line === null) return;
-    line.style.height = "auto";
-    line.style.height = `${Math.min(220, line.scrollHeight)}px`;
-  }, [text, state.next]);
+  const id = useId();
 
   const give = async (to: (text: string) => Promise<boolean>): Promise<void> => {
     const said = text.trim();
@@ -52,10 +48,7 @@ export function Composer(props: ComposerProps) {
   };
   const offers = text === "" && state.next !== "";
   const press = (event: KeyboardEvent): void => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      void send();
-    } else if (offers && event.key === "Tab" && !event.shiftKey) {
+    if (offers && event.key === "Tab" && !event.shiftKey) {
       event.preventDefault();
       takeNext();
     } else if (text === "" && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
@@ -76,19 +69,18 @@ export function Composer(props: ComposerProps) {
         </p>
       )}
       <div className="composer__box" hidden={closed}>
-        <textarea
-          id="composer"
+        <Line
+          id={id}
           ref={field}
-          className="composer__input"
-          rows={1}
-          aria-label="Message"
+          label="Message"
           placeholder={state.next || state.placeholder}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={press}
+          text={text}
+          onText={setText}
+          onSend={() => void send()}
+          onKey={press}
         />
         <div className="composer__bar">
-          <label className="composer__target" htmlFor="composer">
+          <label className="composer__target" htmlFor={id}>
             {state.target}
           </label>
           {offers && (

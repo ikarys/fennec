@@ -1,0 +1,165 @@
+.lot {
+  font-size: 13.5px;
+}
+
+.lot__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.lot + .lot > .lot__name {
+  margin-top: 8px;
+}
+
+.lot__name > em {
+  color: var(--you);
+  font-style: normal;
+}
+
+.lot > ul {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.work {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.work:hover {
+  background: var(--raised);
+}
+
+.work__line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 0 0 16px;
+  color: var(--soft);
+  text-align: left;
+}
+
+.work__line:focus-visible {
+  outline-offset: -2px;
+}
+
+.work__line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work__who {
+  display: flex;
+  flex: 0 0 96px;
+  align-items: center;
+  gap: 7px;
+}
+
+.work__where {
+  flex: 0 0 96px;
+  color: var(--faint);
+}
+
+.work__title {
+  flex: 1 1 0;
+}
+
+.lot--calls .work__title {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Room for the edge around who has it now. */
+.work__line > .work__chain {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  padding: 2px;
+}
+
+.work__label {
+  display: flex;
+  flex: 0 1 250px;
+  align-items: center;
+  gap: 6px;
+}
+
+.work__label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.work__label.tone--needs {
+  font-weight: 600;
+}
+
+.work__time {
+  flex: 0 0 30px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.work__acts {
+  display: flex;
+  flex: 0 0 60px;
+  justify-content: flex-end;
+  padding: 0 10px 0 4px;
+}
+
+.work__act {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 24px;
+  color: var(--faint);
+  border-radius: 4px;
+}
+
+.work__act:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.work__act--danger:hover {
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+  color: var(--bad);
+}
+
+/* Two lines each: what it is, then the rest. */
+@media (max-width: 900px) {
+  .work__line {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 5px 0 5px 16px;
+  }
+
+  .work__title {
+    flex: 1 0 calc(100% - 60px);
+    order: -1;
+  }
+
+  .work__where {
+    flex: 0 1 auto;
+  }
+
+  .work__who {
+    flex: 0 0 auto;
+  }
+
+  .work__label {
+    flex: 1 1 120px;
+  }
+}

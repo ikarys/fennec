@@ -1,5 +1,7 @@
 /** What the server sends. The rules behind each field live in `fennec-core`, never here. */
 
+import type { Job } from "./factory-types";
+
 /** How a state calls the user. */
 export type Tone = "needs" | "bad" | "running" | "calm";
 
@@ -71,6 +73,8 @@ export interface Tree {
   next: string | null;
   /** The session whose app runs. */
   serving: string | null;
+  /** Works of the factory that wait for the user. */
+  works: number;
 }
 
 /** What the user looks for in the tree. */
@@ -219,7 +223,7 @@ export interface AppView {
 }
 
 /** A part of the page of a conversation. */
-export type Part = "now" | "preview" | "files" | "tasks" | "log";
+export type Part = "now" | "preview" | "files" | "tasks" | "workflow" | "log";
 
 /** What opens a part. */
 export interface Tab {
@@ -271,6 +275,8 @@ export interface Item {
   app: AppView | null;
   files_url: string;
   pages_at: number;
+  /** Set for a work of the factory. */
+  job: Job | null;
 }
 
 /** What came of an approval. */

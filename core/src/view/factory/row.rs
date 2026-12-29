@@ -81,6 +81,8 @@ pub enum Act {
     Remove,
     /// Wake the agent up now.
     Run,
+    /// Leave it there: nothing more is expected of the user.
+    Aside,
 }
 
 /// What a work needs.
@@ -222,6 +224,13 @@ fn waiting(c: &Conversation) -> Row {
         tone: Some(standing.tone),
         label: standing.label,
         at: c.updated,
+        // Files are decided on its page.
+        can: c
+            .pending
+            .is_empty()
+            .then_some(Act::Aside)
+            .into_iter()
+            .collect(),
         ..row(c)
     }
 }

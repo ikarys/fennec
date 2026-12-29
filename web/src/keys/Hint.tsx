@@ -22,9 +22,9 @@ function keysAt(focus: Element | null): string {
   if (focus?.hasAttribute("data-arm")) {
     return `Enter confirms “${focus.querySelector(".button__label")?.textContent ?? ""}” · any other key cancels`;
   }
-  if (focus?.id === "composer") return "Enter sends · Shift+Enter new line · Esc back to the keys · ↑ ↓ move";
+  if (focus?.matches(".composer__input")) return "Enter sends · Shift+Enter new line · Esc back to the keys · ↑ ↓ move";
   if (focus?.matches('input[type="radio"]')) return "Enter submits · ↑ ↓ choose";
   if (focus?.matches("input, textarea, select")) return "Esc back to the keys";
   if (focus?.matches(".tree__project > .tree__head > .tree__fold")) return "Enter folds · Alt+↑ Alt+↓ move the project";
-  return "J K move · / write · N new · R P F T L parts of the session";
+  return "J K move · / write · N new · R P F T W L parts of the session";
 }

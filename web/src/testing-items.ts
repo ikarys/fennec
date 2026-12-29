@@ -1,3 +1,4 @@
+import type { AgentSheet, Face, Factory, Row } from "./api/factory-types";
 import type { Branch, Entry, Item, Page, Standing, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
@@ -29,6 +30,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   app: null,
   files_url: "http://0a.localhost/",
   pages_at: 0,
+  job: null,
   ...changes,
 });
 
@@ -77,5 +79,79 @@ export const makeTree = (projects: Branch[], changes: Partial<Tree> = {}): Tree 
   working: 0,
   next: null,
   serving: null,
+  works: 0,
+  ...changes,
+});
+
+/** Someone on the team. */
+export const makeFace = (id: string, name: string, role = ""): Face => ({ id, name, role, face: "fox", hue: 1 });
+
+/** The factory: only what matters in the test is given. */
+export const makeFactory = (changes: Partial<Factory> = {}): Factory => ({
+  halted: false,
+  status: "Nothing under way",
+  you: 0,
+  blank: false,
+  agents: [{ face: makeFace("a1", "Sam", "Developer"), tone: "calm", paused: false, label: "At rest" }],
+  flows: [{ id: "w1", name: "Feature", tone: "calm", label: "2 steps" }],
+  lots: [],
+  agent: null,
+  flow: null,
+  give: {
+    hint: "Give work",
+    closed: "",
+    to: [
+      { id: "a1", label: "Sam", flow: false },
+      { id: "w1", label: "Feature", flow: true },
+    ],
+    projects: [
+      { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
+      { key: "", folder: "", label: "No folder" },
+    ],
+  },
+  ...changes,
+});
+
+/** An agent as its page shows it. */
+export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
+  ...makeFace("a1", "Sam", "Developer"),
+  mission: "Write code",
+  done: "The tests pass",
+  check: "",
+  on: true,
+  why: "",
+  hint: "",
+  can_start: false,
+  can_pause: true,
+  flows: [],
+  wakes: [
+    { value: "work", label: "When you give it work", on: true, off_limits: false },
+    { value: "night", label: "Every night at 02:00", on: false, off_limits: false },
+  ],
+  limits: [{ value: "60", label: "1 h", on: true, off_limits: false }],
+  folders: [
+    { value: "/home/me/shop", label: "shop", on: true, off_limits: false },
+    { value: "/home/me/zoo", label: "zoo", on: false, off_limits: false },
+  ],
+  rights: [{ value: "write", label: "Write in a private copy", on: true, off_limits: false }],
+  faces: ["fox", "owl"],
+  ...changes,
+});
+
+/** A line of the works. */
+export const makeRow = (id: string, changes: Partial<Row> = {}): Row => ({
+  id,
+  opens: true,
+  title: `Title of ${id}`,
+  project: "shop",
+  face: makeFace("a1", "Sam"),
+  flow: "",
+  chain: [],
+  sign: null,
+  tone: null,
+  label: "",
+  since: 0,
+  at: 1,
+  can: [],
   ...changes,
 });
