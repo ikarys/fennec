@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::conversation::{Conversation, Message, Phase, Role, Usage};
 use crate::plan::{CheckBefore, Frame, Question};
+use crate::prepared::Prepared;
 use crate::text::plural;
 use crate::view::activity;
 use crate::view::approval::{Approval, Place};
@@ -37,6 +38,8 @@ pub struct Item<'a> {
     pub tabs: Vec<Tab>,
     /// The part to open first. What is asked of the user is at its end.
     pub front: Part,
+    /// What it starts from, when it waits for the user to start it.
+    pub prepared: Option<&'a Prepared>,
     /// What the engine does now, when no sheet says it.
     pub activity: Option<Activity<'a>>,
     /// What only the user can settle, before anything else.
@@ -114,6 +117,7 @@ impl<'a> Item<'a> {
             meta: meta(c, &project.label, &place),
             tabs: tabs::of(c, sheet.as_ref(), previews),
             front,
+            prepared: c.prepared.as_ref(),
             activity: (c.busy && !c.phase.under_way()).then(|| Activity {
                 plain: if c.activity.is_empty() {
                     "Working on it".into()

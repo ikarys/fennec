@@ -5,5 +5,6 @@ mod commit;
 mod library;
 mod mission;
 mod place;
+mod prepared;
 mod preview;
 mod review;

@@ -14,6 +14,7 @@ End with ONLY a JSON object:
  "picture": "only when the options are seen rather than read: a picture of them side by side, each with its name, saved in .fennec/; else empty",
  "choices": ["at most two, one short sentence each: only choices the user could want otherwise"],
  "unchecked": ["what you did not see work yourself, one short sentence each: a page you never opened, a program you never ran; else empty"],
- "list_changes": {"add": [{"title": "...", "proof": "...", "check": "", "after": [], "why": "..."}], "drop": [{"id": "t3", "why": "..."}]}}
+ "list_changes": {"add": [{"title": "...", "proof": "...", "check": "", "after": [], "why": "..."}], "drop": [{"id": "t3", "why": "..."}]},
+ "session": "only when a note above asks for another session: the object you always describe one with; else leave it out"}
 Current task list: <<tasks>>
 Write in the user's language.

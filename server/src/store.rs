@@ -142,6 +142,35 @@ impl Store {
         waiting.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
     }
 
+    /// The last conversation that this one prepared and nobody started, with its name.
+    pub fn prepared_by(&self, from: &str) -> Option<(String, String)> {
+        let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner);
+        let waiting = slots.values().filter_map(|slot| {
+            let c = lock(&slot.conversation);
+            let ours = c.prepared.as_ref().is_some_and(|p| p.from == from);
+            ours.then(|| (c.created, c.id.clone(), c.title.clone()))
+        });
+        let last = waiting.max_by(|a, b| a.0.total_cmp(&b.0));
+        last.map(|(_, id, title)| (id, title))
+    }
+
+    /// Deletes a conversation that nobody started, with its copies. Gives the one that prepared it.
+    pub fn remove_prepared(&self, id: &str) -> Result<String> {
+        let slot = self.slot(id)?;
+        // The slots first, as everywhere: the other way round, two could wait for each other.
+        let mut slots = self.slots.write().unwrap_or_else(PoisonError::into_inner);
+        // Held to the end: it cannot start meanwhile.
+        let current = lock(&slot.conversation);
+        let from = match &current.prepared {
+            Some(prepared) => prepared.from.clone(),
+            None => return Err(ApiError::busy("this session has already started")),
+        };
+        slots.remove(id);
+        drop(slots);
+        fs::remove_dir_all(self.data.join(id))?;
+        Ok(from)
+    }
+
     /// Takes a conversation for something long: it shows as busy until it is put at rest.
     pub fn claim(&self, id: &str, activity: &str) -> Result<()> {
         let stop = self.stop(id)?;

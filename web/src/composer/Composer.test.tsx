@@ -13,6 +13,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true) => {
   render(
     <Composer
       state={{ ...state, ...changes }}
+      closed={false}
       error=""
       onSend={onSend}
       onMove={onMove}

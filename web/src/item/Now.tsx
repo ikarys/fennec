@@ -2,6 +2,7 @@ import type { Item } from "../api/types";
 import { QuestionsCard } from "../questions/QuestionsCard";
 import type { ItemPageProps } from "./ItemPage";
 import { PlanSheet } from "./PlanSheet";
+import { PreparedSheet } from "./PreparedSheet";
 import { ReportSheet } from "./ReportSheet";
 import { WorkSheet } from "./WorkSheet";
 
@@ -11,8 +12,9 @@ export interface NowProps {
   act: ItemPageProps["act"];
 }
 
-/** What stands now: the plan, the work, or its result. */
-export function Now({ item: { sheet, files_url: filesUrl }, act }: NowProps) {
+/** What stands now: what another session prepared, the plan, the work, or its result. */
+export function Now({ item: { prepared, sheet, files_url: filesUrl }, act }: NowProps) {
+  if (prepared !== null) return <PreparedSheet prepared={prepared} act={act} />;
   switch (sheet?.kind) {
     case undefined:
       return null;

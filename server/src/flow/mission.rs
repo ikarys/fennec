@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use fennec_core::conversation::{Ending, Role};
 use fennec_core::plan::{Frame, TaskStatus};
+use fennec_core::prepared::Prepared;
 use fennec_core::report::{ItemResult, ItemStatus, Notes};
 use fennec_core::{prompts, reply};
 use serde_json::{Map, Value, json};
@@ -11,6 +12,7 @@ use serde_json::{Map, Value, json};
 use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::flow::judge::{self, Piece};
+use crate::flow::prepare::prepare;
 use crate::flow::turn::{self, On};
 use crate::review::{accept, proposal};
 use crate::store::now;
@@ -131,6 +133,12 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
             }
         };
         change_list(app, id, &raw)?;
+        // Only the user asks for a session: here, in a note.
+        if notes > 0
+            && let Some(session) = Prepared::read(&raw, &app.store.get(id)?)
+        {
+            prepare(app, id, session)?;
+        }
         if reply::text(&raw, "status") == "blocked" {
             note(app, id, &raw)?;
             return Ok(ItemResult::blocked(&raw));

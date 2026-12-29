@@ -42,6 +42,8 @@ pub enum Sign {
     Question,
     /// A plan to approve.
     Plan,
+    /// Prepared, to start.
+    Start,
     /// Files to decide.
     Decide,
     /// It cannot go on.
@@ -95,6 +97,9 @@ impl Standing {
                 label,
                 badge: short.into(),
             };
+        }
+        if c.prepared.is_some() {
+            return Self::new(Bucket::Needs, Tone::Needs, Sign::Start, "Ready to start");
         }
         if !c.questions().is_empty() {
             return Self::new(
@@ -174,6 +179,7 @@ mod tests {
     use super::*;
     use crate::changes::{Change, ChangeKind};
     use crate::plan::Question;
+    use crate::prepared::Prepared;
     use crate::report::Report;
 
     fn standing(phase: Phase, edit: impl FnOnce(&mut Conversation)) -> (Bucket, Tone, String) {
@@ -231,6 +237,10 @@ mod tests {
             edit(&mut c);
             Standing::of(&c).sign
         };
+        assert_eq!(
+            sign(Phase::Chat, |c| c.prepared = Some(Prepared::default())),
+            Sign::Start
+        );
         assert_eq!(sign(Phase::Ready, |_| ()), Sign::Plan);
         assert_eq!(sign(Phase::Blocked, with_file), Sign::Question);
         assert_eq!(sign(Phase::Done, with_file), Sign::Decide);

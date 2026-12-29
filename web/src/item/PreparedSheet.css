@@ -1,0 +1,99 @@
+/* A prepared session: a toolbar, a field and lines, edge to edge. */
+.item__body:has(> .prepared) {
+  padding: 0;
+}
+
+.prepared__bar {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.prepared textarea {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 16px;
+  line-height: 1.5;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  outline: 0;
+  resize: none;
+  field-sizing: content;
+}
+
+.prepared textarea:focus {
+  background: var(--panel);
+}
+
+.prepared h3 {
+  padding: 9px 16px 3px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.prepared ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prepared li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 1px 10px 1px 16px;
+}
+
+.prepared li:hover {
+  background: var(--raised);
+}
+
+.prepared li > .icon {
+  margin-top: 6px;
+  color: var(--soft);
+}
+
+.prepared li > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.prepared li > button:nth-child(2):hover {
+  color: var(--you);
+}
+
+/* The same session, seen from the one that prepared it. */
+.beside {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 13px 3px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.beside > .icon {
+  color: var(--you);
+}
+
+.beside p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.beside b {
+  margin-left: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}

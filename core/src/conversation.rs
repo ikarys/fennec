@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::changes::Change;
 use crate::plan::{Choice, Frame, Question, TaskStatus};
+use crate::prepared::Prepared;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::text::shorten;
 
@@ -103,6 +104,9 @@ pub struct Proposal {
 #[error("{0}")]
 pub struct Refused(pub &'static str);
 
+/// It waits for nobody any more.
+const STARTED: Refused = Refused("this session has already started");
+
 /// What to do with a message the user just sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Heard {
@@ -175,6 +179,9 @@ pub struct Conversation {
     pub proposal: Option<Proposal>,
     /// A proved work is accepted and committed without asking.
     pub auto_commit: bool,
+    /// What it starts from, when another session prepared it and the user has not started it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prepared: Option<Prepared>,
     /// The engine's session.
     #[serde(rename = "_session")]
     pub session: Option<String>,
@@ -203,6 +210,32 @@ impl Conversation {
             updated: now,
             ..Self::default()
         }
+    }
+
+    /// Gives it what another session prepared. It waits for the user to start it.
+    pub fn prepare(&mut self, prepared: Prepared) {
+        self.title.clone_from(&prepared.title);
+        self.prepared = Some(prepared);
+    }
+
+    /// The user changes what it starts from.
+    pub fn revise(&mut self, request: String, mut knows: Vec<String>) -> Result<(), Refused> {
+        let prepared = self.prepared.as_mut().ok_or(STARTED)?;
+        knows.retain(|fact| !fact.trim().is_empty());
+        (prepared.request, prepared.knows) = (request, knows);
+        Ok(())
+    }
+
+    /// The user starts it. Gives its first message, to be answered.
+    pub fn open(&mut self, now: f64) -> Result<String, Refused> {
+        let prepared = self.prepared.take().ok_or(STARTED)?;
+        if prepared.request.trim().is_empty() {
+            return Err(Refused("say what you want first"));
+        }
+        let text = prepared.opening();
+        self.hear(&text, now)?;
+        self.title = prepared.title;
+        Ok(text)
     }
 
     /// Adds a message to the log.
@@ -269,6 +302,7 @@ impl Conversation {
                 }
                 self.say(Role::User, text, now);
                 self.asked.clear();
+                self.prepared = None;
                 if self.messages.len() == 1 {
                     self.title = shorten(text, TITLE_WIDTH);
                 }
@@ -608,6 +642,27 @@ mod tests {
             options: vec![Choice::default()],
             ..Task::default()
         }
+    }
+
+    #[test]
+    fn a_prepared_session_is_changed_then_started_once() {
+        let mut c = conversation(Phase::Chat);
+        assert!(c.revise("x".into(), Vec::new()).is_err() && c.open(1.0).is_err());
+        c.prepare(Prepared {
+            title: "A card".into(),
+            from_title: "The shop".into(),
+            ..Prepared::default()
+        });
+        assert!(c.clone().open(1.0).is_err(), "nothing to ask");
+        c.revise("Add a card".into(), vec!["Euros".into(), " ".into()])
+            .unwrap();
+        let text = c.open(2.0).unwrap();
+        assert_eq!(
+            text,
+            "Add a card\n\nFrom the session \"The shop\":\n- Euros"
+        );
+        assert_eq!((c.title.as_str(), c.messages.len()), ("A card", 1));
+        assert!(c.busy && c.prepared.is_none() && c.open(3.0).is_err());
     }
 
     fn working(tasks: Vec<Task>) -> Conversation {

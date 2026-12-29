@@ -10,8 +10,8 @@ export interface KeyActions {
 /** After a key that does nothing, letters are ignored for this long: it is text typed outside of a field. */
 const STRAY = 800;
 
-/** Puts the cursor in the line where the user writes. */
-export const write = (): void => document.getElementById("composer")?.focus();
+/** Puts the cursor where the user writes: the request of a prepared session, else the line. */
+export const write = (): void => (document.getElementById("request") ?? document.getElementById("composer"))?.focus();
 
 /** Whether letters typed here are text. */
 const isField = (target: Element): boolean => target.matches('input:not([type="radio"], [type="checkbox"]), textarea, select');

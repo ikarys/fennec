@@ -2,13 +2,15 @@
 
 use std::sync::Arc;
 
-use fennec_core::conversation::{Heard, Role};
+use fennec_core::conversation::{Conversation, Heard, Role};
 use fennec_core::plan::{self, Frame, Question};
+use fennec_core::prepared::Prepared;
 use fennec_core::{prompts, reply};
 
 use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::flow::framing::{self, Brief};
+use crate::flow::prepare::prepare;
 use crate::flow::spawn;
 use crate::flow::turn::{self, On};
 use crate::store::now;
@@ -27,6 +29,18 @@ pub fn hear(app: &Arc<Fennec>, id: &str, text: &str) -> Result<()> {
         let text = text.to_owned();
         spawn(app, id, move |app, id| answer(app, id, &text, planned));
     }
+    Ok(())
+}
+
+/// Starts a session that another one prepared.
+pub fn open(app: &Arc<Fennec>, id: &str) -> Result<()> {
+    let stop = app.store.stop(id)?;
+    let text = app.store.change(id, |c| {
+        let text = c.open(now())?;
+        stop.clear();
+        Ok(text)
+    })?;
+    spawn(app, id, move |app, id| answer(app, id, &text, false));
     Ok(())
 }
 
@@ -56,7 +70,7 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
         turn::ask(app, id, text, On::Work)?
     };
     let (pending, stopped) = (copies.pending(), app.store.stop(id)?.is_set());
-    let mut brief = None;
+    let (mut brief, mut session) = (None, None);
     app.store.update(id, |c| {
         c.rest();
         c.set_pending(pending);
@@ -64,15 +78,19 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
             _ if stopped => c.say(Role::System, "Stopped.", now()),
             Err(error) => c.say(Role::System, format!("Engine error: {error}"), now()),
             Ok(said) => {
-                let read = read(&said);
+                let read = read(&said, c);
                 if !read.said.is_empty() {
                     c.answer(read.said, turn.steps, now());
                 }
                 c.asked = read.asked;
                 brief = read.plan;
+                session = read.session;
             }
         }
     })?;
+    if let Some(session) = session {
+        prepare(app, id, session)?;
+    }
     let Some(brief) = brief else { return Ok(()) };
     let correction = if planned {
         format!("Correction from the user: {text}")
@@ -98,10 +116,12 @@ struct Reading {
     asked: Vec<Question>,
     /// It wants a plan, or gave one.
     plan: Option<Brief>,
+    /// The session it prepared.
+    session: Option<Prepared>,
 }
 
-/// Tells an answer from questions, from a request for a plan, and from a plan given at once.
-fn read(said: &str) -> Reading {
+/// Tells an answer in `c` from questions, a request for a plan, a plan given at once, and another session.
+fn read(said: &str, c: &Conversation) -> Reading {
     let wants_plan = said.contains(reply::HANDOFF);
     let said = said.replace(reply::HANDOFF, "").trim().to_owned();
     let written = reply::object(&said).unwrap_or_default();
@@ -118,6 +138,15 @@ fn read(said: &str) -> Reading {
         };
     }
     let plan = wants_plan.then(Brief::default);
+    let session = Prepared::read(&written, c);
+    if session.is_some() {
+        return Reading {
+            said: reply::around(&said),
+            plan,
+            session,
+            ..Reading::default()
+        };
+    }
     // A plan asks its own questions.
     if wants_plan || frame.questions.is_empty() {
         return Reading {
@@ -130,6 +159,7 @@ fn read(said: &str) -> Reading {
         said: without_pictures(&reply::around(&said), &frame.questions),
         asked: frame.questions,
         plan,
+        session,
     }
 }
 
@@ -150,20 +180,27 @@ mod tests {
 
     #[test]
     fn an_answer_questions_a_request_and_a_plan_are_told_apart() {
-        assert_eq!(read("hi").said, "hi");
+        assert_eq!(read("hi", &Conversation::default()).said, "hi");
         let request = Reading {
             plan: Some(Brief::default()),
             ..Reading::default()
         };
-        assert_eq!(read(" [[HANDOFF]] "), request);
-        assert_eq!(read(r#"Look: {"a": 1}"#).said, r#"Look: {"a": 1}"#);
-        let asking = read("See.\n```json\n{\"questions\": [{\"q\": \"Which?\"}, {}]}\n```");
+        assert_eq!(read(" [[HANDOFF]] ", &Conversation::default()), request);
+        assert_eq!(
+            read(r#"Look: {"a": 1}"#, &Conversation::default()).said,
+            r#"Look: {"a": 1}"#
+        );
+        let asking = read(
+            "See.\n```json\n{\"questions\": [{\"q\": \"Which?\"}, {}]}\n```",
+            &Conversation::default(),
+        );
         assert_eq!((asking.said.as_str(), asking.asked.len()), ("See.", 1));
         let twice = read(
             "See.\n\n![Both](.fennec/a.png)\n{\"questions\": [{\"q\": \"Which?\", \"picture\": \".fennec/a.png\"}]}",
+            &Conversation::default(),
         );
         assert_eq!(twice.said, "See.");
-        let given = read(r#"{"goal": "g", "proof": "p"}"#);
+        let given = read(r#"{"goal": "g", "proof": "p"}"#, &Conversation::default());
         assert_eq!(given.said, "");
         assert_eq!(given.plan.unwrap().given.unwrap().goal, "g");
     }

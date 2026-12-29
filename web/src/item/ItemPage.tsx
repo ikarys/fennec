@@ -15,6 +15,7 @@ import { ago } from "../ui/text";
 import { GroupPicker } from "./GroupPicker";
 import { Log } from "./Log";
 import { Now } from "./Now";
+import { Beside } from "./PreparedSheet";
 import { Tabs } from "./Tabs";
 import { TaskList } from "./Tasks";
 import { Tokens } from "./Tokens";
@@ -28,13 +29,15 @@ export interface ItemPageProps {
   /** Does something in this conversation. */
   act: (action: Action, body?: object) => Promise<unknown>;
   accept: (decision: Decision) => Promise<Accepted | undefined>;
+  /** Starts the session this one prepared. */
+  begin: (id: string) => Promise<unknown>;
 }
 
 /** For a file the agent speaks of when nothing else can be looked at. */
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, context, act, accept }: ItemPageProps) {
+export function ItemPage({ item, context, act, accept, begin }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
@@ -139,6 +142,7 @@ export function ItemPage({ item, context, act, accept }: ItemPageProps) {
           <Markdown text={item.reply} inline />
         </p>
       )}
+      {item.beside !== null && <Beside session={item.beside} onStart={begin} />}
       {discarding && <DiscardDialog onDiscard={() => act("discard")} onClose={() => setDiscarding(false)} />}
     </FilesContext>
   );

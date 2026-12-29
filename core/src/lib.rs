@@ -7,6 +7,7 @@ pub mod changes;
 pub mod conversation;
 pub mod library;
 pub mod plan;
+pub mod prepared;
 pub mod prompts;
 pub mod reply;
 pub mod report;

@@ -4,7 +4,7 @@
 export type Tone = "needs" | "bad" | "running" | "calm";
 
 /** The drawing of a state. */
-export type Sign = "question" | "plan" | "decide" | "stuck" | "work" | "wait" | "done" | "stopped" | "talk";
+export type Sign = "question" | "plan" | "start" | "decide" | "stuck" | "work" | "wait" | "done" | "stopped" | "talk";
 
 /** Where a conversation stands. */
 export interface Standing {
@@ -224,6 +224,16 @@ export interface Tab {
   count: number | null;
 }
 
+/** What a session starts from, when another one prepared it. */
+export interface Prepared {
+  request: string;
+  /** What the other session learned that matters for it. */
+  knows: string[];
+  /** The session that prepared it. */
+  from: string;
+  from_title: string;
+}
+
 /** Everything the page of a conversation shows. */
 export interface Item {
   id: string;
@@ -240,6 +250,10 @@ export interface Item {
   tabs: Tab[];
   /** The part to open first. What is asked of the user is at its end. */
   front: Part;
+  /** Set while it waits for the user to start it. */
+  prepared: Prepared | null;
+  /** The last session it prepared that waits to be started. */
+  beside: { id: string; title: string; group: string } | null;
   activity: { plain: string; raw: string } | null;
   questions: Question[];
   sheet: Sheet | null;

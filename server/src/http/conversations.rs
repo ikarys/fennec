@@ -13,12 +13,12 @@ use serde_json::{Value, json};
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
-use crate::flow::framing;
-use crate::flow::{self, chat};
+use crate::flow::prepare::{self, Beside};
+use crate::flow::{self, chat, framing};
 use crate::http::blocking;
 use crate::http::body::Body;
-use crate::http::library;
 use crate::http::machine::At;
+use crate::library;
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::profile::timing;
@@ -48,6 +48,8 @@ struct Shown<'a> {
     pages: Pages,
     /// Its app, when it made one.
     app: Option<AppView>,
+    /// The last session it prepared that waits to be started.
+    beside: Option<Beside>,
 }
 
 /// What to do with the app of a conversation.
@@ -91,6 +93,15 @@ pub struct Said {
 pub struct Answers {
     /// One per question.
     answers: Vec<String>,
+}
+
+/// What a prepared session starts from, as the user wants it.
+#[derive(Debug, Deserialize)]
+pub struct Revised {
+    /// What to do.
+    request: String,
+    /// What goes with it.
+    knows: Vec<String>,
 }
 
 /// What the user chose for a conversation. What is absent stays as it is.
@@ -208,16 +219,46 @@ pub async fn answer(
     .await
 }
 
-/// Approves the plan.
+/// Starts a prepared session, else approves the plan.
 pub async fn start(
     State(app): App,
     Path(id): Path<String>,
     Body(_): Body<Value>,
 ) -> Result<Json<Value>> {
     act(app, id, |app, id| {
-        app.store.change(id, |c| Ok(c.approve(now())?))
+        if app.store.get(id)?.prepared.is_some() {
+            chat::open(app, id)
+        } else {
+            app.store.change(id, |c| Ok(c.approve(now())?))
+        }
     })
     .await
+}
+
+/// Changes what a prepared session starts from.
+pub async fn revise(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(to): Body<Revised>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        app.store
+            .change(id, |c| Ok(c.revise(to.request, to.knows)?))
+    })
+    .await
+}
+
+/// Removes a prepared session.
+pub async fn remove(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    let done = blocking(app, move |app| {
+        prepare::remove(app, &id)?;
+        Ok(json!({}))
+    });
+    done.await.map(Json)
 }
 
 /// Drops the plan.
@@ -341,6 +382,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
             .filter(|page| page.kind == Kind::App)
             .map(|_| app.apps.look(app, id)),
         pages,
+        beside: prepare::beside(app, id),
     };
     serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))
 }

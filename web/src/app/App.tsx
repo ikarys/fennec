@@ -48,8 +48,8 @@ export function App() {
     flushSync(() => {
       setScreen("sessions");
       setPlace(where);
+      open(null);
     });
-    open(null);
     write();
   };
   /** A new request beside the open session, in the same folder. */
@@ -97,11 +97,12 @@ export function App() {
       <section className="app__work">
         <main className="app__main">
           {id === null && <Home place={place} onPick={() => setPicking(true)} onNowhere={() => start(NOWHERE)} />}
-          {id !== null && item !== null && <ItemPage key={item.id} item={item} context={fennec.model?.context ?? 0} act={act} accept={fennec.accept} />}
+          {id !== null && item !== null && <ItemPage key={item.id} item={item} context={fennec.model?.context ?? 0} act={act} accept={fennec.accept} begin={(other) => attempt(() => api.act(other, "start"))} />}
         </main>
         <footer className="app__foot">
           <Composer
             state={item?.composer ?? fresh(place)}
+            closed={id !== null && item?.prepared != null}
             error={fennec.error}
             onSend={(text) => fennec.say(text, place.folder, place.group)}
             onStop={() => act("stop")}

@@ -38,6 +38,8 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/handoff", post(conversations::hand_over))
         .route("/answers", post(conversations::answer))
         .route("/start", post(conversations::start))
+        .route("/prepared", post(conversations::revise))
+        .route("/remove", post(conversations::remove))
         .route("/cancel", post(conversations::cancel))
         .route("/stop", post(conversations::stop))
         .route("/accept", post(conversations::accept))

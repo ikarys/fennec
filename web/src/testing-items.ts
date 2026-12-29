@@ -18,6 +18,8 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   sheet: null,
   tabs: [{ part: "log", label: "Log", count: null }],
   front: "log",
+  prepared: null,
+  beside: null,
   reply: null,
   messages: [],
   approval: null,

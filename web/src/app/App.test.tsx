@@ -139,3 +139,17 @@ test("a request in a picked folder is written right away", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement?.id).toBe("composer");
 });
+
+test("nothing is said to a prepared session, and a new request is ready to be typed from it", async () => {
+  const prepared = { request: "Add a card", knows: [], from: "c_1", from_title: "The shop" };
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_2", prepared, tabs: [{ part: "now", label: "Request", count: null }], front: "now" }));
+  window.location.hash = "c_2";
+  await start();
+  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  const request = screen.getByRole("textbox", { name: "Request" });
+  await act(async () => void fireEvent.keyDown(document.body, { key: "/" }));
+  expect(document.activeElement).toBe(request);
+  act(() => request.blur());
+  await act(async () => void fireEvent.keyDown(document.body, { key: "n" }));
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message" }));
+});

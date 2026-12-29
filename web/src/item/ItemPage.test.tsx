@@ -18,13 +18,15 @@ const LOG = tab("log", "Log");
 /** The page of a conversation; with a sheet, that is what opens. */
 const show = (changes: Partial<Item>) => {
   const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(undefined);
+  const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} context={100} act={doing} accept={async () => undefined} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} context={100} act={doing} accept={async () => undefined} begin={begin} />;
   };
   const shown = render(page(changes));
   return {
     act: doing,
+    begin,
     text: () => shown.container.textContent ?? "",
     change: (more: Partial<Item>) => shown.rerender(page({ ...changes, ...more })),
   };
@@ -125,4 +127,51 @@ test("a loss that could not be checked is said", () => {
   expect(show({ sheet: { kind: "report", progress, report: { ...report, removed: null }, started: 1, ended: 2 } }).text()).toContain(
     "could not check",
   );
+});
+
+const waiting: Partial<Item> = {
+  tabs: [tab("now", "Request")], front: "now",
+  prepared: { request: "Add a card", knows: ["Euros", "No push"], from: "c_1", from_title: "The shop" },
+};
+
+test("a prepared session starts with the request as it was last written", async () => {
+  const page = show(waiting);
+  let saved = (_: boolean): void => undefined;
+  page.act.mockImplementationOnce(() => new Promise((done) => (saved = done)));
+  const field = screen.getByRole("textbox", { name: "Request" });
+  fireEvent.change(field, { target: { value: "Add a card, no points" } });
+  fireEvent.blur(field);
+  await press(/^Start/);
+  expect(page.act.mock.calls).toEqual([["prepared", { request: "Add a card, no points", knows: ["Euros", "No push"] }]]);
+  await act(async () => saved(true));
+  expect(page.act).toHaveBeenLastCalledWith("start");
+});
+
+test("a request that could not be kept does not start", async () => {
+  const page = show(waiting);
+  page.act.mockResolvedValueOnce(false);
+  const field = screen.getByRole("textbox", { name: "Request" });
+  fireEvent.change(field, { target: { value: "x" } });
+  fireEvent.blur(field);
+  await press(/^Start/);
+  expect(page.act).toHaveBeenCalledTimes(1);
+});
+
+test("what a prepared session knows can be left out, and the session removed", async () => {
+  const page = show(waiting);
+  await press(/Leave out: Euros/);
+  expect(page.act).toHaveBeenCalledWith("prepared", { request: "Add a card", knows: ["No push"] });
+  page.act.mockResolvedValue(true);
+  await press(/Remove/);
+  expect(page.act).toHaveBeenLastCalledWith("remove");
+  expect(window.location.hash).toBe("#c_1");
+});
+
+test("the session that prepared another one offers to start it", async () => {
+  const page = show({ beside: { id: "c_2", title: "Loyalty card", group: "UI" } });
+  expect(page.text()).toContain("Session prepared in UILoyalty card");
+  await press(/^Start/);
+  expect(page.begin).toHaveBeenCalledWith("c_2");
+  await press(/^Read$/);
+  expect(window.location.hash).toBe("#c_2");
 });

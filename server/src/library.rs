@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use fennec_core::library::Library;
 
 use crate::error::Result;
+use crate::fennec::Fennec;
 use crate::store::{lock, write};
 
 /// The arrangement and its file.
@@ -55,6 +56,14 @@ impl Shelves {
         }
         Ok(())
     }
+}
+
+/// Puts a session in a group of its project, "" for none, and tells the pages.
+pub fn file(app: &Fennec, session: &str, project: &str, group: &str) -> Result<()> {
+    app.library
+        .change(|library| Ok(library.file(session, project, group)?))?;
+    app.store.events.arranged();
+    Ok(())
 }
 
 #[cfg(test)]

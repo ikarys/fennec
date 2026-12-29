@@ -8,6 +8,8 @@ import "./Composer.css";
 /** Props for {@link Composer}. */
 export interface ComposerProps {
   state: ComposerState;
+  /** Nothing can be said here: only what went wrong shows. What was typed stays. */
+  closed: boolean;
   /** What went wrong last, "" when nothing did. */
   error: string;
   /** Sends; resolves to whether it went. */
@@ -21,7 +23,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { state, error, onSend, onStop, onHandOver, onMove } = props;
+  const { state, closed, error, onSend, onStop, onHandOver, onMove } = props;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -65,7 +67,7 @@ export function Composer(props: ComposerProps) {
           {state.leave}
         </p>
       )}
-      <div className="composer__row">
+      <div className="composer__row" hidden={closed}>
         <label className="composer__target" htmlFor="composer">
           {state.target} ›
         </label>

@@ -34,6 +34,7 @@ pub struct Tab {
 
 /// The parts of a conversation that made `previews` things to look at, in their order.
 pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<Tab> {
+    let started = c.prepared.is_none();
     let tasks = match sheet {
         // A plan and a work show them already.
         Some(Sheet::Report { progress, .. }) => progress.tasks.len(),
@@ -53,10 +54,10 @@ pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<T
     };
     [
         now(c, sheet).map(|label| plain(Part::Now, label)),
-        counted(Part::Preview, "Preview", previews),
+        counted(Part::Preview, "Preview", previews).filter(|_| started),
         counted(Part::Files, "Files", c.pending.len()),
         counted(Part::Tasks, "Tasks", tasks),
-        Some(plain(Part::Log, "Log")),
+        started.then(|| plain(Part::Log, "Log")),
     ]
     .into_iter()
     .flatten()
@@ -75,6 +76,7 @@ pub fn front(c: &Conversation, sheet: Option<&Sheet<'_>>) -> Part {
 /// Name of what stands now, `None` when the talk is all there is.
 fn now(c: &Conversation, sheet: Option<&Sheet<'_>>) -> Option<&'static str> {
     match sheet {
+        _ if c.prepared.is_some() => Some("Request"),
         None => (c.phase == Phase::Questions && !c.busy).then_some("Questions"),
         Some(Sheet::Plan { .. }) => Some("Plan"),
         Some(Sheet::Work { .. }) => Some("Work"),
@@ -102,6 +104,7 @@ mod tests {
     use super::*;
     use crate::changes::{Change, ChangeKind};
     use crate::plan::{Frame, Question, Task};
+    use crate::prepared::Prepared;
     use crate::report::Report;
     use crate::view::approval::Place;
     use crate::view::item::Item;
@@ -150,6 +153,13 @@ mod tests {
         ] {
             assert_eq!(drawn(&conversation(phase), 0), tabs, "{phase:?}");
         }
+    }
+
+    #[test]
+    fn a_prepared_session_only_has_its_request() {
+        let mut c = Conversation::default();
+        c.prepare(Prepared::default());
+        assert_eq!(drawn(&c, 1), "[Request]");
     }
 
     #[test]

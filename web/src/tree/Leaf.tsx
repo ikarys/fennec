@@ -8,6 +8,7 @@ import { age, ago } from "../ui/text";
 const DRAWN: Record<Sign, IconName> = {
   question: "question",
   plan: "tasks",
+  start: "play",
   decide: "commit",
   stuck: "alert",
   work: "work",
