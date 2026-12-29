@@ -294,6 +294,7 @@ mod tests {
             work: Path::new(""),
             memory: Path::new(""),
             session: None,
+            past: None,
             throwaway: false,
             shell,
             timeout: Duration::ZERO,

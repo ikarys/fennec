@@ -16,6 +16,8 @@ pub const CLOSE: &str = include_str!("../prompts/close.md");
 pub const LOSS: &str = include_str!("../prompts/loss.md");
 /// Asks a fresh reader for a commit proposal.
 pub const COMMIT: &str = include_str!("../prompts/commit.md");
+/// Hands what was said to an engine that does not know the conversation.
+pub const PAST: &str = include_str!("../prompts/past.md");
 /// The engine's standing rules.
 pub const RULES: &str = include_str!("../prompts/rules.md");
 /// More rules, when a browser is there to look at pages.
@@ -82,6 +84,7 @@ mod tests {
             "diff",
             "asked",
             "log",
+            "cut",
             "url",
             "model",
             "props",
@@ -96,7 +99,7 @@ mod tests {
         ];
         let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
         for prompt in [
-            FRAME, PLAN_NOTE, TASK, MEMBER, REVIEW, CLOSE, LOSS, COMMIT, RULES, LOOK_RULES,
+            FRAME, PLAN_NOTE, TASK, MEMBER, REVIEW, CLOSE, LOSS, COMMIT, PAST, RULES, LOOK_RULES,
         ] {
             let filled = fill(prompt, &values);
             assert!(

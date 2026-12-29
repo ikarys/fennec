@@ -129,6 +129,7 @@ fn request(ask: &Ask<'_>, rules: String, pictures: Option<String>) -> Request {
         },
         pictures,
         session: ask.session.map(Into::into),
+        past: ask.past.map(Into::into),
         shell: ask.shell,
         work: WORK.into(),
         memory: MEMORY.into(),
@@ -251,12 +252,14 @@ mod tests {
             work: Path::new("/home/me/copy"),
             memory: Path::new("/home/me/engine"),
             session: Some("s-1"),
+            past: Some("before"),
             throwaway: false,
             shell: false,
             timeout: Duration::ZERO,
         };
         let request = request(&ask, "rules".into(), Some("http://pictures".into()));
         assert_eq!(request.pictures.as_deref(), Some("http://pictures"));
+        assert_eq!(request.past.as_deref(), Some("before"));
         assert_eq!((request.prompt.as_str(), request.shell), ("hi", false));
         assert_eq!((request.work, request.memory), (WORK.into(), MEMORY.into()));
         assert_eq!(

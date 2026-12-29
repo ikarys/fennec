@@ -38,6 +38,8 @@ pub struct Script {
     prompts: Mutex<Vec<String>>,
     /// Sessions it was asked to go on with.
     sessions: Mutex<Vec<Option<String>>>,
+    /// What it was told of the past, each time.
+    pasts: Mutex<Vec<Option<String>>>,
     /// The model and the effort of each turn.
     minds: Mutex<Vec<(String, String)>>,
     /// Whether it was given a shell.
@@ -50,6 +52,7 @@ impl Engine for Script {
     fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply {
         lock(&self.prompts).push(ask.prompt.into());
         lock(&self.sessions).push(ask.session.map(Into::into));
+        lock(&self.pasts).push(ask.past.map(Into::into));
         lock(&self.shells).push(ask.shell);
         lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
         let turn = lock(&self.turns).pop_front();
@@ -252,6 +255,11 @@ impl Place {
     /// The sessions it was asked to go on with.
     pub fn sessions(&self) -> Vec<Option<String>> {
         lock(&self.script.sessions).clone()
+    }
+
+    /// What it was told of the past, each time.
+    pub fn pasts(&self) -> Vec<Option<String>> {
+        lock(&self.script.pasts).clone()
     }
 
     /// The model and the effort of each turn.

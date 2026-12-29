@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use fennec_core::conversation::{Conversation, Phase};
 use fennec_core::factory::agent::Rights;
+use fennec_core::past;
 
 use crate::engine::Ask;
 use crate::error::Result;
@@ -57,6 +58,8 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
     // Nobody seated has no right at all.
     let may = job.map(|job| job.seated().map_or(Rights::default(), |agent| agent.may));
     let session = c.session.as_deref().filter(|_| on != On::Apart);
+    // Without a session it starts afresh on purpose: an agent of the factory that just sat down, for one.
+    let past = session.and_then(|_| past::told(&c.messages));
     let ask = Ask {
         prompt,
         model: &taken.model,
@@ -64,6 +67,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
         work: &work,
         memory: &memory,
         session,
+        past: past.as_deref(),
         throwaway: on != On::Work || may.is_some_and(|may| !may.write),
         shell: may.is_none_or(|may| may.run),
         timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),

@@ -8,6 +8,7 @@ pub mod conversation;
 pub mod factory;
 pub mod library;
 pub mod mind;
+pub mod past;
 pub mod plan;
 pub mod prepared;
 pub mod prompts;

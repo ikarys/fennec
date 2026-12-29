@@ -86,6 +86,14 @@ impl Session {
         Ok(())
     }
 
+    /// Starts from what was said elsewhere. A session that already holds something knows better.
+    pub fn begin_from(&mut self, past: &str) -> io::Result<()> {
+        if !self.entries.is_empty() {
+            return Ok(());
+        }
+        self.append(Entry::Compacted { text: past.into() })
+    }
+
     /// Keeps a picture, to be named by an entry.
     pub fn keep(&self, mime: &str, bytes: &[u8]) -> io::Result<Picture> {
         let folder = self.pictures();
@@ -173,6 +181,15 @@ mod tests {
             assert_ne!(session.id(), name);
             assert!(session.entries().is_empty());
         }
+    }
+
+    #[test]
+    fn only_a_new_session_begins_from_the_past() {
+        let memory = tempfile::tempdir().unwrap();
+        let mut session = Session::open(memory.path(), Some("ses_other")).unwrap();
+        session.begin_from("before").unwrap();
+        session.begin_from("again").unwrap();
+        assert!(matches!(session.entries(), [Entry::Compacted { text }] if text == "before"));
     }
 
     #[test]

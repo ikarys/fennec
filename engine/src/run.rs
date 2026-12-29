@@ -36,6 +36,9 @@ pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
 /// Runs a turn with the real model and the real tools.
 fn turn(request: &Request, report: &mut dyn FnMut(Report)) -> Result<String, Failed> {
     let mut session = Session::open(&request.memory, request.session.as_deref())?;
+    if let Some(past) = &request.past {
+        session.begin_from(past)?;
+    }
     report(Report::Session {
         id: session.id().into(),
     });
@@ -58,6 +61,7 @@ mod tests {
     use super::*;
     use crate::model::testing::{event, server};
     use crate::protocol::Served;
+    use crate::session::entry::Entry;
 
     /// Runs a request against a server that answers once.
     fn reports(status: &str, body: &str, memory: &Path) -> Vec<Report> {
@@ -68,6 +72,7 @@ mod tests {
             model: served,
             pictures: None,
             session: None,
+            past: Some("before".into()),
             shell: true,
             work: memory.into(),
             memory: memory.into(),
@@ -94,6 +99,21 @@ mod tests {
     }
 
     #[test]
+    fn the_past_is_written_before_the_question() {
+        let memory = tempfile::tempdir().unwrap();
+        let body = event(&json!({ "content": "hello" }), Some("stop"));
+        let told = reports("200 OK", &body, memory.path());
+        let Some(Report::Session { id }) = told.first() else {
+            panic!("the session comes first: {told:?}");
+        };
+        let session = Session::open(memory.path(), Some(id)).unwrap();
+        let [Entry::Compacted { text }, Entry::Asked { .. }, ..] = session.entries() else {
+            panic!("the past, then the question: {:?}", session.entries());
+        };
+        assert_eq!(text, "before");
+    }
+
+    #[test]
     fn a_turn_that_fails_says_why() {
         let memory = tempfile::tempdir().unwrap();
         let told = reports("401 Unauthorized", "no", memory.path());
@@ -115,6 +135,7 @@ mod tests {
                 },
                 pictures: None,
                 session: None,
+                past: None,
                 shell,
                 work: "/work".into(),
                 memory: "/memory".into(),

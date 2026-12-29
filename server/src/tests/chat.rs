@@ -25,6 +25,10 @@ fn an_answer_keeps_its_session_and_what_it_made_waits() {
     place.says("again");
     place.talk(&id, "and?");
     assert_eq!(place.sessions(), [None, Some("s1".into())]);
+    let [None, Some(past)] = &place.pasts()[..] else {
+        panic!("a past, once there is one: {:?}", place.pasts());
+    };
+    assert!(past.contains("User: make b\n\nYou: hello") && !past.contains("and?"));
     let tree = place.get("/api/conversations").body;
     let line = &tree["projects"][0]["sessions"][0];
     assert_eq!(line["hint"], "1 file to decide");
