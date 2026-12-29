@@ -1,25 +1,37 @@
+.log {
+  max-width: 84ch;
+}
+
+/* One block per message: a request stands out, what answers it sits right under. */
 .said {
-  max-width: 80ch;
-  margin: 0 0 12px;
+  margin: 0 0 4px;
+  padding: 5px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .said--user {
-  position: relative;
-  padding-left: 1rem;
+  padding-block: 9px;
   font-weight: 600;
   white-space: pre-wrap;
+  background: var(--hover);
+  border-left: 3px solid var(--you);
 }
 
-.said--user::before {
-  content: "›";
-  position: absolute;
-  left: 0;
-  color: var(--you);
+.said:not(.said--user) + .said--user {
+  margin-top: 20px;
+}
+
+.said pre {
+  background: var(--bg);
 }
 
 .said--system {
   color: var(--faint);
   font-size: 13px;
+  background: none;
+  border-color: transparent;
 }
 
 .said__steps {
