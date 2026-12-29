@@ -6,8 +6,10 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
+use fennec_core::mind::MindChange;
 use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::item::Item;
+use fennec_core::view::mind::MindView;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -40,6 +42,8 @@ struct Shown<'a> {
     group: &'a str,
     /// The groups of its project.
     groups: &'a [String],
+    /// The models and the efforts there are. An agent of the factory has them on its own page.
+    brain: Option<MindView>,
     /// What it made.
     #[serde(flatten)]
     pages: Pages,
@@ -109,6 +113,9 @@ pub struct Settings {
     auto_commit: Option<bool>,
     /// The group it is in, "" for none.
     group: Option<String>,
+    /// Another model, another effort, from the next message on.
+    #[serde(flatten)]
+    mind: MindChange,
 }
 
 /// Starts a conversation, on a copy of a folder or on nothing.
@@ -125,7 +132,8 @@ pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode
             // Before the copy: a refusal leaves nothing behind.
             app.library.read().known(project, &new.group)?;
         }
-        let c = app.store.create(source.as_deref())?;
+        let last = app.models.last.read();
+        let c = app.store.make(source.as_deref(), |c| c.mind = last)?;
         library::file(app, &c.id, project, &new.group)?;
         shown(app, &c.id)
     });
@@ -344,6 +352,20 @@ pub async fn settle(
                 Ok(())
             })?;
         }
+        if !settings.mind.is_empty() {
+            let known = app.models.known();
+            let mind = app.store.change(id, |c| {
+                if c.job.is_some() {
+                    return Err(ApiError::busy("each agent has its own model, on its page"));
+                }
+                c.mind.change(&settings.mind, &known)?;
+                Ok(c.mind.clone())
+            })?;
+            app.models.last.change(|last| {
+                *last = mind;
+                Ok(())
+            })?;
+        }
         Ok(())
     })
     .await
@@ -371,6 +393,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
         group: library.group_of(id),
         groups: library.groups(key_of(&c)),
+        brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
         app: pages
             .pages
             .first()

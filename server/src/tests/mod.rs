@@ -3,7 +3,9 @@
 mod chat;
 mod commit;
 mod factory;
+mod hominfer;
 mod library;
+mod mind;
 mod mission;
 mod place;
 mod prepared;

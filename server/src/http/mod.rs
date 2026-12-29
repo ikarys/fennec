@@ -77,6 +77,7 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/api/groups/remove", post(library::remove))
         .route("/api/folders", get(machine::folders))
         .route("/api/status", get(machine::status))
+        .route("/api/mind", get(machine::mind).post(machine::think))
         .route("/api/profile", get(machine::profile))
         .route("/api/wake", post(machine::wake))
         .route("/api/events", get(events::listen))

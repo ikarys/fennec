@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::conversation::Refused;
+use crate::mind::{Known, Mind, MindChange};
 
 /// Failures in a row, when it woke up by itself, after which it rests.
 const FAILURES: u32 = 2;
@@ -113,6 +114,8 @@ pub struct Agent {
     pub projects: Vec<String>,
     /// What it may do.
     pub may: Rights,
+    /// The model it works with, and its effort.
+    pub mind: Mind,
     /// Minutes after which it gives up.
     pub limit: u32,
     /// It takes work. False for one that rests, or that was never started.
@@ -155,6 +158,10 @@ pub struct Change {
     pub run: Option<bool>,
     /// It commits without asking.
     pub commit: Option<bool>,
+    /// The model it works with, "" for the one already loaded.
+    pub model: Option<String>,
+    /// How long it thinks, "" for the usual effort of the model.
+    pub effort: Option<String>,
     /// Minutes after which it gives up.
     pub limit: Option<u32>,
 }
@@ -165,8 +172,15 @@ impl Agent {
         !self.mission.trim().is_empty() && !self.done.trim().is_empty()
     }
 
-    /// Changes it. One that can no longer tell when it is done rests.
-    pub fn change(&mut self, change: Change, now: f64) -> Result<(), Refused> {
+    /// Changes it, `known` being the models there are. One that can no longer tell when it is done rests.
+    pub fn change(&mut self, change: Change, known: &[Known], now: f64) -> Result<(), Refused> {
+        let mind = MindChange {
+            model: change.model,
+            effort: change.effort,
+        };
+        if !mind.is_empty() {
+            self.mind.change(&mind, known)?;
+        }
         if let Some(face) = change.face {
             if !FACES.contains(&face.as_str()) {
                 return Err(Refused("there is no such portrait"));
@@ -292,7 +306,7 @@ mod tests {
             done: Some("  ".into()),
             ..Change::default()
         };
-        agent.change(change, 6.0).unwrap();
+        agent.change(change, &[], 6.0).unwrap();
         assert!(!agent.on && agent.why == NOT_READY);
     }
 
@@ -325,7 +339,7 @@ mod tests {
             projects: Some(vec!["a".into()]),
             ..Change::default()
         };
-        agent.change(change, 7.0).unwrap();
+        agent.change(change, &[], 7.0).unwrap();
         assert_eq!(
             (agent.name.as_str(), agent.mission.as_str()),
             ("Ada L", "Test")
@@ -338,15 +352,15 @@ mod tests {
             commit: Some(true),
             ..Change::default()
         };
-        agent.change(wake, 8.0).unwrap();
+        agent.change(wake, &[], 8.0).unwrap();
         assert!(agent.may.commit && agent.woken == 8.0 && agent.seen.is_empty());
         let odd = |face: Option<&str>, limit| Change {
             face: face.map(Into::into),
             limit,
             ..Change::default()
         };
-        assert!(agent.change(odd(Some("me.svg"), None), 8.0).is_err());
-        assert!(agent.change(odd(None, Some(0)), 8.0).is_err());
-        agent.change(odd(Some("owl"), Some(60)), 8.0).unwrap();
+        assert!(agent.change(odd(Some("me.svg"), None), &[], 8.0).is_err());
+        assert!(agent.change(odd(None, Some(0)), &[], 8.0).is_err());
+        agent.change(odd(Some("owl"), Some(60)), &[], 8.0).unwrap();
     }
 }

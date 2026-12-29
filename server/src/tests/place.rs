@@ -38,6 +38,8 @@ pub struct Script {
     prompts: Mutex<Vec<String>>,
     /// Sessions it was asked to go on with.
     sessions: Mutex<Vec<Option<String>>>,
+    /// The model and the effort of each turn.
+    minds: Mutex<Vec<(String, String)>>,
     /// Whether it was given a shell.
     shells: Mutex<Vec<bool>>,
     /// The model does not answer.
@@ -49,6 +51,7 @@ impl Engine for Script {
         lock(&self.prompts).push(ask.prompt.into());
         lock(&self.sessions).push(ask.session.map(Into::into));
         lock(&self.shells).push(ask.shell);
+        lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
         let turn = lock(&self.turns).pop_front();
         on_step("shell ls".into());
         let view = View::open(ask.work, ask.throwaway).unwrap();
@@ -108,17 +111,17 @@ impl Engine for Script {
         })
     }
 
-    fn reachable(&self) -> bool {
+    fn reachable(&self, _: &Model) -> bool {
         !self.away.load(Ordering::Relaxed)
     }
 
-    fn status(&self) -> Status {
+    fn status(&self, model: &Model) -> Status {
         Status {
             model: "script".into(),
             served: Vec::new(),
             context: 1,
             tight: 1,
-            reachable: self.reachable(),
+            reachable: self.reachable(model),
         }
     }
 }
@@ -151,20 +154,30 @@ pub struct Answer {
 impl Place {
     /// Starts one, with `project/a.txt` in the home.
     pub fn new() -> Self {
+        Self::on(Self::home(), "")
+    }
+
+    /// Starts one that finds its models at this address.
+    pub fn with_models(hominfer: &str) -> Self {
+        Self::on(Self::home(), hominfer)
+    }
+
+    /// A home that holds a project.
+    fn home() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         let project = dir.path().join("home/project");
         fs::create_dir_all(&project).unwrap();
         fs::write(project.join("a.txt"), "one\n").unwrap();
-        Self::on(dir)
+        dir
     }
 
     /// Stops this one and starts another on the same data.
     pub fn restart(self) -> Self {
-        Self::on(self.dir)
+        Self::on(self.dir, "")
     }
 
     /// Starts one on a folder that holds a home, and maybe data.
-    fn on(dir: tempfile::TempDir) -> Self {
+    fn on(dir: tempfile::TempDir, hominfer: &str) -> Self {
         let home = dir.path().join("home");
         let (runtime, script) = (Runtime::new().unwrap(), Arc::new(Script::default()));
         let listener = runtime
@@ -179,6 +192,7 @@ impl Place {
                 url: String::new(),
                 id: String::new(),
             },
+            hominfer: hominfer.into(),
             opencode: PathBuf::new(),
         };
         let app = Fennec::open(config, Arc::clone(&script) as Arc<dyn Engine>).unwrap();
@@ -237,6 +251,11 @@ impl Place {
     /// The sessions it was asked to go on with.
     pub fn sessions(&self) -> Vec<Option<String>> {
         lock(&self.script.sessions).clone()
+    }
+
+    /// The model and the effort of each turn.
+    pub fn minds(&self) -> Vec<(String, String)> {
+        lock(&self.script.minds).clone()
     }
 
     /// Whether it was given a shell, each time.

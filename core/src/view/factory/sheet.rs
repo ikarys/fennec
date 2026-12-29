@@ -4,8 +4,11 @@ use serde::Serialize;
 
 use crate::factory::agent::{Agent, FACES, LIMITS, NOT_READY, Wake};
 use crate::factory::team::{Team, Workflow};
+use crate::mind::Known;
 use crate::view::canvas::{Canvas, Face};
 use crate::view::entry::Project;
+use crate::view::mind::MindView;
+use crate::view::pick::Pick;
 
 /// Everything the user can set in an agent.
 #[derive(Debug, PartialEq, Serialize)]
@@ -23,6 +26,8 @@ pub struct AgentSheet<'a> {
     pub flows: Vec<Pick>,
     /// What can wake it up.
     pub wakes: Vec<Pick>,
+    /// The models and the efforts there are.
+    pub brain: MindView,
     /// How long it can be given.
     pub limits: Vec<Pick>,
     /// Where it can work.
@@ -33,34 +38,9 @@ pub struct AgentSheet<'a> {
     pub faces: &'static [&'static str],
 }
 
-/// Something to choose.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct Pick {
-    /// What is sent back.
-    pub value: String,
-    /// In words.
-    pub label: String,
-    /// It is chosen.
-    pub on: bool,
-    /// It cannot be chosen now.
-    pub off_limits: bool,
-}
-
-impl Pick {
-    /// A choice that can be made.
-    fn new(value: impl Into<String>, label: impl Into<String>, on: bool) -> Self {
-        Self {
-            value: value.into(),
-            label: label.into(),
-            on,
-            off_limits: false,
-        }
-    }
-}
-
 impl<'a> AgentSheet<'a> {
     /// The page of an agent. `folders` are the ones the user works in.
-    pub(super) fn of(agent: &'a Agent, team: &Team, folders: &[Project]) -> Self {
+    pub(super) fn of(agent: &'a Agent, team: &Team, folders: &[Project], known: &[Known]) -> Self {
         let flows = team.flows.iter().filter(|flow| {
             let mut nodes = flow.graph.nodes.iter();
             nodes.any(|node| node.who == agent.id)
@@ -101,6 +81,7 @@ impl<'a> AgentSheet<'a> {
                 .map(|flow| Pick::new(&flow.id, &flow.name, true))
                 .collect(),
             wakes: Wake::ALL.into_iter().map(wake).collect(),
+            brain: MindView::of_agent(&agent.mind, known),
             limits: LIMITS.into_iter().map(limit).collect(),
             folders: folders.iter().map(folder).collect(),
             rights: vec![
@@ -150,6 +131,7 @@ impl<'a> FlowSheet<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::factory::agent::Change;
 
     #[test]
     fn an_agent_shows_every_choice_and_what_it_still_needs() {
@@ -157,7 +139,7 @@ mod tests {
         team.start_up(0.0).unwrap();
         team.agents[2].projects = vec!["/p/shop".into()];
         let folders = [Project::of(Some("/p/shop")), Project::of(Some("/p/lab"))];
-        let sam = AgentSheet::of(&team.agents[2], &team, &folders);
+        let sam = AgentSheet::of(&team.agents[2], &team, &folders, &[]);
         assert_eq!(sam.flows.len(), 2);
         assert_eq!((sam.folders[0].on, sam.folders[1].on), (true, false));
         assert_eq!(
@@ -169,11 +151,30 @@ mod tests {
         for wake in &sam.wakes {
             assert!(serde_json::from_value::<Wake>(wake.value.clone().into()).is_ok());
         }
-        let hugo = AgentSheet::of(&team.agents[1], &team, &folders);
+        let hugo = AgentSheet::of(&team.agents[1], &team, &folders, &[]);
         assert!(hugo.rights[2].off_limits);
         let new = team.hire();
-        let new = AgentSheet::of(team.agent(&new).unwrap(), &team, &folders);
+        let new = AgentSheet::of(team.agent(&new).unwrap(), &team, &folders, &[]);
         assert_eq!((new.hint, new.can_start), (NOT_READY, false));
+    }
+
+    #[test]
+    fn an_agent_is_given_a_model_and_an_effort() {
+        let (mut team, known) = (Team::default(), crate::mind::tests::two());
+        let id = team.hire();
+        let agent = team.agent_mut(&id).unwrap();
+        let change = |model: &str, effort: &str| Change {
+            model: Some(model.into()),
+            effort: Some(effort.into()),
+            ..Change::default()
+        };
+        agent.change(change("glimmer", "low"), &known, 1.0).unwrap();
+        assert!(agent.change(change("gpt", ""), &known, 1.0).is_err());
+        let sheet = AgentSheet::of(team.agent(&id).unwrap(), &team, &[], &known);
+        let on = |picks: &[Pick]| picks.iter().find(|pick| pick.on).unwrap().value.clone();
+        assert_eq!(on(&sheet.brain.models), "glimmer");
+        assert_eq!(on(&sheet.brain.efforts), "low");
+        assert!(sheet.brain.note.contains("stops Qwen4 and FLUX"));
     }
 
     #[test]

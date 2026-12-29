@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::changes::Change;
 use crate::factory::job::Job;
+use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::prepared::Prepared;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
@@ -180,6 +181,8 @@ pub struct Conversation {
     pub proposal: Option<Proposal>,
     /// A proved work is accepted and committed without asking.
     pub auto_commit: bool,
+    /// The model the user chose for it, and its effort. An agent of the factory has its own.
+    pub mind: Mind,
     /// What the user will probably say next, in the agent's opinion. Until they speak.
     pub next: String,
     /// What it starts from, when another session prepared it and the user has not started it.
@@ -219,6 +222,12 @@ impl Conversation {
             updated: now,
             ..Self::default()
         }
+    }
+
+    /// The model that answers now, and its effort: the ones of the agent at work, else the user's choice.
+    pub fn thinks_with(&self) -> &Mind {
+        let agent = self.job.as_ref().and_then(Job::seated);
+        agent.map_or(&self.mind, |agent| &agent.mind)
     }
 
     /// Gives it what another session prepared. It waits for the user to start it.

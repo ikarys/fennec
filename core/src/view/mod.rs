@@ -8,6 +8,8 @@ pub mod entry;
 pub mod factory;
 pub mod item;
 pub mod job;
+pub mod mind;
+pub mod pick;
 pub mod progress;
 pub mod report;
 pub mod standing;

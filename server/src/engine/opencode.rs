@@ -14,6 +14,7 @@ use crate::engine::model::{CONTEXT, Model, Status};
 use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{Sandbox, View};
 use crate::engine::{Ask, Checked, Engine, Reply, usage};
+use crate::models::efforts;
 use crate::profile::timing;
 use crate::stop::Stop;
 
@@ -29,8 +30,6 @@ const DETAILS: [&str; 6] = ["command", "path", "filePath", "pattern", "query", "
 pub struct OpenCode {
     /// Where it runs.
     sandbox: Sandbox,
-    /// The model it talks to.
-    model: Model,
 }
 
 impl OpenCode {
@@ -38,12 +37,12 @@ impl OpenCode {
     pub fn new(config: &Config) -> io::Result<Self> {
         Ok(Self {
             sandbox: Sandbox::new(&config.home, &config.opencode)?,
-            model: config.model.clone(),
         })
     }
 
     /// Writes its configuration, at each turn so that older conversations get the current one.
-    fn configure(&self, memory: &Path, shell: bool) -> io::Result<()> {
+    fn configure(&self, ask: &Ask<'_>) -> io::Result<()> {
+        let memory = ask.memory;
         let config = memory.join("cfg/opencode");
         for folder in [
             &config,
@@ -55,46 +54,17 @@ impl OpenCode {
         }
         std::fs::write(
             config.join("opencode.json"),
-            serde_json::to_vec_pretty(&self.settings(shell))?,
+            serde_json::to_vec_pretty(&settings(ask))?,
         )?;
-        std::fs::write(config.join("AGENTS.md"), self.rules())
-    }
-
-    /// The local model only, nothing from the user's own setup.
-    fn settings(&self, shell: bool) -> Value {
-        let mut permission = json!({ "question": "deny" });
-        if !shell {
-            permission["bash"] = "deny".into();
-        }
-        let Model { url, id } = &self.model;
-        json!({
-            "$schema": "https://opencode.ai/config.json",
-            "model": "local/model", "small_model": "local/model", "autoupdate": false, "share": "disabled",
-            // Without a provider, or with the question tool, the engine waits for an answer in a window nobody
-            // sees here, and the whole reply is lost. "random" is Exa or Parallel, without a key.
-            "websearch": { "provider": "random" }, "permission": permission,
-            "provider": { "local": {
-                "npm": "@ai-sdk/openai-compatible", "name": "local",
-                "options": { "baseURL": url, "apiKey": "none" },
-                "models": { "model": {
-                    "id": id, "name": id, "tool_call": true, "reasoning": true, "attachment": true,
-                    "modalities": { "input": ["text", "image"], "output": ["text"] },
-                    "limit": { "context": CONTEXT, "output": 16384 },
-                } },
-            } },
-        })
+        std::fs::write(config.join("AGENTS.md"), self.rules(ask.model))
     }
 
     /// Its standing rules.
-    fn rules(&self) -> String {
-        let Model { url, id } = &self.model;
+    fn rules(&self, model: &Model) -> String {
+        let Model { url, id } = model;
         let rules = prompts::fill(
             prompts::RULES,
-            &[
-                ("url", url),
-                ("model", id),
-                ("props", &self.model.props_url()),
-            ],
+            &[("url", url), ("model", id), ("props", &model.props_url())],
         );
         if self.sandbox.has_browser() {
             rules + prompts::LOOK_RULES
@@ -110,7 +80,7 @@ impl OpenCode {
         on_step: &mut dyn FnMut(String),
         stop: &Stop,
     ) -> io::Result<Reply> {
-        self.configure(ask.memory, ask.shell)?;
+        self.configure(ask)?;
         let view = View::open(ask.work, ask.throwaway)?;
         let mut command = self.sandbox.command(view.path(), Some(ask.memory));
         command.args([
@@ -208,13 +178,43 @@ impl Engine for OpenCode {
         usage::read(memory, session)
     }
 
-    fn reachable(&self) -> bool {
-        self.model.reachable()
+    fn reachable(&self, model: &Model) -> bool {
+        model.reachable()
     }
 
-    fn status(&self) -> Status {
-        self.model.status()
+    fn status(&self, model: &Model) -> Status {
+        model.status()
     }
+}
+
+/// The local model only, nothing from the user's own setup.
+fn settings(ask: &Ask<'_>) -> Value {
+    let mut permission = json!({ "question": "deny" });
+    if !ask.shell {
+        permission["bash"] = "deny".into();
+    }
+    let Model { url, id } = ask.model;
+    // What the engine does not know, it passes on as it is.
+    let options = match ask.effort {
+        "" => json!({}),
+        effort => json!({ "chat_template_kwargs": efforts::asked(effort) }),
+    };
+    json!({
+        "$schema": "https://opencode.ai/config.json",
+        "model": "local/model", "small_model": "local/model", "autoupdate": false, "share": "disabled",
+        // Without a provider, or with the question tool, the engine waits for an answer in a window nobody
+        // sees here, and the whole reply is lost. "random" is Exa or Parallel, without a key.
+        "websearch": { "provider": "random" }, "permission": permission,
+        "provider": { "local": {
+            "npm": "@ai-sdk/openai-compatible", "name": "local",
+            "options": { "baseURL": url, "apiKey": "none" },
+            "models": { "model": {
+                "id": id, "name": id, "tool_call": true, "reasoning": true, "attachment": true,
+                "modalities": { "input": ["text", "image"], "output": ["text"] },
+                "limit": { "context": CONTEXT, "output": 16384 }, "options": options,
+            } },
+        } },
+    })
 }
 
 /// What the engine said so far.
@@ -328,18 +328,47 @@ mod tests {
         );
     }
 
+    /// What the engine is told for a turn.
+    fn told(shell: bool, effort: &str) -> Value {
+        let model = Model {
+            url: "http://here/v1".into(),
+            id: "qwen".into(),
+        };
+        settings(&Ask {
+            prompt: "",
+            model: &model,
+            effort,
+            work: Path::new(""),
+            memory: Path::new(""),
+            session: None,
+            throwaway: false,
+            shell,
+            timeout: Duration::ZERO,
+        })
+    }
+
     #[test]
     fn the_shell_is_taken_away_on_demand() {
-        let dir = tempfile::tempdir().unwrap();
-        let engine = OpenCode {
-            sandbox: Sandbox::new(dir.path(), &dir.path().join("opencode")).unwrap(),
-            model: Model {
-                url: String::new(),
-                id: String::new(),
-            },
-        };
-        let shell = |has| engine.settings(has)["permission"].get("bash").cloned();
+        let shell = |has| told(has, "")["permission"].get("bash").cloned();
         assert_eq!((shell(true), shell(false)), (None, Some("deny".into())));
+    }
+
+    #[test]
+    fn each_turn_has_its_model_and_its_effort() {
+        let local = told(true, "low")["provider"]["local"].take();
+        assert_eq!(local["options"]["baseURL"], "http://here/v1");
+        assert_eq!(local["models"]["model"]["id"], "qwen");
+        let options =
+            |effort| told(true, effort)["provider"]["local"]["models"]["model"]["options"].take();
+        assert_eq!(
+            options("low"),
+            json!({ "chat_template_kwargs": { "reasoning_effort": "low" } })
+        );
+        assert_eq!(
+            options("off"),
+            json!({ "chat_template_kwargs": { "enable_thinking": false } })
+        );
+        assert_eq!(options(""), json!({}));
     }
 
     #[test]

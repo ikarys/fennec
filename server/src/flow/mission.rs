@@ -141,10 +141,11 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
             return Ok(ItemResult::failed(&format!("It ran out of time. {retry}")));
         }
         let (prompt, notes) = hand_over(app, id, piece, &retry)?;
-        let said = match turn::ask(app, id, &prompt, On::Work)?.text {
+        let turn = turn::ask(app, id, &prompt, On::Work)?;
+        let said = match turn.text {
             Ok(said) => said,
-            // The model left: it is waited for, and this was not an attempt.
-            Err(_) if !app.engine.reachable() => continue,
+            // It is waited for, and this was not an attempt.
+            Err(_) if turn.model_left => continue,
             Err(error) => {
                 attempts += 1;
                 retry = format!("Previous attempt failed: {error}\n");

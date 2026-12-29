@@ -532,6 +532,21 @@ mod tests {
     }
 
     #[test]
+    fn each_agent_thinks_with_its_own_model() {
+        let mut c = work();
+        c.mind.model = "mine".into();
+        let job = c.job.as_mut().unwrap();
+        let (sam, vera) = (job.team[0].id.clone(), job.team[1].id.clone());
+        (job.team[0].mind.effort, job.team[1].mind.effort) = ("low".into(), "xhigh".into());
+        c.seat(&sam, 3.0);
+        assert_eq!(c.thinks_with().effort, "low");
+        c.seat(&vera, 4.0);
+        assert_eq!(c.thinks_with().effort, "xhigh");
+        c.job = None;
+        assert_eq!(c.thinks_with().model, "mine");
+    }
+
+    #[test]
     fn a_workflow_is_a_plan_with_a_task_per_step() {
         let c = work();
         let frame = c.frame.as_ref().unwrap();

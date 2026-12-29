@@ -1,14 +1,12 @@
 //! The model server: whether it answers, which models it runs, how much they hold.
 
-use std::time::Duration;
-
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::http_json::get;
+
 /// Tokens the engine is told the model holds: it compacts the session before that.
 pub const CONTEXT: u64 = 200_000;
-/// A server that takes longer is as good as absent.
-const TIMEOUT: Duration = Duration::from_secs(3);
 
 /// The model the engine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,8 +69,18 @@ impl Model {
 
     /// Where llama.cpp tells how it was started.
     pub fn props_url(&self) -> String {
+        format!("{}/props", self.root())
+    }
+
+    /// Where llama.cpp writes the prompt of a request, without answering it.
+    pub fn template_url(&self) -> String {
+        format!("{}/apply-template", self.root())
+    }
+
+    /// The address of the server itself.
+    fn root(&self) -> &str {
         let base = self.url.trim_end_matches('/');
-        format!("{}/props", base.strip_suffix("/v1").unwrap_or(base))
+        base.strip_suffix("/v1").unwrap_or(base)
     }
 
     /// Where the models are listed.
@@ -81,21 +89,13 @@ impl Model {
     }
 }
 
-/// Reads an address that answers in JSON.
-fn get(url: &str) -> Option<Value> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
-        .build()
-        .into();
-    agent.get(url).call().ok()?.body_mut().read_json().ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
     use std::thread;
+    use std::time::Duration;
 
     /// Starts a tiny HTTP server answering `/v1/models` and `/props` from the given JSON.
     fn serve(models_json: &str, props_json: Option<&str>, models_status: u16) -> String {

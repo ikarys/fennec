@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use fennec_core::conversation::Usage;
 
-use crate::engine::model::Status;
+use crate::engine::model::{Model, Status};
 use crate::stop::Stop;
 
 /// One turn to ask of the engine.
@@ -20,6 +20,10 @@ use crate::stop::Stop;
 pub struct Ask<'a> {
     /// What to say.
     pub prompt: &'a str,
+    /// The model that answers.
+    pub model: &'a Model,
+    /// How long it thinks, "" for its usual effort.
+    pub effort: &'a str,
     /// The folder it works in.
     pub work: &'a Path,
     /// Where it keeps its memory.
@@ -79,8 +83,8 @@ pub trait Engine: Send + Sync {
     fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage>;
 
     /// The model answers.
-    fn reachable(&self) -> bool;
+    fn reachable(&self, model: &Model) -> bool;
 
-    /// What answers at the model address.
-    fn status(&self) -> Status;
+    /// What answers at the address of a model.
+    fn status(&self, model: &Model) -> Status;
 }

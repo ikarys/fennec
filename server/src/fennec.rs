@@ -10,6 +10,7 @@ use crate::config::Config;
 use crate::engine::Engine;
 use crate::flow::wake::Idle;
 use crate::kept::Kept;
+use crate::models::shelf::Shelf;
 use crate::preview::app::Apps;
 use crate::profile::sampler::Sampler;
 use crate::store::Store;
@@ -24,6 +25,8 @@ pub struct Fennec {
     pub library: Kept<Library>,
     /// The team of the factory.
     pub factory: Kept<Team>,
+    /// The models it can use.
+    pub models: Shelf,
     /// What does the work.
     pub engine: Arc<dyn Engine>,
     /// The app being shown.
@@ -41,6 +44,7 @@ impl Fennec {
             store: Store::open(config.data.clone())?,
             library: Kept::open(config.data.join("library.json"))?,
             factory: Kept::open(config.data.join("factory.json"))?,
+            models: Shelf::open(&config, Arc::clone(&engine))?,
             config,
             engine,
             apps: Apps::default(),

@@ -39,8 +39,11 @@ fn create(app: &Fennec, from: &Conversation, prepared: Prepared) -> Result<Strin
     if source.is_some_and(|source| !source.is_dir()) {
         return Err(ApiError::missing("the folder is no longer there"));
     }
-    let id = app.store.create(source)?.id;
-    app.store.update(&id, |c| c.prepare(prepared))?;
+    let fill = |c: &mut Conversation| {
+        c.mind.clone_from(&from.mind);
+        c.prepare(prepared);
+    };
+    let id = app.store.make(source, fill)?.id;
     let group = app.library.read().group_of(&from.id).to_owned();
     library::file(app, &id, key_of(from), &group)?;
     Ok(title)

@@ -9,12 +9,11 @@ use fennec_core::factory::agent::Rights;
 use crate::engine::Ask;
 use crate::error::Result;
 use crate::fennec::Fennec;
+use crate::models::take::take;
 use crate::store::now;
 
 /// Longest turn.
 const LONGEST: Duration = Duration::from_secs(1800);
-/// Time between two looks at a model that does not answer.
-const RETRY: Duration = Duration::from_secs(10);
 
 /// Where a turn happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,16 +33,22 @@ pub struct Turn {
     pub text: std::result::Result<String, String>,
     /// The tools it used.
     pub steps: Vec<String>,
+    /// There is no answer because the model stopped answering.
+    pub model_left: bool,
 }
 
-/// Asks the engine, once the model answers.
+/// Asks the engine, once the model of the conversation answers.
 pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
-    if !wait_for_model(app, id)? {
-        return Ok(Turn {
-            text: Err("stopped".into()),
-            steps: Vec::new(),
-        });
-    }
+    let taken = match take(app, id)? {
+        Ok(taken) => taken,
+        Err(why) => {
+            return Ok(Turn {
+                text: Err(why),
+                steps: Vec::new(),
+                model_left: false,
+            });
+        }
+    };
     let (copies, stop) = (app.store.copies(id), app.store.stop(id)?);
     let (work, memory) = (copies.work(), copies.engine());
     let c = app.store.get(id)?;
@@ -54,6 +59,8 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
     let session = c.session.as_deref().filter(|_| on != On::Apart);
     let ask = Ask {
         prompt,
+        model: &taken.model,
+        effort: &taken.effort,
         work: &work,
         memory: &memory,
         session,
@@ -81,6 +88,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
         count(app, &memory, c);
     })?;
     Ok(Turn {
+        model_left: reply.text.is_err() && !app.engine.reachable(&taken.model),
         text: reply.text,
         steps,
     })
@@ -98,26 +106,4 @@ fn count(app: &Fennec, memory: &Path, c: &mut Conversation) {
     if let Some(usage) = app.engine.usage(memory, c.session.as_deref()) {
         c.usage = Some(usage);
     }
-}
-
-/// Waits until the model answers. False when stopped meanwhile.
-fn wait_for_model(app: &Fennec, id: &str) -> Result<bool> {
-    if app.engine.reachable() {
-        return Ok(true);
-    }
-    let (stop, since) = (app.store.stop(id)?, now());
-    app.store.update(id, |c| {
-        c.activity = "Model unreachable, resuming as soon as it is back".into()
-    })?;
-    while !app.engine.reachable() {
-        if stop.wait(RETRY) {
-            return Ok(false);
-        }
-    }
-    app.store.update(id, |c| {
-        c.activity = "Working on it".into();
-        // It did nothing meanwhile: this is not taken from its time.
-        c.job.iter_mut().for_each(|job| job.since += now() - since);
-    })?;
-    Ok(true)
 }

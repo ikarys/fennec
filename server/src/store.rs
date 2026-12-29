@@ -101,12 +101,7 @@ impl Store {
         Ok(store)
     }
 
-    /// Creates a conversation, with its copies of `source`.
-    pub fn create(&self, source: Option<&Path>) -> Result<Conversation> {
-        self.make(source, |_| ())
-    }
-
-    /// Same as `create`, for one that holds something from the start.
+    /// Creates a conversation, with its copies of `source` and what it holds from the start.
     pub fn make(
         &self,
         source: Option<&Path>,
@@ -302,7 +297,7 @@ mod tests {
     fn a_change_survives_a_restart_and_a_refusal_leaves_no_trace() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path().into()).unwrap();
-        let id = store.create(None).unwrap().id;
+        let id = store.make(None, |_| ()).unwrap().id;
         store.update(&id, |c| c.title = "kept".into()).unwrap();
         let refused = store.change(&id, |c| -> Result<()> {
             c.title = "lost".into();
@@ -337,7 +332,7 @@ mod tests {
     fn a_held_conversation_is_busy_and_nothing_else_starts() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path().into()).unwrap();
-        let id = store.create(None).unwrap().id;
+        let id = store.make(None, |_| ()).unwrap().id;
         let hold = store.hold(&id, "Committing").unwrap();
         assert!(store.get(&id).unwrap().busy);
         assert_eq!(store.hold(&id, "Again").unwrap_err().status, 409);
@@ -349,7 +344,7 @@ mod tests {
     fn a_restart_recovers_and_skips_what_it_cannot_read() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path().into()).unwrap();
-        let id = store.create(None).unwrap().id;
+        let id = store.make(None, |_| ()).unwrap().id;
         store
             .update(&id, |c| {
                 c.busy = true;

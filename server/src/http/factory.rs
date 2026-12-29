@@ -44,7 +44,13 @@ pub async fn show(State(app): App, Query(look): Query<Look>) -> Result<Json<Valu
     let built = blocking(app, move |app| {
         let (team, all) = (app.factory.read(), app.store.all());
         let calendar = clock::calendar(&team.agents, &clock::local(now()));
-        let view = Factory::of(&team, &all, &app.library.read(), &calendar, &look);
+        let known = if look.agent.is_empty() {
+            Vec::new()
+        } else {
+            app.models.known()
+        };
+        let library = app.library.read();
+        let view = Factory::of(&team, &all, &library, &calendar, &look, &known);
         serde_json::to_value(view).map_err(|error| ApiError::new(500, error.to_string()))
     });
     built.await.map(Json)
@@ -79,22 +85,30 @@ pub async fn change(
     Path(id): Path<String>,
     Body(mut change): Body<Change>,
 ) -> Result<Json<Value>> {
-    let home = app.config.home.clone();
-    team(app, move |team| {
-        let agent = team.agent_mut(&id)?;
-        if let Some(projects) = &mut change.projects {
-            // Only a folder that is new to it is looked at: one that is gone can still be taken out.
-            for project in projects
-                .iter_mut()
-                .filter(|one| !agent.projects.contains(one))
-            {
-                *project = folders::open(&home, project)?.display().to_string();
+    let changed = blocking(app, move |app| {
+        let known = if change.model.is_some() || change.effort.is_some() {
+            app.models.known()
+        } else {
+            Vec::new()
+        };
+        arrange(app, |team| {
+            let agent = team.agent_mut(&id)?;
+            if let Some(projects) = &mut change.projects {
+                // Only a folder that is new to it is looked at: one that is gone can still be taken out.
+                for project in projects
+                    .iter_mut()
+                    .filter(|one| !agent.projects.contains(one))
+                {
+                    *project = folders::open(&app.config.home, project)?
+                        .display()
+                        .to_string();
+                }
             }
-        }
-        agent.change(change, now())?;
-        Ok(String::new())
-    })
-    .await
+            agent.change(change, &known, now())?;
+            Ok(String::new())
+        })
+    });
+    changed.await.map(Json)
 }
 
 /// Puts an agent to work, or to rest.
@@ -191,12 +205,16 @@ async fn team(
     app: Arc<Fennec>,
     change: impl FnOnce(&mut Team) -> Result<String> + Send + 'static,
 ) -> Result<Json<Value>> {
-    let done = blocking(app, move |app| {
-        let id = app.factory.change(change)?;
-        app.store.events.arranged();
-        Ok(json!({ "id": id }))
-    });
-    done.await.map(Json)
+    blocking(app, move |app| arrange(app, change))
+        .await
+        .map(Json)
+}
+
+/// Same as `team`, from a thread that may wait.
+fn arrange(app: &Fennec, change: impl FnOnce(&mut Team) -> Result<String>) -> Result<Value> {
+    let id = app.factory.change(change)?;
+    app.store.events.arranged();
+    Ok(json!({ "id": id }))
 }
 
 /// Does something with the works.

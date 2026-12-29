@@ -11,6 +11,7 @@ use crate::conversation::Conversation;
 use crate::factory::agent::Agent;
 use crate::factory::team::{Team, Workflow};
 use crate::library::Library;
+use crate::mind::Known;
 use crate::text::plural;
 use crate::view::canvas::Face;
 use crate::view::entry::{NO_FOLDER, Project};
@@ -115,13 +116,15 @@ pub fn calls(all: &[Conversation]) -> usize {
 }
 
 impl<'a> Factory<'a> {
-    /// The screen, for what is looked at. `all` holds the sessions of the user too: they go first.
+    /// The screen, for what is looked at. `all` holds the sessions of the user too: they go first. `known` are the
+    /// models an agent can be given: only the page of an agent needs them.
     pub fn of(
         team: &'a Team,
         all: &[Conversation],
         library: &Library,
         calendar: &Calendar,
         look: &Look,
+        known: &[Known],
     ) -> Self {
         let works: Vec<&Conversation> = all.iter().filter(|c| c.job.is_some()).collect();
         let folders = folders(all, team, library);
@@ -151,7 +154,7 @@ impl<'a> Factory<'a> {
             flows: team.flows.iter().map(|one| route(one, &works)).collect(),
             lots: lots(&shown, planned, team, calendar, sessions_work(all)),
             give: give(team, agent, flow, &folders),
-            agent: agent.map(|agent| AgentSheet::of(agent, team, &folders)),
+            agent: agent.map(|agent| AgentSheet::of(agent, team, &folders, known)),
             flow: flow.map(|flow| FlowSheet::of(flow, team)),
         }
     }
@@ -327,7 +330,7 @@ mod tests {
 
     fn view<'a>(team: &'a Team, all: &[Conversation], look: &Look) -> Factory<'a> {
         let calendar = Calendar::from([(team.agents[1].id.clone(), "02:00".to_owned())]);
-        Factory::of(team, all, &Library::default(), &calendar, look)
+        Factory::of(team, all, &Library::default(), &calendar, look, &[])
     }
 
     fn names(view: &Factory<'_>) -> Vec<(&'static str, usize)> {
