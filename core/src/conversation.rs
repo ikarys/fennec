@@ -324,6 +324,9 @@ impl Conversation {
     /// The agent starts to write the plan.
     pub fn begin_plan(&mut self) -> Result<(), Refused> {
         self.at_rest()?;
+        if self.messages.is_empty() {
+            return Err(Refused("say what you want first"));
+        }
         self.busy = true;
         self.asked.clear();
         self.phase = Phase::Framing;
@@ -679,6 +682,8 @@ mod tests {
     #[test]
     fn a_plan_names_the_work_and_asks_first() {
         let mut c = conversation(Phase::Chat);
+        assert!(c.begin_plan().is_err(), "nothing was said yet");
+        c.say(Role::User, "a request", 1.0);
         c.begin_plan().unwrap();
         assert!(c.begin_plan().is_err());
         c.propose(Frame {

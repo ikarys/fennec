@@ -10,7 +10,7 @@ use super::place::{Place, done, log, plan};
 /// Has a plan written, writes the rest of the script, then approves. Returns the plan's page.
 fn approve(place: &Place, id: &str, plan: String, script: impl FnOnce(&Place)) -> Value {
     place.says(plan);
-    place.act(id, "handoff", &json!({}));
+    place.hand_over(id);
     let c = place.until(id, |c| c["phase"] == "ready");
     script(place);
     place.act(id, "start", &json!({}));
@@ -176,7 +176,7 @@ fn a_stop_ends_the_work_and_one_in_line_goes_back_to_its_plan() {
     let (first, second) = (place.conversation(""), place.conversation(""));
     for id in [&first, &second] {
         place.says(plan("true", &json!([])));
-        place.act(id, "handoff", &json!({}));
+        place.hand_over(id);
         place.until(id, |c| c["phase"] == "ready");
     }
     place.does(|_, stop| {
@@ -189,7 +189,7 @@ fn a_stop_ends_the_work_and_one_in_line_goes_back_to_its_plan() {
     assert_eq!(place.act(&second, "stop", &json!({}))["phase"], "ready");
     place.act(&first, "stop", &json!({}));
     let c = place.rest(&first);
-    assert_eq!((&c["phase"], log(&c)), (&json!("chat"), vec!["Stopped."]));
+    assert_eq!((&c["phase"], log(&c)[1]), (&json!("chat"), "Stopped."));
     let refused = place.post(&format!("/api/conversations/{first}/start"), &json!({}));
     assert_eq!(refused.status, 409);
 }

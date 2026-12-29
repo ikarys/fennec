@@ -143,15 +143,13 @@ fn work(place: &Place) -> Value {
     let id = place.conversation("~/project");
     place.act(&id, "settings", &json!({ "auto_commit": true }));
     place.says(plan("grep -q two a.txt", &json!([])));
-    place.act(&id, "handoff", &json!({}));
+    place.hand_over(&id);
     place.until(&id, |c| c["phase"] == "ready");
     place.writes("a.txt", "two\n", done("changed"));
     place.says(r#"{"removed": []}"#);
     place.says(r#"{"analysis": "One file.", "message": "feat: by itself"}"#);
     place.act(&id, "start", &json!({}));
-    place.until(&id, |c| {
-        c["busy"] == false && c["messages"].as_array().is_some_and(|log| !log.is_empty())
-    })
+    place.until(&id, |c| c["busy"] == false && log(c).len() > 1)
 }
 
 #[test]

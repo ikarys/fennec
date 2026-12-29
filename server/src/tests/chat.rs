@@ -106,7 +106,7 @@ fn a_waiting_plan_is_corrected_or_talked_about_but_nothing_is_built() {
     let place = Place::new();
     let id = place.conversation("~/project");
     place.says(plan("", &json!([])));
-    place.act(&id, "handoff", &json!({}));
+    place.hand_over(&id);
     place.until(&id, |c| c["phase"] == "ready");
     place.writes("sneaky.txt", "x", "just talking");
     let c = place.talk(&id, "why?");
@@ -135,10 +135,10 @@ fn a_plan_nobody_can_read_goes_back_to_talking() {
     let id = place.conversation("");
     place.says("no");
     place.says("still no");
-    place.act(&id, "handoff", &json!({}));
+    place.hand_over(&id);
     let c = place.rest(&id);
     assert_eq!(
-        (&c["phase"], log(&c)[0]),
+        (&c["phase"], log(&c)[1]),
         (
             &json!("chat"),
             "Could not prepare a frame: no JSON object in reply"

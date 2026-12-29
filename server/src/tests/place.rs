@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use fennec_core::conversation::Usage;
+use fennec_core::conversation::{Conversation, Role, Usage};
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
@@ -125,6 +125,8 @@ pub struct Place {
     _runtime: Runtime,
     /// Its engine.
     script: Arc<Script>,
+    /// The server itself.
+    app: Arc<Fennec>,
     /// Where it answers.
     pub port: u16,
 }
@@ -164,11 +166,12 @@ impl Place {
         };
         let app = Fennec::open(config, Arc::clone(&script) as Arc<dyn Engine>).unwrap();
         app.start();
-        runtime.spawn(crate::http::serve(app, listener));
+        runtime.spawn(crate::http::serve(Arc::clone(&app), listener));
         Self {
             dir,
             _runtime: runtime,
             script,
+            app,
             port,
         }
     }
@@ -246,6 +249,16 @@ impl Place {
         let done = self.post(&format!("/api/conversations/{id}/{action}"), body);
         assert_eq!(done.status, 200, "{action}: {done:?}");
         done.body
+    }
+
+    /// Hands over a request that was said before, with no turn spent on it.
+    pub fn hand_over(&self, id: &str) {
+        let said = |c: &mut Conversation| {
+            c.say(Role::User, "a request", 1.0);
+            Ok(())
+        };
+        self.app.store.change(id, said).unwrap();
+        self.act(id, "handoff", &json!({}));
     }
 
     /// Reads a conversation.
