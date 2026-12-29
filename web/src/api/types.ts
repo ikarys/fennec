@@ -197,12 +197,31 @@ export interface ComposerState {
   can_hand_over: boolean;
 }
 
-/** Something the agent made, to look at beside the conversation. */
+/** Something the agent made, to look at. */
 export interface Page {
   path: string;
   kind: "app" | "page" | "text" | "picture";
   fresh: boolean;
+  at: number;
   url: string;
+}
+
+/** Where the app of a conversation stands. */
+export interface AppView {
+  /** `off`: opening its page starts it. `stopped`: only the user starts it again. */
+  state: "off" | "running" | "stopped";
+  port: number;
+  output: string;
+}
+
+/** A part of the page of a conversation. */
+export type Part = "now" | "preview" | "files" | "tasks" | "log";
+
+/** What opens a part. */
+export interface Tab {
+  part: Part;
+  label: string;
+  count: number | null;
 }
 
 /** Everything the page of a conversation shows. */
@@ -218,16 +237,20 @@ export interface Item {
   updated: number;
   standing: Standing;
   meta: string;
+  tabs: Tab[];
+  /** The part to open first. What is asked of the user is at its end. */
+  front: Part;
   activity: { plain: string; raw: string } | null;
   questions: Question[];
   sheet: Sheet | null;
-  sheet_at: number | null;
-  log_folded: boolean;
+  /** The start of its last answer, for who looks at another part than the log. */
+  reply: string | null;
   messages: Message[];
   approval: Approval | null;
   composer: ComposerState;
   usage: { input: number; output: number; context: number } | null;
   pages: Page[];
+  app: AppView | null;
   files_url: string;
   pages_at: number;
 }

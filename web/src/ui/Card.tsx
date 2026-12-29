@@ -38,7 +38,7 @@ export interface CardPartProps {
   note?: string;
   /** Something to press, on the right. */
   action?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 /** A part of a card, under its own small title. */

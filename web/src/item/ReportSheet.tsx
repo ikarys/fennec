@@ -4,25 +4,22 @@ import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { took } from "../ui/text";
-import { Tasks } from "./Tasks";
+import { Track } from "./Tasks";
 import "./sheets.css";
 
 /** Props for {@link ReportSheet}. */
 export interface ReportSheetProps {
   sheet: Extract<Sheet, { kind: "report" }>;
-  /** Already talked past: it is history, not a decision. */
-  past: boolean;
 }
 
 /** The result of a work: what it gives, what proves it, what was lost or chosen on the way. */
-export function ReportSheet({ sheet: { progress, report, started, ended }, past }: ReportSheetProps) {
-  const asks = report.options.length > 0 && !past;
+export function ReportSheet({ sheet: { progress, report, started, ended } }: ReportSheetProps) {
   return (
     <>
-      <Tasks progress={progress} time={ended ? `Took ${took(started, ended)}` : ""} />
+      <Track progress={progress} time={ended ? `Took ${took(started, ended)}` : ""} />
       <section className="sheet">
         {/* The card below asks the question itself when it comes with answers. */}
-        {!asks && <h2>{report.heading}</h2>}
+        {report.options.length === 0 && <h2>{report.heading}</h2>}
         <Done lines={report.done} />
         {report.proof.length > 0 && <Proofs proofs={report.proof} />}
         {report.evidence !== "" && (

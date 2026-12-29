@@ -8,8 +8,11 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use serde::Serialize;
+
 use crate::engine::Engine;
 use crate::error::{ApiError, Result};
+use crate::events::Events;
 use crate::fennec::Fennec;
 use crate::preview::pages::APP;
 use crate::stop::Stop;
@@ -43,6 +46,29 @@ pub struct App {
     told: AtomicBool,
 }
 
+/// Where an app stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    /// Opening its page starts it.
+    Off,
+    /// It runs, or starts.
+    Running,
+    /// It ended, by itself or stopped by the user, and nothing changed since: only the user starts it again.
+    Stopped,
+}
+
+/// An app as its page shows it.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct AppView {
+    /// Where it stands.
+    pub state: State,
+    /// Where it listens, 0 when it is off.
+    pub port: u16,
+    /// The end of what it printed.
+    pub output: String,
+}
+
 /// The app being shown.
 // ponytail: one at a time, the last one opened; keep several if switching gets slow
 #[derive(Debug, Default)]
@@ -50,7 +76,12 @@ pub struct Apps(Mutex<Option<Arc<App>>>);
 
 impl App {
     /// Starts it on a thread of its own: the sandbox dies with the thread that started it.
-    fn start(id: &str, work: PathBuf, engine: Arc<dyn Engine>) -> Result<Arc<Self>> {
+    fn start(
+        id: &str,
+        work: PathBuf,
+        engine: Arc<dyn Engine>,
+        events: Events,
+    ) -> Result<Arc<Self>> {
         let app = Arc::new(Self {
             id: id.into(),
             files: files(&work),
@@ -72,6 +103,7 @@ impl App {
                 running.keep(error.to_string());
             }
             running.alive.store(false, Ordering::Release);
+            events.touched(&running.id);
         });
         Ok(app)
     }
@@ -89,6 +121,15 @@ impl App {
     /// Tells that the user saw it ended.
     pub fn tell(&self) {
         self.told.store(true, Ordering::Release);
+    }
+
+    /// Ends it and waits for it, so that no copy of it stays behind.
+    fn end(&self) {
+        self.stop.set();
+        let asked = Instant::now();
+        while self.is_alive() && asked.elapsed() < GOODBYE {
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 
     /// Keeps a line it printed.
@@ -116,38 +157,80 @@ impl Apps {
                 503,
                 "The app is not running: open its page first",
             )),
-            _ if !work.join(APP).is_file() => {
-                Err(ApiError::missing("This conversation has no app"))
-            }
-            _ => {
-                if let Some(former) = shown.take() {
-                    former.stop.set();
-                }
-                let app = App::start(id, work, Arc::clone(&fennec.engine))?;
-                *shown = Some(Arc::clone(&app));
-                Ok(app)
-            }
+            _ => launch(&mut shown, fennec, id, work),
         }
+    }
+
+    /// Where the app of a conversation stands.
+    pub fn look(&self, fennec: &Fennec, id: &str) -> AppView {
+        let Some(app) = self.of(id) else {
+            return AppView {
+                state: State::Off,
+                port: 0,
+                output: String::new(),
+            };
+        };
+        let changed = || app.files != files(&fennec.store.copies(id).work());
+        let state = if app.is_alive() {
+            State::Running
+        } else if changed() {
+            State::Off
+        } else {
+            State::Stopped
+        };
+        AppView {
+            state,
+            port: app.port,
+            output: app.output(),
+        }
+    }
+
+    /// Starts the app of a conversation, after ending it when it runs.
+    pub fn restart(&self, fennec: &Fennec, id: &str) -> Result<()> {
+        self.stop(id);
+        let work = fennec.store.copies(id).work();
+        launch(&mut lock(&self.0), fennec, id, work).map(drop)
     }
 
     /// Ends the app of a conversation, if it runs.
     pub fn stop(&self, id: &str) {
-        if let Some(app) = lock(&self.0).as_ref().filter(|app| app.id == id) {
-            app.stop.set();
+        if let Some(app) = self.of(id) {
+            app.end();
         }
     }
 
-    /// Ends the app and waits for it, so that no copy of it stays behind.
+    /// Ends the app, whatever its conversation.
     pub fn leave(&self) {
-        let Some(app) = lock(&self.0).take() else {
-            return;
-        };
-        app.stop.set();
-        let asked = Instant::now();
-        while app.is_alive() && asked.elapsed() < GOODBYE {
-            thread::sleep(Duration::from_millis(50));
+        let app = lock(&self.0).take();
+        if let Some(app) = app {
+            app.end();
         }
     }
+
+    /// The app of a conversation, when it is the one being shown.
+    fn of(&self, id: &str) -> Option<Arc<App>> {
+        lock(&self.0).clone().filter(|app| app.id == id)
+    }
+}
+
+/// Starts the app of a conversation in place of the one being shown.
+fn launch(
+    shown: &mut Option<Arc<App>>,
+    fennec: &Fennec,
+    id: &str,
+    work: PathBuf,
+) -> Result<Arc<App>> {
+    if !work.join(APP).is_file() {
+        return Err(ApiError::missing("This conversation has no app"));
+    }
+    if let Some(former) = shown.take() {
+        former.stop.set();
+    }
+    let events = fennec.store.events.clone();
+    let app = App::start(id, work, Arc::clone(&fennec.engine), events.clone())?;
+    *shown = Some(Arc::clone(&app));
+    events.touched(id);
+    Ok(app)
 }
 
 /// State of the files of an app.

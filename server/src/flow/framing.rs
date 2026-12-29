@@ -41,6 +41,19 @@ pub fn begin(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     Ok(())
 }
 
+/// Starts the plan when the user leaves, with the last thing they said, "" for nothing.
+pub fn hand_over(app: &Arc<Fennec>, id: &str, last: &str) -> Result<()> {
+    if last.is_empty() {
+        return begin(app, id, Brief::default());
+    }
+    let brief = Brief {
+        extra: format!("The user just said: {last}"),
+        ..Brief::default()
+    };
+    begin(app, id, brief)?;
+    app.store.update(id, |c| c.say(Role::User, last, now()))
+}
+
 /// Writes the plan again, with the user's answers.
 pub fn answers(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
     let c = app.store.get(id)?;

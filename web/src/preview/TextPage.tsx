@@ -30,7 +30,7 @@ export function TextPage({ id, path, version }: TextPageProps) {
     };
   }, [id, path, version]);
   return (
-    <article className="viewer__text">
+    <article className="preview__text">
       {passages.map((passage, at) => (
         <div key={at} className={`passage passage--${passage.mark}`} aria-label={SAID[passage.mark]}>
           <Markdown text={passage.text} />

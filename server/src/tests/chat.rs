@@ -131,6 +131,19 @@ fn a_waiting_plan_is_corrected_or_talked_about_but_nothing_is_built() {
 }
 
 #[test]
+fn what_is_written_when_the_work_is_handed_over_counts() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.says("Hello.");
+    place.talk(&id, "hi");
+    place.says(plan("", &json!([])));
+    place.act(&id, "handoff", &json!({ "text": " a loyalty card " }));
+    let c = place.until(&id, |c| c["phase"] == "ready");
+    assert_eq!(log(&c)[2], "a loyalty card");
+    assert!(place.prompts()[1].contains("The user just said: a loyalty card"));
+}
+
+#[test]
 fn a_plan_nobody_can_read_goes_back_to_talking() {
     let place = Place::new();
     let id = place.conversation("");

@@ -18,10 +18,6 @@
   border-radius: 50%;
 }
 
-.model__full {
-  color: var(--you);
-}
-
 .model__lost {
   color: var(--bad);
 }

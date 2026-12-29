@@ -5,8 +5,6 @@ export interface KeyActions {
   move: (step: 1 | -1) => void;
   /** Starts a new request, ready to type. */
   start: () => void;
-  /** Closes the viewer, `null` when it is closed. */
-  closeViewer: (() => void) | null;
 }
 
 /** After a key that does nothing, letters are ignored for this long: it is text typed outside of a field. */
@@ -47,7 +45,7 @@ export function useKeys(actions: KeyActions): void {
         if (key === " ") event.preventDefault();
       }
       const arrow = key === "ArrowDown" || key === "ArrowUp";
-      // The arrows of the browser: they go through the answers, and set the width of the viewer.
+      // The arrows of the browser: they go through the answers.
       if (key === " " || (arrow && target.matches("input"))) return;
       if (arrow) {
         event.preventDefault();
@@ -67,21 +65,12 @@ export function useKeys(actions: KeyActions): void {
 }
 
 /** Does what a letter means here. Returns whether it meant something. */
-function letter(key: string, { move, start, closeViewer }: KeyActions): boolean {
+function letter(key: string, { move, start }: KeyActions): boolean {
   if (key === "j") move(1);
   else if (key === "k") move(-1);
   else if (key === "/" || key === "i") write();
   else if (key === "n") start();
-  else if (key === "p" && closeViewer !== null) closeViewer();
-  else return fold(key) || hot(key) || (key === "e" && answer());
-  return true;
-}
-
-/** Opens or closes the details of this key. */
-function fold(key: string): boolean {
-  const details = document.querySelector<HTMLDetailsElement>(`details[data-fold="${CSS.escape(key)}"]`);
-  if (details === null) return false;
-  details.open = !details.open;
+  else return hot(key) || (key === "e" && answer());
   return true;
 }
 

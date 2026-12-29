@@ -13,13 +13,14 @@ use serde_json::{Value, json};
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
-use crate::flow::framing::{self, Brief};
+use crate::flow::framing;
 use crate::flow::{self, chat};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::library;
 use crate::http::machine::At;
-use crate::preview::pages::{self, Pages};
+use crate::preview::app::AppView;
+use crate::preview::pages::{self, Kind, Pages};
 use crate::profile::timing;
 use crate::review::accept::{self, Accepted, Decision};
 use crate::review::{diff, proposal};
@@ -45,6 +46,26 @@ struct Shown<'a> {
     /// What it made.
     #[serde(flatten)]
     pages: Pages,
+    /// Its app, when it made one.
+    app: Option<AppView>,
+}
+
+/// What to do with the app of a conversation.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Order {
+    /// End it.
+    Stop,
+    /// Start it, again when it runs.
+    Restart,
+}
+
+/// An order for an app.
+#[derive(Debug, Deserialize)]
+pub struct Ordered {
+    /// What to do.
+    #[serde(rename = "do")]
+    order: Order,
 }
 
 /// Where a new conversation works.
@@ -61,6 +82,7 @@ pub struct New {
 #[derive(Debug, Deserialize)]
 pub struct Said {
     /// The message.
+    #[serde(default)]
     text: String,
 }
 
@@ -162,13 +184,16 @@ pub async fn say(
     act(app, id, move |app, id| chat::hear(app, id, &said.text)).await
 }
 
-/// Hands the work over: asks for a plan.
+/// Hands the work over, with a last word or none: asks for a plan.
 pub async fn hand_over(
     State(app): App,
     Path(id): Path<String>,
-    Body(_): Body<Value>,
+    Body(last): Body<Said>,
 ) -> Result<Json<Value>> {
-    act(app, id, |app, id| framing::begin(app, id, Brief::default())).await
+    act(app, id, move |app, id| {
+        framing::hand_over(app, id, last.text.trim())
+    })
+    .await
 }
 
 /// Answers the questions of a plan.
@@ -245,6 +270,31 @@ pub async fn propose(
     act(app, id, proposal::begin).await
 }
 
+/// Where its app stands, with the end of what it printed.
+pub async fn app(State(app): App, Path(id): Path<String>) -> Result<Json<AppView>> {
+    let seen = blocking(app, move |app| {
+        app.store.get(&id)?;
+        Ok(app.apps.look(app, &id))
+    });
+    seen.await.map(Json)
+}
+
+/// Stops or restarts its app.
+pub async fn run_app(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(ordered): Body<Ordered>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| match ordered.order {
+        Order::Stop => {
+            app.apps.stop(id);
+            Ok(())
+        }
+        Order::Restart => app.apps.restart(app, id),
+    })
+    .await
+}
+
 /// Keeps what the user chose.
 pub async fn settle(
     State(app): App,
@@ -282,9 +332,14 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
     let pages = pages::made(&c, &app.store.copies(id), app.config.port);
     let library = app.library.read();
     let shown = Shown {
-        item: Item::of(&c, accept::place(app, &c)),
+        item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
         group: library.group_of(id),
         groups: library.groups(key_of(&c)),
+        app: pages
+            .pages
+            .first()
+            .filter(|page| page.kind == Kind::App)
+            .map(|_| app.apps.look(app, id)),
         pages,
     };
     serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))

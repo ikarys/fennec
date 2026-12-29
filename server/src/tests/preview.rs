@@ -112,6 +112,37 @@ fn an_app_runs_on_a_copy_and_starts_again_when_its_files_change() {
 }
 
 #[test]
+fn an_app_is_stopped_and_started_again_by_the_user() {
+    let place = Place::new();
+    let id = place.conversation("");
+    let address = format!("/api/conversations/{id}/app");
+    let order = |what: &str| place.post(&address, &json!({ "do": what }));
+    assert_eq!(order("restart").status, 404);
+    place.writes(
+        "preview.sh",
+        "echo hello; exec python3 -m http.server $PORT --bind 127.0.0.1",
+        "ok",
+    );
+    assert_eq!(place.talk(&id, "go")["app"]["state"], "off");
+    let answers = || {
+        (0..200).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            open(&place, &id, true, "/").status == 200
+        })
+    };
+    assert!(answers());
+    let seen = place.get(&address).body;
+    assert_eq!(seen["state"], "running");
+    assert!(seen["output"].as_str().unwrap().contains("hello"));
+    assert_eq!(order("stop").body["app"]["state"], "stopped");
+    let again = order("restart").body;
+    assert_eq!(again["app"]["state"], "running");
+    assert_ne!(again["app"]["port"], seen["port"]);
+    assert!(answers());
+    assert_eq!(order("dance").status, 422);
+}
+
+#[test]
 fn a_websocket_goes_through() {
     let place = Place::new();
     let id = place.conversation("");

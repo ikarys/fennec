@@ -18,10 +18,10 @@
 }
 
 .app__main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
-  padding: 12px 16px 24px;
-  overflow-y: auto;
 }
 
 .app__foot {
@@ -38,16 +38,5 @@
   .side {
     border-right: 0;
     border-bottom: 1px solid var(--line);
-  }
-}
-
-/* The viewer takes its place beside the conversation. */
-@media (min-width: 64rem) {
-  .app--viewing {
-    margin-right: var(--shown);
-  }
-
-  .app--viewing .app__sessions {
-    grid-template-columns: 15rem minmax(0, 1fr);
   }
 }

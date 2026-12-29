@@ -5,16 +5,13 @@ import "./Fold.css";
 export interface FoldProps {
   summary: ReactNode;
   children: ReactNode;
-  /** The key that opens and closes it. */
-  hot?: string;
   open?: boolean;
-  className?: string;
 }
 
 /** Details that stay out of the way until asked for. */
-export function Fold({ summary, children, hot, open, className = "" }: FoldProps) {
+export function Fold({ summary, children, open }: FoldProps) {
   return (
-    <details className={`fold ${className}`} data-fold={hot} open={open}>
+    <details className="fold" open={open}>
       <summary>{summary}</summary>
       {children}
     </details>

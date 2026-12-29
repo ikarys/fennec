@@ -1,7 +1,7 @@
 .track {
   display: flex;
   gap: 5px;
-  max-width: 720px;
+  max-width: 860px;
   margin: 4px 0 6px;
 }
 
@@ -50,18 +50,14 @@
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  max-width: 720px;
+  max-width: 860px;
   color: var(--soft);
   font-size: 13.5px;
 }
 
-.tasks > summary::after {
-  content: none;
-}
-
-.tasks__list {
-  max-width: 720px;
-  margin: 8px 0 0;
+.tasks {
+  max-width: 860px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }

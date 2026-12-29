@@ -1,13 +1,13 @@
-import { useState } from "react";
 import type { Decision } from "../api/client";
 import type { Accepted, Approval } from "../api/types";
 import { Button } from "../ui/Button";
 import { Card, CardPart } from "../ui/Card";
 import { Icon } from "../ui/Icon";
+import { Markdown } from "../ui/Markdown";
 import { Diff } from "./Diff";
 import { FileTree } from "./FileTree";
 import { leaves } from "./selection";
-import type { Selection } from "./selection";
+import type { Draft } from "./useDraft";
 import "./ApprovalCard.css";
 
 /** Props for {@link ApprovalCard}. */
@@ -15,6 +15,7 @@ export interface ApprovalCardProps {
   /** The conversation the files belong to. */
   id: string;
   approval: Approval;
+  draft: Draft;
   /** Changes with the files: their differences are read again. */
   version: number;
   onAccept: (decision: Decision) => Promise<Accepted | undefined>;
@@ -23,25 +24,25 @@ export interface ApprovalCardProps {
   /** Has the commit message written. */
   onPropose: () => Promise<unknown>;
   onAutoCommit: (on: boolean) => Promise<unknown>;
+  /** Goes to the files, when they are shown elsewhere. Without it, they are here. */
+  onFiles?: () => void;
 }
 
 /** The files that wait: read them, choose them, then commit them or only put them in place. */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const { id, approval, version, onAccept, onDiscard, onPropose, onAutoCommit } = props;
+  const { id, approval, version, draft, onAccept, onDiscard, onPropose, onAutoCommit, onFiles } = props;
   const { place, tree, count, open, later, unproved, analysis } = approval;
-  const [out, setOut] = useState<Selection>(new Set());
-  const [draft, setDraft] = useState<string | null>(null);
-  const [said, setSaid] = useState("");
+  const { out, setOut, said, setSaid, setMessage } = draft;
 
   const paths = tree.flatMap(leaves).filter((path) => !out.has(path));
-  const message = draft ?? approval.message;
+  const message = draft.message ?? approval.message;
   const branch = place.git !== null && place.git.refusal === "" ? place.git.branch : null;
 
   const accept = async (commit: boolean): Promise<void> => {
     const done = await onAccept(commit && branch !== null ? { paths, commit: { message, branch } } : { paths });
     if (done === undefined) return;
     setSaid(done.said);
-    setDraft(null);
+    setMessage(null);
   };
   const anyway = unproved ? " anyway" : "";
   const name = branch === null ? "Changes to accept" : "Commit proposal";
@@ -102,23 +103,38 @@ export function ApprovalCard(props: ApprovalCardProps) {
       {said !== "" && <p role="status">{said}</p>}
       {analysis !== "" && (
         <CardPart title="Analysis">
-          <p className="approval__analysis">{analysis}</p>
+          <p className="approval__analysis">
+            <Markdown text={analysis} inline />
+          </p>
         </CardPart>
       )}
-      <CardPart title={later || branch === null ? "Files" : "Files to stage"} note={later ? undefined : `${paths.length} selected of ${count}`}>
-        <FileTree
-          nodes={tree}
-          out={out}
-          onChange={setOut}
-          disabled={!open}
-          renderFile={(path) => <Diff id={id} path={path} version={version} />}
-        />
+      <CardPart
+        title={later || branch === null ? "Files" : "Files to stage"}
+        note={later ? undefined : `${paths.length} selected of ${count}`}
+        action={
+          onFiles && (
+            <Button kind="quiet" onPress={onFiles}>
+              <Icon name="files" />
+              See what changed
+            </Button>
+          )
+        }
+      >
+        {onFiles === undefined && (
+          <FileTree
+            nodes={tree}
+            out={out}
+            onChange={setOut}
+            disabled={!open}
+            renderFile={(path) => <Diff id={id} path={path} version={version} />}
+          />
+        )}
       </CardPart>
       {!later && branch !== null && (
         <CardPart
           title="Commit message"
           action={
-            <Button kind="quiet" disabled={!open} onPress={() => onPropose().then(() => setDraft(null))}>
+            <Button kind="quiet" disabled={!open} onPress={() => onPropose().then(() => setMessage(null))}>
               {approval.message === "" ? "Write it for me" : "Write it again"}
             </Button>
           }
@@ -130,7 +146,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
             spellCheck={false}
             placeholder="What these files change, and why"
             value={message}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => setMessage(event.target.value)}
           />
         </CardPart>
       )}

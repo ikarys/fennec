@@ -9,6 +9,7 @@ const state: ComposerState = {
 const setup = (changes: Partial<ComposerState> = {}, sent = true) => {
   const onSend = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onMove = vi.fn<(step: 1 | -1) => void>();
+  const onHandOver = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   render(
     <Composer
       state={{ ...state, ...changes }}
@@ -16,10 +17,10 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true) => {
       onSend={onSend}
       onMove={onMove}
       onStop={async () => undefined}
-      onHandOver={async () => undefined}
+      onHandOver={onHandOver}
     />,
   );
-  return { onSend, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onSend, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
@@ -37,6 +38,14 @@ test("what was refused stays in the line", async () => {
   fireEvent.change(field, { target: { value: "hello" } });
   await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
   expect(field.value).toBe("hello");
+});
+
+test("what is written goes with the work handed over", async () => {
+  const { onHandOver, field } = setup();
+  fireEvent.change(field, { target: { value: "a loyalty card" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /leave you/ })));
+  expect(onHandOver).toHaveBeenCalledWith("a loyalty card");
+  expect(field.value).toBe("");
 });
 
 test("nothing is sent while the agent answers", () => {

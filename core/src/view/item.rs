@@ -12,6 +12,7 @@ use crate::view::entry::Project;
 use crate::view::progress::{Now, Progress};
 use crate::view::report::ReportView;
 use crate::view::standing::Standing;
+use crate::view::tabs::{self, Part, Tab};
 
 /// Everything the page of a conversation shows.
 #[derive(Debug, Serialize)]
@@ -30,18 +31,20 @@ pub struct Item<'a> {
     pub updated: f64,
     /// Where it stands.
     pub standing: Standing,
-    /// Project, tasks and files, in one line.
+    /// Project, branch, tasks and files, in one line.
     pub meta: String,
+    /// The parts of its page.
+    pub tabs: Vec<Tab>,
+    /// The part to open first. What is asked of the user is at its end.
+    pub front: Part,
     /// What the engine does now, when no sheet says it.
     pub activity: Option<Activity<'a>>,
     /// What only the user can settle, before anything else.
     pub questions: &'a [Question],
     /// What stands now and what is asked of the user.
     pub sheet: Option<Sheet<'a>>,
-    /// Position in the log of a report already talked past: it is history there, not a decision.
-    pub sheet_at: Option<usize>,
-    /// The log can stay folded.
-    pub log_folded: bool,
+    /// The start of its last answer, for a user who looks at another part than the log.
+    pub reply: Option<&'a str>,
     /// The log, oldest first.
     pub messages: &'a [Message],
     /// The files that wait.
@@ -95,11 +98,11 @@ pub enum Sheet<'a> {
 }
 
 impl<'a> Item<'a> {
-    /// The page of a conversation. `place` tells where its accepted files go.
-    pub fn of(c: &'a Conversation, place: Place) -> Self {
-        let sheet_at = talked_past(c);
+    /// The page of a conversation. `place` tells where its accepted files go, `previews` how many things it made to
+    /// look at.
+    pub fn of(c: &'a Conversation, place: Place, previews: usize) -> Self {
         let sheet = sheet(c);
-        let at_a_step = sheet.is_some() || c.phase == Phase::Questions;
+        let front = tabs::front(c, sheet.as_ref());
         let project = Project::of(c.source.as_deref());
         Self {
             id: &c.id,
@@ -108,7 +111,9 @@ impl<'a> Item<'a> {
             busy: c.busy,
             updated: c.updated,
             standing: Standing::of(c),
-            meta: meta(c, &project.label),
+            meta: meta(c, &project.label, &place),
+            tabs: tabs::of(c, sheet.as_ref(), previews),
+            front,
             activity: (c.busy && !c.phase.under_way()).then(|| Activity {
                 plain: if c.activity.is_empty() {
                     "Working on it".into()
@@ -117,11 +122,9 @@ impl<'a> Item<'a> {
                 },
                 raw: &c.activity,
             }),
-            log_folded: !c.busy && c.asked.is_empty() && sheet_at.is_none() && at_a_step
-                || c.phase.under_way(),
+            reply: reply(c).filter(|_| front == Part::Log),
             questions: c.questions(),
             sheet,
-            sheet_at,
             messages: &c.messages,
             approval: Approval::of(c, place),
             composer: Composer::of(c),
@@ -161,21 +164,19 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
     }
 }
 
-/// Where the user spoke again after a finished work.
-fn talked_past(c: &Conversation) -> Option<usize> {
-    let ended = c
-        .report
-        .as_ref()
-        .filter(|report| c.phase == Phase::Done && report.ended > 0.0)?
-        .ended;
-    c.messages
-        .iter()
-        .position(|message| message.role == Role::User && message.at > ended)
+/// The first line of its last answer, when nothing came after it.
+fn reply(c: &Conversation) -> Option<&str> {
+    let last = c.messages.last().filter(|_| !c.busy)?;
+    let text = (last.role == Role::Agent).then_some(last.text.as_str())?;
+    text.lines().find(|line| !line.trim().is_empty())
 }
 
-/// Project, tasks and files, in one line.
-fn meta(c: &Conversation, project: &str) -> String {
+/// Project, branch, tasks and files, in one line.
+fn meta(c: &Conversation, project: &str, place: &Place) -> String {
     let mut parts = vec![project.to_owned()];
+    if let Some(git) = place.git.as_ref().filter(|git| !git.branch.is_empty()) {
+        parts.push(git.branch.clone());
+    }
     if let Some(frame) = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty()) {
         let done = frame.count(crate::plan::TaskStatus::Done);
         parts.push(format!("{done} of {} tasks done", frame.tasks.len()));
@@ -190,6 +191,7 @@ fn meta(c: &Conversation, project: &str) -> String {
 mod tests {
     use super::*;
     use crate::report::{Outcome, Report};
+    use crate::view::approval::Git;
 
     fn conversation(phase: Phase) -> Conversation {
         let report = Report {
@@ -207,7 +209,7 @@ mod tests {
     }
 
     fn kind(c: &Conversation) -> String {
-        let item = serde_json::to_value(Item::of(c, Place::default())).unwrap();
+        let item = serde_json::to_value(Item::of(c, Place::default(), 0)).unwrap();
         item["sheet"]["kind"].as_str().unwrap_or("none").into()
     }
 
@@ -233,14 +235,33 @@ mod tests {
     }
 
     #[test]
-    fn a_report_talked_past_takes_its_place_in_the_log() {
-        let mut c = conversation(Phase::Done);
-        c.say(Role::User, "do it", 0.5);
-        let fresh = Item::of(&c, Place::default());
-        assert!(fresh.sheet_at.is_none() && fresh.log_folded);
-        c.say(Role::User, "thanks", 6.0);
-        let past = Item::of(&c, Place::default());
-        assert_eq!((past.sheet_at, past.log_folded), (Some(1), false));
+    fn the_last_answer_is_said_away_from_the_log() {
+        let mut c = conversation(Phase::Chat);
+        c.say(Role::User, "make it blue", 1.0);
+        let reply = |c: &Conversation| {
+            Item::of(c, Place::default(), 0)
+                .reply
+                .map(ToOwned::to_owned)
+        };
+        assert_eq!(reply(&c), None);
+        c.say(Role::Agent, "\nIt is blue.\nAnything else?", 2.0);
+        assert_eq!(reply(&c).unwrap(), "It is blue.");
+        c.phase = Phase::Ready;
+        assert_eq!(reply(&c), None);
+    }
+
+    #[test]
+    fn the_branch_is_said_when_there_is_one() {
+        let on = |branch: &str| Place {
+            git: Some(Git {
+                branch: branch.into(),
+                refusal: String::new(),
+            }),
+            ..Place::default()
+        };
+        let c = conversation(Phase::Chat);
+        let meta = |place| Item::of(&c, place, 0).meta;
+        assert_eq!(meta(on("main")), format!("{} · main", meta(on(""))));
     }
 
     #[test]
@@ -251,10 +272,10 @@ mod tests {
             ..conversation(Phase::Chat)
         };
         assert_eq!(
-            Item::of(&c, Place::default()).activity.unwrap().plain,
+            Item::of(&c, Place::default(), 0).activity.unwrap().plain,
             "Reading a"
         );
         c.phase = Phase::Working;
-        assert!(Item::of(&c, Place::default()).activity.is_none());
+        assert!(Item::of(&c, Place::default(), 0).activity.is_none());
     }
 }

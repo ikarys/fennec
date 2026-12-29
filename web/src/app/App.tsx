@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import * as api from "../api/client";
 import type { ComposerState } from "../api/types";
@@ -13,9 +13,6 @@ import { NewRequestDialog } from "../request/NewRequestDialog";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
-import { FilesContext } from "../ui/Markdown";
-import { useViewer } from "../viewer/useViewer";
-import { Viewer } from "../viewer/Viewer";
 import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
 import { open } from "./useAddress";
@@ -42,12 +39,9 @@ const fresh = ({ label, group }: Place): ComposerState => ({
 export function App() {
   const fennec = useFennec();
   const { tree, id, item, act, attempt } = fennec;
-  const viewer = useViewer(item);
   const [screen, setScreen] = useState<Screen>("sessions");
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
-  const [sent, setSent] = useState(0);
-  const main = useRef<HTMLElement>(null);
 
   const start = (where: Place): void => {
     // The line must be there to be written in.
@@ -67,12 +61,8 @@ export function App() {
     const next = ids[at < 0 ? (step > 0 ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, at + step))];
     if (next !== undefined) open(next);
   };
-  useKeys({ move, start: startHere, closeViewer: viewer.view === null ? null : viewer.close });
+  useKeys({ move, start: startHere });
 
-  // A new conversation, a new state or a message just sent is read from the top; a refresh keeps the place.
-  useLayoutEffect(() => {
-    main.current?.scrollTo(0, 0);
-  }, [item?.id, item?.phase, sent]);
   useEffect(() => {
     document.title = item?.title || "Fennec";
   }, [item?.title]);
@@ -80,14 +70,6 @@ export function App() {
   useEffect(() => {
     if (id === null && untouched) write();
   }, [id, untouched]);
-
-  const say = async (text: string): Promise<boolean> => {
-    const went = await fennec.say(text, place.folder, place.group);
-    setSent((count) => count + 1);
-    return went;
-  };
-  const hidden = item !== null && viewer.view === null ? item.pages[0] : undefined;
-  const files = item && { url: item.files_url, show: viewer.show };
 
   const sessions = (
     <>
@@ -97,7 +79,7 @@ export function App() {
         onSearch={fennec.setSearch}
         onNew={startHere}
         foot={
-          <ModelLine model={fennec.model} usage={item?.usage ?? null} online={fennec.online} onUsage={() => setScreen("usage")} />
+          <ModelLine model={fennec.model} online={fennec.online} onUsage={() => setScreen("usage")} />
         }
       >
         {tree !== null && (
@@ -113,38 +95,27 @@ export function App() {
         )}
       </Side>
       <section className="app__work">
-        <main ref={main} className="app__main">
+        <main className="app__main">
           {id === null && <Home place={place} onPick={() => setPicking(true)} onNowhere={() => start(NOWHERE)} />}
-          {id !== null && item !== null && <ItemPage key={item.id} item={item} act={act} accept={fennec.accept} />}
+          {id !== null && item !== null && <ItemPage key={item.id} item={item} context={fennec.model?.context ?? 0} act={act} accept={fennec.accept} />}
         </main>
         <footer className="app__foot">
           <Composer
             state={item?.composer ?? fresh(place)}
             error={fennec.error}
-            onSend={say}
+            onSend={(text) => fennec.say(text, place.folder, place.group)}
             onStop={() => act("stop")}
-            onHandOver={() => act("handoff")}
+            onHandOver={(text) => act("handoff", { text })}
             onMove={move}
-            onPage={hidden && (() => viewer.show(hidden.path))}
           />
           <Hint />
         </footer>
       </section>
-      {item !== null && viewer.view !== null && (
-        <Viewer
-          id={item.id}
-          view={viewer.view}
-          pages={item.pages}
-          onPick={viewer.show}
-          onReload={viewer.reload}
-          onClose={viewer.close}
-        />
-      )}
     </>
   );
   return (
-    <FilesContext value={files}>
-      <div className={viewer.view === null || screen !== "sessions" ? "app" : "app app--viewing"}>
+    <>
+      <div className="app">
         <Dock screen={screen} waiting={tree?.you ?? 0} onPick={setScreen} />
         {screen === "usage" ? <UsageScreen /> : <div className="app__sessions">{sessions}</div>}
       </div>
@@ -161,6 +132,6 @@ export function App() {
           }}
         />
       )}
-    </FilesContext>
+    </>
   );
 }

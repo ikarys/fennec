@@ -28,10 +28,9 @@
   color: var(--soft);
 }
 
-.approval__message {
+textarea.approval__message {
   display: block;
   width: 100%;
-  max-width: 720px;
   padding: 8px 10px;
   background: var(--panel);
   border: 1px solid var(--line);

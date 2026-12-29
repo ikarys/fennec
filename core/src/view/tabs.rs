@@ -1,0 +1,182 @@
+//! The parts of the page of a conversation: which ones there are, and the one to open first.
+
+use serde::Serialize;
+
+use crate::conversation::{Conversation, Phase, Role};
+use crate::view::item::Sheet;
+
+/// A part of the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    /// What stands now: the questions, the plan, the work or its result.
+    Now,
+    /// What it made, to look at.
+    Preview,
+    /// The files that wait.
+    Files,
+    /// The tasks of a work that ended.
+    Tasks,
+    /// What was said.
+    Log,
+}
+
+/// One tab.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Tab {
+    /// What it opens.
+    pub part: Part,
+    /// Its name.
+    pub label: &'static str,
+    /// How many things it holds, when it matters.
+    pub count: Option<usize>,
+}
+
+/// The parts of a conversation that made `previews` things to look at, in their order.
+pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<Tab> {
+    let tasks = match sheet {
+        // A plan and a work show them already.
+        Some(Sheet::Report { progress, .. }) => progress.tasks.len(),
+        _ => 0,
+    };
+    let counted = |part, label, count| {
+        (count > 0).then_some(Tab {
+            part,
+            label,
+            count: Some(count),
+        })
+    };
+    let plain = |part, label| Tab {
+        part,
+        label,
+        count: None,
+    };
+    [
+        now(c, sheet).map(|label| plain(Part::Now, label)),
+        counted(Part::Preview, "Preview", previews),
+        counted(Part::Files, "Files", c.pending.len()),
+        counted(Part::Tasks, "Tasks", tasks),
+        Some(plain(Part::Log, "Log")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The part to open first: what waits for the user, or what they last talked about.
+pub fn front(c: &Conversation, sheet: Option<&Sheet<'_>>) -> Part {
+    if now(c, sheet).is_some() && !talked_past(c) {
+        Part::Now
+    } else {
+        Part::Log
+    }
+}
+
+/// Name of what stands now, `None` when the talk is all there is.
+fn now(c: &Conversation, sheet: Option<&Sheet<'_>>) -> Option<&'static str> {
+    match sheet {
+        None => (c.phase == Phase::Questions && !c.busy).then_some("Questions"),
+        Some(Sheet::Plan { .. }) => Some("Plan"),
+        Some(Sheet::Work { .. }) => Some("Work"),
+        Some(Sheet::Report { .. }) if c.phase == Phase::Blocked => Some("Question"),
+        Some(Sheet::Report { .. }) => Some("Result"),
+    }
+}
+
+/// Whether the user spoke again after a finished work: its report is history, not a decision.
+fn talked_past(c: &Conversation) -> bool {
+    let ended = c
+        .report
+        .as_ref()
+        .filter(|report| c.phase == Phase::Done && report.ended > 0.0)
+        .map(|report| report.ended);
+    ended.is_some_and(|ended| {
+        c.messages
+            .iter()
+            .any(|message| message.role == Role::User && message.at > ended)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::changes::{Change, ChangeKind};
+    use crate::plan::{Frame, Question, Task};
+    use crate::report::Report;
+    use crate::view::approval::Place;
+    use crate::view::item::Item;
+
+    fn conversation(phase: Phase) -> Conversation {
+        Conversation {
+            phase,
+            frame: Some(Frame {
+                tasks: vec![Task::default()],
+                ..Frame::default()
+            }),
+            report: Some(Report {
+                ended: 5.0,
+                ..Report::default()
+            }),
+            ..Conversation::default()
+        }
+    }
+
+    /// The names of the tabs, with the one to open first between brackets.
+    fn drawn(c: &Conversation, previews: usize) -> String {
+        let item = Item::of(c, Place::default(), previews);
+        let name = |tab: &Tab| {
+            let count = tab.count.map_or(String::new(), |count| count.to_string());
+            if tab.part == item.front {
+                format!("[{}{count}]", tab.label)
+            } else {
+                format!("{}{count}", tab.label)
+            }
+        };
+        item.tabs.iter().map(name).collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn what_waits_for_the_user_opens_first() {
+        for (phase, tabs) in [
+            (Phase::Chat, "[Log]"),
+            (Phase::Framing, "[Log]"),
+            (Phase::Questions, "[Questions] Log"),
+            (Phase::Ready, "[Plan] Log"),
+            (Phase::Queued, "[Work] Log"),
+            (Phase::Working, "[Work] Log"),
+            (Phase::Blocked, "[Question] Tasks1 Log"),
+            (Phase::OffTrack, "[Result] Tasks1 Log"),
+            (Phase::Done, "[Result] Tasks1 Log"),
+        ] {
+            assert_eq!(drawn(&conversation(phase), 0), tabs, "{phase:?}");
+        }
+    }
+
+    #[test]
+    fn what_was_made_and_what_waits_have_their_tabs() {
+        let mut c = conversation(Phase::Done);
+        c.pending.push(Change::new("a", ChangeKind::Added));
+        assert_eq!(drawn(&c, 2), "[Result] Preview2 Files1 Tasks1 Log");
+    }
+
+    #[test]
+    fn a_report_talked_past_leaves_the_front_to_the_talk() {
+        let mut c = conversation(Phase::Done);
+        c.say(Role::User, "do it", 0.5);
+        assert_eq!(drawn(&c, 0), "[Result] Tasks1 Log");
+        c.say(Role::User, "thanks", 6.0);
+        assert_eq!(drawn(&c, 0), "Result Tasks1 [Log]");
+    }
+
+    #[test]
+    fn a_question_of_the_talk_is_read_with_what_was_said() {
+        let mut c = conversation(Phase::Chat);
+        c.asked.push(Question::default());
+        assert_eq!(drawn(&c, 0), "[Log]");
+        let corrected = Conversation {
+            busy: true,
+            ..conversation(Phase::Questions)
+        };
+        assert_eq!(drawn(&corrected, 0), "[Log]");
+    }
+}

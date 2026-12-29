@@ -64,6 +64,14 @@ impl Events {
         });
     }
 
+    /// Tells that something around a conversation changed, not the conversation itself.
+    pub fn touched(&self, id: &str) {
+        let _ = self.0.send(Event {
+            id: Some(id.into()),
+            call: None,
+        });
+    }
+
     /// Tells that the sessions are arranged another way.
     pub fn arranged(&self) {
         let _ = self.0.send(Event::default());

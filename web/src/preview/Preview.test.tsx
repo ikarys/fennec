@@ -1,0 +1,68 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { getApp } from "../api/client";
+import type { AppView, Page } from "../api/types";
+import { makePage } from "../testing-items";
+import { Preview } from "./Preview";
+import type { PreviewProps } from "./Preview";
+
+vi.mock("../api/client");
+
+const server: Page = { ...makePage("preview.sh"), kind: "app" };
+const picture: Page = { ...makePage("logo.png"), kind: "picture" };
+const onPick = vi.fn<PreviewProps["onPick"]>();
+const onReload = vi.fn<PreviewProps["onReload"]>();
+const onRun = vi.fn<PreviewProps["onRun"]>();
+const show = (current: Page, app: AppView | null = null) =>
+  render(
+    <Preview
+      id="c_0a"
+      view={{ path: current.path, url: current.url, version: "1" }}
+      pages={[server, makePage("a.html"), picture]}
+      app={app}
+      onPick={onPick}
+      onReload={onReload}
+      onRun={onRun}
+    />,
+  );
+const press = (name: string | RegExp) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+const frame = () => screen.queryByTitle("Page made by the agent");
+
+beforeEach(() => {
+  localStorage.clear();
+  onRun.mockResolvedValue(undefined);
+  vi.mocked(getApp).mockResolvedValue({ state: "running", port: 41000, output: "listening" });
+});
+
+test("everything there is stands in the list, one kind at a time on demand", async () => {
+  show(makePage("a.html"));
+  await press(/^logo.png/);
+  expect(onPick).toHaveBeenCalledWith("logo.png");
+  await press("Pictures");
+  expect(screen.queryByRole("button", { name: /^The app/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /^logo.png/ })).toBeTruthy();
+});
+
+test("a server that runs says where, shows its output, and is stopped or restarted", async () => {
+  show(server, { state: "running", port: 41000, output: "" });
+  expect(screen.getByText("Running on :41000")).toBeTruthy();
+  await press("Output of the server");
+  expect(screen.getByText("listening")).toBeTruthy();
+  await press("Stop");
+  await press("Restart the server");
+  expect(onRun.mock.calls).toEqual([["stop"], ["restart"]]);
+  expect(onReload).toHaveBeenCalledOnce();
+});
+
+test("a stopped server is not opened by itself: its page would start it", async () => {
+  show(server, { state: "stopped", port: 41000, output: "bye" });
+  expect(frame()).toBeNull();
+  await press("Start it");
+  expect(onRun).toHaveBeenCalledWith("restart");
+});
+
+test("a picture is shown as one", () => {
+  show(picture);
+  expect(screen.getByAltText("logo.png")).toBeTruthy();
+  expect(frame()).toBeNull();
+});

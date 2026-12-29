@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { Item, Message, Progress, Report, Task } from "../api/types";
-import { makeItem } from "../testing-items";
+import type { Approval, Item, Message, Part, Progress, Report, Tab, Task } from "../api/types";
+import { makeItem, makePage } from "../testing-items";
 import { ItemPage } from "./ItemPage";
 import type { ItemPageProps } from "./ItemPage";
 
@@ -13,10 +13,21 @@ const report: Report = {
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
 const said = (role: Message["role"], text: string): Message => ({ role, text, steps: [], at: 1 });
+const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
+const LOG = tab("log", "Log");
+/** The page of a conversation; with a sheet, that is what opens. */
 const show = (changes: Partial<Item>) => {
   const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(undefined);
-  const page = render(<ItemPage item={makeItem(changes)} act={doing} accept={async () => undefined} />);
-  return { act: doing, text: () => page.container.textContent ?? "" };
+  const page = (more: Partial<Item>) => {
+    const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
+    return <ItemPage item={makeItem({ ...parts, ...more })} context={100} act={doing} accept={async () => undefined} />;
+  };
+  const shown = render(page(changes));
+  return {
+    act: doing,
+    text: () => shown.container.textContent ?? "",
+    change: (more: Partial<Item>) => shown.rerender(page({ ...changes, ...more })),
+  };
 };
 const press = (name: RegExp) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
 
@@ -51,12 +62,63 @@ test("questions come first, and are answered together", async () => {
   expect(page.act).toHaveBeenCalledWith("answers", { answers: ["Fennec"] });
 });
 
-test("a report already talked past sits in the log, after what came before it", () => {
-  const messages = [said("user", "Do it"), said("agent", "Done"), said("user", "Thanks")];
-  const text = show({ sheet: { kind: "report", progress, report, started: 1, ended: 2 }, sheet_at: 2, messages }).text();
-  const at = ["Thanks", "It is finished", "Done", "Do it"].map((word) => text.indexOf(word));
+const approval: Approval = {
+  place: { folder: "~/shop", git: { branch: "main", refusal: "" } },
+  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, files: 1, children: [] }],
+  count: 1, open: true, later: false, unproved: false, analysis: "", message: "feat: a", auto_commit: false,
+};
+const result = { kind: "report", progress, report, started: 1, ended: 2 } as const;
+const decided: Partial<Item> = {
+  phase: "done", sheet: result, approval,
+  tabs: [tab("now", "Result"), tab("files", "Files", 1), tab("tasks", "Tasks", 2), LOG],
+};
+
+test("a result is decided right under it, its files are one tab away", async () => {
+  const page = show(decided);
+  expect(page.text()).toContain("It is finished");
+  expect(screen.queryByRole("checkbox", { name: "a.py" })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "Commit message" }), { target: { value: "feat: mine" } });
+  await press(/See what changed/);
+  fireEvent.click(screen.getByRole("checkbox", { name: "a.py" }));
+  await press(/^Result/);
+  // What was prepared in a part is still there in the other.
+  expect(page.text()).toContain("0 selected of 1");
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" }).value).toBe("feat: mine");
+});
+
+test("a new phase puts what matters then in front", async () => {
+  const page = show(decided);
+  await press(/^Tasks/);
+  expect(page.text()).toContain("Proof b");
+  page.change({ updated: 2 });
+  expect(page.text()).toContain("Proof b");
+  page.change({ phase: "blocked" });
+  expect(page.text()).toContain("It is finished");
+});
+
+test("a talk shows what was said in its order, and nothing to choose", () => {
+  const page = show({ messages: [said("user", "Do it"), said("agent", "Done"), said("user", "Thanks")] });
+  const at = ["Do it", "Done", "Thanks"].map((word) => page.text().indexOf(word));
   expect(at).toEqual(at.toSorted((a, b) => a - b));
   expect(at).not.toContain(-1);
+  expect(screen.queryByRole("navigation")).toBeNull();
+});
+
+test("an answer is said away from the log, and leads to it", async () => {
+  const messages = [said("agent", "It is blue.\n\nAnything else?")];
+  const page = show({ messages, reply: "It is blue.", tabs: [tab("preview", "Preview", 1), LOG], pages: [makePage("a.html")] });
+  expect(screen.queryByTitle("Read it in the log")).toBeNull();
+  await press(/^Preview/);
+  expect(page.text()).not.toContain("Anything else?");
+  expect(page.text()).toContain("It is blue.");
+  await press(/^Read$/);
+  expect(page.text()).toContain("Anything else?");
+});
+
+test("a file the agent speaks of opens in the preview, even when nothing is listed", async () => {
+  show({ messages: [said("agent", "See [the page](old.html).")] });
+  await press(/the page/);
+  expect(screen.getByTitle("Page made by the agent").getAttribute("src")).toBe("http://0a.localhost/old.html");
 });
 
 test("a loss that could not be checked is said", () => {

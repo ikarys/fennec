@@ -30,17 +30,17 @@ export function TaskTitle({ task }: TaskTitleProps) {
   );
 }
 
-/** Props for {@link Tasks}. */
-export interface TasksProps {
+/** Props for {@link Track}. */
+export interface TrackProps {
   progress: Progress;
   /** Said on the right: since when, or how long. */
   time: string;
 }
 
-/** How far a work is, on one line that opens on its tasks. */
-export function Tasks({ progress, time }: TasksProps) {
-  const track = (
-    <>
+/** How far a work is, on one line. */
+export function Track({ progress, time }: TrackProps) {
+  return (
+    <div>
       <span className="track" aria-hidden="true">
         {progress.marks.map((mark, at) => (
           <i key={at} className={`track__step track__step--${mark}`} />
@@ -50,17 +50,18 @@ export function Tasks({ progress, time }: TasksProps) {
         <span>{progress.text}</span>
         <span>{time}</span>
       </span>
-    </>
+    </div>
   );
-  if (progress.tasks.length === 0) return <div>{track}</div>;
+}
+
+/** The tasks of a work, as they stand. */
+export function TaskList({ progress }: { progress: Progress }) {
   return (
-    <Fold summary={track} hot="t" className="tasks">
-      <ul className="tasks__list">
-        {progress.tasks.map((task, at) => (
-          <TaskRow key={task.id} task={task} current={at === progress.current} />
-        ))}
-      </ul>
-    </Fold>
+    <ul className="tasks">
+      {progress.tasks.map((task, at) => (
+        <TaskRow key={task.id} task={task} current={at === progress.current} />
+      ))}
+    </ul>
   );
 }
 

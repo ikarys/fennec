@@ -43,6 +43,7 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/accept", post(conversations::accept))
         .route("/discard", post(conversations::discard))
         .route("/proposal", post(conversations::propose))
+        .route("/app", get(conversations::app).post(conversations::run_app))
         .route("/settings", post(conversations::settle));
     Router::new()
         .route(

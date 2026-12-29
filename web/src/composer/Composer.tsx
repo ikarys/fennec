@@ -13,16 +13,15 @@ export interface ComposerProps {
   /** Sends; resolves to whether it went. */
   onSend: (text: string) => Promise<boolean>;
   onStop: () => Promise<unknown>;
-  onHandOver: () => Promise<unknown>;
+  /** Hands the work over, with what is written; resolves to whether it went. */
+  onHandOver: (text: string) => Promise<boolean>;
   /** Moves in the tree, from an empty line. */
   onMove: (step: 1 | -1) => void;
-  /** Shows what the agent made, when it is not shown. */
-  onPage?: () => void;
 }
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { state, error, onSend, onStop, onHandOver, onMove, onPage } = props;
+  const { state, error, onSend, onStop, onHandOver, onMove } = props;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -33,14 +32,17 @@ export function Composer(props: ComposerProps) {
     line.style.height = `${Math.min(220, line.scrollHeight)}px`;
   }, [text]);
 
-  const send = async (): Promise<void> => {
+  const give = async (to: (text: string) => Promise<boolean>): Promise<void> => {
     const said = text.trim();
-    if (said === "" || sending || !state.can_send) return;
+    if (sending) return;
     setSending(true);
-    const sent = await onSend(said);
+    const sent = await to(said);
     setSending(false);
     // What was typed meanwhile stays.
     if (sent) setText((now) => (now.trim() === said ? "" : now));
+  };
+  const send = async (): Promise<void> => {
+    if (text.trim() !== "" && state.can_send) await give(onSend);
   };
   const press = (event: KeyboardEvent): void => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -89,13 +91,8 @@ export function Composer(props: ComposerProps) {
             </Button>
           )}
           {state.can_hand_over && (
-            <Button kind="quiet" hot="h" arm onPress={onHandOver}>
+            <Button kind="quiet" hot="h" arm onPress={() => give(onHandOver)}>
               I leave you to it
-            </Button>
-          )}
-          {onPage !== undefined && (
-            <Button kind="quiet" hot="p" onPress={onPage}>
-              Page
             </Button>
           )}
           <Button kind="icon" title="Send (Enter)" disabled={!state.can_send} onPress={send}>

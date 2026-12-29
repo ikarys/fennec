@@ -4,6 +4,8 @@ import { getDiff } from "../api/client";
 import type { Decision } from "../api/client";
 import type { Accepted, Approval, TreeNode } from "../api/types";
 import { ApprovalCard } from "./ApprovalCard";
+import type { ApprovalCardProps } from "./ApprovalCard";
+import { useDraft } from "./useDraft";
 
 vi.mock("../api/client", () => ({ getDiff: vi.fn() }));
 
@@ -31,8 +33,12 @@ const done: Accepted = { applied: ["a.py"], conflicts: [], commit: "abc", commit
 const onAccept = vi.fn<(decision: Decision) => Promise<Accepted | undefined>>();
 const onDiscard = vi.fn<() => void>();
 const onAutoCommit = vi.fn<(on: boolean) => Promise<void>>();
+/** The card with what the page keeps for it. */
+function Kept(props: Omit<ApprovalCardProps, "draft">) {
+  return <ApprovalCard {...props} draft={useDraft()} />;
+}
 const card = (changes: Partial<Approval> = {}) => (
-  <ApprovalCard
+  <Kept
     id="c_0a"
     approval={{ ...approval, ...changes }}
     version={1}

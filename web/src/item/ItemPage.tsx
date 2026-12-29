@@ -1,41 +1,104 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { arrange } from "../api/client";
 import type { Action, Decision } from "../api/client";
-import type { Accepted, Item, Sheet } from "../api/types";
+import type { Accepted, Item, Part, Tab } from "../api/types";
+import { Preview } from "../preview/Preview";
+import { usePreview } from "../preview/usePreview";
 import { QuestionsCard } from "../questions/QuestionsCard";
 import { ApprovalCard } from "../review/ApprovalCard";
 import { DiscardDialog } from "../review/DiscardDialog";
+import { useDraft } from "../review/useDraft";
 import { Icon } from "../ui/Icon";
+import { FilesContext, Markdown } from "../ui/Markdown";
 import { ago } from "../ui/text";
 import { GroupPicker } from "./GroupPicker";
 import { Log } from "./Log";
-import { PlanSheet } from "./PlanSheet";
-import { ReportSheet } from "./ReportSheet";
-import { WorkSheet } from "./WorkSheet";
+import { Now } from "./Now";
+import { Tabs } from "./Tabs";
+import { TaskList } from "./Tasks";
+import { Tokens } from "./Tokens";
 import "./ItemPage.css";
 
 /** Props for {@link ItemPage}. */
 export interface ItemPageProps {
   item: Item;
+  /** What the model can hold, 0 when it is not known. */
+  context: number;
   /** Does something in this conversation. */
   act: (action: Action, body?: object) => Promise<unknown>;
   accept: (decision: Decision) => Promise<Accepted | undefined>;
 }
 
-/** One conversation: where it stands, what it asks, then what was said. */
-export function ItemPage({ item, act, accept }: ItemPageProps) {
+/** For a file the agent speaks of when nothing else can be looked at. */
+const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
+
+/** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
+export function ItemPage({ item, context, act, accept }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
-  const { standing, sheet, approval, activity } = item;
-  const past = item.sheet_at !== null;
-  const shown = sheet && <SheetOf sheet={sheet} past={past} filesUrl={item.files_url} act={act} />;
+  // A choice holds for one phase: the next one puts what matters then in front.
+  const [chosen, setChosen] = useState({ part: item.front, phase: "" });
+  const body = useRef<HTMLDivElement>(null);
+  const preview = usePreview(item);
+  const draft = useDraft();
+  const { standing, activity, approval, sheet, front } = item;
+
+  const listed = item.tabs.some((tab) => tab.part === "preview");
+  const tabs = listed || preview.view === null ? item.tabs : [...item.tabs, UNLISTED];
+  const part = chosen.phase === item.phase && tabs.some((tab) => tab.part === chosen.part) ? chosen.part : front;
+  const go = (to: Part): void => setChosen({ part: to, phase: item.phase });
+
+  // The log is read from its last message, the rest from the top; a refresh keeps the place.
+  const place = part === "log" ? `log ${item.messages.length}` : `${part} ${item.phase}`;
+  useLayoutEffect(() => {
+    const view = body.current;
+    const last = part === "log" ? view?.querySelector<HTMLElement>(".said:last-child") : undefined;
+    if (view !== null) view.scrollTop = last?.offsetTop ?? 0;
+  }, [place, part]);
+
+  const review = approval !== null && (
+    <ApprovalCard
+      id={item.id}
+      approval={approval}
+      draft={draft}
+      version={item.updated}
+      onAccept={accept}
+      onDiscard={() => setDiscarding(true)}
+      onPropose={() => act("proposal")}
+      onAutoCommit={(on) => act("settings", { auto_commit: on })}
+      onFiles={part === "files" ? undefined : () => go("files")}
+    />
+  );
+  const views: Record<Part, () => ReactNode> = {
+    now: () => <Now item={item} act={act} />,
+    preview: () =>
+      preview.view && (
+        <Preview
+          id={item.id}
+          view={preview.view}
+          pages={item.pages}
+          app={item.app}
+          onPick={preview.show}
+          onReload={preview.reload}
+          onRun={(order) => act("app", { do: order })}
+        />
+      ),
+    files: () => review,
+    tasks: () => sheet?.kind === "report" && <TaskList progress={sheet.progress} />,
+    log: () => <Log messages={item.messages} />,
+  };
+  const show = (path: string): void => {
+    preview.show(path);
+    go("preview");
+  };
   return (
-    <>
-      <header>
+    <FilesContext value={{ url: item.files_url, show }}>
+      <header className="item__head">
         <h2 className="item__title">{item.title || "Untitled"}</h2>
         <div className="item__meta">
           {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
           <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
+          {item.usage !== null && <Tokens usage={item.usage} context={context} />}
           <GroupPicker
             group={item.group}
             groups={item.groups}
@@ -47,83 +110,36 @@ export function ItemPage({ item, act, accept }: ItemPageProps) {
           />
         </div>
       </header>
-      {item.questions.length > 0 && (
-        <QuestionsCard
-          key={item.questions.map((question) => question.q).join("\n")}
-          questions={item.questions}
-          filesUrl={item.files_url}
-          onSubmit={(answers) => act("answers", { answers })}
-          onCancel={() => act("cancel")}
-        />
-      )}
-      {!past && shown}
+      <Tabs tabs={tabs} current={part} onPick={go} />
+      <div ref={body} className={`item__body item__body--${part}`}>
+        {views[part]()}
+        {part === front && item.questions.length > 0 && (
+          <QuestionsCard
+            key={item.questions.map((question) => question.q).join("\n")}
+            questions={item.questions}
+            filesUrl={item.files_url}
+            onSubmit={(answers) => act("answers", { answers })}
+            onCancel={() => act("cancel")}
+          />
+        )}
+        {part === front && approval?.later === false && review}
+      </div>
       {activity !== null && (
-        <p className="item__activity" aria-live="polite" title={activity.raw}>
+        <p className="item__said item__said--now" aria-live="polite" title={activity.raw}>
           <Icon name="work" spins />
           {activity.plain}
         </p>
       )}
-      {approval !== null && (
-        <ApprovalCard
-          id={item.id}
-          approval={approval}
-          version={item.updated}
-          onAccept={accept}
-          onDiscard={() => setDiscarding(true)}
-          onPropose={() => act("proposal")}
-          onAutoCommit={(on) => act("settings", { auto_commit: on })}
-        />
+      {item.reply !== null && part !== "log" && (
+        <p className="item__said">
+          <button type="button" title="Read it in the log" onClick={() => go("log")}>
+            <Icon name="talk" />
+            Read
+          </button>
+          <Markdown text={item.reply} inline />
+        </p>
       )}
-      <Log
-        messages={item.messages}
-        folded={item.log_folded}
-        inset={item.sheet_at === null ? null : { at: item.sheet_at, content: shown }}
-      />
       {discarding && <DiscardDialog onDiscard={() => act("discard")} onClose={() => setDiscarding(false)} />}
-    </>
+    </FilesContext>
   );
-}
-
-interface SheetOfProps {
-  sheet: Sheet;
-  past: boolean;
-  filesUrl: string;
-  act: ItemPageProps["act"];
-}
-
-/** What stands now and what is asked of the user. */
-function SheetOf({ sheet, past, filesUrl, act }: SheetOfProps): ReactNode {
-  switch (sheet.kind) {
-    case "plan":
-      return (
-        <PlanSheet
-          frame={sheet.frame}
-          provesNothing={sheet.proves_nothing}
-          onGo={() => {
-            // Asked here, where it makes sense: the user is about to leave.
-            if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
-            return act("start");
-          }}
-          onDrop={() => act("cancel")}
-        />
-      );
-    case "work":
-      return <WorkSheet sheet={sheet} />;
-    case "report": {
-      const { heading: q, options, picture } = sheet.report;
-      return (
-        <>
-          <ReportSheet sheet={sheet} past={past} />
-          {options.length > 0 && !past && (
-            <QuestionsCard
-              key={q}
-              questions={[{ tag: "", q, why: "", options, picture }]}
-              filesUrl={filesUrl}
-              onSubmit={([text]) => act("messages", { text })}
-            />
-          )}
-        </>
-      );
-    }
-  }
 }

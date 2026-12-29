@@ -44,6 +44,8 @@ pub struct Page {
     pub kind: Kind,
     /// It answers the last request.
     pub fresh: bool,
+    /// Its last change, in Unix seconds.
+    pub at: f64,
     /// Its own address, "" for a text: the client shows it itself.
     pub url: String,
 }
@@ -62,7 +64,7 @@ pub struct Pages {
     pub pages_at: f64,
 }
 
-/// Lists what was made since the conversation began: the app and the web pages, else the texts and the pictures.
+/// Lists what was made since the conversation began: the app, the web pages, the texts and the pictures.
 // ponytail: walks the copy at every read; keep the list in the state if big folders make it slow
 pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
     let work = copies.work();
@@ -72,19 +74,13 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         .filter(|(_, at)| *at + CLOCK_STEP >= c.created)
         .collect();
     let app = work.join(APP).is_file();
-    let is_page = |path: &str| kind_of(path) == Some(Kind::Page);
-    let web = app || fresh.iter().any(|(path, _)| is_page(path));
-    if !app {
-        fresh.retain(|(path, _)| {
-            if web {
-                is_part(path)
-            } else {
-                kind_of(path).is_some()
-            }
-        });
-    }
-    let pages_at = fresh.iter().map(|(_, at)| *at).fold(0.0, f64::max);
-    fresh.retain(|(path, _)| !web || is_page(path));
+    // Anything can change what an app shows, less so what the others do.
+    let pages_at = fresh
+        .iter()
+        .filter(|(path, _)| app || is_part(path))
+        .map(|(_, at)| *at)
+        .fold(0.0, f64::max);
+    fresh.retain(|(path, _)| kind_of(path).is_some());
     let asked = c
         .messages
         .iter()
@@ -97,8 +93,8 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
             .file_stem()
             .is_some_and(|stem| stem.eq_ignore_ascii_case("index"));
         (
-            kind_of(path),
             Reverse(*at + CLOCK_STEP >= asked),
+            kind_of(path),
             Reverse(index),
             path.matches('/').count(),
             path.clone(),
@@ -109,6 +105,7 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         path: APP.into(),
         kind: Kind::App,
         fresh: true,
+        at: pages_at,
         url: format!("http://app-{host}.localhost:{port}/"),
     });
     let pages = fresh.into_iter().filter_map(|(path, at)| {
@@ -122,6 +119,7 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
             path,
             kind,
             fresh: at + CLOCK_STEP >= asked,
+            at,
             url,
         })
     });
@@ -246,34 +244,33 @@ mod tests {
     }
 
     #[test]
-    fn texts_and_pictures_are_listed_until_there_is_a_page() {
-        let (_dir, copies, mut c) = setup(&["b.png", "z.md", "docs/index.md", "main.rs"]);
+    fn everything_to_look_at_is_listed_pages_first() {
+        let files = ["b.png", "z.md", "docs/index.md", "main.rs", "site/a b.html"];
+        let (_dir, copies, mut c) = setup(&files);
+        let made_now = made(&c, &copies, 4780);
         assert_eq!(
-            paths(&made(&c, &copies, 1)),
-            ["docs/index.md", "z.md", "b.png"]
+            paths(&made_now),
+            ["site/a b.html", "docs/index.md", "z.md", "b.png"]
         );
-        write(&copies, "site/a b.html", "x");
-        let shown = made(&c, &copies, 4780);
-        assert_eq!(paths(&shown), ["site/a b.html"]);
         assert_eq!(
-            shown.pages[0].url,
+            made_now.pages[0].url,
             "http://0a0a0a0a.localhost:4780/site/a%20b.html"
         );
         write(&copies, APP, "x");
-        assert_eq!(paths(&made(&c, &copies, 1)), [APP, "site/a b.html"]);
+        assert_eq!(paths(&made(&c, &copies, 1))[..2], [APP, "site/a b.html"]);
         c.created = f64::MAX;
         assert_eq!(paths(&made(&c, &copies, 1)), [APP]);
     }
 
     #[test]
     fn what_answers_the_last_request_comes_first() {
-        let (_dir, copies, mut c) = setup(&["index.html", "old.html"]);
+        let (_dir, copies, mut c) = setup(&["index.html", "new.md"]);
         fs::File::open(copies.work().join("index.html"))
             .and_then(|file| file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(10)))
             .unwrap();
         c.say(Role::User, "again", 20.0);
         let shown = made(&c, &copies, 1);
-        assert_eq!(paths(&shown), ["old.html", "index.html"]);
+        assert_eq!(paths(&shown), ["new.md", "index.html"]);
         assert_eq!((shown.pages[0].fresh, shown.pages[1].fresh), (true, false));
     }
 
