@@ -14,7 +14,7 @@ use fennec_core::factory::team::Team;
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
-use crate::config::Config;
+use crate::config::{Config, Which};
 use crate::engine::model::{Model, Status};
 use crate::engine::sandbox::View;
 use crate::engine::{Ask, Checked, Engine, Reply, process};
@@ -193,6 +193,7 @@ impl Place {
                 id: String::new(),
             },
             hominfer: hominfer.into(),
+            engine: Which::Own,
             opencode: PathBuf::new(),
         };
         let app = Fennec::open(config, Arc::clone(&script) as Arc<dyn Engine>).unwrap();

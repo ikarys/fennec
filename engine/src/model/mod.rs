@@ -3,6 +3,8 @@
 pub mod arguments;
 pub mod local;
 pub mod looping;
+#[cfg(test)]
+pub mod testing;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

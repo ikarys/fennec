@@ -57,13 +57,17 @@ pub fn span(name: &'static str) -> Span {
 
 impl Drop for Span {
     fn drop(&mut self) {
-        let spent = self.started.elapsed();
-        let mut totals = lock(&TOTALS);
-        let total = totals.entry(self.name).or_default();
-        total.count = total.count.saturating_add(1);
-        total.total += spent;
-        total.max = total.max.max(spent);
+        record(self.name, self.started.elapsed());
     }
+}
+
+/// Adds what was measured elsewhere.
+pub fn record(name: &'static str, spent: Duration) {
+    let mut totals = lock(&TOTALS);
+    let total = totals.entry(name).or_default();
+    total.count = total.count.saturating_add(1);
+    total.total += spent;
+    total.max = total.max.max(spent);
 }
 
 /// Everything measured so far, the longest total first.

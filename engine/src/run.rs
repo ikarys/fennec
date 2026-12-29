@@ -1,0 +1,120 @@
+//! Runs the engine as a process: a request in a file, reports on its output.
+
+use std::fs;
+use std::io::{self, Write};
+use std::path::Path;
+
+use crate::model::local::Local;
+use crate::protocol::{Report, Request};
+use crate::session::Session;
+use crate::tools::Toolbox;
+use crate::turn::{Failed, Turn};
+
+/// Where long outputs are kept for the time of a turn.
+const OUTPUTS: &str = "/tmp/outputs";
+
+/// Runs the turn asked in this file. Fails only when the request cannot be read: all the rest is reported.
+pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
+    let request: Request = serde_json::from_slice(&fs::read(request)?)?;
+    let mut report = |report: Report| {
+        // Nobody listens any more: the turn is about to be ended from outside.
+        let _ = serde_json::to_string(&report)
+            .map_err(io::Error::from)
+            .and_then(|line| writeln!(out, "{line}"))
+            .and_then(|()| out.flush());
+    };
+    let ended = turn(&request, &mut report);
+    report(match ended {
+        Ok(text) => Report::Answer { text },
+        Err(failed) => Report::Failed {
+            why: failed.to_string(),
+        },
+    });
+    Ok(())
+}
+
+/// Runs a turn with the real model and the real tools.
+fn turn(request: &Request, report: &mut dyn FnMut(Report)) -> Result<String, Failed> {
+    let mut session = Session::open(&request.memory, request.session.as_deref())?;
+    report(Report::Session {
+        id: session.id().into(),
+    });
+    let served = &request.model;
+    Turn {
+        model: &Local::new(served),
+        tools: &Toolbox::of(request, Path::new(OUTPUTS)),
+        rules: &request.rules,
+        context: served.context,
+        session: &mut session,
+        report,
+    }
+    .run(&request.prompt)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::model::testing::{event, server};
+
+    /// Runs a request against a server that answers once.
+    fn reports(status: &str, body: String, memory: &Path) -> Vec<Report> {
+        let (served, _) = server(status, body);
+        let request = Request {
+            prompt: "hi".into(),
+            rules: "rules".into(),
+            model: served,
+            session: None,
+            shell: true,
+            work: memory.into(),
+            memory: memory.into(),
+        };
+        let file = memory.join("request.json");
+        fs::write(&file, serde_json::to_vec(&request).unwrap()).unwrap();
+        let mut out = Vec::new();
+        main(&file, &mut out).unwrap();
+        let lines = std::str::from_utf8(&out).unwrap().lines();
+        lines
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_turn_is_told_from_its_session_to_its_answer() {
+        let memory = tempfile::tempdir().unwrap();
+        let body = event(&json!({ "content": "hello" }), Some("stop"));
+        let told = reports("200 OK", body, memory.path());
+        assert!(matches!(
+            told.as_slice(),
+            [Report::Session { .. }, Report::Spent { .. }, Report::Answer { text }] if text == "hello"
+        ));
+    }
+
+    #[test]
+    fn a_turn_that_fails_says_why() {
+        let memory = tempfile::tempdir().unwrap();
+        let told = reports("401 Unauthorized", "no".into(), memory.path());
+        assert!(matches!(told.last(), Some(Report::Failed { why }) if why.contains("401")));
+    }
+
+    #[test]
+    fn commands_are_only_given_when_allowed() {
+        let names = |shell| {
+            let request = Request {
+                prompt: String::new(),
+                rules: String::new(),
+                model: server("200 OK", String::new()).0,
+                session: None,
+                shell,
+                work: "/work".into(),
+                memory: "/memory".into(),
+            };
+            Toolbox::of(&request, Path::new(OUTPUTS))
+                .described()
+                .to_string()
+                .contains("\"shell\"")
+        };
+        assert!(names(true) && !names(false));
+    }
+}

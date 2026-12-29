@@ -1,8 +1,11 @@
 //! What does the work: a borrowed engine, the model behind it, and the commands that prove a result.
 
+mod commands;
 pub mod model;
 pub mod opencode;
+pub mod own;
 pub mod process;
+mod rules;
 pub mod sandbox;
 pub mod usage;
 

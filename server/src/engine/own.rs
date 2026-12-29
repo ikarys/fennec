@@ -1,0 +1,258 @@
+//! Our own engine: this very program, started in the sandbox for one turn.
+
+use std::io;
+use std::path::Path;
+use std::time::Duration;
+
+use fennec_core::conversation::Usage;
+use fennec_engine::protocol::{Report, Request, Served, Work};
+use fennec_engine::session::tokens;
+
+use crate::config::Config;
+use crate::engine::model::{Model, Status};
+use crate::engine::process::{self, Ended};
+use crate::engine::sandbox::{MEMORY, Sandbox, View, WORK};
+use crate::engine::{Ask, Checked, Engine, Reply, commands, rules};
+use crate::models::efforts;
+use crate::profile::timing;
+use crate::stop::Stop;
+
+/// The word that starts the engine instead of Fennec.
+pub const COMMAND: &str = "engine";
+/// Where this program is, in the sandbox.
+const PROGRAM: &str = "/opt/fennec/fennec";
+/// The file of the request, in the memory.
+const REQUEST: &str = "request.json";
+
+/// Our engine in its sandbox.
+#[derive(Debug)]
+pub struct Own {
+    /// Where it runs.
+    sandbox: Sandbox,
+}
+
+impl Own {
+    /// Finds what it needs on this machine.
+    pub fn new(config: &Config) -> io::Result<Self> {
+        let mut sandbox = Sandbox::new(&config.home)?;
+        sandbox.show(&std::env::current_exe()?, PROGRAM);
+        Ok(Self { sandbox })
+    }
+
+    /// Runs one turn, for what can fail before it starts.
+    fn turn(
+        &self,
+        ask: &Ask<'_>,
+        on_step: &mut dyn FnMut(String),
+        stop: &Stop,
+    ) -> io::Result<Reply> {
+        std::fs::create_dir_all(ask.memory)?;
+        let request = request(ask, rules::standing(ask.model, &self.sandbox));
+        std::fs::write(ask.memory.join(REQUEST), serde_json::to_vec(&request)?)?;
+        let view = View::open(ask.work, ask.throwaway)?;
+        let mut command = self.sandbox.command(view.path(), Some(ask.memory));
+        command.args([PROGRAM, COMMAND, &format!("{MEMORY}/{REQUEST}")]);
+        let mut heard = Heard {
+            session: ask.session.map(Into::into),
+            end: None,
+        };
+        let ended = process::run(
+            &mut command,
+            &mut |line| heard.line(&line, on_step),
+            stop,
+            ask.timeout,
+        )?;
+        Ok(heard.reply(&ended))
+    }
+}
+
+impl Engine for Own {
+    fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply {
+        let _span = timing::span("engine turn");
+        self.turn(ask, on_step, stop).unwrap_or_else(|error| Reply {
+            text: Err(error.to_string()),
+            session: ask.session.map(Into::into),
+        })
+    }
+
+    fn check(
+        &self,
+        command: &str,
+        work: &Path,
+        stop: &Stop,
+        timeout: Duration,
+    ) -> io::Result<Checked> {
+        commands::check(&self.sandbox, command, work, stop, timeout)
+    }
+
+    fn serve(
+        &self,
+        work: &Path,
+        port: u16,
+        on_line: &mut dyn FnMut(String),
+        stop: &Stop,
+    ) -> io::Result<()> {
+        commands::serve(&self.sandbox, work, port, on_line, stop)
+    }
+
+    fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage> {
+        tokens::total(memory, session)
+    }
+
+    fn reachable(&self, model: &Model) -> bool {
+        model.reachable()
+    }
+
+    fn status(&self, model: &Model) -> Status {
+        model.status()
+    }
+}
+
+/// The request of a turn, as the engine sees things from the sandbox.
+fn request(ask: &Ask<'_>, rules: String) -> Request {
+    Request {
+        prompt: ask.prompt.into(),
+        rules,
+        model: Served {
+            url: ask.model.url.clone(),
+            id: ask.model.id.clone(),
+            context: ask.model.status().context,
+            sees: ask.model.sees(),
+            settings: efforts::in_request(ask.effort),
+        },
+        session: ask.session.map(Into::into),
+        shell: ask.shell,
+        work: WORK.into(),
+        memory: MEMORY.into(),
+    }
+}
+
+/// What the engine said so far.
+#[derive(Debug, Default)]
+struct Heard {
+    /// Its session.
+    session: Option<String>,
+    /// How the turn ended.
+    end: Option<Result<String, String>>,
+}
+
+impl Heard {
+    /// Reads one report. A line that is not one is ignored.
+    fn line(&mut self, line: &str, on_step: &mut dyn FnMut(String)) {
+        match serde_json::from_str(line) {
+            Ok(Report::Session { id }) => self.session = Some(id),
+            Ok(Report::Step { text }) => on_step(text),
+            Ok(Report::Spent { on, ms }) => timing::record(kind(on), Duration::from_millis(ms)),
+            Ok(Report::Answer { text }) => self.end = Some(Ok(text)),
+            Ok(Report::Failed { why }) => self.end = Some(Err(why)),
+            Err(_) => {}
+        }
+    }
+
+    /// The answer, once the engine ended.
+    fn reply(self, ended: &Ended) -> Reply {
+        let without = || {
+            Err(match (ended.code, ended.errors.trim()) {
+                (None, _) => "stopped or timed out".into(),
+                (_, "") => "the engine stopped without an answer".into(),
+                (_, errors) => errors.into(),
+            })
+        };
+        Reply {
+            text: self.end.unwrap_or_else(without),
+            session: self.session,
+        }
+    }
+}
+
+/// What the time of a kind of work is shown under.
+fn kind(on: Work) -> &'static str {
+    match on {
+        Work::Model => "model answer",
+        Work::Tool => "tool",
+        Work::Compaction => "compaction",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn heard(reports: &[Report], code: Option<i32>, errors: &str) -> (Reply, Vec<String>) {
+        let (mut heard, mut steps) = (Heard::default(), Vec::new());
+        heard.line("not a report", &mut |_| ());
+        for report in reports {
+            let line = serde_json::to_string(report).unwrap();
+            heard.line(&line, &mut |step| steps.push(step));
+        }
+        let ended = Ended {
+            code,
+            errors: errors.into(),
+        };
+        (heard.reply(&ended), steps)
+    }
+
+    #[test]
+    fn the_reports_make_the_reply() {
+        let reports = [
+            Report::Session { id: "s-1".into() },
+            Report::Step {
+                text: "read a".into(),
+            },
+            Report::Spent {
+                on: Work::Compaction,
+                ms: 3,
+            },
+            Report::Answer { text: "ok".into() },
+        ];
+        let (reply, steps) = heard(&reports, Some(0), "");
+        assert_eq!(steps, ["read a"]);
+        assert_eq!(
+            (reply.text, reply.session.as_deref()),
+            (Ok("ok".into()), Some("s-1"))
+        );
+        let measured = timing::all();
+        assert!(measured.iter().any(|timing| timing.name == "compaction"));
+    }
+
+    #[test]
+    fn a_turn_without_an_answer_says_why() {
+        let why =
+            |reports: &[Report], code, errors| heard(reports, code, errors).0.text.unwrap_err();
+        let failed = Report::Failed {
+            why: "no model".into(),
+        };
+        assert_eq!(why(&[failed], Some(0), "noise"), "no model");
+        assert_eq!(why(&[], None, "noise"), "stopped or timed out");
+        assert_eq!(why(&[], Some(1), " trace\n"), "trace");
+        assert!(why(&[], Some(0), "").contains("without an answer"));
+    }
+
+    #[test]
+    fn a_request_holds_what_was_asked_as_seen_from_the_sandbox() {
+        let model = Model {
+            url: "http://127.0.0.1:9/v1".into(),
+            id: "qwen".into(),
+        };
+        let ask = Ask {
+            prompt: "hi",
+            model: &model,
+            effort: "low",
+            work: Path::new("/home/me/copy"),
+            memory: Path::new("/home/me/engine"),
+            session: Some("s-1"),
+            throwaway: false,
+            shell: false,
+            timeout: Duration::ZERO,
+        };
+        let request = request(&ask, "rules".into());
+        assert_eq!((request.prompt.as_str(), request.shell), ("hi", false));
+        assert_eq!((request.work, request.memory), (WORK.into(), MEMORY.into()));
+        assert_eq!(
+            request.model.settings,
+            json!({ "chat_template_kwargs": { "reasoning_effort": "low" } })
+        );
+    }
+}

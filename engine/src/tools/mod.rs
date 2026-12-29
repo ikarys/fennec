@@ -10,9 +10,18 @@ pub mod shell;
 mod testing;
 pub mod write;
 
+use std::path::Path;
+
 use serde_json::{Value, json};
 
+use crate::protocol::Request;
 use crate::tools::args::Args;
+use crate::tools::edit::Edit;
+use crate::tools::read::Read;
+use crate::tools::search::glob::Glob;
+use crate::tools::search::grep::Grep;
+use crate::tools::shell::Shell;
+use crate::tools::write::Write;
 
 /// One tool.
 pub trait Tool {
@@ -54,6 +63,25 @@ pub struct Toolbox(Vec<Box<dyn Tool>>);
 impl Toolbox {
     /// Puts tools together.
     pub fn new(tools: Vec<Box<dyn Tool>>) -> Self {
+        Self(tools)
+    }
+
+    /// The tools a request gives. Long outputs are kept in `outputs`.
+    pub fn of(request: &Request, outputs: &Path) -> Self {
+        let work = || request.work.clone();
+        let mut tools: Vec<Box<dyn Tool>> = vec![
+            Box::new(Read {
+                work: work(),
+                sees: request.model.sees,
+            }),
+            Box::new(Write { work: work() }),
+            Box::new(Edit { work: work() }),
+            Box::new(Grep { work: work() }),
+            Box::new(Glob { work: work() }),
+        ];
+        if request.shell {
+            tools.push(Box::new(Shell::new(&request.work, outputs)));
+        }
         Self(tools)
     }
 

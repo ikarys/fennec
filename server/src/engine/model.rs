@@ -62,9 +62,16 @@ impl Model {
                 .map(|model| model["id"].as_str().unwrap_or_default().to_owned())
                 .collect(),
             context,
-            tight: context / 5 * 4,
+            tight: fennec_engine::turn::tight(context),
             reachable: answer.is_some(),
         }
+    }
+
+    /// Whether it can look at pictures. Taken for granted when its server does not tell.
+    pub fn sees(&self) -> bool {
+        get(&self.props_url())
+            .and_then(|props| props["modalities"]["vision"].as_bool())
+            .unwrap_or(true)
     }
 
     /// Where llama.cpp tells how it was started.
@@ -459,6 +466,21 @@ mod tests {
             id: "asked".to_owned(),
         };
         assert_eq!(model.status().context, CONTEXT);
+    }
+
+    /// Only a server that says it is blind is.
+    #[test]
+    fn sees_unless_told_otherwise() {
+        let sees = |props| {
+            let model = Model {
+                url: serve("{}", props, 200),
+                id: "asked".to_owned(),
+            };
+            model.sees()
+        };
+        assert!(sees(None) && sees(Some("{}")));
+        assert!(sees(Some(r#"{"modalities":{"vision":true}}"#)));
+        assert!(!sees(Some(r#"{"modalities":{"vision":false}}"#)));
     }
 
     /// `props_url` strips `/v1` and trailing slashes.

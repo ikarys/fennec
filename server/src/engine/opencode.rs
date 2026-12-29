@@ -5,23 +5,20 @@ use std::path::Path;
 use std::time::Duration;
 
 use fennec_core::conversation::Usage;
-use fennec_core::prompts;
-use fennec_core::text::{head, tail};
+use fennec_core::text::head;
 use serde_json::{Value, json};
 
 use crate::config::Config;
 use crate::engine::model::{CONTEXT, Model, Status};
 use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{Sandbox, View};
-use crate::engine::{Ask, Checked, Engine, Reply, usage};
+use crate::engine::{Ask, Checked, Engine, Reply, commands, rules, usage};
 use crate::models::efforts;
 use crate::profile::timing;
 use crate::stop::Stop;
 
 /// Longest line said about a tool.
 const STEP_WIDTH: usize = 160;
-/// Characters kept of what a check printed.
-const OUTPUT_KEPT: usize = 3000;
 /// What a tool is used on, by order of interest.
 const DETAILS: [&str; 6] = ["command", "path", "filePath", "pattern", "query", "url"];
 
@@ -35,9 +32,11 @@ pub struct OpenCode {
 impl OpenCode {
     /// Finds what it needs on this machine.
     pub fn new(config: &Config) -> io::Result<Self> {
-        Ok(Self {
-            sandbox: Sandbox::new(&config.home, &config.opencode)?,
-        })
+        let mut sandbox = Sandbox::new(&config.home)?;
+        if let Some(folder) = config.opencode.parent() {
+            sandbox.show(folder, "/opt/opencode");
+        }
+        Ok(Self { sandbox })
     }
 
     /// Writes its configuration, at each turn so that older conversations get the current one.
@@ -56,21 +55,10 @@ impl OpenCode {
             config.join("opencode.json"),
             serde_json::to_vec_pretty(&settings(ask))?,
         )?;
-        std::fs::write(config.join("AGENTS.md"), self.rules(ask.model))
-    }
-
-    /// Its standing rules.
-    fn rules(&self, model: &Model) -> String {
-        let Model { url, id } = model;
-        let rules = prompts::fill(
-            prompts::RULES,
-            &[("url", url), ("model", id), ("props", &model.props_url())],
-        );
-        if self.sandbox.has_browser() {
-            rules + prompts::LOOK_RULES
-        } else {
-            rules
-        }
+        std::fs::write(
+            config.join("AGENTS.md"),
+            rules::standing(ask.model, &self.sandbox),
+        )
     }
 
     /// Runs one turn, for what can fail before it starts.
@@ -84,7 +72,7 @@ impl OpenCode {
         let view = View::open(ask.work, ask.throwaway)?;
         let mut command = self.sandbox.command(view.path(), Some(ask.memory));
         command.args([
-            "opencode",
+            "/opt/opencode/opencode",
             "run",
             "--standalone",
             "--auto",
@@ -127,32 +115,7 @@ impl Engine for OpenCode {
         stop: &Stop,
         timeout: Duration,
     ) -> io::Result<Checked> {
-        let _span = timing::span("proof command");
-        let view = View::open(work, true)?;
-        let mut printed = String::new();
-        let mut sandboxed = self.sandbox.command(view.path(), None);
-        sandboxed.args(["bash", "-c", command]);
-        let ended = process::run(
-            &mut sandboxed,
-            &mut |line| printed.push_str(&line),
-            stop,
-            timeout,
-        )?;
-        let output = format!(
-            "{}\n{}",
-            tail(&printed, OUTPUT_KEPT).trim_end(),
-            ended.errors
-        )
-        .trim()
-        .to_owned();
-        let passed = ended.code == Some(0);
-        let ending = ended.code.map_or("stopped, or too long".into(), |code| {
-            format!("exit code {code}, no output")
-        });
-        Ok(Checked {
-            passed,
-            output: if output.is_empty() { ending } else { output },
-        })
+        commands::check(&self.sandbox, command, work, stop, timeout)
     }
 
     fn serve(
@@ -162,16 +125,7 @@ impl Engine for OpenCode {
         on_line: &mut dyn FnMut(String),
         stop: &Stop,
     ) -> io::Result<()> {
-        let view = View::open(work, true)?;
-        let mut command = self.sandbox.command(view.path(), None);
-        command.args([
-            "env",
-            &format!("PORT={port}"),
-            "bash",
-            "-c",
-            "exec bash preview.sh 2>&1",
-        ]);
-        process::run(&mut command, on_line, stop, Duration::MAX).map(drop)
+        commands::serve(&self.sandbox, work, port, on_line, stop)
     }
 
     fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage> {
@@ -195,10 +149,7 @@ fn settings(ask: &Ask<'_>) -> Value {
     }
     let Model { url, id } = ask.model;
     // What the engine does not know, it passes on as it is.
-    let options = match ask.effort {
-        "" => json!({}),
-        effort => json!({ "chat_template_kwargs": efforts::asked(effort) }),
-    };
+    let options = efforts::in_request(ask.effort);
     json!({
         "$schema": "https://opencode.ai/config.json",
         "model": "local/model", "small_model": "local/model", "autoupdate": false, "share": "disabled",

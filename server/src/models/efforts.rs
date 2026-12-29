@@ -21,6 +21,14 @@ pub fn asked(effort: &str) -> Value {
     }
 }
 
+/// The same, as it is put in a request to the model server.
+pub fn in_request(effort: &str) -> Value {
+    match effort {
+        "" => json!({}),
+        effort => json!({ "chat_template_kwargs": asked(effort) }),
+    }
+}
+
 /// Asks a loaded model. `None` when it does not answer; no level when its server cannot tell.
 pub fn read(model: &Model) -> Option<Efforts> {
     let url = model.template_url();

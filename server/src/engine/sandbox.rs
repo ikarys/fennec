@@ -10,6 +10,10 @@ use tempfile::TempDir;
 
 /// The user's home inside the sandbox: an empty one.
 const HOME: &str = "/home/agent";
+/// Where the folder of the work is, inside.
+pub const WORK: &str = "/work";
+/// Where the engine keeps its memory, inside.
+pub const MEMORY: &str = "/home/agent/engine";
 /// Parts of the Rust installation. The root of `~/.cargo` may hold a registry token.
 const RUST_PARTS: [&str; 3] = [".cargo/bin", ".cargo/registry", ".rustup"];
 /// Drives a browser from the sandbox. Kept in JavaScript: so are Playwright and the steps the agent writes.
@@ -30,18 +34,14 @@ pub struct Sandbox {
 
 impl Sandbox {
     /// Finds the toolchains and the browser installed in this home.
-    pub fn new(home: &Path, opencode: &Path) -> io::Result<Self> {
+    pub fn new(home: &Path) -> io::Result<Self> {
         let mut mounts = Vec::new();
         let mut path = Vec::new();
-        if let Some(folder) = opencode.parent() {
-            mounts.push((folder.into(), "/opt/opencode".into()));
-            path.push("/opt/opencode".to_owned());
-        }
         if let Some(node) = latest(&home.join(".local/share/nvm"), |path| {
             path.join("bin/node").exists()
         }) {
             mounts.push((node, "/opt/node".into()));
-            path.push("/opt/node/bin".into());
+            path.push("/opt/node/bin".to_owned());
         }
         for part in RUST_PARTS.iter().filter(|part| home.join(part).is_dir()) {
             mounts.push((home.join(part), format!("{HOME}/{part}")));
@@ -62,6 +62,11 @@ impl Sandbox {
             has_browser: look.is_some(),
             _look: look.transpose()?,
         })
+    }
+
+    /// Shows one more file or folder, read-only.
+    pub fn show(&mut self, here: &Path, inside: &str) {
+        self.mounts.push((here.into(), inside.into()));
     }
 
     /// Whether `look` works inside.
@@ -106,16 +111,9 @@ impl Sandbox {
         for (here, inside) in &self.mounts {
             command.arg("--ro-bind").arg(here).arg(inside);
         }
-        command
-            .arg("--bind")
-            .arg(work)
-            .arg("/work")
-            .arg("--clearenv");
+        command.arg("--bind").arg(work).arg(WORK).arg("--clearenv");
         if let Some(memory) = memory {
-            command
-                .arg("--bind")
-                .arg(memory)
-                .arg(format!("{HOME}/engine"));
+            command.arg("--bind").arg(memory).arg(MEMORY);
             for (name, folder) in [
                 ("CONFIG", "cfg"),
                 ("DATA", "data"),
@@ -125,7 +123,7 @@ impl Sandbox {
                 command.args([
                     "--setenv",
                     &format!("XDG_{name}_HOME"),
-                    &format!("{HOME}/engine/{folder}"),
+                    &format!("{MEMORY}/{folder}"),
                 ]);
             }
         }
@@ -139,7 +137,7 @@ impl Sandbox {
                 "LOOK_BROWSER",
                 "/opt/browser/chrome-headless-shell",
             ])
-            .args(["--chdir", "/work", "--"]);
+            .args(["--chdir", WORK, "--"]);
         command
     }
 }
@@ -255,8 +253,7 @@ mod tests {
             std::fs::create_dir_all(home.path().join(part)).unwrap();
         }
         std::fs::write(home.path().join(".cargo/credentials"), "x").unwrap();
-        let sandbox =
-            Sandbox::new(home.path(), &home.path().join(".opencode/bin/opencode")).unwrap();
+        let sandbox = Sandbox::new(home.path()).unwrap();
         let command = sandbox.command(Path::new("/w"), None);
         let shown: Vec<_> = command
             .get_args()

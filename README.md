@@ -26,6 +26,7 @@ a model that reads images. Without them it works, but it cannot look at its page
 | `FENNEC_MODEL_URL` | `http://127.0.0.1:8000/v1` |
 | `FENNEC_MODEL` | `glimmer` |
 | `FENNEC_HOMINFER` | `http://127.0.0.1:8090` |
+| `FENNEC_ENGINE` | `opencode`, or `own` for Fennec's own engine, being tried |
 | `FENNEC_OPENCODE` | `~/.opencode/bin/opencode` |
 
 The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
