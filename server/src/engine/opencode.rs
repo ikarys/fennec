@@ -205,6 +205,8 @@ fn settings(ask: &Ask<'_>) -> Value {
         // Without a provider, or with the question tool, the engine waits for an answer in a window nobody
         // sees here, and the whole reply is lost. "random" is Exa or Parallel, without a key.
         "websearch": { "provider": "random" }, "permission": permission,
+        // Else it offers the model its own hosted ones, to draw pictures: what the user asks would leave the machine.
+        "enabled_providers": ["local"],
         "provider": { "local": {
             "npm": "@ai-sdk/openai-compatible", "name": "local",
             "options": { "baseURL": url, "apiKey": "none" },
@@ -351,6 +353,14 @@ mod tests {
     fn the_shell_is_taken_away_on_demand() {
         let shell = |has| told(has, "")["permission"].get("bash").cloned();
         assert_eq!((shell(true), shell(false)), (None, Some("deny".into())));
+    }
+
+    #[test]
+    fn no_hosted_model_is_within_reach() {
+        let told = told(true, "");
+        let given: Vec<_> = told["provider"].as_object().unwrap().keys().collect();
+        assert_eq!(told["enabled_providers"], json!(given));
+        assert_eq!(given, ["local"]);
     }
 
     #[test]
