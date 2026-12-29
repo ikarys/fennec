@@ -8,10 +8,6 @@
   border-radius: 4px;
 }
 
-.composer__row[hidden] {
-  display: none;
-}
-
 .composer__row:focus-within {
   border-color: var(--you);
 }

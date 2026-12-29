@@ -39,8 +39,17 @@ first start.
 3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
    at a time.
 4. It calls you when it is finished, blocked or off track.
-5. Decide in the conversation. In a git repository the files come as a commit proposal: what they hold together, the
+5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
    files to stage, what changed in each, and a message to correct. Elsewhere, you accept the files.
+
+Ask for another session at any time ("open another session for X"): it is prepared in the same group, with what this
+one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
+
+## Sessions
+
+Every session stands under its project, the folder it works in, and in a group when you make some. Drag a project to
+move it, a session to change its group; the menu on the title line does the same from the keyboard. A pinned project
+stays at the top.
 
 ## Commits
 
@@ -59,9 +68,9 @@ When you are not writing. A key that changes something only selects its button: 
 |---|---|
 | `j` `k`, arrows | Next and previous item |
 | `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
-| `n` | New request, in the project picked at the top |
-| `p` `l` `t` | The page it made, the log, the task list |
-| `g` `a` `c` `s` `h` | Go, Accept, Commit, Stop, hand over |
+| `n` | New request, in the folder of the open session |
+| `r` `p` `f` `t` `l` | Parts of the session: what stands now, preview, files, tasks, log |
+| `g` `a` `c` `s` `h` | Go or Start, Accept, Commit, Stop, hand over |
 | `1` `2` `3` | A ready answer |
 | `d` | Discard, which asks first |
 
@@ -88,5 +97,5 @@ When you are not writing. A key that changes something only selects its button: 
 `server/assets/look.js` is the one script outside of the page: Playwright, which lets the agent see its pages, is
 driven in JavaScript. The API is in [CONTRACT.md](CONTRACT.md).
 
-The bottom line of the page opens the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
+Usage, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
 goes. The machine is only read while someone looks or while an agent works.

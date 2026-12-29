@@ -147,14 +147,17 @@ test("a prepared session starts with the request as it was last written", async 
   expect(page.act).toHaveBeenLastCalledWith("start");
 });
 
-test("a request that could not be kept does not start", async () => {
+test("a request that could not be kept does not start, and is sent again at the next try", async () => {
   const page = show(waiting);
-  page.act.mockResolvedValueOnce(false);
+  page.act.mockResolvedValue(false);
   const field = screen.getByRole("textbox", { name: "Request" });
   fireEvent.change(field, { target: { value: "x" } });
   fireEvent.blur(field);
   await press(/^Start/);
-  expect(page.act).toHaveBeenCalledTimes(1);
+  expect(page.act).not.toHaveBeenCalledWith("start");
+  page.act.mockResolvedValue(true);
+  await press(/^Start/);
+  expect(page.act.mock.calls.slice(-2)).toEqual([["prepared", { request: "x", knows: ["Euros", "No push"] }], ["start"]]);
 });
 
 test("what a prepared session knows can be left out, and the session removed", async () => {
@@ -174,4 +177,25 @@ test("the session that prepared another one offers to start it", async () => {
   expect(page.begin).toHaveBeenCalledWith("c_2");
   await press(/^Read$/);
   expect(window.location.hash).toBe("#c_2");
+});
+
+test("answers stay while the user looks at another part", async () => {
+  show({ phase: "questions", tabs: [tab("now", "Questions"), LOG], front: "now", questions: [{ tag: "", q: "Which name?", why: "", options: [], picture: "" }] });
+  fireEvent.change(screen.getByRole("textbox", { name: "Which name?" }), { target: { value: "Fennec" } });
+  await press(/^Log/);
+  expect(screen.queryByRole("textbox", { name: "Which name?" })).toBeNull();
+  await press(/^Questions/);
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Which name?" }).value).toBe("Fennec");
+});
+
+test("what was prepared for some files is not kept for the next ones", async () => {
+  const files = tab("files", "Files", 1);
+  const page = show({ approval, tabs: [files, LOG], front: "log" });
+  await press(/^Files/);
+  fireEvent.change(screen.getByRole("textbox", { name: "Commit message" }), { target: { value: "feat: old words" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "a.py" }));
+  page.change({ approval: null, tabs: [LOG] });
+  page.change({ approval: { ...approval, message: "fix: new work" } });
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" }).value).toBe("fix: new work");
+  expect(page.text()).toContain("1 selected of 1");
 });

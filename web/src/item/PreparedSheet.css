@@ -1,5 +1,5 @@
 /* A prepared session: a toolbar, a field and lines, edge to edge. */
-.item__body:has(> .prepared) {
+.item__body:has(.prepared) {
   padding: 0;
 }
 

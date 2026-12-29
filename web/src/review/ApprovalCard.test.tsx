@@ -35,7 +35,7 @@ const onDiscard = vi.fn<() => void>();
 const onAutoCommit = vi.fn<(on: boolean) => Promise<void>>();
 /** The card with what the page keeps for it. */
 function Kept(props: Omit<ApprovalCardProps, "draft">) {
-  return <ApprovalCard {...props} draft={useDraft()} />;
+  return <ApprovalCard {...props} draft={useDraft(true)} />;
 }
 const card = (changes: Partial<Approval> = {}) => (
   <Kept

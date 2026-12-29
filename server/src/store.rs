@@ -167,7 +167,10 @@ impl Store {
         };
         slots.remove(id);
         drop(slots);
-        fs::remove_dir_all(self.data.join(id))?;
+        let folder = self.data.join(id);
+        // Its state first: cut in the middle, it is no longer a conversation, rather than one that lost its files.
+        fs::remove_file(folder.join("state.json"))?;
+        fs::remove_dir_all(folder)?;
         Ok(from)
     }
 

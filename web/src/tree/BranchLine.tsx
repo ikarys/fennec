@@ -52,7 +52,7 @@ export function BranchLine({ open, holds, acts, children, onFold, onKeyDown, tit
       {!open && (
         <span className="tree__sum">
           {holds.working > 0 && <Icon name="work" label="Working" spins />}
-          {holds.you > 0 ? <em title="Your turn">{holds.you}</em> : holds.all}
+          {holds.you > 0 ? <em>{holds.you} for you</em> : holds.all}
         </span>
       )}
     </div>

@@ -55,6 +55,7 @@ export function App() {
   /** A new request beside the open session, in the same folder. */
   const startHere = (): void => start(item === null ? place : { ...item.project, group: "" });
   const move = (step: 1 | -1): void => {
+    if (screen !== "sessions") return;
     // Only what is shown: folded branches are skipped. The address is ahead of the page: two quick presses move twice.
     const ids = [...document.querySelectorAll<HTMLElement>(".leaf")].map((line) => line.dataset.id ?? "");
     const at = ids.indexOf(window.location.hash.slice(1));
@@ -118,7 +119,11 @@ export function App() {
     <>
       <div className="app">
         <Dock screen={screen} waiting={tree?.you ?? 0} onPick={setScreen} />
-        {screen === "usage" ? <UsageScreen /> : <div className="app__sessions">{sessions}</div>}
+        {screen === "usage" && <UsageScreen />}
+        {/* Hidden, not removed: what is being typed stays. */}
+        <div className="app__sessions" hidden={screen !== "sessions"}>
+          {sessions}
+        </div>
       </div>
       {picking && (
         <NewRequestDialog

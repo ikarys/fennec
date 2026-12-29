@@ -117,7 +117,7 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     let pending = copies.pending();
     app.store.update(id, |c| {
         c.set_pending(pending);
-        c.propose(frame);
+        c.propose(frame, now());
     })
 }
 

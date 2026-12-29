@@ -43,8 +43,8 @@ export function ItemPage({ item, context, act, accept, begin }: ItemPageProps) {
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
   const body = useRef<HTMLDivElement>(null);
   const preview = usePreview(item);
-  const draft = useDraft();
   const { standing, activity, approval, sheet, front } = item;
+  const draft = useDraft(approval !== null);
 
   const listed = item.tabs.some((tab) => tab.part === "preview");
   const tabs = listed || preview.view === null ? item.tabs : [...item.tabs, UNLISTED];
@@ -115,17 +115,20 @@ export function ItemPage({ item, context, act, accept, begin }: ItemPageProps) {
       </header>
       <Tabs tabs={tabs} current={part} onPick={go} />
       <div ref={body} className={`item__body item__body--${part}`}>
-        {views[part]()}
-        {part === front && item.questions.length > 0 && (
-          <QuestionsCard
-            key={item.questions.map((question) => question.q).join("\n")}
-            questions={item.questions}
-            filesUrl={item.files_url}
-            onSubmit={(answers) => act("answers", { answers })}
-            onCancel={() => act("cancel")}
-          />
-        )}
-        {part === front && approval?.later === false && review}
+        {/* Hidden, not removed: what is being typed stays while another part is looked at. The log takes no typing. */}
+        <div hidden={part !== front}>
+          {(part === front || front !== "log") && views[front]()}
+          {item.questions.length > 0 && (
+            <QuestionsCard
+              key={item.questions.map((question) => question.q).join("\n")}
+              questions={item.questions}
+              filesUrl={item.files_url}
+              onSubmit={(answers) => act("answers", { answers })}
+              onCancel={() => act("cancel")}
+            />
+          )}
+        </div>
+        {part === front ? approval?.later === false && review : views[part]()}
       </div>
       {activity !== null && (
         <p className="item__said item__said--now" aria-live="polite" title={activity.raw}>

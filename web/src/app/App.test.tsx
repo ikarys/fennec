@@ -153,3 +153,22 @@ test("nothing is said to a prepared session, and a new request is ready to be ty
   await act(async () => void fireEvent.keyDown(document.body, { key: "n" }));
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message" }));
 });
+
+test("what is being typed is still there after a look at the figures, and no key acts on what is hidden", async () => {
+  vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
+  const frame = { goal: "A site", proof: "It opens", check: "", limits: [], tasks: [] };
+  vi.mocked(api.getItem).mockResolvedValue(
+    makeItem({ sheet: { kind: "plan", frame, proves_nothing: false }, tabs: [{ part: "now", label: "Plan", count: null }], front: "now" }),
+  );
+  window.location.hash = "c_0a";
+  await start();
+  const line = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  fireEvent.change(line(), { target: { value: "a long message" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Usage" })));
+  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  vi.mocked(api.act).mockClear();
+  await act(async () => void fireEvent.keyDown(document.body, { key: "g" }));
+  expect(api.act).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Sessions/ })));
+  expect(line().value).toBe("a long message");
+});

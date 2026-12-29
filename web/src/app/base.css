@@ -45,6 +45,11 @@
   scrollbar-width: thin;
 }
 
+/* Kept for later, but not there: whatever a class says. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   background: var(--bg);

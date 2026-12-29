@@ -76,8 +76,10 @@ function letter(key: string, { move, start }: KeyActions): boolean {
 
 /** Presses the button of this key, or only selects it when it needs a confirmation. */
 function hot(key: string): boolean {
-  const button = document.querySelector<HTMLElement>(`[data-hot="${CSS.escape(key)}"]:enabled`);
-  if (button === null) return false;
+  const buttons = [...document.querySelectorAll<HTMLElement>(`[data-hot="${CSS.escape(key)}"]:enabled`)];
+  // What is hidden is kept for later: a key never acts on it.
+  const button = buttons.find((one) => one.closest("[hidden]") === null);
+  if (button === undefined) return false;
   button.focus();
   if (!button.hasAttribute("data-arm")) button.click();
   return true;

@@ -191,6 +191,9 @@ pub struct Conversation {
     /// Since when it is in line.
     #[serde(rename = "_queued_at")]
     pub queued_at: f64,
+    /// When its plan was written.
+    #[serde(rename = "_planned_at")]
+    pub planned_at: f64,
     /// Tasks the agent added by itself.
     #[serde(rename = "_additions")]
     pub additions: usize,
@@ -369,8 +372,9 @@ impl Conversation {
     }
 
     /// The plan is ready to be read.
-    pub fn propose(&mut self, frame: Frame) {
+    pub fn propose(&mut self, frame: Frame, now: f64) {
         self.rest();
+        self.planned_at = now;
         self.phase = if frame.questions.is_empty() {
             Phase::Ready
         } else {
@@ -741,17 +745,20 @@ mod tests {
         c.say(Role::User, "a request", 1.0);
         c.begin_plan().unwrap();
         assert!(c.begin_plan().is_err());
-        c.propose(Frame {
-            title: "Short name".into(),
-            questions: vec![Question::default()],
-            ..Frame::default()
-        });
+        c.propose(
+            Frame {
+                title: "Short name".into(),
+                questions: vec![Question::default()],
+                ..Frame::default()
+            },
+            1.0,
+        );
         assert_eq!(
             (c.title.as_str(), c.phase, c.busy),
             ("Short name", Phase::Questions, false)
         );
         assert!(c.approve(1.0).is_err());
-        c.propose(Frame::default());
+        c.propose(Frame::default(), 1.0);
         assert_eq!((c.title.as_str(), c.phase), ("Short name", Phase::Ready));
         c.approve(4.0).unwrap();
         assert_eq!((c.phase, c.queued_at), (Phase::Queued, 4.0));

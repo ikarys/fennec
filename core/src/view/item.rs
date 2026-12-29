@@ -126,7 +126,7 @@ impl<'a> Item<'a> {
                 },
                 raw: &c.activity,
             }),
-            reply: reply(c).filter(|_| front == Part::Log),
+            reply: reply(c, front),
             questions: c.questions(),
             sheet,
             messages: &c.messages,
@@ -168,10 +168,15 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
     }
 }
 
-/// The first line of its last answer, when nothing came after it.
-fn reply(c: &Conversation) -> Option<&str> {
+/// The first line of the last thing said to the user, unless what stands in `front` came after it.
+fn reply(c: &Conversation, front: Part) -> Option<&str> {
     let last = c.messages.last().filter(|_| !c.busy)?;
-    let text = (last.role == Role::Agent).then_some(last.text.as_str())?;
+    let since = match (front, &c.report) {
+        (Part::Now, Some(report)) => report.ended,
+        (Part::Now, None) => c.planned_at,
+        _ => 0.0,
+    };
+    let text = (last.role != Role::User && last.at > since).then_some(last.text.as_str())?;
     text.lines().find(|line| !line.trim().is_empty())
 }
 
@@ -251,7 +256,20 @@ mod tests {
         c.say(Role::Agent, "\nIt is blue.\nAnything else?", 2.0);
         assert_eq!(reply(&c).unwrap(), "It is blue.");
         c.phase = Phase::Ready;
-        assert_eq!(reply(&c), None);
+        c.planned_at = 3.0;
+        let report = c.report.take();
+        assert_eq!(reply(&c), None, "the plan came after it");
+        c.say(Role::User, "why blue?", 4.0);
+        c.say(Role::Agent, "It is calm.", 5.0);
+        assert_eq!(reply(&c).unwrap(), "It is calm.");
+        c.say(Role::System, "Engine error: gone", 6.0);
+        assert_eq!(reply(&c).unwrap(), "Engine error: gone");
+        (c.phase, c.report) = (Phase::Done, report);
+        assert_eq!(reply(&c).unwrap(), "Engine error: gone");
+        if let Some(report) = &mut c.report {
+            report.ended = 6.0;
+        }
+        assert_eq!(reply(&c), None, "the result came after it");
     }
 
     #[test]

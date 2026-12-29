@@ -18,13 +18,16 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
   const [request, setRequest] = useState(prepared.request);
   const [knows, setKnows] = useState(prepared.knows);
   // What is written goes before anything else: a start never leaves without the last words.
-  const kept = useRef<Promise<unknown>>(Promise.resolve(true));
-  const sent = useRef(prepared.request);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const saved = useRef({ request, knows });
   const keep = (facts: string[]): Promise<unknown> => {
-    sent.current = request;
-    kept.current = kept.current.then(() => act("prepared", { request, knows: facts }));
-    return kept.current;
+    const wanted = { request, knows: facts };
+    saving.current = saving.current.then(async () => {
+      if ((await act("prepared", wanted)) === true) saved.current = wanted;
+    });
+    return saving.current;
   };
+  const isSaved = (): boolean => saved.current.request === request && saved.current.knows === knows;
   const drop = (at: number): Promise<unknown> => {
     const left = knows.toSpliced(at, 1);
     setKnows(left);
@@ -37,7 +40,9 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
           kind="primary"
           hot="g"
           onPress={async () => {
-            if ((await kept.current) === true) await act("start");
+            await saving.current;
+            if (!isSaved()) await keep(knows);
+            if (isSaved()) await act("start");
           }}
         >
           <Icon name="play" />
@@ -59,7 +64,7 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
         placeholder="Say what you want done"
         value={request}
         onChange={(event) => setRequest(event.target.value)}
-        onBlur={() => request !== sent.current && void keep(knows)}
+        onBlur={() => !isSaved() && void keep(knows)}
       />
       <h3>It already knows</h3>
       <ul>
