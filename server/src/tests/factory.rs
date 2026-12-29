@@ -1,6 +1,8 @@
 //! The factory, from the work that is given to what the user finds when they come back.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -9,7 +11,7 @@ use fennec_core::factory::agent::{Rights, Wake};
 use serde_json::{Value, json};
 
 use crate::review::git::tests::{git, repository};
-use crate::tests::place::{Place, done};
+use crate::tests::place::{Place, done, log};
 
 /// A reader who agrees.
 const OK: &str = r#"{"ok": true, "why": "fine"}"#;
@@ -84,6 +86,28 @@ fn commit(place: &Place, name: &str) {
     git(&place.project(), &["commit", "-qm", &format!("add {name}")]);
 }
 
+/// The next turn waits to be let go, then writes a file and answers.
+fn waits(place: &Place, path: &'static str, answer: String) -> Sender<()> {
+    let (go, wait) = channel();
+    place.does(move |work, _| {
+        wait.recv().unwrap();
+        fs::write(work.join(path), "new\n").unwrap();
+        Ok(answer)
+    });
+    go
+}
+
+/// Makes a workflow of these steps.
+fn flow(place: &Place, steps: &[&str]) -> String {
+    let id = post(place, "flows", &json!({}))["id"].clone();
+    let id = id.as_str().unwrap().to_owned();
+    for who in steps {
+        let add = json!({ "do": "add", "who": who, "spot": { "at": "last" } });
+        post(place, &format!("flows/{id}"), &add);
+    }
+    id
+}
+
 const READS: Rights = Rights {
     write: false,
     run: true,
@@ -131,14 +155,7 @@ fn who_only_reads_changes_nothing_and_its_word_is_the_result() {
 fn a_workflow_goes_from_one_to_the_other_and_back_and_calls_the_user() {
     let place = Place::new();
     let team = hire(&place);
-    let flow = post(&place, "flows", &json!({}))["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    for who in [&team[2], &team[3], "me"] {
-        let add = json!({ "do": "add", "who": who, "spot": { "at": "last" } });
-        post(&place, &format!("flows/{flow}"), &add);
-    }
+    let flow = flow(&place, &[&team[2], &team[3], "me"]);
     place.writes("a.txt", "two", done("says two"));
     place.says(OK);
     place.says(r#"{"status": "refused", "summary": "a.txt has no end of line"}"#);
@@ -345,4 +362,135 @@ fn the_team_is_changed_from_the_page() {
     );
     post(&place, &format!("{agent}/remove"), &json!({}));
     assert_eq!(place.get("/api/factory").body["agents"], json!([]));
+}
+
+#[test]
+fn who_only_reads_never_gets_more_whatever_the_user_adds() {
+    let place = Place::new();
+    let team = hire(&place);
+    place.team(|team| team.agents[3].may.run = false);
+    // A note while a workflow of readers is under way: it is done by one of them.
+    let go = waits(&place, "b.txt", done("read"));
+    let id = give(&place, &flow(&place, &[&team[3]]));
+    soon(|| place.prompts().len() == 1);
+    place.act(&id, "messages", &json!({ "text": "and c.txt" }));
+    place.writes("c.txt", "mine", done("read again"));
+    place.says(r#"{"summary": "both"}"#);
+    go.send(()).unwrap();
+    let c = place.rest(&id);
+    assert_eq!(
+        (&c["phase"], &c["approval"]),
+        (&"done".into(), &Value::Null)
+    );
+    assert!(place.prompts()[1].contains("You are Vera"));
+    // A question about a work that was stopped before it started.
+    post(&place, "halt", &json!({ "on": true }));
+    let id = give(&place, &team[3]);
+    place.act(&id, "stop", &json!({}));
+    place.writes("d.txt", "mine", "no");
+    assert_eq!(place.talk(&id, "why?")["approval"], Value::Null);
+    // The third one tells the whole work in a sentence, apart: it is nobody of the team.
+    assert_eq!(place.shells(), [false, false, true, false]);
+}
+
+#[test]
+fn more_work_asked_of_a_work_goes_to_its_own_team_without_a_plan() {
+    let place = Place::new();
+    let team = hire(&place);
+    place.writes("a.txt", "two\n", done("says two"));
+    for answer in [OK, OK, r#"{"removed": []}"#] {
+        place.says(answer);
+    }
+    let id = give(&place, &flow(&place, &[&team[2]]));
+    assert_eq!(place.rest(&id)["phase"], "done");
+    let refused = place.post(&format!("/api/conversations/{id}/handoff"), &json!({}));
+    assert_eq!(refused.status, 409);
+    place.says("[[HANDOFF]]");
+    let before = place.prompts().len();
+    place.act(&id, "messages", &json!({ "text": "and three" }));
+    place.until(&id, |_| place.prompts().len() > before + 1);
+    let told = place.prompts()[before + 1].clone();
+    assert!(
+        told.contains("You are Sam") && told.contains("Notes from the user:\nand three"),
+        "{told}"
+    );
+}
+
+#[test]
+fn only_who_may_commit_alone_can_be_told_to() {
+    let place = Place::new();
+    repository(&place.project());
+    let team = hire(&place);
+    let may = |who: &str| {
+        place.writes("a.txt", "two\n", done("says two"));
+        let id = give(&place, who);
+        let c = place.rest(&id);
+        let on = json!({ "auto_commit": true });
+        let set = place.post(&format!("/api/conversations/{id}/settings"), &on);
+        (c["approval"]["auto_commit"].clone(), set.status)
+    };
+    place.team(|team| team.agents[2].may.commit = false);
+    assert_eq!(may(&team[2]), (Value::Null, 409));
+    place.team(|team| team.agents[2].may.commit = true);
+    assert_eq!(may(&flow(&place, &[&team[2]])), (Value::Null, 409));
+    assert_eq!(may(&team[2]), (true.into(), 200));
+}
+
+#[test]
+fn a_commit_that_failed_is_told_and_hides_no_other_commit() {
+    let place = Place::new();
+    repository(&place.project());
+    hire(&place);
+    let id = awake(&place, Wake::Commit, COMMITS);
+    place.wake(0.0);
+    commit(&place, "b");
+    let go = waits(&place, "d", done("wrote d"));
+    for answer in [OK, MESSAGE] {
+        place.says(answer);
+    }
+    place.wake(0.0);
+    soon(|| place.prompts().len() == 1);
+    commit(&place, "c");
+    fs::write(place.project().join(".git/index.lock"), "").unwrap();
+    go.send(()).unwrap();
+    let work = place.works()[0].id.clone();
+    place.until(&work, |c| {
+        let told = log(c)
+            .last()
+            .is_some_and(|said| said.contains("Not committed"));
+        told && c["busy"] == false
+    });
+    let seen = place.team(|team| team.agent(&id).unwrap().seen.clone());
+    let head = git(&place.project(), &["rev-parse", "HEAD"]);
+    assert_ne!(seen.values().next().unwrap(), head.trim());
+}
+
+#[test]
+fn a_work_that_cannot_start_counts_as_a_failure() {
+    let place = Place::new();
+    let team = hire(&place);
+    let id = awake(&place, Wake::Quarter, READS);
+    let go = waits(&place, "x", done("read"));
+    give(&place, &team[1]);
+    soon(|| place.prompts().len() == 1);
+    place.wake(1000.0);
+    let base = place.copy(&place.works()[1].id, "base");
+    let lock = |mode| fs::set_permissions(&base, fs::Permissions::from_mode(mode)).unwrap();
+    lock(0o555);
+    fs::write(place.project().join("new.txt"), "new").unwrap();
+    go.send(()).unwrap();
+    assert_eq!(over(&place, 1).phase, Phase::OffTrack);
+    soon(|| place.team(|team| team.agent(&id).unwrap().failures) == 1);
+    lock(0o755);
+}
+
+#[test]
+fn an_agent_starts_in_all_its_projects_or_in_none() {
+    let place = Place::new();
+    let team = hire(&place);
+    let project = place.project().display().to_string();
+    place.team(|team| team.agents[1].projects = vec![project, "~/gone".into()]);
+    let run = format!("/api/factory/agents/{}/run", team[1]);
+    assert!(place.post(&run, &json!({})).status >= 400);
+    assert!(place.works().is_empty());
 }

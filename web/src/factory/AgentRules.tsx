@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import type { AgentChange, AgentSheet, Pick } from "../api/factory-types";
 import type { Looked } from "../app/useAddress";
@@ -101,11 +102,17 @@ function Choice({ label, picks, onPick }: { label: string; picks: Pick[]; onPick
   );
 }
 
-/** Any of several. */
+/** Any of several, one at a time: the next one starts from what this one gave. */
 function Ticks({ picks, onTick }: { picks: Pick[]; onTick: (value: string, on: boolean) => Promise<unknown> }) {
+  const [saving, setSaving] = useState(false);
+  const tick = async (value: string, on: boolean): Promise<void> => {
+    setSaving(true);
+    await onTick(value, on);
+    setSaving(false);
+  };
   return picks.map(({ value, label, on, off_limits: closed }) => (
     <label key={value} className="rules__tick">
-      <input type="checkbox" checked={on} disabled={closed} onChange={() => void onTick(value, !on)} />
+      <input type="checkbox" checked={on} disabled={closed || saving} onChange={() => void tick(value, !on)} />
       {label}
     </label>
   ));

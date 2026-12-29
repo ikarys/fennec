@@ -190,7 +190,8 @@ export interface Approval {
   unproved: boolean;
   analysis: string;
   message: string;
-  auto_commit: boolean;
+  /** `null` when it is not offered. */
+  auto_commit: boolean | null;
 }
 
 /** The line one writes in. */

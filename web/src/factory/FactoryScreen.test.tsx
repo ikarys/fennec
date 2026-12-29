@@ -96,6 +96,26 @@ test("work is given to who is picked, where it is picked, and a refusal keeps th
   expect(line.value).toBe("");
 });
 
+test("the same work is not given twice, and one tick is kept before the next", async () => {
+  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ agent: makeAgent() }));
+  await start("factory/agent/a1");
+  let answer = (): void => undefined;
+  vi.mocked(api.manage).mockImplementation(() => new Promise((resolve) => (answer = () => resolve("c_9"))));
+  const zoo = screen.getByRole<HTMLInputElement>("checkbox", { name: "zoo" });
+  const shop = screen.getByRole<HTMLInputElement>("checkbox", { name: "shop" });
+  await act(async () => void fireEvent.click(zoo));
+  expect([zoo.disabled, shop.disabled]).toEqual([true, true]);
+  await act(async () => answer());
+  expect([zoo.disabled, shop.disabled]).toEqual([false, false]);
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Give work" });
+  fireEvent.change(line, { target: { value: "Add a cart" } });
+  vi.mocked(api.manage).mockClear();
+  await act(async () => void fireEvent.keyDown(line, { key: "Enter" }));
+  await act(async () => void fireEvent.keyDown(line, { key: "Enter" }));
+  await act(async () => answer());
+  expect([line.value, vi.mocked(api.manage).mock.calls.length]).toEqual(["", 1]);
+});
+
 test("the rules of an agent are kept when they are left, before what is pressed next", async () => {
   vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ agent: makeAgent({ on: false, can_pause: false }) }));
   await start("factory/agent/a1");

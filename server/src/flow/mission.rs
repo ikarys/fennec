@@ -25,13 +25,11 @@ const ATTEMPTS: usize = 3;
 /// Runs a work that is in line, to its end or until it is stopped.
 pub fn run(app: &Arc<Fennec>, id: &str) {
     let mut summaries = Vec::new();
-    let ended = start(app, id).and_then(|started| {
-        if started {
-            work(app, id, &mut summaries)
-        } else {
-            Ok(())
-        }
-    });
+    let ended = match start(app, id) {
+        Ok(false) => return,
+        Ok(true) => work(app, id, &mut summaries),
+        Err(error) => Err(error),
+    };
     if let Err(error) = ended {
         let ending = Ending::OffTrack {
             error: error.message,
@@ -41,6 +39,8 @@ pub fn run(app: &Arc<Fennec>, id: &str) {
             .store
             .update(id, |c| c.end_work(ending, &summaries, now()));
     }
+    // The work is ended whatever happens here: the agent only learns it later.
+    let _ = after::ended(app, id);
 }
 
 /// Takes the work out of the line. False when it left it meanwhile.
@@ -193,7 +193,7 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
     Ok(ItemResult::failed(&retry))
 }
 
-/// Who does a piece of a work of the factory: the agent of its step, else who may change files.
+/// Who does a piece of a work of the factory: the agent of its step, else who answers for the work.
 fn whose(c: &Conversation, piece: &Piece) -> String {
     let Some(job) = &c.job else {
         return String::new();
@@ -202,7 +202,7 @@ fn whose(c: &Conversation, piece: &Piece) -> String {
     let task = piece.task.as_ref().and_then(|task| frame?.task(task));
     let who = task.map_or(&job.who, |task| &task.who);
     if who.is_empty() {
-        job.maker()
+        job.answerer()
     } else {
         who.clone()
     }
@@ -321,6 +321,10 @@ fn conclude(app: &Fennec, id: &str, summaries: &[String]) -> Result<Ending> {
             removed: None,
         });
     }
+    // Read in the plan: the first ones may have been done before a restart, or before it gave its place.
+    let done = frame.tasks.iter().map(|task| task.summary.clone());
+    let done: Vec<String> = done.filter(|summary| !summary.is_empty()).collect();
+    let summaries = if whole { summaries } else { &done };
     let (passed, evidence) = if whole {
         (true, last.evidence)
     } else {
@@ -363,5 +367,5 @@ fn end(app: &Arc<Fennec>, id: &str, ending: Ending, summaries: &[String]) -> Res
             )
         })?;
     }
-    after::ended(app, id)
+    Ok(())
 }

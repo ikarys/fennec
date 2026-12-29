@@ -120,13 +120,24 @@ impl Job {
         current.map_or(self.who.as_str(), |task| task.who.as_str())
     }
 
-    /// The last one who may change files, "" when nobody may.
-    pub fn maker(&self) -> String {
-        let steps = self.graph.iter().flat_map(Graph::steps);
-        let mut who: Vec<&str> = steps.map(|step| step.who.as_str()).collect();
-        who.push(&self.who);
-        let writes = |who: &&&str| self.agent(who).is_some_and(|agent| agent.may.write);
-        who.iter().rfind(writes).map_or("", |who| who).to_owned()
+    /// Who takes part, in the order of the steps.
+    fn hands(&self) -> impl DoubleEndedIterator<Item = &Agent> {
+        let steps = self.graph.as_ref().map(Graph::steps).unwrap_or_default();
+        let mut who: Vec<_> = steps.iter().map(|step| self.agent(&step.who)).collect();
+        who.push(self.agent(&self.who));
+        who.into_iter().flatten()
+    }
+
+    /// Whether somebody may change files.
+    pub fn makes(&self) -> bool {
+        self.hands().any(|agent| agent.may.write)
+    }
+
+    /// Who answers for the work: the last one who may change files, else the last one who takes part.
+    pub fn answerer(&self) -> String {
+        let maker = self.hands().rfind(|agent| agent.may.write);
+        let agent = maker.or_else(|| self.hands().next_back());
+        agent.map(|agent| agent.id.clone()).unwrap_or_default()
     }
 
     /// The plan of this work: a task per step, or a single piece for one agent.
@@ -271,11 +282,34 @@ impl Conversation {
     /// Makes it a work of the factory, in line. `said` is why it starts: the words of the user, or what woke the agent up.
     pub fn enlist(&mut self, job: Job, role: Role, said: &str, goal: String, now: f64) {
         self.title = shorten(&goal, TITLE_WIDTH);
-        self.auto_commit = job.graph.is_none() && job.team.iter().any(|agent| agent.may.commit);
         self.frame = Some(job.plan(goal));
         self.job = Some(job);
+        self.auto_commit = self.commits_alone();
         self.say(role, said, now);
         self.enqueue(now);
+    }
+
+    /// Whether it can be committed without asking, once proved: a session, or what an agent with that right did alone.
+    pub fn commits_alone(&self) -> bool {
+        self.job
+            .as_ref()
+            .is_none_or(|job| job.graph.is_none() && job.team.iter().any(|agent| agent.may.commit))
+    }
+
+    /// Puts a work of the factory back in line with more to do. False for a session, which gets a plan first.
+    pub fn take_more(&mut self, text: &str, now: f64) -> bool {
+        if self.job.is_none() {
+            return false;
+        }
+        // Dropped with the changes: what is asked now is the whole work.
+        self.frame.get_or_insert_with(|| Frame {
+            goal: text.into(),
+            proof: WHOLE_PROOF.into(),
+            ..Frame::default()
+        });
+        self.notes.push(text.into());
+        self.queue_again(text, now);
+        true
     }
 
     /// An agent woke up for it, and it leaves nothing to decide.
@@ -299,12 +333,10 @@ impl Conversation {
         self.session = job.seats.remove(who);
     }
 
-    /// Seats the last one who may change files: who the user talks to about the result.
-    pub(crate) fn seat_maker(&mut self, now: f64) {
-        let maker = self.job.as_ref().map(Job::maker).unwrap_or_default();
-        if !maker.is_empty() {
-            self.seat(&maker, now);
-        }
+    /// Seats who the user talks to about the result.
+    pub(crate) fn seat_answerer(&mut self, now: f64) {
+        let who = self.job.as_ref().map(Job::answerer).unwrap_or_default();
+        self.seat(&who, now);
     }
 
     /// Hands the work on, or back, once a step ended.
@@ -417,13 +449,12 @@ impl Conversation {
         true
     }
 
-    /// Gives what the user asks for once everything is done to the last one who may change files.
+    /// Gives what the user asks for once everything is done to who answers for the work.
     pub(crate) fn hand_fix(&mut self) {
         let Some(job) = &self.job else { return };
-        let maker = job.maker();
+        let who = job.answerer();
         let last = self.frame.as_mut().and_then(|frame| frame.tasks.last_mut());
-        last.into_iter()
-            .for_each(|task| task.who.clone_from(&maker));
+        last.into_iter().for_each(|task| task.who.clone_from(&who));
     }
 
     /// Leaves the place to a session of the user, and keeps its own in line.

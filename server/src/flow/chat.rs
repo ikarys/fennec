@@ -84,7 +84,8 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                 }
                 c.asked = read.asked;
                 c.next = read.next;
-                brief = read.plan;
+                // A work of the factory has its own steps: more to do goes to its team, not to a plan.
+                brief = read.plan.filter(|_| !c.take_more(text, now()));
                 session = read.session;
             }
         }

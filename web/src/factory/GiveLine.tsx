@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Give } from "../api/factory-types";
 import { Line } from "../composer/Line";
 import { Button } from "../ui/Button";
@@ -20,13 +20,18 @@ export function GiveLine({ give: { hint, closed, to, projects }, error, onGive }
   const id = useId();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<{ to?: string; project?: string }>({});
+  const giving = useRef(false);
   // What was picked holds as long as it is offered; else the first one.
   const who = (to.find((one) => one.id === picked.to) ?? to[0])?.id ?? "";
   const where = (projects.find((one) => one.key === picked.project) ?? projects[0])?.key ?? "";
   const send = async (): Promise<void> => {
     const said = text.trim();
     const folder = projects.find((one) => one.key === where)?.folder ?? "";
-    if (said !== "" && (await onGive(who, folder, said)) !== undefined) setText((now) => (now.trim() === said ? "" : now));
+    if (said === "" || giving.current) return;
+    giving.current = true;
+    const given = await onGive(who, folder, said);
+    giving.current = false;
+    if (given !== undefined) setText((now) => (now.trim() === said ? "" : now));
   };
   const group = (flow: boolean, label: string) => {
     const some = to.filter((one) => one.flow === flow);

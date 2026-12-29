@@ -43,8 +43,11 @@ pub fn give(app: &Fennec, to: &str, project: &str, text: &str) -> Result<String>
 pub fn run_now(app: &Fennec, id: &str) -> Result<()> {
     let team = app.factory.read();
     let agent = awake(team.agent(id)?)?;
-    for project in places(agent) {
-        let source = folder(app, project)?;
+    let sources = places(agent)
+        .into_iter()
+        .map(|project| folder(app, project));
+    // All of them or none: asking again must not start the same work twice.
+    for source in sources.collect::<Result<Vec<_>>>()? {
         let job = Job::alone(agent, false);
         let goal = agent.mission.clone();
         begin(app, job, source.as_deref(), Role::User, RUN_NOW, goal)?;

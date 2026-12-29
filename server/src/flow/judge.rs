@@ -107,7 +107,7 @@ pub fn verify(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(b
 /// Who did a piece of a work of the factory, when they may not change files. "the team" when nobody there may.
 fn reader(c: &Conversation, piece: &Piece) -> Option<String> {
     let job = c.job.as_ref()?;
-    if job.maker().is_empty() {
+    if !job.makes() {
         return Some("the team".into());
     }
     let agent = job.seated().filter(|agent| !agent.may.write);

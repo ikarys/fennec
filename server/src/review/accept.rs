@@ -163,14 +163,14 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
         message: proposal.message.clone(),
         branch: repo.state().branch,
     };
-    accept(
-        app,
-        id,
-        &Decision {
-            paths: None,
-            commit: Some(commit),
-        },
-    )?;
+    let decision = Decision {
+        paths: None,
+        commit: Some(commit),
+    };
+    if accept(app, id, &decision)?.commit.is_none() {
+        // The log already says why.
+        return Ok(());
+    }
     after::committed(app, &c, false)
 }
 

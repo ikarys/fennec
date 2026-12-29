@@ -44,8 +44,8 @@ pub struct Approval<'a> {
     pub analysis: &'a str,
     /// The proposed commit message, "" when nobody wrote it.
     pub message: &'a str,
-    /// A proved work is committed without asking.
-    pub auto_commit: bool,
+    /// A proved work is committed without asking. `None` when that is not offered.
+    pub auto_commit: Option<bool>,
 }
 
 /// A file, or a folder that holds some.
@@ -82,7 +82,7 @@ impl<'a> Approval<'a> {
                 .as_ref()
                 .map_or("", |proposal| &proposal.analysis),
             message: c.proposal.as_ref().map_or("", |proposal| &proposal.message),
-            auto_commit: c.auto_commit,
+            auto_commit: c.commits_alone().then_some(c.auto_commit),
         })
     }
 }

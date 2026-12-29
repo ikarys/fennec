@@ -56,6 +56,13 @@ beforeEach(() => {
   onAutoCommit.mockResolvedValue();
 });
 
+test("commits without asking are offered only when the backend offers them", () => {
+  const { rerender } = render(card());
+  expect(screen.getByRole("checkbox", { name: "Auto-approve commits" })).toBeTruthy();
+  rerender(card({ auto_commit: null }));
+  expect(screen.queryByRole("checkbox", { name: "Auto-approve commits" })).toBeNull();
+});
+
 test("only the selected files are committed, with the message as the user left it", async () => {
   render(card());
   expect(screen.getByText("2 selected of 2")).toBeTruthy();

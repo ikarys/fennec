@@ -322,7 +322,7 @@ impl Conversation {
                 if self.messages.len() == 1 {
                     self.title = shorten(text, TITLE_WIDTH);
                 }
-                self.seat_maker(now);
+                self.seat_answerer(now);
                 self.busy = true;
                 Ok(Heard::Answer {
                     planned: matches!(phase, Phase::Questions | Phase::Ready),
@@ -360,7 +360,7 @@ impl Conversation {
     }
 
     /// Back in line; a list already done gets one more task.
-    fn queue_again(&mut self, text: &str, now: f64) {
+    pub(crate) fn queue_again(&mut self, text: &str, now: f64) {
         if let Some(frame) = self.frame.as_mut().filter(|frame| frame.all_settled()) {
             frame.add_fix(text);
             self.hand_fix();
@@ -377,6 +377,9 @@ impl Conversation {
     /// The agent starts to write the plan.
     pub fn begin_plan(&mut self) -> Result<(), Refused> {
         self.at_rest()?;
+        if self.job.is_some() {
+            return Err(Refused("a work of the factory already has its steps"));
+        }
         if self.messages.is_empty() {
             return Err(Refused("say what you want first"));
         }

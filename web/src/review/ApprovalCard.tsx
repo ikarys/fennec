@@ -87,7 +87,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
               Discard
             </Button>
           )}
-          {branch !== null && (
+          {branch !== null && approval.auto_commit !== null && (
             <label className="approval__auto" title="A proved work is accepted and committed without asking">
               <input
                 type="checkbox"

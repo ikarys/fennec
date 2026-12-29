@@ -336,7 +336,13 @@ pub async fn settle(
             library::file(app, id, key_of(&app.store.get(id)?), group)?;
         }
         if let Some(auto_commit) = settings.auto_commit {
-            app.store.update(id, |c| c.auto_commit = auto_commit)?;
+            app.store.change(id, |c| {
+                if auto_commit && !c.commits_alone() {
+                    return Err(ApiError::busy("this work is not committed without you"));
+                }
+                c.auto_commit = auto_commit;
+                Ok(())
+            })?;
         }
         Ok(())
     })

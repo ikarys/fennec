@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use fennec_core::conversation::{Conversation, Phase};
-use fennec_core::factory::job::Job;
+use fennec_core::factory::agent::Rights;
 
 use crate::engine::Ask;
 use crate::error::Result;
@@ -48,16 +48,17 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
     let (work, memory) = (copies.work(), copies.engine());
     let c = app.store.get(id)?;
     // An agent of the factory has the rights the user gave it. A reader asked apart is nobody of the team.
-    let agent = c.job.as_ref().filter(|_| on != On::Apart);
-    let agent = agent.and_then(Job::seated);
+    let job = c.job.as_ref().filter(|_| on != On::Apart);
+    // Nobody seated has no right at all.
+    let may = job.map(|job| job.seated().map_or(Rights::default(), |agent| agent.may));
     let session = c.session.as_deref().filter(|_| on != On::Apart);
     let ask = Ask {
         prompt,
         work: &work,
         memory: &memory,
         session,
-        throwaway: on != On::Work || agent.is_some_and(|agent| !agent.may.write),
-        shell: agent.is_none_or(|agent| agent.may.run),
+        throwaway: on != On::Work || may.is_some_and(|may| !may.write),
+        shell: may.is_none_or(|may| may.run),
         timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),
     };
     let mut steps = Vec::new();
