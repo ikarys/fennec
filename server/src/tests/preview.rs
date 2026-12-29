@@ -41,6 +41,18 @@ fn pages_are_served_on_an_address_that_cannot_use_the_api() {
 }
 
 #[test]
+fn the_tool_loads_nothing_from_elsewhere_and_a_page_is_not_held_to_it() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.writes("index.html", "x", "ok");
+    place.talk(&id, "go");
+    let rule = "default-src 'self'";
+    assert!(place.get("/api/conversations").headers.contains(rule));
+    let page = open(&place, &id, false, "/");
+    assert!(page.status == 200 && !page.headers.contains(rule));
+}
+
+#[test]
 fn a_text_is_read_in_passages() {
     let place = Place::new();
     let id = place.conversation("");

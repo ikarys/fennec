@@ -29,7 +29,8 @@ impl Config {
             |name: &str, default: PathBuf| std::env::var_os(name).map_or(default, PathBuf::from);
         let port = text("FENNEC_PORT", "4780");
         Ok(Self {
-            data: path("FENNEC_DATA", home.join(".local/share/fennec")),
+            // Not `fennec`: the old Fennec, still in use, keeps its own data there.
+            data: path("FENNEC_DATA", home.join(".local/share/new-fennec")),
             port: port
                 .parse()
                 .map_err(|_| format!("FENNEC_PORT is not a port: {port}"))?,

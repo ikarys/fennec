@@ -5,7 +5,7 @@ the files you need to understand it. Then reply with ONLY a JSON object:
  "proof": "what will show that it is reached, one sentence they can judge",
  "check": "a shell command, run from /work, that exits 0 only when the goal is reached, or empty",
  "limits": ["what you will not touch, if anything matters"],
- "questions": [{"q": "question", "why": "what depends on it",
+ "questions": [{"tag": "what it is about, one or two words", "q": "question", "why": "what depends on it",
    "options": [{"label": "a possible answer, a few words", "why": "what it gives or costs, one short sentence"}],
    "picture": "a picture of the options side by side, or empty"}],
  "tasks": [{"id": "t1", "title": "...", "proof": "...", "check": "... or empty", "after": []}]}

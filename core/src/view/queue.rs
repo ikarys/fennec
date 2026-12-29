@@ -30,6 +30,8 @@ pub struct Queue {
 pub struct Project {
     /// The folder, or `NO_FOLDER`.
     pub key: String,
+    /// The folder a new request of this project works in, "" for none.
+    pub folder: String,
     /// Its last name.
     pub label: String,
     /// Conversations that wait for the user.
@@ -44,6 +46,7 @@ impl Project {
             .unwrap_or("No folder");
         Self {
             key: source.unwrap_or(NO_FOLDER).into(),
+            folder: source.unwrap_or_default().into(),
             label: label.into(),
             needs: 0,
         }

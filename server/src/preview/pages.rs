@@ -42,6 +42,8 @@ pub struct Page {
     pub path: String,
     /// How to show it.
     pub kind: Kind,
+    /// It answers the last request.
+    pub fresh: bool,
     /// Its own address, "" for a text: the client shows it itself.
     pub url: String,
 }
@@ -106,16 +108,22 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
     let first = app.then(|| Page {
         path: APP.into(),
         kind: Kind::App,
+        fresh: true,
         url: format!("http://app-{host}.localhost:{port}/"),
     });
-    let pages = fresh.into_iter().filter_map(|(path, _)| {
+    let pages = fresh.into_iter().filter_map(|(path, at)| {
         let kind = kind_of(&path)?;
         let url = if kind == Kind::Text {
             String::new()
         } else {
             format!("http://{host}.localhost:{port}/{}", encoded(&path))
         };
-        Some(Page { path, kind, url })
+        Some(Page {
+            path,
+            kind,
+            fresh: at + CLOCK_STEP >= asked,
+            url,
+        })
     });
     Pages {
         files_url: format!("http://{host}.localhost:{port}/"),
@@ -210,6 +218,7 @@ fn encoded(path: &str) -> String {
 mod tests {
     use super::*;
     use fennec_core::changes::Mark;
+    use std::time::Duration;
 
     fn setup(files: &[&str]) -> (tempfile::TempDir, Copies, Conversation) {
         let dir = tempfile::tempdir().unwrap();
@@ -254,6 +263,18 @@ mod tests {
         assert_eq!(paths(&made(&c, &copies, 1)), [APP, "site/a b.html"]);
         c.created = f64::MAX;
         assert_eq!(paths(&made(&c, &copies, 1)), [APP]);
+    }
+
+    #[test]
+    fn what_answers_the_last_request_comes_first() {
+        let (_dir, copies, mut c) = setup(&["index.html", "old.html"]);
+        fs::File::open(copies.work().join("index.html"))
+            .and_then(|file| file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(10)))
+            .unwrap();
+        c.say(Role::User, "again", 20.0);
+        let shown = made(&c, &copies, 1);
+        assert_eq!(paths(&shown), ["old.html", "index.html"]);
+        assert_eq!((shown.pages[0].fresh, shown.pages[1].fresh), (true, false));
     }
 
     #[test]

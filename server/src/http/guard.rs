@@ -11,6 +11,11 @@ use crate::error::ApiError;
 use crate::fennec::Fennec;
 use crate::http::own;
 
+/// What the page may load: itself, and what a conversation made. Text written by an agent can then call nobody,
+/// and a page it made cannot hold the tool in a frame.
+const POLICY: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http://*.localhost:*; \
+     frame-src http://*.localhost:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
 /// Where a request goes.
 #[derive(Debug, PartialEq, Eq)]
 enum Target {
@@ -25,7 +30,14 @@ enum Target {
 /// Sends each request where it belongs. Another site can neither read nor use the API.
 pub async fn sort(State(app): State<Arc<Fennec>>, request: Request, next: Next) -> Response {
     let mut response = match target(request.headers(), app.config.port) {
-        Ok(Target::Tool) => next.run(request).await,
+        Ok(Target::Tool) => {
+            let mut response = next.run(request).await;
+            let policy = HeaderValue::from_static(POLICY);
+            response
+                .headers_mut()
+                .insert(header::CONTENT_SECURITY_POLICY, policy);
+            response
+        }
         Ok(Target::Files(id)) => own::file(app, id, request).await.into_response(),
         // It sets its own headers.
         Ok(Target::App(id)) => return own::app(app, id, request).await.into_response(),

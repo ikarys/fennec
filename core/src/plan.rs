@@ -55,6 +55,8 @@ pub enum CheckBefore {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Question {
+    /// What it is about, in one or two words.
+    pub tag: String,
     /// The question itself.
     pub q: String,
     /// What depends on the answer.
@@ -162,6 +164,7 @@ impl Frame {
         let questions = reply::objects(raw, "questions")
             .map(|item| Question {
                 q: reply::text(item, "q"),
+                tag: reply::text(item, "tag"),
                 why: reply::text(item, "why"),
                 options: read_options(item),
                 picture: read_picture(item),
