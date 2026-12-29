@@ -1,0 +1,12 @@
+//! Fennec's agent engine: runs one turn of a local model with its tools.
+//!
+//! It is a process of its own, inside the sandbox. Stopping a turn is ending that process: what happened is on disk
+//! at each step, and the next turn goes on from there.
+
+#![cfg_attr(test, allow(clippy::unwrap_used))]
+
+pub mod model;
+pub mod protocol;
+pub mod session;
+pub mod tools;
+pub mod turn;

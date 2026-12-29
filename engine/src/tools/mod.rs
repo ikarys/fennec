@@ -1,0 +1,77 @@
+//! What the model can do. A tool is what it is told of it, and what it does.
+
+pub mod args;
+
+use serde_json::{Value, json};
+
+use crate::tools::args::Args;
+
+/// One tool.
+pub trait Tool {
+    /// What the model calls it.
+    fn name(&self) -> &'static str;
+
+    /// What the model is told of it.
+    fn about(&self) -> &'static str;
+
+    /// What it takes, as a JSON schema.
+    fn takes(&self) -> Value;
+
+    /// Uses it. The error is for the model: it says what to do next.
+    fn run(&self, args: &Args) -> Result<Output, String>;
+}
+
+/// What a tool gives back.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Output {
+    /// What the model reads.
+    pub text: String,
+    /// What it sees: a type, like `image/png`, and the picture itself.
+    pub picture: Option<(&'static str, Vec<u8>)>,
+}
+
+impl From<String> for Output {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            picture: None,
+        }
+    }
+}
+
+/// The tools of a turn.
+#[derive(Default)]
+pub struct Toolbox(Vec<Box<dyn Tool>>);
+
+impl Toolbox {
+    /// Puts tools together.
+    pub fn new(tools: Vec<Box<dyn Tool>>) -> Self {
+        Self(tools)
+    }
+
+    /// What the model is told of them, in the form of the chat API.
+    pub fn described(&self) -> Value {
+        let tools = self.0.iter();
+        tools
+            .map(|tool| {
+            json!({
+                "type": "function",
+                "function": { "name": tool.name(), "description": tool.about(), "parameters": tool.takes() },
+            })
+        }).collect()
+    }
+
+    /// Uses the tool of this name.
+    pub fn run(&self, name: &str, args: &Args) -> Result<Output, String> {
+        match self.0.iter().find(|tool| tool.name() == name) {
+            Some(tool) => tool.run(args),
+            None => {
+                let names: Vec<&str> = self.0.iter().map(|tool| tool.name()).collect();
+                Err(format!(
+                    "There is no tool named {name}. The tools are: {}.",
+                    names.join(", ")
+                ))
+            }
+        }
+    }
+}

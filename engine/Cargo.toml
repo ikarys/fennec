@@ -1,0 +1,22 @@
+[package]
+name = "fennec-engine"
+description = "Fennec's agent engine: one turn of a local model with its tools, inside the sandbox."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+base64 = "0.23"
+fennec-core.workspace = true
+llm-providers-connector = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

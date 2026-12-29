@@ -1,0 +1,227 @@
+//! One turn: the model answers, its tools run, until it has nothing left to do.
+
+mod compaction;
+mod nudge;
+mod repeats;
+#[cfg(test)]
+mod tests;
+
+use std::io;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use fennec_core::text::head;
+
+use crate::model::{Answer, Call, Failure, Model, Prompt, arguments};
+use crate::protocol::{Report, Work};
+use crate::session::Session;
+use crate::session::entry::Entry;
+use crate::session::history;
+use crate::tools::args::Args;
+use crate::tools::{Output, Toolbox};
+use crate::turn::nudge::nudge;
+use crate::turn::repeats::{Repeats, Verdict};
+
+/// Most answers in a turn.
+const ROUNDS: usize = 200;
+/// Times an answer that did not end well is asked to go on.
+const GO_ONS: usize = 3;
+/// Waits before asking again a server that did not answer.
+const RETRIES: [Duration; 3] = if cfg!(test) {
+    [Duration::ZERO; 3]
+} else {
+    [
+        Duration::from_secs(1),
+        Duration::from_secs(2),
+        Duration::from_secs(4),
+    ]
+};
+/// Most tokens in one answer.
+const LONGEST_ANSWER: u64 = 32_000;
+/// Fewest tokens asked for, however full the model is.
+const SHORTEST_ANSWER: u64 = 1_000;
+/// Tokens left free, for what is counted wrong.
+const MARGIN: u64 = 1_000;
+/// Longest line said about a tool.
+const STEP_WIDTH: usize = 160;
+
+/// Why a turn has no answer.
+#[derive(Debug, thiserror::Error)]
+pub enum Failed {
+    /// The model cannot answer.
+    #[error(transparent)]
+    Model(#[from] Failure),
+    /// The session cannot be written.
+    #[error("the session cannot be written: {0}")]
+    Disk(#[from] io::Error),
+    /// The model said nothing, even when asked again.
+    #[error("the model gave an empty answer")]
+    Silent,
+    /// The model does the same thing again and again.
+    #[error("the model was stuck: it kept doing the same thing with the same result")]
+    Stuck,
+    /// The turn has no end.
+    #[error("the work was stopped after {ROUNDS} rounds without an end")]
+    Endless,
+}
+
+/// From this many tokens on, a model that holds `context` starts to forget: the conversation is summed up.
+pub fn tight(context: u64) -> u64 {
+    context / 5 * 4
+}
+
+/// What a turn works with.
+pub struct Turn<'a> {
+    /// What answers.
+    pub model: &'a dyn Model,
+    /// What it can do.
+    pub tools: &'a Toolbox,
+    /// The standing rules.
+    pub rules: &'a str,
+    /// Tokens the model holds.
+    pub context: u64,
+    /// Where all is written down.
+    pub session: &'a mut Session,
+    /// Hears how it goes.
+    pub report: &'a mut dyn FnMut(Report),
+}
+
+impl Turn<'_> {
+    /// Runs the turn. Gives what the model says at the end, after its last tool.
+    pub fn run(&mut self, prompt: &str) -> Result<String, Failed> {
+        self.session.close_open_calls()?;
+        self.session.append(Entry::Asked {
+            text: prompt.into(),
+        })?;
+        let mut repeats = Repeats::default();
+        for _ in 0..ROUNDS {
+            let (text, calls) = self.answer()?;
+            if calls.is_empty() {
+                return Ok(text);
+            }
+            for call in &calls {
+                self.call(call, &mut repeats)?;
+            }
+        }
+        Err(Failed::Endless)
+    }
+
+    /// One answer, taken to its end however many times it is cut: all it says, and the tools it calls.
+    fn answer(&mut self) -> Result<(String, Vec<Call>), Failed> {
+        let mut said = String::new();
+        for _ in 0..=GO_ONS {
+            if history::size(self.session.entries()) > tight(self.context) {
+                // Without a summary, there is still room for a while.
+                self.make_room()?;
+            }
+            let answer = self.ask()?;
+            said.push_str(&answer.text);
+            let Some(text) = nudge(&answer) else {
+                return Ok((said.trim().into(), answer.calls));
+            };
+            self.session.append(Entry::Nudged { text: text.into() })?;
+        }
+        match said.trim() {
+            "" => Err(Failed::Silent),
+            said => Ok((said.into(), Vec::new())),
+        }
+    }
+
+    /// Asks the model and writes its answer down. A conversation that does not fit is summed up first.
+    fn ask(&mut self) -> Result<Answer, Failed> {
+        let mut answer = match self.request() {
+            Err(Failed::Model(Failure::Full)) if self.make_room()? => self.request()?,
+            asked => asked?,
+        };
+        let before = self.session.entries().len();
+        for (at, call) in answer.calls.iter_mut().enumerate() {
+            if call.id.is_empty() {
+                call.id = format!("call-{before}-{at}");
+            }
+        }
+        let mut kept = answer.clone();
+        for call in &mut kept.calls {
+            call.arguments = arguments::sendable(&call.arguments);
+        }
+        self.session.append(Entry::from(kept))?;
+        Ok(answer)
+    }
+
+    /// Sends the conversation to the model.
+    fn request(&mut self) -> Result<Answer, Failed> {
+        let messages = history::messages(self.session.entries(), &self.session.pictures());
+        self.send(&messages, Work::Model)
+    }
+
+    /// Sends messages to the model, again when its server does not answer.
+    fn send(&mut self, messages: &[serde_json::Value], work: Work) -> Result<Answer, Failed> {
+        let used = history::size(self.session.entries()) + MARGIN;
+        let room = self.context.saturating_sub(used);
+        let room = room.clamp(SHORTEST_ANSWER, LONGEST_ANSWER);
+        let tools = self.tools.described();
+        let prompt = Prompt {
+            rules: self.rules,
+            messages,
+            tools: &tools,
+            room: u32::try_from(room).unwrap_or(u32::MAX),
+        };
+        let mut waits = RETRIES.iter();
+        loop {
+            let asked = timed(self.report, work, || self.model.answer(&prompt));
+            match (asked, waits.next()) {
+                (Err(Failure::Unreachable(_)), Some(wait)) => thread::sleep(*wait),
+                (asked, _) => {
+                    let answer = asked?;
+                    self.session.count(answer.tokens)?;
+                    return Ok(answer);
+                }
+            }
+        }
+    }
+
+    /// Runs a tool and writes its result down.
+    fn call(&mut self, call: &Call, repeats: &mut Repeats) -> Result<(), Failed> {
+        let result = match arguments::read(&call.arguments) {
+            Err(why) => Err(why),
+            Ok(given) => {
+                let args = Args::from(given);
+                let step = format!("{} {}", call.name, args.subject());
+                (self.report)(Report::Step {
+                    text: head(step.trim(), STEP_WIDTH).into(),
+                });
+                timed(self.report, Work::Tool, || {
+                    self.tools.run(&call.name, &args)
+                })
+            }
+        };
+        let Output { mut text, picture } =
+            result.unwrap_or_else(|why| format!("Error: {why}").into());
+        let verdict = repeats.look(call, &text);
+        if verdict == Verdict::Told {
+            text.push_str(repeats::TOLD);
+        }
+        let picture = picture
+            .map(|(mime, bytes)| self.session.keep(mime, &bytes))
+            .transpose()?;
+        self.session.append(Entry::Returned {
+            call: call.id.clone(),
+            text,
+            picture,
+        })?;
+        match verdict {
+            Verdict::Stuck => Err(Failed::Stuck),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Does some work and reports the time it took.
+fn timed<T>(report: &mut dyn FnMut(Report), on: Work, work: impl FnOnce() -> T) -> T {
+    let started = Instant::now();
+    let done = work();
+    report(Report::Spent {
+        on,
+        ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    });
+    done
+}
