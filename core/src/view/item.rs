@@ -8,8 +8,8 @@ use crate::text::plural;
 use crate::view::activity;
 use crate::view::approval::{Approval, Place};
 use crate::view::composer::Composer;
+use crate::view::entry::Project;
 use crate::view::progress::{Now, Progress};
-use crate::view::queue::Project;
 use crate::view::report::ReportView;
 use crate::view::standing::Standing;
 

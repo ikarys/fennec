@@ -1,9 +1,9 @@
 import { expect, test, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { getProfile } from "../api/client";
 import type { Profile, Sample, Timing } from "../api/types";
 import { Meter, points } from "./Meter";
-import { ProfileDialog } from "./ProfileDialog";
+import { UsageScreen } from "./UsageScreen";
 
 vi.mock("../api/client", () => ({ getProfile: vi.fn() }));
 
@@ -55,7 +55,7 @@ test("Meter draws no line under two values", () => {
   expect(container.querySelector("polyline")).toBeNull();
 });
 
-test("ProfileDialog shows the last sample", async () => {
+test("UsageScreen shows the last sample", async () => {
   vi.mocked(getProfile).mockReset();
   vi.mocked(getProfile).mockResolvedValue(
     makeProfile([
@@ -63,7 +63,7 @@ test("ProfileDialog shows the last sample", async () => {
       makeSample(),
     ]),
   );
-  render(<ProfileDialog onClose={() => {}} />);
+  render(<UsageScreen />);
   expect(await screen.findByText("42%")).toBeTruthy();
   expect(screen.getByText("Fennec")).toBeTruthy();
   expect(screen.getByText("55%")).toBeTruthy();
@@ -78,10 +78,10 @@ test("ProfileDialog shows the last sample", async () => {
   expect(screen.queryByText("10%")).toBeNull();
 });
 
-test("ProfileDialog shows timings", async () => {
+test("UsageScreen shows timings", async () => {
   vi.mocked(getProfile).mockReset();
   vi.mocked(getProfile).mockResolvedValue(makeProfile([makeSample()], timings));
-  render(<ProfileDialog onClose={() => {}} />);
+  render(<UsageScreen />);
   expect(await screen.findByText("Time spent")).toBeTruthy();
   expect(screen.getByText("Run agent")).toBeTruthy();
   expect(screen.getByText("3 times")).toBeTruthy();
@@ -95,20 +95,20 @@ test("ProfileDialog shows timings", async () => {
   expect(screen.getByText("Total")).toBeTruthy();
 });
 
-test("ProfileDialog shows reading while samples are empty", async () => {
+test("UsageScreen shows reading while samples are empty", async () => {
   vi.mocked(getProfile).mockReset();
   vi.mocked(getProfile).mockResolvedValue(makeProfile([]));
-  render(<ProfileDialog onClose={() => {}} />);
+  render(<UsageScreen />);
   expect(await screen.findByText("Reading the figures…")).toBeTruthy();
 });
 
-test("ProfileDialog shows an error and tries again", async () => {
+test("UsageScreen shows an error and tries again", async () => {
   vi.useFakeTimers();
   vi.mocked(getProfile).mockReset();
   vi.mocked(getProfile)
     .mockRejectedValueOnce(new Error("boom"))
     .mockResolvedValueOnce(makeProfile([makeSample()]));
-  const { unmount } = render(<ProfileDialog onClose={() => {}} />);
+  const { unmount } = render(<UsageScreen />);
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(screen.getByText("The figures cannot be read")).toBeTruthy();
   await act(() => vi.advanceTimersByTimeAsync(2000));
@@ -118,7 +118,7 @@ test("ProfileDialog shows an error and tries again", async () => {
   vi.useRealTimers();
 });
 
-test("ProfileDialog reads again every two seconds", async () => {
+test("UsageScreen reads again every two seconds", async () => {
   vi.useFakeTimers();
   vi.mocked(getProfile).mockReset();
   vi.mocked(getProfile)
@@ -126,7 +126,7 @@ test("ProfileDialog reads again every two seconds", async () => {
     .mockResolvedValueOnce(
       makeProfile([makeSample({ fennec: { cpu_percent: 77, memory_mb: 512, processes: 1 } })]),
     );
-  const { unmount } = render(<ProfileDialog onClose={() => {}} />);
+  const { unmount } = render(<UsageScreen />);
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(screen.getByText("42%")).toBeTruthy();
   await act(() => vi.advanceTimersByTimeAsync(2000));
@@ -136,7 +136,7 @@ test("ProfileDialog reads again every two seconds", async () => {
   vi.useRealTimers();
 });
 
-test("ProfileDialog ignores answers after unmount", async () => {
+test("UsageScreen ignores answers after unmount", async () => {
   vi.mocked(getProfile).mockReset();
   let resolveProfile: (profile: Profile) => void = () => {};
   vi.mocked(getProfile).mockImplementation(
@@ -145,19 +145,9 @@ test("ProfileDialog ignores answers after unmount", async () => {
         resolveProfile = resolve;
       }),
   );
-  const { unmount } = render(<ProfileDialog onClose={() => {}} />);
+  const { unmount } = render(<UsageScreen />);
   unmount();
   resolveProfile(makeProfile([makeSample()]));
   await Promise.resolve();
   expect(vi.mocked(getProfile)).toHaveBeenCalledTimes(1);
-});
-
-test("ProfileDialog closes", async () => {
-  vi.mocked(getProfile).mockReset();
-  vi.mocked(getProfile).mockResolvedValue(makeProfile([makeSample()]));
-  const onClose = vi.fn();
-  render(<ProfileDialog onClose={onClose} />);
-  expect(await screen.findByText("42%")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  expect(onClose).toHaveBeenCalledTimes(1);
 });

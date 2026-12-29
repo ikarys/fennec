@@ -1,4 +1,4 @@
-import type { Accepted, Folders, Item, ModelStatus, Passage, Profile, Queue } from "./types";
+import type { Accepted, Folders, Item, ModelStatus, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -16,15 +16,21 @@ async function ask<T>(path: string, body?: unknown): Promise<T> {
 
 const at = (path: string): string => `?path=${encodeURIComponent(path)}`;
 
-/** The queue, of one project when given. */
-export const getQueue = (project: string | null): Promise<Queue> =>
-  ask(`conversations${project === null ? "" : `?project=${encodeURIComponent(project)}`}`);
+/** Every session under its project, narrowed to what is looked for. */
+export const getTree = ({ find, only }: Search): Promise<Tree> =>
+  ask(`conversations?${new URLSearchParams({ find, ...(only && { only }) })}`);
+
+/** How the user arranges the tree. */
+export type Arrangement = "projects/place" | "projects/pin" | "groups" | "groups/rename" | "groups/remove";
+
+/** Arranges the tree. */
+export const arrange = (what: Arrangement, body: object): Promise<unknown> => ask(what, body);
 
 /** One conversation. */
 export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`);
 
-/** Starts a conversation in a folder, "" for none. */
-export const createItem = (source: string): Promise<Item> => ask("conversations", { source });
+/** Starts a conversation in a folder and in a group of its project, "" for none. */
+export const createItem = (source: string, group: string): Promise<Item> => ask("conversations", { source, group });
 
 /** What the user can do in a conversation, beside accepting files. */
 export type Action = "messages" | "handoff" | "answers" | "start" | "cancel" | "stop" | "discard" | "proposal" | "settings";

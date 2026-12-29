@@ -144,7 +144,7 @@ pub enum Ending {
 pub struct Conversation {
     /// `c_` and eight hexadecimal digits.
     pub id: String,
-    /// Name shown in the queue.
+    /// Name shown in the tree.
     pub title: String,
     /// The user's folder, when there is one.
     pub source: Option<String>,

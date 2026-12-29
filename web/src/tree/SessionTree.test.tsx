@@ -1,0 +1,107 @@
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { makeBranch, makeEntry, makeTree } from "../testing-items";
+import { SessionTree } from "./SessionTree";
+import type { SessionTreeProps } from "./SessionTree";
+
+const tree = makeTree([
+  makeBranch("shop", [makeEntry("c_1")], "UI", [makeEntry("c_2")]),
+  makeBranch("zoo", [makeEntry("c_3")]),
+]);
+const does = {
+  onOpen: vi.fn<SessionTreeProps["onOpen"]>(),
+  onNew: vi.fn<SessionTreeProps["onNew"]>(),
+  onArrange: vi.fn<SessionTreeProps["onArrange"]>(async () => undefined),
+  onName: vi.fn<SessionTreeProps["onName"]>(async () => undefined),
+  onFile: vi.fn<SessionTreeProps["onFile"]>(async () => undefined),
+};
+beforeEach(() => vi.clearAllMocks());
+const show = (shown = tree) => render(<SessionTree tree={shown} current="c_2" {...does} />);
+const line = (name: RegExp | string) => screen.getByRole("button", { name });
+
+/** Drags a line over something, at this height, and drops it there. */
+function drag(from: HTMLElement, to: HTMLElement, clientY = 0): void {
+  const dataTransfer = { setData: () => undefined };
+  fireEvent.dragStart(from, { dataTransfer });
+  for (const kind of ["dragOver", "drop"] as const) {
+    const event = createEvent[kind](to, { dataTransfer });
+    // The page of the tests has no mouse events that hold a place.
+    Object.defineProperty(event, "clientY", { value: clientY });
+    fireEvent(to, event);
+  }
+}
+
+test("a line opens its session and says its state in words", () => {
+  show();
+  fireEvent.click(line(/Finished.*Title of c_1/));
+  expect(does.onOpen).toHaveBeenCalledWith("c_1");
+  expect(document.querySelector("[aria-current]")?.textContent).toContain("Title of c_2");
+});
+
+test("a folded branch stays folded and says what it holds, unless something is looked for", () => {
+  const { unmount } = show();
+  fireEvent.click(line("shop"));
+  unmount();
+  const { rerender } = show();
+  expect(screen.queryByText("Title of c_1")).toBeNull();
+  expect(screen.getByRole("region", { name: "shop" }).textContent).toBe("shop2");
+  rerender(<SessionTree tree={{ ...tree, narrowed: true }} current={null} {...does} />);
+  expect(screen.getByText("Title of c_1")).toBeTruthy();
+});
+
+test("a session is dropped in a group of its project, and nowhere else", () => {
+  show();
+  drag(line(/c_1/), line("UI"));
+  expect(does.onFile).toHaveBeenLastCalledWith("c_1", "UI");
+  drag(line(/c_2/), line(/c_1/));
+  expect(does.onFile).toHaveBeenLastCalledWith("c_2", "");
+  drag(line(/c_1/), line("zoo"));
+  expect(does.onFile).toHaveBeenCalledTimes(2);
+});
+
+test("a project goes beside another one, with the mouse and with the keys", () => {
+  show();
+  drag(line("zoo"), line("UI"), -1);
+  expect(does.onArrange).toHaveBeenLastCalledWith("projects/place", { key: "/home/me/zoo", beside: "/home/me/shop", after: false });
+  drag(line("shop"), line("zoo"), 1);
+  expect(does.onArrange).toHaveBeenLastCalledWith("projects/place", { key: "/home/me/shop", beside: "/home/me/zoo", after: true });
+  fireEvent.keyDown(line("zoo"), { key: "ArrowUp", altKey: true });
+  expect(does.onArrange).toHaveBeenLastCalledWith("projects/place", { key: "/home/me/zoo", beside: "/home/me/shop", after: false });
+  fireEvent.keyDown(line("zoo"), { key: "ArrowDown", altKey: true });
+  expect(does.onArrange).toHaveBeenCalledTimes(3);
+});
+
+test("a group is named in place, and a refused name stays to be corrected", async () => {
+  show();
+  fireEvent.click(line("New group in shop"));
+  const field = screen.getByRole("textbox", { name: "Group name" });
+  fireEvent.change(field, { target: { value: " ui " } });
+  does.onName.mockRejectedValueOnce(new Error("this project already has a group with this name"));
+  await act(async () => void fireEvent.keyDown(field, { key: "Enter" }));
+  expect(screen.getByRole("alert").textContent).toContain("already has a group");
+  fireEvent.change(field, { target: { value: "API" } });
+  await act(async () => void fireEvent.keyDown(field, { key: "Enter" }));
+  expect(does.onName).toHaveBeenLastCalledWith("groups", { project: "/home/me/shop", name: "API" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("a group is renamed, or left as it is with Escape", async () => {
+  show();
+  fireEvent.click(line("Rename UI"));
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+  expect(does.onName).not.toHaveBeenCalled();
+  fireEvent.click(line("Rename UI"));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Screens" } });
+  await act(async () => void fireEvent.blur(screen.getByRole("textbox")));
+  expect(does.onName).toHaveBeenCalledExactlyOnceWith("groups/rename", { project: "/home/me/shop", name: "UI", to: "Screens" });
+});
+
+test("a branch is pinned, a group removed, a session started in it", () => {
+  show();
+  fireEvent.click(line("Keep zoo at the top"));
+  expect(does.onArrange).toHaveBeenLastCalledWith("projects/pin", { key: "/home/me/zoo", on: true });
+  fireEvent.click(line(/Remove the group UI/));
+  expect(does.onArrange).toHaveBeenLastCalledWith("groups/remove", { project: "/home/me/shop", name: "UI" });
+  fireEvent.click(line("New session in UI"));
+  expect(does.onNew).toHaveBeenCalledWith({ folder: "/home/me/shop", label: "shop", group: "UI" });
+});

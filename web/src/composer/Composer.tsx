@@ -14,17 +14,15 @@ export interface ComposerProps {
   onSend: (text: string) => Promise<boolean>;
   onStop: () => Promise<unknown>;
   onHandOver: () => Promise<unknown>;
-  /** Moves in the queue, from an empty line. */
+  /** Moves in the tree, from an empty line. */
   onMove: (step: 1 | -1) => void;
   /** Shows what the agent made, when it is not shown. */
   onPage?: () => void;
-  /** Picks a folder, for a new request. */
-  onPickFolder?: () => void;
 }
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { state, error, onSend, onStop, onHandOver, onMove, onPage, onPickFolder } = props;
+  const { state, error, onSend, onStop, onHandOver, onMove, onPage } = props;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -55,6 +53,16 @@ export function Composer(props: ComposerProps) {
   };
   return (
     <div className="composer">
+      {error !== "" && (
+        <p className="composer__error" role="alert">
+          {error}
+        </p>
+      )}
+      {state.leave !== "" && (
+        <p className="composer__leave" aria-live="polite">
+          {state.leave}
+        </p>
+      )}
       <div className="composer__row">
         <label className="composer__target" htmlFor="composer">
           {state.target} ›
@@ -90,26 +98,11 @@ export function Composer(props: ComposerProps) {
               Page
             </Button>
           )}
-          {onPickFolder !== undefined && (
-            <Button kind="quiet" onPress={onPickFolder}>
-              Pick a folder
-            </Button>
-          )}
           <Button kind="icon" title="Send (Enter)" disabled={!state.can_send} onPress={send}>
             <Icon name="send" />
           </Button>
         </div>
       </div>
-      {error !== "" && (
-        <p className="composer__error" role="alert">
-          {error}
-        </p>
-      )}
-      {state.leave !== "" && (
-        <p className="composer__leave" aria-live="polite">
-          {state.leave}
-        </p>
-      )}
     </div>
   );
 }

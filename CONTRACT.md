@@ -8,8 +8,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 
 | Call | Effect |
 |---|---|
-| `GET /api/conversations?project=KEY` | The queue: projects, groups in the order to read them, a summary, what runs. Without `project`, all of it |
-| `GET /api/tree?find=WORDS&only=you` | Every session under its project, in the groups the user made. `find` keeps the ones that have these words in their title, project or group; `only` is `you` or `working` |
+| `GET /api/conversations?find=WORDS&only=you` | Every session under its project, in the groups the user made. `find` keeps the ones that have these words in their title, project or group; `only` is `you` or `working` |
 | `POST /api/conversations {"source", "group"?}` | New conversation in a folder, "" for none, in a group of its project when given. The folder is copied |
 | `GET /api/conversations/ID` | All its page shows: where it stands, the questions, the sheet, the log, the files that wait, what the line can do, the pages made |
 | `POST …/ID/messages {"text"}` | Says something. While it works: a note for the next task. When it is blocked: the answer, and the work resumes |

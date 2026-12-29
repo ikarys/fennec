@@ -128,3 +128,16 @@ kbd {
 input:is([type="checkbox"], [type="radio"]) {
   accent-color: var(--act);
 }
+
+/* How a state calls, wherever it is said. */
+.tone--needs {
+  color: var(--you);
+}
+
+.tone--bad {
+  color: var(--bad);
+}
+
+.tone--running {
+  color: var(--run);
+}

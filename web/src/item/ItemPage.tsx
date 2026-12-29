@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { arrange } from "../api/client";
 import type { Action, Decision } from "../api/client";
 import type { Accepted, Item, Sheet } from "../api/types";
 import { QuestionsCard } from "../questions/QuestionsCard";
@@ -7,6 +8,7 @@ import { ApprovalCard } from "../review/ApprovalCard";
 import { DiscardDialog } from "../review/DiscardDialog";
 import { Icon } from "../ui/Icon";
 import { ago } from "../ui/text";
+import { GroupPicker } from "./GroupPicker";
 import { Log } from "./Log";
 import { PlanSheet } from "./PlanSheet";
 import { ReportSheet } from "./ReportSheet";
@@ -31,10 +33,19 @@ export function ItemPage({ item, act, accept }: ItemPageProps) {
     <>
       <header>
         <h2 className="item__title">{item.title || "Untitled"}</h2>
-        <p className="item__meta">
+        <div className="item__meta">
           {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
           <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
-        </p>
+          <GroupPicker
+            group={item.group}
+            groups={item.groups}
+            onPick={(group) => act("settings", { group })}
+            onNew={async (name) => {
+              await arrange("groups", { project: item.project.key, name });
+              await act("settings", { group: name });
+            }}
+          />
+        </div>
       </header>
       {item.questions.length > 0 && (
         <QuestionsCard

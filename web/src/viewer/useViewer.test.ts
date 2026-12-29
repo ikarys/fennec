@@ -8,7 +8,7 @@ const watch = (item: Item) => renderHook((now: Item) => useViewer(now), { initia
 const made = (at: number, ...pages: Item["pages"]) => makeItem({ pages, pages_at: at });
 
 test("what is ready opens by itself, not while the agent works", () => {
-  const running = { bucket: "running", tone: "running", label: "", badge: "" } as const;
+  const running = { bucket: "running", tone: "running", sign: "work", label: "", badge: "" } as const;
   const { result, rerender } = watch({ ...made(1, makePage("a.html")), standing: running });
   expect(result.current.view).toBeNull();
   rerender(made(1, makePage("a.html")));

@@ -1,0 +1,15 @@
+.group-picker {
+  max-width: 100%;
+  padding: 0;
+  color: inherit;
+  background: var(--bg);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+  field-sizing: content;
+}
+
+.group-picker:hover {
+  color: var(--ink);
+}

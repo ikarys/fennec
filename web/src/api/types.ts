@@ -3,10 +3,14 @@
 /** How a state calls the user. */
 export type Tone = "needs" | "bad" | "running" | "calm";
 
+/** The drawing of a state. */
+export type Sign = "question" | "plan" | "decide" | "stuck" | "work" | "wait" | "done" | "stopped" | "talk";
+
 /** Where a conversation stands. */
 export interface Standing {
   bucket: "needs" | "running" | "finished" | "chat";
   tone: Tone;
+  sign: Sign;
   label: string;
   badge: string;
 }
@@ -17,10 +21,9 @@ export interface Project {
   /** Where a new request of this project works, "" for nowhere. */
   folder: string;
   label: string;
-  needs: number;
 }
 
-/** One line of the queue. */
+/** One line of the tree. */
 export interface Entry {
   id: string;
   title: string;
@@ -32,19 +35,46 @@ export interface Entry {
   updated: number;
 }
 
-/** Conversations that ask the same of the user. */
-export interface Group {
-  bucket: Standing["bucket"];
-  label: string;
-  items: Entry[];
+/** What is inside a branch, to say it when it is folded. */
+export interface Holds {
+  all: number;
+  you: number;
+  working: number;
 }
 
-/** The whole queue. */
-export interface Queue {
-  projects: Project[];
+/** A group the user made in a project. */
+export interface Group {
+  name: string;
+  holds: Holds;
+  sessions: Entry[];
+}
+
+/** A project and what is under it. */
+export interface Branch extends Project {
+  pinned: boolean;
+  holds: Holds;
   groups: Group[];
-  summary: string;
-  running: Entry | null;
+  /** In no group. */
+  sessions: Entry[];
+}
+
+/** Every session, under its project. */
+export interface Tree {
+  projects: Branch[];
+  /** Only what the user looks for is there: nothing stays folded. */
+  narrowed: boolean;
+  /** What to say when there is nothing to show, "" otherwise. */
+  empty: string;
+  you: number;
+  working: number;
+  /** The session that waits for the user the most. */
+  next: string | null;
+}
+
+/** What the user looks for in the tree. */
+export interface Search {
+  find: string;
+  only: "you" | "working" | null;
 }
 
 /** A ready answer. */
@@ -180,6 +210,10 @@ export interface Item {
   id: string;
   title: string;
   project: Project;
+  /** The group it is in, "" for none. */
+  group: string;
+  /** The groups of its project. */
+  groups: string[];
   phase: string;
   updated: number;
   standing: Standing;

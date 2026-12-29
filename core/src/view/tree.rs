@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::conversation::Conversation;
 use crate::library::Library;
-use crate::view::queue::{Entry, NO_FOLDER, Project, key_of, summary, urgency};
+use crate::view::entry::{Entry, NO_FOLDER, Project, key_of, urgency};
 use crate::view::standing::Bucket;
 
 /// Sessions the user can ask to see alone.
@@ -53,12 +53,8 @@ pub struct Tree {
     pub you: usize,
     /// Sessions being worked on. Whatever the search.
     pub working: usize,
-    /// How many wait, in words. Whatever the search.
-    pub summary: String,
     /// The session that waits for the user the most. Whatever the search.
     pub next: Option<String>,
-    /// The one being worked on. Whatever the search.
-    pub running: Option<Entry>,
 }
 
 /// A project and what is under it.
@@ -146,12 +142,10 @@ impl Tree {
             .filter(|branch| !narrowed || branch.holds.all > 0)
             .collect();
         let holds = Holds::of(all.iter().map(|(_, entry)| entry));
-        let first = |bucket: Bucket| {
-            all.iter()
-                .filter(|(_, entry)| entry.standing.bucket == bucket)
-                .min_by_key(|(c, entry)| (urgency(c.phase), Reverse(entry.updated)))
-                .map(|(_, entry)| entry)
-        };
+        let next = all
+            .iter()
+            .filter(|(_, entry)| entry.standing.bucket == Bucket::Needs)
+            .min_by_key(|(c, entry)| (urgency(c.phase), Reverse(entry.updated)));
         Self {
             empty: match (projects.is_empty(), words.is_empty()) {
                 (false, _) => "",
@@ -161,9 +155,7 @@ impl Tree {
             narrowed,
             you: holds.you,
             working: holds.working,
-            summary: summary(holds.all, holds.you),
-            next: first(Bucket::Needs).map(|entry| entry.id.clone()),
-            running: first(Bucket::Running).cloned(),
+            next: next.map(|(_, entry)| entry.id.clone()),
             projects,
         }
     }
@@ -280,9 +272,11 @@ mod tests {
         };
         assert_eq!(site.holds, holds);
         assert_eq!((tree.you, tree.working, tree.narrowed), (2, 1, false));
-        assert_eq!(tree.summary, "2 items need you");
         assert_eq!(tree.next.as_deref(), Some("stuck"));
-        assert_eq!(tree.running.unwrap().id, "work");
+        let mut later = all();
+        later.push(session("later", None, Phase::Blocked, 2.0));
+        let tree = Tree::of(&later, &library(), &Search::default());
+        assert_eq!(tree.next.as_deref(), Some("later"));
     }
 
     #[test]

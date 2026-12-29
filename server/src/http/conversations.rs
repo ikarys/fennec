@@ -6,8 +6,8 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
+use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::item::Item;
-use fennec_core::view::queue::{NO_FOLDER, Queue, key_of};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -32,19 +32,16 @@ const LARGEST: u64 = 1024 * 1024 * 1024;
 /// The program, as handlers get it.
 type App = State<Arc<Fennec>>;
 
-/// Which conversations to list.
-#[derive(Debug, Deserialize)]
-pub struct Filter {
-    /// Key of a project, all of them when not given.
-    project: Option<String>,
-}
-
-/// A conversation, with what it made.
+/// A conversation, with its place in the tree and what it made.
 #[derive(Serialize)]
 struct Shown<'a> {
     /// The conversation.
     #[serde(flatten)]
     item: Item<'a>,
+    /// The group it is in, "" for none.
+    group: &'a str,
+    /// The groups of its project.
+    groups: &'a [String],
     /// What it made.
     #[serde(flatten)]
     pages: Pages,
@@ -82,15 +79,6 @@ pub struct Settings {
     auto_commit: Option<bool>,
     /// The group it is in, "" for none.
     group: Option<String>,
-}
-
-/// The queue.
-pub async fn list(State(app): App, Query(filter): Query<Filter>) -> Result<Json<Queue>> {
-    blocking(app, move |app| {
-        Ok(Queue::of(&app.store.all(), filter.project.as_deref()))
-    })
-    .await
-    .map(Json)
 }
 
 /// Starts a conversation, on a copy of a folder or on nothing.
@@ -292,8 +280,11 @@ async fn act(
 fn shown(app: &Fennec, id: &str) -> Result<Value> {
     let c = app.store.get(id)?;
     let pages = pages::made(&c, &app.store.copies(id), app.config.port);
+    let library = app.library.read();
     let shown = Shown {
         item: Item::of(&c, accept::place(app, &c)),
+        group: library.group_of(id),
+        groups: library.groups(key_of(&c)),
         pages,
     };
     serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))

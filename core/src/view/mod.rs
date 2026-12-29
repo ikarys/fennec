@@ -3,9 +3,9 @@
 pub mod activity;
 pub mod approval;
 pub mod composer;
+pub mod entry;
 pub mod item;
 pub mod progress;
-pub mod queue;
 pub mod report;
 pub mod standing;
 pub mod tree;

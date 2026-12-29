@@ -1,0 +1,88 @@
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+.side__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 2px;
+}
+
+.find {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  color: var(--faint);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13.5px;
+}
+
+.find:focus-within {
+  border-color: var(--faint);
+}
+
+.find input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+
+.find button {
+  display: grid;
+}
+
+.find button:hover {
+  color: var(--ink);
+}
+
+.only {
+  display: flex;
+  gap: 14px;
+  padding: 9px 13px 8px;
+  color: var(--faint);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.only button:hover {
+  color: var(--ink);
+}
+
+.only [aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.only em {
+  margin-left: 5px;
+  color: var(--run);
+  font-style: normal;
+  font-weight: 700;
+}
+
+.only .only__count--you {
+  color: var(--you);
+}
+
+.side__foot {
+  padding: 6px 13px;
+  overflow: hidden;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  white-space: nowrap;
+}

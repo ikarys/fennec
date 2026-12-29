@@ -1,4 +1,4 @@
-//! Where a conversation stands for the user: in which group it goes, and in which words.
+//! Where a conversation stands for the user: what it asks, how it is drawn, and in which words.
 
 use serde::Serialize;
 
@@ -6,7 +6,7 @@ use crate::conversation::{Conversation, Phase};
 use crate::report::Outcome;
 use crate::view::activity;
 
-/// The groups of the queue, in the order they are shown.
+/// What a conversation asks of the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Bucket {
@@ -18,21 +18,6 @@ pub enum Bucket {
     Finished,
     /// A discussion.
     Chat,
-}
-
-impl Bucket {
-    /// Every group, in order.
-    pub const ALL: [Self; 4] = [Self::Needs, Self::Running, Self::Finished, Self::Chat];
-
-    /// Its heading.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Needs => "Needs you",
-            Self::Running => "Running",
-            Self::Finished => "Finished",
-            Self::Chat => "Talk",
-        }
-    }
 }
 
 /// How strongly a state calls the user.
@@ -49,14 +34,40 @@ pub enum Tone {
     Calm,
 }
 
+/// The drawing of a state. Colours alone would not tell states apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sign {
+    /// It asks something.
+    Question,
+    /// A plan to approve.
+    Plan,
+    /// Files to decide.
+    Decide,
+    /// It cannot go on.
+    Stuck,
+    /// It moves.
+    Work,
+    /// It is in line.
+    Wait,
+    /// Nothing left to do.
+    Done,
+    /// The user stopped it.
+    Stopped,
+    /// A discussion.
+    Talk,
+}
+
 /// Where a conversation stands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Standing {
-    /// Its group.
+    /// What it asks.
     pub bucket: Bucket,
     /// How it calls.
     pub tone: Tone,
-    /// What the queue says of it.
+    /// How it is drawn.
+    pub sign: Sign,
+    /// What the tree says of it.
     pub label: String,
     /// What its own page says, "" for a discussion.
     pub badge: String,
@@ -80,42 +91,71 @@ impl Standing {
             return Self {
                 bucket: Bucket::Running,
                 tone: Tone::Running,
+                sign: Sign::Work,
                 label,
                 badge: short.into(),
             };
         }
         if !c.questions().is_empty() {
-            return Self::new(Bucket::Needs, Tone::Needs, "Needs your answers");
+            return Self::new(
+                Bucket::Needs,
+                Tone::Needs,
+                Sign::Question,
+                "Needs your answers",
+            );
         }
         let undecided = !c.pending.is_empty();
         match c.phase {
-            Phase::Blocked => Self::new(Bucket::Needs, Tone::Needs, "Needs you"),
-            Phase::OffTrack => Self::new(Bucket::Needs, Tone::Bad, "Needs you — off track"),
-            Phase::Questions => Self::new(Bucket::Needs, Tone::Needs, "Needs your answers"),
-            Phase::Ready => Self::new(Bucket::Needs, Tone::Needs, "Waiting for your go"),
-            Phase::Working => Self::new(Bucket::Running, Tone::Running, "Working"),
-            Phase::Queued => Self::new(Bucket::Running, Tone::Running, "In line"),
-            Phase::Framing => Self::new(Bucket::Running, Tone::Running, "Preparing"),
+            Phase::Blocked => Self::new(Bucket::Needs, Tone::Needs, Sign::Question, "Needs you"),
+            Phase::OffTrack => Self::new(
+                Bucket::Needs,
+                Tone::Bad,
+                Sign::Stuck,
+                "Needs you — off track",
+            ),
+            Phase::Questions => Self::new(
+                Bucket::Needs,
+                Tone::Needs,
+                Sign::Question,
+                "Needs your answers",
+            ),
+            Phase::Ready => Self::new(
+                Bucket::Needs,
+                Tone::Needs,
+                Sign::Plan,
+                "Waiting for your go",
+            ),
+            Phase::Working => Self::new(Bucket::Running, Tone::Running, Sign::Work, "Working"),
+            Phase::Queued => Self::new(Bucket::Running, Tone::Running, Sign::Wait, "In line"),
+            Phase::Framing => Self::new(Bucket::Running, Tone::Running, Sign::Work, "Preparing"),
             Phase::Done | Phase::Chat if undecided && was_stopped(c) => {
-                Self::new(Bucket::Needs, Tone::Needs, "Stopped — decide")
+                Self::new(Bucket::Needs, Tone::Needs, Sign::Decide, "Stopped — decide")
             }
-            Phase::Done | Phase::Chat if undecided => {
-                Self::new(Bucket::Needs, Tone::Needs, "Finished — decide")
+            Phase::Done | Phase::Chat if undecided => Self::new(
+                Bucket::Needs,
+                Tone::Needs,
+                Sign::Decide,
+                "Finished — decide",
+            ),
+            Phase::Chat if was_stopped(c) => {
+                Self::new(Bucket::Chat, Tone::Calm, Sign::Stopped, "Stopped")
             }
-            Phase::Chat if was_stopped(c) => Self::new(Bucket::Chat, Tone::Calm, "Stopped"),
             Phase::Chat if c.frame.is_none() && c.report.is_none() => Self {
                 badge: String::new(),
-                ..Self::new(Bucket::Chat, Tone::Calm, "Discussion")
+                ..Self::new(Bucket::Chat, Tone::Calm, Sign::Talk, "Discussion")
             },
-            Phase::Done | Phase::Chat => Self::new(Bucket::Finished, Tone::Calm, "Finished"),
+            Phase::Done | Phase::Chat => {
+                Self::new(Bucket::Finished, Tone::Calm, Sign::Done, "Finished")
+            }
         }
     }
 
-    /// The same words in the queue and on its page.
-    fn new(bucket: Bucket, tone: Tone, label: &str) -> Self {
+    /// The same words in the tree and on its page.
+    fn new(bucket: Bucket, tone: Tone, sign: Sign, label: &str) -> Self {
         Self {
             bucket,
             tone,
+            sign,
             label: label.into(),
             badge: label.into(),
         }
@@ -179,6 +219,23 @@ mod tests {
         ] {
             assert_eq!(standing(phase, |_| ()), (bucket, tone, label.into()));
         }
+    }
+
+    #[test]
+    fn a_state_has_its_drawing() {
+        let sign = |phase, edit: fn(&mut Conversation)| {
+            let mut c = Conversation {
+                phase,
+                ..Conversation::default()
+            };
+            edit(&mut c);
+            Standing::of(&c).sign
+        };
+        assert_eq!(sign(Phase::Ready, |_| ()), Sign::Plan);
+        assert_eq!(sign(Phase::Blocked, with_file), Sign::Question);
+        assert_eq!(sign(Phase::Done, with_file), Sign::Decide);
+        assert_eq!(sign(Phase::OffTrack, with_file), Sign::Stuck);
+        assert_eq!(sign(Phase::Ready, |c| c.busy = true), Sign::Work);
     }
 
     #[test]

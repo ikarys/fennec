@@ -47,10 +47,9 @@ fn router(app: Arc<Fennec>) -> Router {
     Router::new()
         .route(
             "/api/conversations",
-            get(conversations::list).post(conversations::create),
+            get(library::tree).post(conversations::create),
         )
         .nest("/api/conversations/{id}", conversation)
-        .route("/api/tree", get(library::tree))
         .route("/api/projects/place", post(library::place))
         .route("/api/projects/pin", post(library::pin))
         .route("/api/groups", post(library::add))

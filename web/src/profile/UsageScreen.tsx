@@ -1,17 +1,9 @@
 import { useEffect, useState } from "react";
 import { getProfile } from "../api/client";
 import type { Gpu, Load, Profile, Sample, Timing } from "../api/types";
-import { Button } from "../ui/Button";
-import { Dialog } from "../ui/Dialog";
 import { plural } from "../ui/text";
 import { Meter } from "./Meter";
 import "./profile.css";
-
-/** Props for ProfileDialog. */
-export interface ProfileDialogProps {
-  /** Called when the dialog closes. */
-  onClose: () => void;
-}
 
 /** Formats a memory size in MB as MB or GB. */
 export function formatMemory(mb: number): string {
@@ -159,7 +151,7 @@ function TimingsTable({ timings }: TimingsTableProps) {
 }
 
 /** Shows machine use and timings, refreshed every two seconds. */
-export function ProfileDialog({ onClose }: ProfileDialogProps) {
+export function UsageScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -196,7 +188,8 @@ export function ProfileDialog({ onClose }: ProfileDialogProps) {
       : undefined;
 
   return (
-    <Dialog title="Profile" onClose={onClose}>
+    <main className="usage">
+      <h2 className="usage__title">Usage</h2>
       <div className="profile">
         {failed && (
           <p className="profile-error" role="alert">
@@ -231,12 +224,7 @@ export function ProfileDialog({ onClose }: ProfileDialogProps) {
           </>
         )}
         {profile && <TimingsTable timings={profile.timings} />}
-        <div className="profile-actions">
-          <Button kind="plain" onPress={onClose}>
-            Close
-          </Button>
-        </div>
       </div>
-    </Dialog>
+    </main>
   );
 }

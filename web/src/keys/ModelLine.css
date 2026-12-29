@@ -1,0 +1,27 @@
+.model {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.model:hover {
+  color: var(--ink);
+}
+
+.model__live {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  background: var(--ok);
+  border-radius: 50%;
+}
+
+.model__full {
+  color: var(--you);
+}
+
+.model__lost {
+  color: var(--bad);
+}

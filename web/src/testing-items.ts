@@ -1,12 +1,14 @@
-import type { Entry, Item, Page, Queue, Standing } from "./api/types";
+import type { Branch, Entry, Item, Page, Standing, Tree } from "./api/types";
 
-const standing: Standing = { bucket: "finished", tone: "calm", label: "Finished", badge: "Finished" };
+const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
 
 /** A conversation for a test: only what matters there is given. */
 export const makeItem = (changes: Partial<Item> = {}): Item => ({
   id: "c_0a",
   title: "The site",
-  project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop", needs: 0 },
+  project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
+  group: "",
+  groups: [],
   phase: "chat",
   updated: 1,
   standing,
@@ -34,7 +36,7 @@ export const makePage = (path: string, fresh = false): Page => ({
   url: `http://0a.localhost/${path}`,
 });
 
-/** A line of the queue. */
+/** A line of the tree. */
 export const makeEntry = (id: string, changes: Partial<Entry> = {}): Entry => ({
   id,
   title: `Title of ${id}`,
@@ -47,10 +49,27 @@ export const makeEntry = (id: string, changes: Partial<Entry> = {}): Entry => ({
   ...changes,
 });
 
-/** A queue with one group. */
-export const makeQueue = (items: Entry[], bucket: Standing["bucket"] = "finished"): Queue => ({
-  projects: [{ key: "/home/me/shop", folder: "/home/me/shop", label: "shop", needs: 0 }],
-  groups: items.length === 0 ? [] : [{ bucket, label: "Group", items }],
-  summary: "Nothing waits for you",
-  running: null,
+/** What is inside a branch. */
+const holds = (all: number): Branch["holds"] => ({ all, you: 0, working: 0 });
+
+/** A project with its sessions, and one group when it is named. */
+export const makeBranch = (label: string, sessions: Entry[], group = "", inside: Entry[] = []): Branch => ({
+  key: `/home/me/${label}`,
+  folder: `/home/me/${label}`,
+  label,
+  pinned: false,
+  holds: holds(sessions.length + inside.length),
+  groups: group === "" ? [] : [{ name: group, holds: holds(inside.length), sessions: inside }],
+  sessions,
+});
+
+/** A tree of these projects. */
+export const makeTree = (projects: Branch[], changes: Partial<Tree> = {}): Tree => ({
+  projects,
+  narrowed: false,
+  empty: projects.length === 0 ? "Nothing here now." : "",
+  you: 0,
+  working: 0,
+  next: null,
+  ...changes,
 });

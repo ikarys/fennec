@@ -3,11 +3,13 @@ import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
 import { listen } from "../api/events";
-import { makeEntry, makeItem, makeQueue } from "../testing-items";
+import { makeBranch, makeEntry, makeItem, makeTree } from "../testing-items";
 import { App } from "./App";
 
 vi.mock("../api/client");
 vi.mock("../api/events");
+
+const shop = makeTree([makeBranch("shop", [makeEntry("c_1"), makeEntry("c_2")])]);
 
 let server: Listener;
 beforeEach(() => {
@@ -17,7 +19,7 @@ beforeEach(() => {
   });
   vi.mocked(api.wake).mockResolvedValue(undefined);
   vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, reachable: true });
-  vi.mocked(api.getQueue).mockResolvedValue(makeQueue([makeEntry("c_1"), makeEntry("c_2")]));
+  vi.mocked(api.getTree).mockResolvedValue(shop);
   vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}` }));
 });
 const start = () => act(async () => void render(<App />));
@@ -29,7 +31,7 @@ test("it opens on what waits for the user, else on a new request", async () => {
 });
 
 test("it opens on what waits for the user", async () => {
-  vi.mocked(api.getQueue).mockResolvedValue(makeQueue([makeEntry("c_1")], "needs"));
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 1, next: "c_1" });
   await start();
   await act(() => vi.waitFor(() => expect(heading()).toBe("Title of c_1")));
 });
@@ -42,7 +44,7 @@ test("the first words of a new request make its conversation", async () => {
   const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
-  expect(api.createItem).toHaveBeenCalledWith("");
+  expect(api.createItem).toHaveBeenCalledWith("", "");
   expect(api.act).toHaveBeenCalledWith("c_9", "messages", { text: "Hello" });
   expect([heading(), line.value, window.location.hash]).toEqual(["Hello", "", "#c_9"]);
 });
@@ -77,24 +79,63 @@ test("a lost server is said until it is back", async () => {
   expect(screen.queryByText("Fennec is not running")).toBeNull();
 });
 
-test("a project shows its own conversations and leaves the ones of others", async () => {
+test("the keys follow the tree as it is shown", async () => {
+  vi.mocked(api.getTree).mockResolvedValue(
+    makeTree([makeBranch("shop", [makeEntry("c_1")], "UI", [makeEntry("c_2")]), makeBranch("zoo", [makeEntry("c_3")])]),
+  );
   window.location.hash = "c_1";
   await start();
-  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", project: { key: "other", folder: "", label: "other", needs: 0 } }));
-  await act(async () => server.onChange({}));
-  await act(async () => server.onOpen());
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "shop" })));
-  expect(api.getQueue).toHaveBeenLastCalledWith("/home/me/shop");
+  const press = (key: string) => act(async () => void fireEvent.keyDown(document.body, { key }));
+  await press("j");
+  expect(window.location.hash).toBe("#c_2");
+  await press("k");
+  fireEvent.click(screen.getByRole("button", { name: "UI" }));
+  await press("j");
+  expect(window.location.hash).toBe("#c_3");
+});
+
+test("what is looked for is asked to the server", async () => {
+  await start();
+  await act(async () => void fireEvent.change(screen.getByRole("textbox", { name: "Find a session" }), { target: { value: "ui" } }));
+  expect(api.getTree).toHaveBeenLastCalledWith({ find: "ui", only: null });
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Your turn" })));
+  expect(api.getTree).toHaveBeenLastCalledWith({ find: "ui", only: "you" });
+});
+
+test("a new request starts in the project and the group it is asked in", async () => {
+  vi.mocked(api.getTree).mockResolvedValue(makeTree([makeBranch("shop", [makeEntry("c_1")], "UI")]));
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9" }));
+  window.location.hash = "c_1";
+  await start();
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "New session in UI" })));
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  await act(() => vi.waitFor(() => expect(heading()).toBe("New request")));
+  expect(document.activeElement).toBe(line);
+  fireEvent.change(line, { target: { value: "Hello" } });
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(api.createItem).toHaveBeenCalledWith("/home/me/shop", "UI");
+});
+
+test("the figures take the place of the sessions, and what waits is still said", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2 });
+  vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
+  await start();
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Usage" })));
+  expect(heading()).toBe("Usage");
+  expect(screen.getByRole("button", { name: "Sessions" }).textContent).toBe("2");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Sessions" })));
+  expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
 });
 
 test("a request in a picked folder is written right away", async () => {
   vi.mocked(api.listFolders).mockResolvedValue({ path: "", parent: null, exact: true, folders: [] });
   vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
   await start();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "New" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pick a folder" })));
   fireEvent.change(screen.getByLabelText("Folder to work in"), { target: { value: "~/shop" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
-  expect(api.createItem).toHaveBeenCalledWith("~/shop");
+  expect(api.createItem).toHaveBeenCalledWith("~/shop", "");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement?.id).toBe("composer");
 });

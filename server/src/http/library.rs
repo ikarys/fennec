@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::{Query, State};
 use fennec_core::conversation::Conversation;
 use fennec_core::library::Library;
-use fennec_core::view::queue::key_of;
+use fennec_core::view::entry::key_of;
 use fennec_core::view::tree::{self, Search, Tree};
 use serde::Deserialize;
 use serde_json::{Value, json};

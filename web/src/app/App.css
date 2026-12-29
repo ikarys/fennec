@@ -1,58 +1,16 @@
 .app {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 44px minmax(0, 1fr);
   height: 100dvh;
 }
 
-.app__top {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.9rem;
-  height: 36px;
-  padding: 0 0.75rem;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-}
-
-.app__brand {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
-.app__logo {
-  width: 18px;
-  height: 18px;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-
-.app__new {
-  flex: none;
-  margin-left: auto;
-}
-
-.app__shell {
+.app__sessions {
   display: grid;
-  flex: 1;
-  grid-template-columns: 22rem minmax(0, 1fr);
-  min-height: 0;
+  grid-template: minmax(0, 1fr) / 18rem minmax(0, 1fr);
+  min-width: 0;
 }
 
-.app__queue {
-  min-height: 0;
-  padding: 0.2rem 0 1rem;
-  overflow-y: auto;
-  background: var(--panel);
-  border-right: 1px solid var(--line);
-}
-
-.app__detail {
+.app__work {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -62,33 +20,34 @@
 .app__main {
   flex: 1;
   min-height: 0;
-  padding: 1rem 1.2rem 2.5rem;
+  padding: 12px 16px 24px;
   overflow-y: auto;
 }
 
+.app__foot {
+  flex: none;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+}
+
 @media (max-width: 720px) {
-  .app__shell {
-    grid-template-rows: minmax(150px, 34dvh) minmax(0, 1fr);
-    grid-template-columns: 1fr;
+  .app__sessions {
+    grid-template: minmax(170px, 36dvh) minmax(0, 1fr) / minmax(0, 1fr);
   }
 
-  .app__queue {
+  .side {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
 }
 
-/* The viewer takes its place beside the conversation; the queue gives some of its own, and keeps it for titles. */
+/* The viewer takes its place beside the conversation. */
 @media (min-width: 64rem) {
   .app--viewing {
     margin-right: var(--shown);
   }
 
-  .app--viewing .app__shell {
+  .app--viewing .app__sessions {
     grid-template-columns: 15rem minmax(0, 1fr);
-  }
-
-  .app--viewing .entry__project {
-    display: none;
   }
 }

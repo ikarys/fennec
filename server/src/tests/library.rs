@@ -27,7 +27,7 @@ fn drawn(tree: &Value) -> Vec<String> {
 
 /// The whole tree, in short.
 fn tree(place: &Place) -> Vec<String> {
-    drawn(&place.get("/api/tree").body)
+    drawn(&place.get("/api/conversations").body)
 }
 
 /// Posts something that must be done.
@@ -55,6 +55,11 @@ fn a_session_lives_in_a_group_of_its_project_and_follows_its_name() {
 
     place.act(&id, "settings", &json!({ "group": "UI" }));
     assert_eq!(tree(&place), [format!("project[] UI[{id}]")]);
+    let page = place.show(&id);
+    assert_eq!(
+        (&page["group"], &page["groups"]),
+        (&json!("UI"), &json!(["UI"]))
+    );
     done(
         &place,
         "/api/groups/rename",
@@ -159,7 +164,7 @@ fn the_tree_keeps_what_is_looked_for() {
     place.writes("b.txt", "new\n", "done");
     place.talk(&id, "Paint the door");
     let quiet = place.conversation("");
-    let found = |query: &str| drawn(&place.get(&format!("/api/tree?{query}")).body);
+    let found = |query: &str| drawn(&place.get(&format!("/api/conversations?{query}")).body);
     let door = [format!("project[{id}]")];
     assert_eq!(found("find=DOOR%20project"), door);
     assert_eq!(found("only=you"), door);
@@ -168,7 +173,7 @@ fn the_tree_keeps_what_is_looked_for() {
         found("find="),
         [door[0].clone(), format!("No folder[{quiet}]")]
     );
-    let all = place.get("/api/tree?only=working").body;
+    let all = place.get("/api/conversations?only=working").body;
     assert_eq!((&all["you"], &all["working"]), (&json!(1), &json!(0)));
     assert_eq!(all["empty"], "Nothing here now.");
 }

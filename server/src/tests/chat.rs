@@ -24,8 +24,9 @@ fn an_answer_keeps_its_session_and_what_it_made_waits() {
     place.says("again");
     place.talk(&id, "and?");
     assert_eq!(place.sessions(), [None, Some("s1".into())]);
-    let queue = place.get("/api/conversations").body;
-    assert_eq!(queue["groups"][0]["items"][0]["hint"], "1 file to decide");
+    let tree = place.get("/api/conversations").body;
+    let line = &tree["projects"][0]["sessions"][0];
+    assert_eq!(line["hint"], "1 file to decide");
 }
 
 #[test]

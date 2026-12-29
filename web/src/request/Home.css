@@ -19,6 +19,12 @@
   color: var(--soft);
 }
 
+.home__where {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+
 .home__keys {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
