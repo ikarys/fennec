@@ -15,7 +15,7 @@ pub fn text(path: &Path) -> Result<String, String> {
 }
 
 /// Writes a file, and the folders that lead to it.
-pub fn write(path: &Path, content: &str) -> Result<(), String> {
+pub fn write(path: &Path, content: impl AsRef<[u8]>) -> Result<(), String> {
     let parent = path.parent().map_or(Ok(()), std::fs::create_dir_all);
     parent
         .and_then(|()| std::fs::write(path, content))

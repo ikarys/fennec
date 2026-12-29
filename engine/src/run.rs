@@ -57,14 +57,16 @@ mod tests {
 
     use super::*;
     use crate::model::testing::{event, server};
+    use crate::protocol::Served;
 
     /// Runs a request against a server that answers once.
-    fn reports(status: &str, body: String, memory: &Path) -> Vec<Report> {
+    fn reports(status: &str, body: &str, memory: &Path) -> Vec<Report> {
         let (served, _) = server(status, body);
         let request = Request {
             prompt: "hi".into(),
             rules: "rules".into(),
             model: served,
+            pictures: None,
             session: None,
             shell: true,
             work: memory.into(),
@@ -84,7 +86,7 @@ mod tests {
     fn a_turn_is_told_from_its_session_to_its_answer() {
         let memory = tempfile::tempdir().unwrap();
         let body = event(&json!({ "content": "hello" }), Some("stop"));
-        let told = reports("200 OK", body, memory.path());
+        let told = reports("200 OK", &body, memory.path());
         assert!(matches!(
             told.as_slice(),
             [Report::Session { .. }, Report::Spent { .. }, Report::Answer { text }] if text == "hello"
@@ -94,7 +96,7 @@ mod tests {
     #[test]
     fn a_turn_that_fails_says_why() {
         let memory = tempfile::tempdir().unwrap();
-        let told = reports("401 Unauthorized", "no".into(), memory.path());
+        let told = reports("401 Unauthorized", "no", memory.path());
         assert!(matches!(told.last(), Some(Report::Failed { why }) if why.contains("401")));
     }
 
@@ -104,7 +106,14 @@ mod tests {
             let request = Request {
                 prompt: String::new(),
                 rules: String::new(),
-                model: server("200 OK", String::new()).0,
+                model: Served {
+                    url: String::new(),
+                    id: String::new(),
+                    context: 0,
+                    sees: false,
+                    settings: json!({}),
+                },
+                pictures: None,
                 session: None,
                 shell,
                 work: "/work".into(),

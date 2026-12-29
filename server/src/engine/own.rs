@@ -14,6 +14,7 @@ use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{MEMORY, Sandbox, View, WORK};
 use crate::engine::{Ask, Checked, Engine, Reply, commands, rules};
 use crate::models::efforts;
+use crate::models::hominfer::Hominfer;
 use crate::profile::timing;
 use crate::stop::Stop;
 
@@ -29,6 +30,8 @@ const REQUEST: &str = "request.json";
 pub struct Own {
     /// Where it runs.
     sandbox: Sandbox,
+    /// Knows which model makes pictures.
+    hominfer: Hominfer,
 }
 
 impl Own {
@@ -36,7 +39,10 @@ impl Own {
     pub fn new(config: &Config) -> io::Result<Self> {
         let mut sandbox = Sandbox::new(&config.home)?;
         sandbox.show(&std::env::current_exe()?, PROGRAM);
-        Ok(Self { sandbox })
+        Ok(Self {
+            sandbox,
+            hominfer: Hominfer(config.hominfer.clone()),
+        })
     }
 
     /// Runs one turn, for what can fail before it starts.
@@ -47,7 +53,8 @@ impl Own {
         stop: &Stop,
     ) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
-        let request = request(ask, rules::standing(ask.model, &self.sandbox));
+        let rules = rules::standing(ask.model, &self.sandbox);
+        let request = request(ask, rules, self.hominfer.pictures());
         std::fs::write(ask.memory.join(REQUEST), serde_json::to_vec(&request)?)?;
         let view = View::open(ask.work, ask.throwaway)?;
         let mut command = self.sandbox.command(view.path(), Some(ask.memory));
@@ -109,7 +116,7 @@ impl Engine for Own {
 }
 
 /// The request of a turn, as the engine sees things from the sandbox.
-fn request(ask: &Ask<'_>, rules: String) -> Request {
+fn request(ask: &Ask<'_>, rules: String, pictures: Option<String>) -> Request {
     Request {
         prompt: ask.prompt.into(),
         rules,
@@ -120,6 +127,7 @@ fn request(ask: &Ask<'_>, rules: String) -> Request {
             sees: ask.model.sees(),
             settings: efforts::in_request(ask.effort),
         },
+        pictures,
         session: ask.session.map(Into::into),
         shell: ask.shell,
         work: WORK.into(),
@@ -247,7 +255,8 @@ mod tests {
             shell: false,
             timeout: Duration::ZERO,
         };
-        let request = request(&ask, "rules".into());
+        let request = request(&ask, "rules".into(), Some("http://pictures".into()));
+        assert_eq!(request.pictures.as_deref(), Some("http://pictures"));
         assert_eq!((request.prompt.as_str(), request.shell), ("hi", false));
         assert_eq!((request.work, request.memory), (WORK.into(), MEMORY.into()));
         assert_eq!(

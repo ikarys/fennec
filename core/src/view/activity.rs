@@ -16,11 +16,15 @@ pub fn plain(step: &str) -> String {
     match tool {
         "shell" | "bash" => plain_command(what).into(),
         "read" if is_picture(what) => "Looking at a picture".into(),
-        "read" if what == "/work" => "Looking around the folder".into(),
+        "read" if ["/work", ".", ""].contains(&what.trim_end_matches('/')) => {
+            "Looking around the folder".into()
+        }
         "read" => format!("Reading {name}"),
         "write" | "edit" | "patch" if name.is_empty() => "Writing".into(),
         "write" | "edit" | "patch" => format!("Writing {name}"),
         "glob" | "grep" => "Searching the files".into(),
+        "draw" => "Making a picture".into(),
+        "web_fetch" => "Reading a web page".into(),
         _ if tool.starts_with("web") => "Searching the web".into(),
         _ => step.into(),
     }
@@ -82,11 +86,14 @@ mod tests {
             ("bash ls", "Running a command"),
             ("read /work/a/shot.PNG", "Looking at a picture"),
             ("read /work", "Looking around the folder"),
+            ("read .", "Looking around the folder"),
             ("read /work/a/b.rs", "Reading b.rs"),
             ("write", "Writing"),
             ("edit /work/a.md", "Writing a.md"),
             ("grep foo", "Searching the files"),
             ("webfetch http://x", "Searching the web"),
+            ("web_fetch http://x", "Reading a web page"),
+            ("draw a fox", "Making a picture"),
             ("Preparing the frame", "Preparing the frame"),
         ] {
             assert_eq!(plain(step), said, "{step}");

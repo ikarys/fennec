@@ -137,7 +137,7 @@ mod tests {
     use super::*;
     use crate::model::testing::{event, server};
 
-    fn ask(status: &str, body: String) -> (Result<Answer, Failure>, Value) {
+    fn ask(status: &str, body: &str) -> (Result<Answer, Failure>, Value) {
         let (served, asked) = server(status, body);
         let answer = Local::new(&served).answer(&Prompt {
             rules: "rules",
@@ -154,7 +154,7 @@ mod tests {
         let body = event(&json!({ "reasoning_content": "hm" }), None)
             + &event(&json!({ "content": "hello" }), None)
             + &event(&call, Some("tool_calls"));
-        let (answer, asked) = ask("200 OK", body);
+        let (answer, asked) = ask("200 OK", &body);
         let answer = answer.unwrap();
         assert_eq!(
             (answer.text.as_str(), answer.thinking.as_str()),
@@ -175,9 +175,9 @@ mod tests {
     #[test]
     fn how_an_answer_ended_is_known() {
         let said = json!({ "content": "one, " });
-        let (cut, _) = ask("200 OK", event(&said, Some("length")));
+        let (cut, _) = ask("200 OK", &event(&said, Some("length")));
         assert_eq!(cut.unwrap().ending, Ending::Cut);
-        let (broken, _) = ask("200 OK", event(&said, None));
+        let (broken, _) = ask("200 OK", &event(&said, None));
         let broken = broken.unwrap();
         assert_eq!(
             (broken.ending, broken.text.as_str()),
@@ -185,7 +185,7 @@ mod tests {
         );
         let (looping, _) = ask(
             "200 OK",
-            event(&json!({ "content": "again and " }), None).repeat(900),
+            &event(&json!({ "content": "again and " }), None).repeat(900),
         );
         let looping = looping.unwrap();
         assert_eq!(looping.ending, Ending::Looping);
@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn what_can_be_tried_again_is_told_from_what_cannot() {
-        let failure = |status: &str, body: &str| ask(status, body.into()).0.unwrap_err();
+        let failure = |status: &str, body: &str| ask(status, body).0.unwrap_err();
         let full = r#"{"error":{"type":"exceed_context_size_error"}}"#;
         assert_eq!(failure("400 Bad Request", full), Failure::Full);
         assert!(matches!(

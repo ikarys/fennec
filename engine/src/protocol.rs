@@ -14,6 +14,8 @@ pub struct Request {
     pub rules: String,
     /// The model that answers.
     pub model: Served,
+    /// Where a model that makes pictures answers, when one runs.
+    pub pictures: Option<String>,
     /// The session to go on with. An unknown one starts a new one.
     pub session: Option<String>,
     /// It may run commands.

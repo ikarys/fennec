@@ -62,3 +62,6 @@ your changes only when they accept them.
   a number given by <<props>>; you use one of them while you work. What you build takes that address and
   model as settings, with these as defaults.
 - Ask before you install a large program the user did not name.
+- When an access is refused, or asks for a key, a password or an account the user did not give you for it, stop there and
+  tell them what is missing. Never look for one in files, variables or running programs, never try one you came across,
+  never try another way in.

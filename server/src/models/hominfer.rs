@@ -65,6 +65,12 @@ impl Hominfer {
         Some(served(listed["data"].as_array()?, &status["models"]))
     }
 
+    /// Where the model that makes pictures answers. `None` when none runs: nothing is loaded for it.
+    pub fn pictures(&self) -> Option<String> {
+        let listed = http_json::get(&format!("{}/v1/models", self.0))?;
+        pictures(listed["data"].as_array()?)
+    }
+
     /// Asks for a model. `None` when it does not answer, else the reservation, or why it is refused.
     pub fn reserve(&self, id: &str, holder: &str) -> Option<Result<Lease, String>> {
         let body = json!({ "model": id, "holder": holder, "ttl_s": KEPT_FOR });
@@ -175,6 +181,15 @@ fn port(url: &Value) -> Option<&str> {
     url.as_str()?.split('/').nth(2)
 }
 
+/// Where the one that makes pictures and runs answers.
+fn pictures(listed: &[Value]) -> Option<String> {
+    let ready = |model: &&Value| model["kind"] == "image" && model["state"] == "ready";
+    listed
+        .iter()
+        .find(ready)
+        .map(|model| text(&model["base_url"]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,5 +217,17 @@ mod tests {
         assert!(served[1].known.up && served[1].ready && served[1].known.stops.is_empty());
         assert_eq!(served[1].model.url, "http://127.0.0.1:8000/v1");
         assert_eq!(served[1].known.label, "QWEN");
+    }
+
+    #[test]
+    fn pictures_are_made_by_the_image_model_that_runs() {
+        let model = |kind: &str, state: &str| json!({ "kind": kind, "state": state, "base_url": "http://here/v1" });
+        let (chat, off, on) = (
+            model("llm", "ready"),
+            model("image", "stopped"),
+            model("image", "ready"),
+        );
+        assert_eq!(pictures(&[chat.clone(), off]), None);
+        assert_eq!(pictures(&[chat, on]).as_deref(), Some("http://here/v1"));
     }
 }

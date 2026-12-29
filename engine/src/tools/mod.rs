@@ -1,6 +1,7 @@
 //! What the model can do. A tool is what it is told of it, and what it does.
 
 pub mod args;
+pub mod draw;
 pub mod edit;
 mod files;
 pub mod read;
@@ -8,6 +9,7 @@ pub mod search;
 pub mod shell;
 #[cfg(test)]
 mod testing;
+pub mod web;
 pub mod write;
 
 use std::path::Path;
@@ -16,11 +18,14 @@ use serde_json::{Value, json};
 
 use crate::protocol::Request;
 use crate::tools::args::Args;
+use crate::tools::draw::Draw;
 use crate::tools::edit::Edit;
 use crate::tools::read::Read;
 use crate::tools::search::glob::Glob;
 use crate::tools::search::grep::Grep;
 use crate::tools::shell::Shell;
+use crate::tools::web::fetch::Fetch;
+use crate::tools::web::search::WebSearch;
 use crate::tools::write::Write;
 
 /// One tool.
@@ -78,6 +83,13 @@ impl Toolbox {
             Box::new(Edit { work: work() }),
             Box::new(Grep { work: work() }),
             Box::new(Glob { work: work() }),
+            Box::new(WebSearch::default()),
+            Box::new(Fetch::new(outputs)),
+            Box::new(Draw {
+                work: work(),
+                server: request.pictures.clone(),
+                sees: request.model.sees,
+            }),
         ];
         if request.shell {
             tools.push(Box::new(Shell::new(&request.work, outputs)));

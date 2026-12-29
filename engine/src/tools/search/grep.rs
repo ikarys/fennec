@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn too_many_lines_are_cut() {
         let work = tempfile::tempdir().unwrap();
-        files::write(&work.path().join("a"), &"same\n".repeat(50_000)).unwrap();
+        files::write(&work.path().join("a"), "same\n".repeat(50_000)).unwrap();
         let tool = Grep {
             work: work.path().into(),
         };

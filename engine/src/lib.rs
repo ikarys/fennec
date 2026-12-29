@@ -9,5 +9,7 @@ pub mod model;
 pub mod protocol;
 pub mod run;
 pub mod session;
+#[cfg(test)]
+mod testing;
 pub mod tools;
 pub mod turn;
