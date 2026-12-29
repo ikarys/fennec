@@ -1,48 +1,47 @@
-.composer__row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 2px 3px 2px 10px;
+.composer {
+  max-width: 860px;
+}
+
+/* The words on top, over the whole width; what can be done with them under. */
+.composer__box {
+  padding: 7px 7px 7px 13px;
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 4px;
 }
 
-.composer__row:focus-within {
+.composer__box:focus-within {
   border-color: var(--you);
 }
 
-.composer__target {
-  flex: none;
-  max-width: 40%;
-  padding: 3px 0;
-  overflow: hidden;
-  color: var(--you);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .composer__input {
-  flex: 1;
-  min-width: 0;
-  padding: 3px 0;
+  display: block;
+  width: 100%;
+  padding: 0;
   background: none;
   border: 0;
   outline: none;
   resize: none;
 }
 
-.composer__actions {
+.composer__bar {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  min-height: 28px;
+  justify-content: flex-end;
+  gap: 4px 6px;
+  margin-top: 5px;
 }
 
-.composer__row:focus-within .composer__hint {
-  display: none;
+.composer__target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--you);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .composer__error,

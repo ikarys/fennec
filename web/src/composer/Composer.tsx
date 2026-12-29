@@ -75,10 +75,7 @@ export function Composer(props: ComposerProps) {
           {state.leave}
         </p>
       )}
-      <div className="composer__row" hidden={closed}>
-        <label className="composer__target" htmlFor="composer">
-          {state.target} ›
-        </label>
+      <div className="composer__box" hidden={closed}>
         <textarea
           id="composer"
           ref={field}
@@ -90,10 +87,10 @@ export function Composer(props: ComposerProps) {
           onChange={(event) => setText(event.target.value)}
           onKeyDown={press}
         />
-        <div className="composer__actions">
-          <kbd className="composer__hint" aria-hidden="true">
-            /
-          </kbd>
+        <div className="composer__bar">
+          <label className="composer__target" htmlFor="composer">
+            {state.target}
+          </label>
           {offers && (
             <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>
               Use <kbd>Tab</kbd>
@@ -110,8 +107,9 @@ export function Composer(props: ComposerProps) {
               I leave you to it
             </Button>
           )}
-          <Button kind="icon" title="Send (Enter)" disabled={!state.can_send} onPress={send}>
+          <Button kind="primary" title="Enter sends, Shift+Enter starts a line" disabled={!state.can_send} onPress={send}>
             <Icon name="send" />
+            Send
           </Button>
         </div>
       </div>

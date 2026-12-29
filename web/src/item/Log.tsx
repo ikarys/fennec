@@ -1,7 +1,7 @@
 import type { Message } from "../api/types";
 import { Fold } from "../ui/Fold";
 import { Markdown } from "../ui/Markdown";
-import { plural } from "../ui/text";
+import { ago, plural } from "../ui/text";
 import "./Log.css";
 
 /** Props for {@link Log}. */
@@ -23,8 +23,15 @@ export function Log({ messages }: LogProps) {
 }
 
 /** One message. */
-function Said({ message: { role, text, steps } }: { message: Message }) {
-  if (role !== "agent") return <p className={`said said--${role}`}>{text}</p>;
+function Said({ message: { role, text, steps, at } }: { message: Message }) {
+  if (role !== "agent") {
+    return (
+      <div className={`said said--${role}`}>
+        <p>{text}</p>
+        {role === "user" && <time className="said__at">{ago(at)}</time>}
+      </div>
+    );
+  }
   return (
     <div className="said">
       <Markdown text={text} />
