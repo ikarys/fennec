@@ -34,6 +34,8 @@ pub struct Item<'a> {
     pub meta: String,
     /// What the engine does now, when no sheet says it.
     pub activity: Option<Activity<'a>>,
+    /// What only the user can settle, before anything else.
+    pub questions: &'a [Question],
     /// What stands now and what is asked of the user.
     pub sheet: Option<Sheet<'a>>,
     /// Position in the log of a report already talked past: it is history there, not a decision.
@@ -63,11 +65,6 @@ pub struct Activity<'a> {
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Sheet<'a> {
-    /// Questions to answer before the plan.
-    Questions {
-        /// The questions.
-        questions: &'a [Question],
-    },
     /// A plan to approve.
     Plan {
         /// The plan.
@@ -102,6 +99,7 @@ impl<'a> Item<'a> {
     pub fn of(c: &'a Conversation, place: Place) -> Self {
         let sheet_at = talked_past(c);
         let sheet = sheet(c);
+        let at_a_step = sheet.is_some() || c.phase == Phase::Questions;
         let project = Project::of(c.source.as_deref());
         Self {
             id: &c.id,
@@ -119,7 +117,9 @@ impl<'a> Item<'a> {
                 },
                 raw: &c.activity,
             }),
-            log_folded: sheet.is_some() && !c.busy && sheet_at.is_none() || c.phase.under_way(),
+            log_folded: !c.busy && c.asked.is_empty() && sheet_at.is_none() && at_a_step
+                || c.phase.under_way(),
+            questions: c.questions(),
             sheet,
             sheet_at,
             messages: &c.messages,
@@ -141,10 +141,7 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
         .unwrap_or_default();
     match c.phase {
         // Being corrected: what stands on the page no longer holds.
-        Phase::Questions | Phase::Ready if c.busy => None,
-        Phase::Questions => Some(Sheet::Questions {
-            questions: &frame.questions,
-        }),
+        Phase::Ready if c.busy => None,
         Phase::Ready => Some(Sheet::Plan {
             frame,
             proves_nothing: frame.check_before == CheckBefore::Passes,
@@ -160,7 +157,7 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
             started: times.0,
             ended: times.1,
         }),
-        Phase::Chat | Phase::Framing => None,
+        Phase::Chat | Phase::Framing | Phase::Questions => None,
     }
 }
 
@@ -219,7 +216,7 @@ mod tests {
         for (phase, sheet) in [
             (Phase::Chat, "none"),
             (Phase::Framing, "none"),
-            (Phase::Questions, "questions"),
+            (Phase::Questions, "none"),
             (Phase::Ready, "plan"),
             (Phase::Queued, "work"),
             (Phase::Working, "work"),

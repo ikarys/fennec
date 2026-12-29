@@ -1,5 +1,7 @@
 //! Reads the JSON object a model puts in its reply, tolerating what models do around it.
 
+use std::ops::Range;
+
 use serde_json::{Map, Value};
 
 /// What a model answers instead of starting big work: it wants to be asked for a plan.
@@ -18,28 +20,43 @@ pub enum ReplyError {
 
 /// The last ```json block of a reply, else what stands between its outermost braces.
 pub fn object(text: &str) -> Result<Map<String, Value>, ReplyError> {
-    let found = last_block(text)
-        .or_else(|| {
-            let (start, end) = (text.find('{')?, text.rfind('}')?);
-            (end > start).then(|| &text[start..=end])
-        })
-        .ok_or(ReplyError::Missing)?;
-    match serde_json::from_str(&escape_controls(found)) {
+    let (_, json) = locate(text).ok_or(ReplyError::Missing)?;
+    match serde_json::from_str(&escape_controls(&text[json])) {
         Ok(Value::Object(map)) => Ok(map),
         Ok(_) => Err(ReplyError::Invalid("the reply is not an object".into())),
         Err(error) => Err(ReplyError::Invalid(error.to_string())),
     }
 }
 
-/// Content of the last closed ```json block.
-fn last_block(text: &str) -> Option<&str> {
-    let mut rest = text;
-    let mut found = None;
-    while let Some(at) = rest.find("```json") {
-        let body = &rest[at + 7..];
-        let Some(end) = body.find("```") else { break };
-        found = Some(body[..end].trim());
-        rest = &body[end + 3..];
+/// What a reply says around the object that [`object`] reads.
+pub fn around(text: &str) -> String {
+    let Some((whole, _)) = locate(text) else {
+        return text.trim().to_owned();
+    };
+    let (before, after) = (text[..whole.start].trim(), text[whole.end..].trim());
+    format!("{before}\n\n{after}").trim().to_owned()
+}
+
+/// Where the object stands, with what delimits it and without.
+fn locate(text: &str) -> Option<(Range<usize>, Range<usize>)> {
+    last_block(text).or_else(|| {
+        let (start, end) = (text.find('{')?, text.rfind('}')? + 1);
+        (end > start).then_some((start..end, start..end))
+    })
+}
+
+/// The last closed ```json block, and its content.
+fn last_block(text: &str) -> Option<(Range<usize>, Range<usize>)> {
+    const OPEN: &str = "```json";
+    const CLOSE: &str = "```";
+    let (mut from, mut found) = (0, None);
+    while let Some(at) = text[from..].find(OPEN).map(|at| from + at) {
+        let start = at + OPEN.len();
+        let Some(end) = text[start..].find(CLOSE).map(|end| start + end) else {
+            break;
+        };
+        from = end + CLOSE.len();
+        found = Some((at..from, start..end));
     }
     found
 }
@@ -106,6 +123,13 @@ mod tests {
             object("so: {\"a\": {\"b\": 3}} there").unwrap()["a"]["b"],
             3
         );
+    }
+
+    #[test]
+    fn what_is_said_around_the_object_is_kept() {
+        assert_eq!(around("Pick one.\n```json\n{}\n```\n"), "Pick one.");
+        assert_eq!(around("a {\"b\": {}} c"), "a\n\nc");
+        assert_eq!(around(" hello "), "hello");
     }
 
     #[test]

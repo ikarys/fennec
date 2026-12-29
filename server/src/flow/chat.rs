@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use fennec_core::conversation::{Heard, Role};
-use fennec_core::plan::Frame;
+use fennec_core::plan::{self, Frame, Question};
 use fennec_core::{prompts, reply};
 
 use crate::error::Result;
@@ -30,6 +30,16 @@ pub fn hear(app: &Arc<Fennec>, id: &str, text: &str) -> Result<()> {
     Ok(())
 }
 
+/// Takes the answers to the questions that wait: said in the discussion, or given to the plan.
+pub fn settle(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
+    let c = app.store.get(id)?;
+    if c.asked.is_empty() {
+        framing::answers(app, id, answers)
+    } else {
+        hear(app, id, &plan::said_answers(&c.asked, answers))
+    }
+}
+
 /// Answers, then writes a plan when the work is big or when the message corrects the plan that waits.
 fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> {
     let copies = app.store.copies(id);
@@ -54,11 +64,12 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
             _ if stopped => c.say(Role::System, "Stopped.", now()),
             Err(error) => c.say(Role::System, format!("Engine error: {error}"), now()),
             Ok(said) => {
-                let (said, plan) = read(&said);
-                if !said.is_empty() {
-                    c.answer(said, turn.steps, now());
+                let read = read(&said);
+                if !read.said.is_empty() {
+                    c.answer(read.said, turn.steps, now());
                 }
-                brief = plan;
+                c.asked = read.asked;
+                brief = read.plan;
             }
         }
     })?;
@@ -78,21 +89,47 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     )
 }
 
-/// Tells an answer from a request for a plan, or from a plan given at once.
-fn read(said: &str) -> (String, Option<Brief>) {
-    let asked = said.contains(reply::HANDOFF);
+/// What the agent's words hold.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Reading {
+    /// What it says to the user.
+    said: String,
+    /// What it asks them to pick.
+    asked: Vec<Question>,
+    /// It wants a plan, or gave one.
+    plan: Option<Brief>,
+}
+
+/// Tells an answer from questions, from a request for a plan, and from a plan given at once.
+fn read(said: &str) -> Reading {
+    let wants_plan = said.contains(reply::HANDOFF);
     let said = said.replace(reply::HANDOFF, "").trim().to_owned();
+    let written = reply::object(&said).unwrap_or_default();
     // It sometimes answers a correction with the new plan itself.
-    let given = reply::object(&said).map(|raw| Frame::read(&raw)).ok();
-    match given.filter(|frame| !frame.goal.is_empty() && !frame.proof.is_empty()) {
-        Some(frame) => (
-            String::new(),
-            Some(Brief {
-                given: Some(frame),
-                ..Brief::default()
-            }),
-        ),
-        None => (said, asked.then(Brief::default)),
+    let frame = Frame::read(&written);
+    if !frame.goal.is_empty() && !frame.proof.is_empty() {
+        let given = Brief {
+            given: Some(frame),
+            ..Brief::default()
+        };
+        return Reading {
+            plan: Some(given),
+            ..Reading::default()
+        };
+    }
+    let plan = wants_plan.then(Brief::default);
+    // A plan asks its own questions.
+    if wants_plan || frame.questions.is_empty() {
+        return Reading {
+            said,
+            plan,
+            ..Reading::default()
+        };
+    }
+    Reading {
+        said: reply::around(&said),
+        asked: frame.questions,
+        plan,
     }
 }
 
@@ -101,17 +138,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_answer_a_request_and_a_plan_are_told_apart() {
-        assert_eq!(read("hi"), ("hi".into(), None));
-        assert_eq!(
-            read(" [[HANDOFF]] "),
-            (String::new(), Some(Brief::default()))
-        );
-        assert_eq!(read(r#"Look: {"a": 1}"#).1, None);
-        let (said, brief) = read(r#"{"goal": "g", "proof": "p"}"#);
-        assert_eq!(
-            (said.as_str(), brief.unwrap().given.unwrap().goal.as_str()),
-            ("", "g")
-        );
+    fn an_answer_questions_a_request_and_a_plan_are_told_apart() {
+        assert_eq!(read("hi").said, "hi");
+        let request = Reading {
+            plan: Some(Brief::default()),
+            ..Reading::default()
+        };
+        assert_eq!(read(" [[HANDOFF]] "), request);
+        assert_eq!(read(r#"Look: {"a": 1}"#).said, r#"Look: {"a": 1}"#);
+        let asking = read("See.\n```json\n{\"questions\": [{\"q\": \"Which?\"}, {}]}\n```");
+        assert_eq!((asking.said.as_str(), asking.asked.len()), ("See.", 1));
+        let given = read(r#"{"goal": "g", "proof": "p"}"#);
+        assert_eq!(given.said, "");
+        assert_eq!(given.plan.unwrap().given.unwrap().goal, "g");
     }
 }

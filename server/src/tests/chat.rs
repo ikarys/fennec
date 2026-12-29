@@ -69,7 +69,7 @@ fn a_handoff_becomes_a_plan_whose_questions_come_once() {
     place.says(asked.to_string());
     place.act(&id, "messages", &json!({ "text": "do it all" }));
     let c = place.until(&id, |c| c["phase"] == "questions");
-    assert_eq!(c["sheet"]["questions"][0]["q"], "Red?");
+    assert_eq!(c["questions"][0]["q"], "Red?");
     assert!(place.prompts()[2].contains("Your last reply was not valid JSON"));
     place.says(asked.to_string());
     place.act(&id, "answers", &json!({ "answers": ["Blue"] }));
@@ -79,6 +79,26 @@ fn a_handoff_becomes_a_plan_whose_questions_come_once() {
         (&c["sheet"]["kind"], &c["sheet"]["proves_nothing"]),
         (&json!("plan"), &json!(true))
     );
+}
+
+#[test]
+fn a_question_of_the_discussion_is_a_card_and_its_answer_a_message() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    let asked = json!({ "questions": [{ "tag": "Look", "q": "Which look?", "options": ["Dark", "Paper"], "picture": "/work/.fennec/a.png" }] });
+    place.says(format!("Dark reads better.\n```json\n{asked}\n```"));
+    let c = place.talk(&id, "a receipt");
+    assert_eq!(log(&c)[1], "Dark reads better.");
+    assert_eq!(
+        (&c["questions"][0]["picture"], &c["standing"]["bucket"]),
+        (&json!(".fennec/a.png"), &json!("needs"))
+    );
+    place.says("Fine.");
+    place.act(&id, "answers", &json!({ "answers": ["Dark"] }));
+    let c = place.rest(&id);
+    assert_eq!(log(&c)[2], "Which look? Dark");
+    assert_eq!((&c["questions"], &c["phase"]), (&json!([]), &json!("chat")));
+    assert!(place.prompts()[1].contains("Which look? Dark"));
 }
 
 #[test]

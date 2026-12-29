@@ -177,7 +177,7 @@ pub async fn answer(
     Body(given): Body<Answers>,
 ) -> Result<Json<Value>> {
     act(app, id, move |app, id| {
-        framing::answers(app, id, &given.answers)
+        chat::settle(app, id, &given.answers)
     })
     .await
 }

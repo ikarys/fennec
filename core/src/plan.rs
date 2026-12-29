@@ -161,15 +161,6 @@ impl Frame {
     /// Reads a plan written by the model, repairing what can be: ids made unique, dependencies that
     /// exist and never loop, and no list for a single task.
     pub fn read(raw: &Map<String, Value>) -> Self {
-        let questions = reply::objects(raw, "questions")
-            .map(|item| Question {
-                q: reply::text(item, "q"),
-                tag: reply::text(item, "tag"),
-                why: reply::text(item, "why"),
-                options: read_options(item),
-                picture: read_picture(item),
-            })
-            .collect();
         Self {
             title: shorten(&reply::text(raw, "title"), TITLE_WIDTH),
             goal: reply::text(raw, "goal"),
@@ -177,7 +168,7 @@ impl Frame {
             check: reply::text(raw, "check"),
             check_before: CheckBefore::Unknown,
             limits: reply::texts(raw, "limits"),
-            questions,
+            questions: read_questions(raw),
             tasks: read_tasks(raw),
         }
     }
@@ -292,6 +283,29 @@ impl Frame {
         }
         wanted
     }
+}
+
+/// The questions the agent asks, leaving out the empty ones.
+pub fn read_questions(raw: &Map<String, Value>) -> Vec<Question> {
+    reply::objects(raw, "questions")
+        .map(|item| Question {
+            q: reply::text(item, "q"),
+            tag: reply::text(item, "tag"),
+            why: reply::text(item, "why"),
+            options: read_options(item),
+            picture: read_picture(item),
+        })
+        .filter(|question| !question.q.trim().is_empty())
+        .collect()
+}
+
+/// Questions and their answers, one pair per line, as the user would say them.
+pub fn said_answers(questions: &[Question], answers: &[String]) -> String {
+    let lines = questions
+        .iter()
+        .zip(answers)
+        .map(|(question, answer)| format!("{} {answer}", question.q.trim()));
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 /// Non-empty ready answers, the first ones only.

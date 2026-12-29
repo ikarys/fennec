@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::changes::Change;
-use crate::plan::{Choice, Frame, TaskStatus};
+use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::text::shorten;
 
@@ -162,6 +162,8 @@ pub struct Conversation {
     pub messages: Vec<Message>,
     /// The plan.
     pub frame: Option<Frame>,
+    /// What the agent asked in the discussion, until the user speaks.
+    pub asked: Vec<Question>,
     /// The result.
     pub report: Option<Report>,
     /// Files changed in the copy, not accepted yet.
@@ -223,6 +225,16 @@ impl Conversation {
         });
     }
 
+    /// The questions that wait for the user: the ones of the discussion, else the ones of the plan.
+    pub fn questions(&self) -> &[Question] {
+        match &self.frame {
+            _ if self.busy => &[],
+            _ if !self.asked.is_empty() => &self.asked,
+            Some(frame) if self.phase == Phase::Questions => &frame.questions,
+            _ => &[],
+        }
+    }
+
     /// The engine is no longer running for it.
     pub fn rest(&mut self) {
         self.busy = false;
@@ -256,6 +268,7 @@ impl Conversation {
                     return Err(Refused("conversation is busy"));
                 }
                 self.say(Role::User, text, now);
+                self.asked.clear();
                 if self.messages.len() == 1 {
                     self.title = shorten(text, TITLE_WIDTH);
                 }
@@ -312,6 +325,7 @@ impl Conversation {
     pub fn begin_plan(&mut self) -> Result<(), Refused> {
         self.at_rest()?;
         self.busy = true;
+        self.asked.clear();
         self.phase = Phase::Framing;
         self.activity = "Preparing the frame".into();
         Ok(())
@@ -343,10 +357,14 @@ impl Conversation {
         Ok(())
     }
 
-    /// The user drops the plan.
+    /// The user drops the questions of the discussion, else the plan.
     pub fn drop_plan(&mut self) -> Result<(), Refused> {
         if self.busy || self.phase.under_way() {
             return Err(Refused("cannot cancel while running"));
+        }
+        if !self.asked.is_empty() {
+            self.asked.clear();
+            return Ok(());
         }
         self.frame = None;
         self.phase = Phase::Chat;
@@ -493,6 +511,7 @@ impl Conversation {
     pub fn discarded(&mut self, now: f64) {
         self.phase = Phase::Chat;
         self.frame = None;
+        self.asked.clear();
         self.report = None;
         self.say(Role::System, "Its changes are gone.", now);
     }
@@ -620,6 +639,30 @@ mod tests {
         c.rest();
         c.hear("more", 3.0).unwrap();
         assert_eq!(c.title, "do it");
+    }
+
+    #[test]
+    fn questions_wait_until_the_user_speaks() {
+        let question = |q: &str| Question {
+            q: q.into(),
+            ..Question::default()
+        };
+        let mut c = conversation(Phase::Questions);
+        c.frame = Some(Frame {
+            questions: vec![question("Which plan?")],
+            ..Frame::default()
+        });
+        assert_eq!(c.questions(), [question("Which plan?")]);
+        c.phase = Phase::Chat;
+        assert!(c.questions().is_empty());
+        c.asked = vec![question("Which look?")];
+        assert_eq!(c.questions(), [question("Which look?")]);
+        let mut dropped = c.clone();
+        dropped.drop_plan().unwrap();
+        assert!(dropped.questions().is_empty() && dropped.frame.is_some());
+        c.hear("Dark", 2.0).unwrap();
+        c.rest();
+        assert!(c.questions().is_empty());
     }
 
     #[test]

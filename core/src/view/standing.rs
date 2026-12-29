@@ -84,6 +84,9 @@ impl Standing {
                 badge: short.into(),
             };
         }
+        if !c.questions().is_empty() {
+            return Self::new(Bucket::Needs, Tone::Needs, "Needs your answers");
+        }
         let undecided = !c.pending.is_empty();
         match c.phase {
             Phase::Blocked => Self::new(Bucket::Needs, Tone::Needs, "Needs you"),
@@ -130,6 +133,7 @@ fn was_stopped(c: &Conversation) -> bool {
 mod tests {
     use super::*;
     use crate::changes::{Change, ChangeKind};
+    use crate::plan::Question;
     use crate::report::Report;
 
     fn standing(phase: Phase, edit: impl FnOnce(&mut Conversation)) -> (Bucket, Tone, String) {
@@ -198,6 +202,11 @@ mod tests {
     fn files_to_decide_wait_for_the_user() {
         assert_eq!(standing(Phase::Done, with_file).2, "Finished — decide");
         assert_eq!(standing(Phase::Chat, with_file).2, "Finished — decide");
+        let asking = |c: &mut Conversation| {
+            with_file(c);
+            c.asked.push(Question::default());
+        };
+        assert_eq!(standing(Phase::Chat, asking).2, "Needs your answers");
         let stopped = |c: &mut Conversation| {
             c.report = Some(Report {
                 outcome: Outcome::Stopped,
