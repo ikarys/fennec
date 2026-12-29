@@ -1,0 +1,49 @@
+//! Everything a request or a work needs, in one place.
+
+use std::io;
+use std::sync::Arc;
+
+use crate::config::Config;
+use crate::engine::Engine;
+use crate::flow::wake::Idle;
+use crate::preview::app::Apps;
+use crate::profile::sampler::Sampler;
+use crate::store::Store;
+
+/// The running program.
+pub struct Fennec {
+    /// Its settings.
+    pub config: Config,
+    /// The conversations.
+    pub store: Store,
+    /// What does the work.
+    pub engine: Arc<dyn Engine>,
+    /// The app being shown.
+    pub apps: Apps,
+    /// How long the model has not been used.
+    pub idle: Idle,
+    /// What it costs.
+    pub profile: Sampler,
+}
+
+impl Fennec {
+    /// Opens the data folder. Nothing runs yet.
+    pub fn open(config: Config, engine: Arc<dyn Engine>) -> io::Result<Arc<Self>> {
+        Ok(Arc::new(Self {
+            store: Store::open(config.data.clone())?,
+            config,
+            engine,
+            apps: Apps::default(),
+            idle: Idle::default(),
+            profile: Sampler::default(),
+        }))
+    }
+
+    /// Starts what lives as long as the program: the line of works and the readings.
+    pub fn start(self: &Arc<Self>) {
+        let worker = Arc::clone(self);
+        std::thread::spawn(move || crate::flow::worker::run(&worker));
+        let works = Arc::clone(self);
+        self.profile.start(move || works.idle.asking());
+    }
+}

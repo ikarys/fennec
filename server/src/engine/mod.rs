@@ -1,0 +1,84 @@
+//! What does the work: a borrowed engine, the model behind it, and the commands that prove a result.
+
+pub mod model;
+pub mod opencode;
+pub mod process;
+pub mod sandbox;
+pub mod usage;
+
+use std::io;
+use std::path::Path;
+use std::time::Duration;
+
+use fennec_core::conversation::Usage;
+
+use crate::engine::model::Status;
+use crate::stop::Stop;
+
+/// One turn to ask of the engine.
+#[derive(Debug, Clone, Copy)]
+pub struct Ask<'a> {
+    /// What to say.
+    pub prompt: &'a str,
+    /// The folder it works in.
+    pub work: &'a Path,
+    /// Where it keeps its memory.
+    pub memory: &'a Path,
+    /// The session to go on with, a new one otherwise.
+    pub session: Option<&'a str>,
+    /// It works on a copy, dropped afterwards.
+    pub throwaway: bool,
+    /// Longest time given.
+    pub timeout: Duration,
+}
+
+/// What the engine answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reply {
+    /// Its answer, or why there is none.
+    pub text: Result<String, String>,
+    /// The session it used, once it has one.
+    pub session: Option<String>,
+}
+
+/// What a proof command said.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Checked {
+    /// It ended well.
+    pub passed: bool,
+    /// The end of what it printed.
+    pub output: String,
+}
+
+/// Everything Fennec asks of the outside to get work done. Tests put a script in its place.
+pub trait Engine: Send + Sync {
+    /// Runs one turn. `on_step` hears each tool it uses.
+    fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply;
+
+    /// Runs a proof command on a copy of `work`.
+    fn check(
+        &self,
+        command: &str,
+        work: &Path,
+        stop: &Stop,
+        timeout: Duration,
+    ) -> io::Result<Checked>;
+
+    /// Runs the app of a folder on a copy, until it ends or is stopped.
+    fn serve(
+        &self,
+        work: &Path,
+        port: u16,
+        on_line: &mut dyn FnMut(String),
+        stop: &Stop,
+    ) -> io::Result<()>;
+
+    /// Tokens spent by the engine that keeps its memory here.
+    fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage>;
+
+    /// The model answers.
+    fn reachable(&self) -> bool;
+
+    /// What answers at the model address.
+    fn status(&self) -> Status;
+}

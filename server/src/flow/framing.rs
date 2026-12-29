@@ -1,0 +1,130 @@
+//! Writes the plan the user approves before anything is built.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use fennec_core::conversation::{Phase, Role};
+use fennec_core::plan::{CheckBefore, Frame};
+use fennec_core::{prompts, reply};
+
+use crate::error::{ApiError, Result};
+use crate::fennec::Fennec;
+use crate::flow::spawn;
+use crate::flow::turn::{self, On};
+use crate::store::now;
+
+/// Times a plan is asked for, when it cannot be read.
+const ATTEMPTS: usize = 2;
+/// The user waits for the plan, and a check of something not built yet often waits for it.
+const CHECK_TIME: Duration = Duration::from_secs(20);
+
+/// What to write the plan from, besides the conversation.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Brief {
+    /// Added to what is asked: a correction, answers.
+    pub extra: String,
+    /// The questions were answered: no other may come.
+    pub last: bool,
+    /// A plan already written.
+    pub given: Option<Frame>,
+}
+
+/// Starts to write the plan in the background.
+pub fn begin(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
+    let stop = app.store.stop(id)?;
+    app.store.change(id, |c| {
+        c.begin_plan()?;
+        stop.clear();
+        Ok(())
+    })?;
+    spawn(app, id, move |app, id| run(app, id, brief));
+    Ok(())
+}
+
+/// Writes the plan again, with the user's answers.
+pub fn answers(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
+    let c = app.store.get(id)?;
+    let frame = c.frame.filter(|_| c.phase == Phase::Questions);
+    let frame = frame.ok_or_else(|| ApiError::busy("no questions to answer"))?;
+    let lines: Vec<String> = frame
+        .questions
+        .iter()
+        .zip(answers)
+        .map(|(question, answer)| format!("Q: {}\nA: {answer}", question.q))
+        .collect();
+    let extra = format!("Questions and answers:\n{}", lines.join("\n"));
+    begin(
+        app,
+        id,
+        Brief {
+            extra,
+            last: true,
+            given: None,
+        },
+    )
+}
+
+/// Writes the plan, or says why there is none.
+fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
+    let copies = app.store.copies(id);
+    copies.refresh(app.store.get(id)?.source.as_deref())?;
+    let written = match brief.given {
+        Some(frame) => Ok(frame),
+        None => write(app, id, &brief.extra)?,
+    };
+    let stop = app.store.stop(id)?;
+    let mut frame = match written {
+        Ok(frame) => frame,
+        Err(reason) => {
+            let reason = if stop.is_set() {
+                "Stopped.".into()
+            } else {
+                reason
+            };
+            return app.store.update(id, |c| {
+                c.rest();
+                c.phase = Phase::Chat;
+                c.say(Role::System, reason, now());
+            });
+        }
+    };
+    if brief.last {
+        frame.questions.clear();
+    }
+    if !frame.check.is_empty() {
+        frame.check_before = match app
+            .engine
+            .check(&frame.check, &copies.base(), &stop, CHECK_TIME)
+        {
+            Ok(checked) if checked.passed => CheckBefore::Passes,
+            Ok(_) => CheckBefore::Fails,
+            Err(_) => CheckBefore::Unknown,
+        };
+    }
+    let pending = copies.pending();
+    app.store.update(id, |c| {
+        c.set_pending(pending);
+        c.propose(frame);
+    })
+}
+
+/// Asks for the plan, again when it cannot be read.
+fn write(app: &Fennec, id: &str, extra: &str) -> Result<std::result::Result<Frame, String>> {
+    let today = jiff::Zoned::now().strftime("%A %d %B %Y").to_string();
+    let (mut extra, mut reason) = (extra.to_owned(), String::new());
+    for _ in 0..ATTEMPTS {
+        let prompt = prompts::fill(prompts::FRAME, &[("today", &today), ("extra", &extra)]);
+        let said = match turn::ask(app, id, &prompt, On::Work)?.text {
+            Ok(said) => said,
+            Err(error) => return Ok(Err(format!("Engine error: {error}"))),
+        };
+        match reply::object(&said) {
+            Ok(raw) => return Ok(Ok(Frame::read(&raw))),
+            Err(error) => {
+                reason = error.to_string();
+                extra = format!("Your last reply was not valid JSON: {reason}\n{extra}");
+            }
+        }
+    }
+    Ok(Err(format!("Could not prepare a frame: {reason}")))
+}

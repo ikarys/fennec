@@ -1,0 +1,350 @@
+//! The user's own repository: what a commit there would hold, and making it. Never anything else, never a push.
+
+use std::collections::BTreeSet;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use fennec_core::view::approval::Git;
+use rustix::fs::{Access, access};
+
+use crate::engine::process::{self, Ended};
+use crate::stop::Stop;
+
+/// Longest question asked of git.
+const QUICK: Duration = Duration::from_secs(30);
+/// Longest commit: the user's own checks run with it.
+const COMMIT: Duration = Duration::from_secs(300);
+/// Asks what changed, one file per entry.
+const STATUS: [&str; 5] = [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+];
+/// Last commit messages shown to who writes the next one.
+const LOG: &str = "-8";
+/// What an operation cut half-way leaves in a repository, and its name.
+const UNFINISHED: [(&str, &str); 5] = [
+    ("MERGE_HEAD", "merge"),
+    ("CHERRY_PICK_HEAD", "cherry-pick"),
+    ("REVERT_HEAD", "revert"),
+    ("rebase-merge", "rebase"),
+    ("rebase-apply", "rebase"),
+];
+
+/// A folder of the user that is in a repository.
+#[derive(Debug, Clone)]
+pub struct Repository {
+    /// The folder.
+    folder: PathBuf,
+    /// Where it is in the repository, "" at its root, else ended by `/`.
+    prefix: String,
+}
+
+impl Repository {
+    /// The repository a folder is in, if any.
+    pub fn of(folder: &Path) -> Option<Self> {
+        let mut found = Self {
+            folder: folder.into(),
+            prefix: String::new(),
+        };
+        found.prefix = found
+            .ask(&["rev-parse", "--show-prefix"])?
+            .trim_end_matches('\n')
+            .into();
+        Some(found)
+    }
+
+    /// Its branch, and why it takes no commit now.
+    pub fn state(&self) -> Git {
+        let branch = self
+            .ask(&["symbolic-ref", "--short", "-q", "HEAD"])
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        let pending = UNFINISHED
+            .into_iter()
+            .find(|(mark, _)| self.git_path(mark).is_some_and(|path| path.exists()));
+        let refusal = match pending {
+            Some((_, name)) => format!("A {name} is not finished in this repository"),
+            None if branch.is_empty() => "No branch is checked out in this repository".into(),
+            None => String::new(),
+        };
+        Git { branch, refusal }
+    }
+
+    /// Which of these files differ from the last commit. The ones git ignores never do.
+    pub fn changed(&self, paths: &[String]) -> io::Result<Vec<String>> {
+        let listed = self.must(&STATUS, paths, &Stop::default(), QUICK)?;
+        Ok(self.own(&listed).map(|(_, path)| path).collect())
+    }
+
+    /// Which of these files git ignores.
+    pub fn ignored(&self, paths: &[String]) -> Vec<String> {
+        let options = [&STATUS[..], &["--ignored"]].concat();
+        let listed = self
+            .must(&options, paths, &Stop::default(), QUICK)
+            .unwrap_or_default();
+        self.own(&listed)
+            .filter(|(state, _)| *state == "!!")
+            .map(|(_, path)| path)
+            .collect()
+    }
+
+    /// The state and the path, seen from the folder, of each file git speaks of.
+    fn own<'a>(&self, listed: &'a str) -> impl Iterator<Item = (&'a str, String)> {
+        listed.split('\0').filter_map(|entry| {
+            Some((
+                entry.get(..2)?,
+                entry.get(3..)?.strip_prefix(&self.prefix)?.to_owned(),
+            ))
+        })
+    }
+
+    /// Commits these files and nothing else: what the user staged stays staged. Returns the short name of the commit.
+    ///
+    /// When it is refused, by a check of the user for example, the files stay as they are, not committed.
+    pub fn commit(&self, paths: &[String], message: &str, stop: &Stop) -> io::Result<String> {
+        let message = format!("--message={message}");
+        let made = self.must(&["add"], paths, stop, QUICK).and_then(|_| {
+            self.must(
+                &["commit", "--quiet", "--only", &message],
+                paths,
+                stop,
+                COMMIT,
+            )
+        });
+        if let Err(error) = made {
+            // Best effort: the refusal is what matters to the user.
+            let _ = self.run(&["reset", "--quiet"], paths, &Stop::default(), QUICK);
+            return Err(error);
+        }
+        Ok(self
+            .ask(&["rev-parse", "--short", "HEAD"])
+            .unwrap_or_default()
+            .trim()
+            .to_owned())
+    }
+
+    /// The last commit messages, the newest first.
+    pub fn log(&self) -> String {
+        self.ask(&["log", LOG, "--format=%B%x00"])
+            .unwrap_or_default()
+            .replace("\n\0", "\n---")
+    }
+
+    /// Whether a commit runs programs here, outside of any sandbox.
+    pub fn has_hooks(&self) -> bool {
+        let entries = self
+            .git_path("hooks")
+            .and_then(|folder| std::fs::read_dir(folder).ok());
+        entries.into_iter().flatten().flatten().any(|entry| {
+            let path = entry.path();
+            path.is_file() && path.extension().is_none() && access(&path, Access::EXEC_OK).is_ok()
+        })
+    }
+
+    /// Where git keeps something, whatever the layout of the repository.
+    fn git_path(&self, name: &str) -> Option<PathBuf> {
+        Some(
+            self.folder.join(
+                self.ask(&["rev-parse", "--git-path", name])?
+                    .trim_end_matches('\n'),
+            ),
+        )
+    }
+
+    /// A quick question; `None` when git says no.
+    fn ask(&self, options: &[&str]) -> Option<String> {
+        let (ended, printed) = self.run(options, &[], &Stop::default(), QUICK).ok()?;
+        (ended.code == Some(0)).then_some(printed)
+    }
+
+    /// Runs git on some files. What it complains about is the error.
+    fn must(
+        &self,
+        options: &[&str],
+        paths: &[String],
+        stop: &Stop,
+        time: Duration,
+    ) -> io::Result<String> {
+        let (ended, printed) = self.run(options, paths, stop, time)?;
+        match ended.code {
+            Some(0) => Ok(printed),
+            None => Err(io::Error::other("git was stopped, or took too long")),
+            Some(_) => {
+                let said = [ended.errors.trim(), printed.trim()]
+                    .into_iter()
+                    .find(|said| !said.is_empty());
+                Err(io::Error::other(
+                    said.unwrap_or("git refused, without a word").to_owned(),
+                ))
+            }
+        }
+    }
+
+    /// Runs git in the folder: it never asks anything, and takes paths as they are written.
+    fn run(
+        &self,
+        options: &[&str],
+        paths: &[String],
+        stop: &Stop,
+        time: Duration,
+    ) -> io::Result<(Ended, String)> {
+        let mut command = Command::new("git");
+        command.arg("-C").arg(&self.folder).args(options);
+        command.envs([
+            ("GIT_TERMINAL_PROMPT", "0"),
+            ("GIT_EDITOR", "true"),
+            ("LC_ALL", "C.UTF-8"),
+        ]);
+        command.env("GIT_LITERAL_PATHSPECS", "1");
+        if !paths.is_empty() {
+            command.arg("--").args(paths);
+        }
+        let mut printed = String::new();
+        let ended = process::run(
+            &mut command,
+            &mut |line| printed.push_str(&line),
+            stop,
+            time,
+        )?;
+        Ok((ended, printed))
+    }
+}
+
+/// Which of these files are not in the list.
+pub fn without(paths: &[String], left_out: &[String]) -> Vec<String> {
+    let left_out: BTreeSet<&String> = left_out.iter().collect();
+    paths
+        .iter()
+        .filter(|path| !left_out.contains(path))
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use std::fs;
+
+    /// Runs git in a test repository, and returns what it prints.
+    pub fn git(folder: &Path, options: &[&str]) -> String {
+        let done = Command::new("git")
+            .arg("-C")
+            .arg(folder)
+            .args(options)
+            .output()
+            .unwrap();
+        assert!(
+            done.status.success(),
+            "{}",
+            String::from_utf8_lossy(&done.stderr)
+        );
+        String::from_utf8_lossy(&done.stdout).into_owned()
+    }
+
+    /// Makes a repository with one commit that holds `a.txt`.
+    pub fn repository(folder: &Path) {
+        git(folder, &["init", "--quiet", "--initial-branch=main"]);
+        git(folder, &["config", "user.name", "Test"]);
+        git(folder, &["config", "user.email", "test@example.com"]);
+        git(folder, &["config", "core.hooksPath", ".git/hooks"]);
+        fs::write(folder.join("a.txt"), "one\n").unwrap();
+        git(folder, &["add", "."]);
+        git(folder, &["commit", "--quiet", "--message=feat: first"]);
+    }
+
+    /// Adds a program that runs at each commit.
+    pub fn hook(folder: &Path, script: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let path = folder.join(".git/hooks/pre-commit");
+        fs::create_dir_all(folder.join(".git/hooks")).unwrap();
+        fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn paths(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).into()).collect()
+    }
+
+    #[test]
+    fn only_the_given_files_are_committed_and_the_rest_stays_staged() {
+        let dir = tempfile::tempdir().unwrap();
+        repository(dir.path());
+        for (name, text) in [("mine.txt", "m"), ("new [1].txt", "n"), ("a.txt", "two\n")] {
+            fs::write(dir.path().join(name), text).unwrap();
+        }
+        git(dir.path(), &["add", "mine.txt"]);
+        let repo = Repository::of(dir.path()).unwrap();
+        let wanted = paths(&["a.txt", "new [1].txt"]);
+        assert_eq!(repo.changed(&wanted).unwrap(), wanted);
+        let made = repo
+            .commit(&wanted, "feat: two\n\n- why", &Stop::default())
+            .unwrap();
+        assert_eq!(git(dir.path(), &["log", "-1", "--format=%h"]).trim(), made);
+        assert_eq!(git(dir.path(), &["status", "--porcelain"]), "A  mine.txt\n");
+        assert!(
+            repo.log().starts_with("feat: two\n\n- why\n---") && repo.log().contains("feat: first")
+        );
+    }
+
+    #[test]
+    fn a_folder_inside_a_repository_speaks_of_its_own_files() {
+        let dir = tempfile::tempdir().unwrap();
+        repository(dir.path());
+        let inside = dir.path().join("sub");
+        fs::create_dir(&inside).unwrap();
+        fs::write(inside.join("b.txt"), "b").unwrap();
+        fs::write(inside.join("c.log"), "c").unwrap();
+        fs::write(dir.path().join(".gitignore"), "*.log\n").unwrap();
+        let (repo, both) = (Repository::of(&inside).unwrap(), paths(&["b.txt", "c.log"]));
+        assert_eq!(repo.changed(&both).unwrap(), ["b.txt"]);
+        assert_eq!(repo.ignored(&both), ["c.log"]);
+        assert_eq!(without(&both, &repo.ignored(&both)), ["b.txt"]);
+        repo.commit(&paths(&["b.txt"]), "feat: b", &Stop::default())
+            .unwrap();
+        assert_eq!(
+            git(dir.path(), &["show", "--format=", "--name-only"]),
+            "sub/b.txt\n"
+        );
+    }
+
+    #[test]
+    fn a_refused_commit_leaves_the_files_unstaged_and_says_why() {
+        let dir = tempfile::tempdir().unwrap();
+        repository(dir.path());
+        let repo = Repository::of(dir.path()).unwrap();
+        assert!(!repo.has_hooks());
+        hook(dir.path(), "echo 'lint failed' >&2; exit 1");
+        fs::write(dir.path().join("b.txt"), "b").unwrap();
+        let error = repo
+            .commit(&paths(&["b.txt"]), "feat: b", &Stop::default())
+            .unwrap_err();
+        assert!(error.to_string().contains("lint failed") && repo.has_hooks());
+        assert_eq!(git(dir.path(), &["status", "--porcelain"]), "?? b.txt\n");
+    }
+
+    #[test]
+    fn a_repository_says_when_it_takes_no_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(Repository::of(dir.path()).is_none());
+        repository(dir.path());
+        let repo = Repository::of(dir.path()).unwrap();
+        assert_eq!(
+            repo.state(),
+            Git {
+                branch: "main".into(),
+                refusal: String::new()
+            }
+        );
+        fs::write(dir.path().join(".git/MERGE_HEAD"), "x").unwrap();
+        assert!(repo.state().refusal.contains("merge"));
+        fs::remove_file(dir.path().join(".git/MERGE_HEAD")).unwrap();
+        git(dir.path(), &["checkout", "--quiet", "--detach"]);
+        assert!(repo.state().refusal.contains("No branch"));
+    }
+}

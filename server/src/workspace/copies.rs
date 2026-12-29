@@ -1,0 +1,171 @@
+//! The private copies of one conversation: what the agent changes, and what it started from.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use fennec_core::changes::Change;
+
+use crate::review::diff;
+use crate::workspace::tree;
+
+/// The folder of a conversation.
+#[derive(Debug, Clone)]
+pub struct Copies {
+    /// Where everything of this conversation is.
+    root: PathBuf,
+}
+
+impl Copies {
+    /// The copies kept in this folder.
+    pub fn new(root: PathBuf) -> Self {
+        Self { root }
+    }
+
+    /// Makes the copies of a folder, or empty ones.
+    pub fn create(&self, source: Option<&Path>) -> io::Result<()> {
+        for folder in [self.work(), self.base(), self.engine(), self.replaced()] {
+            fs::create_dir_all(folder)?;
+        }
+        let Some(source) = source else { return Ok(()) };
+        tree::copy_folder(source, &self.work(), true)?;
+        tree::copy_folder(source, &self.base(), false)
+    }
+
+    /// What the agent works in.
+    pub fn work(&self) -> PathBuf {
+        self.root.join("work")
+    }
+
+    /// The user's files, as they were when they were last read or accepted.
+    pub fn base(&self) -> PathBuf {
+        self.root.join("base")
+    }
+
+    /// The engine's own memory.
+    pub fn engine(&self) -> PathBuf {
+        self.root.join("engine")
+    }
+
+    /// The user's files that accepted ones took the place of.
+    pub fn replaced(&self) -> PathBuf {
+        self.root.join("replaced")
+    }
+
+    /// Where accepted files go when the conversation has no folder.
+    pub fn result(&self) -> PathBuf {
+        self.root.join("result")
+    }
+
+    /// The files the agent changed, with their counts.
+    pub fn pending(&self) -> Vec<Change> {
+        let (base, work) = (self.base(), self.work());
+        let mut changes = tree::compare(&base, &work);
+        changes
+            .iter_mut()
+            .for_each(|change| diff::measure(&base, &work, change));
+        changes
+    }
+
+    /// Brings in what the user changed in their folder, when no change of ours is waiting.
+    pub fn refresh(&self, source: Option<&str>) -> io::Result<()> {
+        let (base, work) = (self.base(), self.work());
+        match source.map(Path::new).filter(|source| source.is_dir()) {
+            Some(source) if tree::compare(&base, &work).is_empty() => {
+                tree::follow(source, &[&base, &work])
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Drops every change of the agent. The repository of the copy stays.
+    pub fn reset(&self) -> io::Result<()> {
+        let (work, git) = (self.work(), self.work().join(".git"));
+        let aside = self.root.join(".git_saved");
+        if tree::exists(&git) {
+            if aside.exists() {
+                fs::remove_dir_all(&aside)?;
+            }
+            fs::rename(&git, &aside)?;
+        }
+        if work.exists() {
+            fs::remove_dir_all(&work)?;
+        }
+        tree::copy_folder(&self.base(), &work, false)?;
+        if tree::exists(&aside) {
+            fs::rename(&aside, &git)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn made(source: &Path) -> (tempfile::TempDir, Copies) {
+        let dir = tempfile::tempdir().unwrap();
+        let copies = Copies::new(dir.path().join("c"));
+        copies.create(Some(source)).unwrap();
+        (dir, copies)
+    }
+
+    fn source() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join(".git")).unwrap();
+        fs::write(dir.path().join(".git/HEAD"), "ref").unwrap();
+        fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_agent_gets_the_repository_and_nothing_is_pending() {
+        let source = source();
+        let (_dir, copies) = made(source.path());
+        assert!(copies.work().join(".git/HEAD").exists() && !copies.base().join(".git").exists());
+        assert!(copies.pending().is_empty());
+    }
+
+    #[test]
+    fn a_reset_drops_the_changes_and_keeps_the_repository() {
+        let source = source();
+        let (_dir, copies) = made(source.path());
+        fs::write(copies.work().join("a.txt"), "two\n").unwrap();
+        fs::write(copies.work().join("b.txt"), "new\n").unwrap();
+        let pending = copies.pending();
+        assert_eq!(
+            pending
+                .iter()
+                .map(|c| (c.added, c.removed))
+                .collect::<Vec<_>>(),
+            [(1, 1), (1, 0)]
+        );
+        copies.reset().unwrap();
+        assert!(copies.pending().is_empty() && copies.work().join(".git/HEAD").exists());
+        copies.reset().unwrap();
+    }
+
+    #[test]
+    fn the_users_edits_come_in_only_when_nothing_waits() {
+        let source = source();
+        let (_dir, copies) = made(source.path());
+        let path = source.path().to_str();
+        fs::write(source.path().join("a.txt"), "mine\n").unwrap();
+        fs::write(copies.work().join("b.txt"), "new\n").unwrap();
+        copies.refresh(path).unwrap();
+        assert_eq!(
+            fs::read_to_string(copies.work().join("a.txt")).unwrap(),
+            "one\n"
+        );
+        fs::remove_file(copies.work().join("b.txt")).unwrap();
+        copies.refresh(path).unwrap();
+        assert_eq!(
+            fs::read_to_string(copies.work().join("a.txt")).unwrap(),
+            "mine\n"
+        );
+        assert!(copies.pending().is_empty());
+        copies.refresh(None).unwrap();
+        copies.refresh(Some("/does/not/exist")).unwrap();
+    }
+}

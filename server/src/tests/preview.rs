@@ -1,0 +1,161 @@
+//! What the agent made, on addresses of its own.
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpStream;
+use std::time::Duration;
+
+use serde_json::json;
+
+use super::place::{Answer, Place};
+
+/// Reads an address of a conversation: its files, or its app.
+fn open(place: &Place, id: &str, app: bool, path: &str) -> Answer {
+    let host = format!(
+        "{}{}.localhost:{}",
+        if app { "app-" } else { "" },
+        id.trim_start_matches("c_"),
+        place.port
+    );
+    place.request("GET", path, &[("Host", &host)], None)
+}
+
+#[test]
+fn pages_are_served_on_an_address_that_cannot_use_the_api() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.writes("site/index.html", "<p>é</p>", "ok");
+    let c = place.talk(&id, "go");
+    assert_eq!(
+        (&c["pages"][0]["path"], &c["pages"][0]["kind"]),
+        (&json!("site/index.html"), &json!("page"))
+    );
+    let page = open(&place, &id, false, "/site/");
+    assert!(
+        page.status == 200
+            && page.body == "<p>é</p>"
+            && page.headers.contains("text/html; charset=utf-8")
+    );
+    assert_eq!(open(&place, &id, false, "/api/conversations").status, 404);
+    assert_eq!(open(&place, &id, false, "/state.json").status, 404);
+    assert_eq!(open(&place, &id, true, "/").status, 404);
+}
+
+#[test]
+fn a_text_is_read_in_passages() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.writes("notes.md", "# Hi\n", "ok");
+    assert_eq!(place.talk(&id, "go")["pages"][0]["kind"], "text");
+    assert_eq!(
+        place
+            .get(&format!("/api/conversations/{id}/text?path=notes.md"))
+            .body,
+        json!([{ "mark": "same", "text": "# Hi\n" }])
+    );
+}
+
+#[test]
+fn an_app_runs_on_a_copy_and_starts_again_when_its_files_change() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.writes(
+        "preview.sh",
+        "echo x > written; exec python3 -m http.server $PORT --bind 127.0.0.1",
+        "ok",
+    );
+    assert_eq!(place.talk(&id, "go")["pages"][0]["kind"], "app");
+    let wait = |path: &str, wanted: u16| {
+        for _ in 0..200 {
+            let answer = open(&place, &id, true, path);
+            if answer.status == wanted {
+                return answer;
+            }
+            assert!(
+                answer.status != 503 || answer.body.as_str().unwrap().contains("Starting the app"),
+                "{answer:?}"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("the app never answered {wanted}");
+    };
+    assert_eq!(wait("/written", 200).body, "x\n");
+    assert!(!place.copy(&id, "work").join("written").exists());
+    place.writes("new.txt", "new", "ok");
+    place.talk(&id, "more");
+    assert_eq!(wait("/new.txt", 200).body, "new");
+    place.writes("preview.sh", "echo 'no <module>'; exit 1", "ok");
+    place.talk(&id, "break it");
+    let told = (0..100).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        Some(open(&place, &id, true, "/"))
+            .filter(|answer| answer.body.as_str().unwrap().contains("The app stopped"))
+    });
+    assert!(
+        told.unwrap()
+            .body
+            .as_str()
+            .unwrap()
+            .contains("no &lt;module>")
+    );
+}
+
+#[test]
+fn a_websocket_goes_through() {
+    let place = Place::new();
+    let id = place.conversation("");
+    let app = "exec python3 -c \"
+import os, socket
+s = socket.create_server(('127.0.0.1', int(os.environ['PORT'])))
+while True:
+    c, _ = s.accept(); c.recv(9999)
+    c.sendall(b'HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n\\r\\n')
+    c.sendall(b'got ' + c.recv(99)); c.close()\"";
+    place.writes("preview.sh", app, "ok");
+    place.talk(&id, "go");
+    let host = format!(
+        "app-{}.localhost:{}",
+        id.trim_start_matches("c_"),
+        place.port
+    );
+    for _ in 0..100 {
+        let mut stream = TcpStream::connect(("127.0.0.1", place.port)).unwrap();
+        write!(
+            stream,
+            "GET / HTTP/1.1\r\nHost: {host}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"
+        )
+        .unwrap();
+        let mut lines = BufReader::new(stream.try_clone().unwrap())
+            .lines()
+            .map_while(Result::ok);
+        if lines.next().is_some_and(|line| line.contains(" 101 ")) {
+            assert!(lines.by_ref().any(|line| line.is_empty()));
+            stream.write_all(b"ping\n").unwrap();
+            assert_eq!(lines.next().unwrap(), "got ping");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("the app never answered");
+}
+
+#[test]
+fn an_open_page_hears_about_changes() {
+    let place = Place::new();
+    let mut stream = TcpStream::connect(("127.0.0.1", place.port)).unwrap();
+    write!(
+        stream,
+        "GET /api/events HTTP/1.1\r\nHost: localhost:{}\r\n\r\n",
+        place.port
+    )
+    .unwrap();
+    let mut lines = BufReader::new(stream).lines().map_while(Result::ok);
+    assert!(lines.by_ref().any(|line| line.is_empty()));
+    let id = place.conversation("");
+    place.says("hello");
+    place.talk(&id, "hi");
+    assert!(
+        lines
+            .take(10)
+            .any(|line| line == format!(r#"data: {{"id":"{id}"}}"#))
+    );
+}

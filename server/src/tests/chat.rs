@@ -1,0 +1,127 @@
+//! Talking, and the plan that comes out of it.
+
+use serde_json::json;
+
+use super::place::{Place, log, plan};
+
+#[test]
+fn an_answer_keeps_its_session_and_what_it_made_waits() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.writes("b.txt", "new\n", "hello");
+    let c = place.talk(&id, "  make b  \n");
+    assert_eq!(
+        (log(&c)[1], c["title"].as_str().unwrap()),
+        ("hello", "make b")
+    );
+    assert_eq!(c["messages"][1]["steps"], json!(["shell ls"]));
+    assert_eq!(
+        (&c["approval"]["count"], &c["approval"]["tree"][0]["path"]),
+        (&json!(1), &json!("b.txt"))
+    );
+    assert_eq!(c["usage"]["context"], 15);
+    assert!(!place.project().join("b.txt").exists());
+    place.says("again");
+    place.talk(&id, "and?");
+    assert_eq!(place.sessions(), [None, Some("s1".into())]);
+    let queue = place.get("/api/conversations").body;
+    assert_eq!(queue["groups"][0]["items"][0]["hint"], "1 file to decide");
+}
+
+#[test]
+fn an_engine_that_fails_says_why_and_leaves_the_conversation_free() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.does(|_, _| Err("overflow".into()));
+    assert_eq!(log(&place.talk(&id, "hi"))[1], "Engine error: overflow");
+    place.does(|_, _| panic!("a bug"));
+    assert!(log(&place.talk(&id, "hi"))[3].starts_with("Error: "));
+}
+
+#[test]
+fn a_busy_conversation_refuses_more_until_it_is_stopped() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.does(|_, stop| {
+        stop.wait(std::time::Duration::from_secs(20));
+        Err("cut".into())
+    });
+    place.act(&id, "messages", &json!({ "text": "long" }));
+    let refused = place.post(
+        &format!("/api/conversations/{id}/messages"),
+        &json!({ "text": "more" }),
+    );
+    assert_eq!(
+        (refused.status, &refused.body["error"]),
+        (409, &json!("conversation is busy"))
+    );
+    place.act(&id, "stop", &json!({}));
+    assert_eq!(log(&place.rest(&id))[1], "Stopped.");
+}
+
+#[test]
+fn a_handoff_becomes_a_plan_whose_questions_come_once() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("[[HANDOFF]]");
+    place.says("not a plan");
+    let asked = json!({ "goal": "g", "proof": "p", "check": "test -f a.txt", "questions": [{ "q": "Red?", "why": "colour" }] });
+    place.says(asked.to_string());
+    place.act(&id, "messages", &json!({ "text": "do it all" }));
+    let c = place.until(&id, |c| c["phase"] == "questions");
+    assert_eq!(c["sheet"]["questions"][0]["q"], "Red?");
+    assert!(place.prompts()[2].contains("Your last reply was not valid JSON"));
+    place.says(asked.to_string());
+    place.act(&id, "answers", &json!({ "answers": ["Blue"] }));
+    let c = place.until(&id, |c| c["phase"] == "ready");
+    assert!(place.prompts()[3].contains("Q: Red?\nA: Blue"));
+    assert_eq!(
+        (&c["sheet"]["kind"], &c["sheet"]["proves_nothing"]),
+        (&json!("plan"), &json!(true))
+    );
+}
+
+#[test]
+fn a_waiting_plan_is_corrected_or_talked_about_but_nothing_is_built() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says(plan("", &json!([])));
+    place.act(&id, "handoff", &json!({}));
+    place.until(&id, |c| c["phase"] == "ready");
+    place.writes("sneaky.txt", "x", "just talking");
+    let c = place.talk(&id, "why?");
+    assert_eq!(
+        (&c["phase"], &c["approval"]),
+        (&json!("ready"), &json!(null))
+    );
+    assert!(place.prompts()[1].contains("not approved yet"));
+    place.says("[[HANDOFF]]");
+    place.says(plan("", &json!([])).replace("a goal", "another goal"));
+    place.act(&id, "messages", &json!({ "text": "smaller" }));
+    let c = place.until(&id, |c| c["sheet"]["frame"]["goal"] == "another goal");
+    assert!(
+        place.prompts()[3].contains("Correction from the user: smaller") && c["phase"] == "ready"
+    );
+    // It sometimes answers with the new plan itself.
+    place.says(plan("", &json!([])).replace("a goal", "a third goal"));
+    place.act(&id, "messages", &json!({ "text": "bigger" }));
+    place.until(&id, |c| c["sheet"]["frame"]["goal"] == "a third goal");
+    assert_eq!(place.act(&id, "cancel", &json!({}))["phase"], "chat");
+}
+
+#[test]
+fn a_plan_nobody_can_read_goes_back_to_talking() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.says("no");
+    place.says("still no");
+    place.act(&id, "handoff", &json!({}));
+    let c = place.rest(&id);
+    assert_eq!(
+        (&c["phase"], log(&c)[0]),
+        (
+            &json!("chat"),
+            "Could not prepare a frame: no JSON object in reply"
+        )
+    );
+}
