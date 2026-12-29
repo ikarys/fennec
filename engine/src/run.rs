@@ -10,8 +10,8 @@ use crate::session::Session;
 use crate::tools::Toolbox;
 use crate::turn::{Failed, Turn};
 
-/// Where long outputs are kept for the time of a turn.
-const OUTPUTS: &str = "/tmp/outputs";
+/// Folder of the long outputs, in the memory: the model may want to read one again later.
+const OUTPUTS: &str = "outputs";
 
 /// Runs the turn asked in this file. Fails only when the request cannot be read: all the rest is reported.
 pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
@@ -45,7 +45,7 @@ fn turn(request: &Request, report: &mut dyn FnMut(Report)) -> Result<String, Fai
     let served = &request.model;
     Turn {
         model: &Local::new(served),
-        tools: &Toolbox::of(request, Path::new(OUTPUTS)),
+        tools: &Toolbox::of(request, &request.memory.join(OUTPUTS)),
         rules: &request.rules,
         context: served.context,
         session: &mut session,

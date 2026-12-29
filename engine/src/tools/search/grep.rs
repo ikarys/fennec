@@ -45,19 +45,18 @@ impl Tool for Grep {
         if !files::locate(&self.work, path).exists() {
             return Err(format!("{path} does not exist."));
         }
-        let include = args
-            .maybe_text("include")
-            .map(|glob| format!("--glob={glob}"));
-        let mut asked = vec![
+        let asked = [
             "--line-number",
             "--with-filename",
             "--no-heading",
             "--max-columns=300",
             "--max-columns-preview",
+            "-e",
+            pattern,
+            "--",
+            path,
         ];
-        asked.extend(include.as_deref());
-        asked.extend(["-e", pattern, "--", path]);
-        let (mut found, more) = search(&self.work, &asked, LINES)?;
+        let (mut found, more) = search(&self.work, args.maybe_text("include"), &asked, LINES)?;
         if found.is_empty() {
             return Ok("Nothing matches.".to_owned().into());
         }
@@ -91,6 +90,11 @@ mod tests {
         assert_eq!(all, "./b.md:1:fn two\n./src/a.rs:2:fn two() {}");
         let some = grep(json!({ "pattern": "two", "include": "*.md" })).unwrap();
         assert_eq!(some, "./b.md:1:fn two");
+        let some = grep(json!({ "pattern": "two", "include": "*.rs" })).unwrap();
+        assert_eq!(
+            some, "./src/a.rs:2:fn two() {}",
+            "what git ignores stays out"
+        );
         let one = grep(json!({ "pattern": "two", "path": "src/a.rs" })).unwrap();
         assert_eq!(one, "src/a.rs:2:fn two() {}");
         assert_eq!(

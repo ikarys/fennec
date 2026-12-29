@@ -3,12 +3,12 @@
 pub mod glob;
 pub mod grep;
 
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// Always: hidden files count, the history of git does not, and the same search gives the same order.
-const ALWAYS: [&str; 7] = [
+const ALWAYS: [&str; 8] = [
     "--color=never",
     "--hidden",
     "--glob=!.git",
@@ -16,20 +16,31 @@ const ALWAYS: [&str; 7] = [
     "--no-config",
     "--no-messages",
     "--no-require-git",
+    "--ignore-file=/dev/stdin",
 ];
 
-/// Lines ripgrep gives, the first `most` only, and whether there are more.
-fn search(folder: &Path, args: &[&str], most: usize) -> Result<(Vec<String>, bool), String> {
+/// Lines ripgrep gives, the first `most` only, and whether there are more. Only looks at the files `wanted`, a glob.
+fn search(
+    folder: &Path,
+    wanted: Option<&str>,
+    args: &[&str],
+    most: usize,
+) -> Result<(Vec<String>, bool), String> {
     let cannot = |error| format!("The search cannot be run: {error}.");
     let mut child = Command::new("rg")
         .args(ALWAYS)
         .args(args)
         .current_dir(folder)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(cannot)?;
+    if let Some(mut rules) = child.stdin.take() {
+        rules
+            .write_all(ignoring_others(wanted).as_bytes())
+            .map_err(cannot)?;
+    }
     let mut found = Vec::new();
     let mut lines = child.stdout.take().map(BufReader::new);
     let mut line = Vec::new();
@@ -54,4 +65,14 @@ fn search(folder: &Path, args: &[&str], most: usize) -> Result<(Vec<String>, boo
     let more = found.len() > most;
     found.truncate(most);
     Ok((found, more))
+}
+
+/// Rules that ignore all files but the ones wanted. The `--glob` of ripgrep would bring back what git ignores; these
+/// rules come after the ones of git.
+fn ignoring_others(wanted: Option<&str>) -> String {
+    match wanted.map(|glob| glob.trim().split_at_checked(1).unwrap_or_default()) {
+        None => String::new(),
+        Some(("!", unwanted)) => format!("{unwanted}\n"),
+        Some((first, rest)) => format!("*\n!*/\n!{first}{rest}\n"),
+    }
 }

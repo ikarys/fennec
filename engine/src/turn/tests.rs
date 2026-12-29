@@ -236,7 +236,13 @@ fn an_answer_cut_midway_goes_on() {
 #[test]
 fn an_answer_that_never_ends_is_given_as_it_is() {
     let mut stage = Stage::new((0..9).map(|_| ends("more ", Ending::Cut)));
-    assert_eq!(stage.run(None).0.unwrap(), "more more more more");
+    let (ended, session) = stage.run(None);
+    assert_eq!(ended.unwrap(), "more more more more");
+    let last = session.entries().last();
+    assert!(
+        matches!(last, Some(Entry::Answered { .. })),
+        "nothing waits before what the user says next"
+    );
     let mut stage = Stage::new((0..9).map(|_| says("  ")));
     assert!(matches!(stage.run(None).0, Err(Failed::Silent)));
 }
@@ -306,6 +312,58 @@ fn a_summary_that_fails_loses_nothing() {
     assert_eq!(ended.unwrap(), "done");
     let is_summary = |entry: &Entry| matches!(entry, Entry::Compacted { .. });
     assert!(!session.entries().iter().any(is_summary));
+}
+
+#[test]
+fn only_a_whole_summary_replaces_the_conversation() {
+    for bad in [ends("## Go", Ending::Cut), calls(r#"{"path":"a"}"#)] {
+        let mut stage = Stage::new([
+            costs(calls(r#"{"path":"a"}"#), 90_000),
+            bad,
+            says("the summary"),
+            says("done"),
+        ]);
+        assert_eq!(stage.run(None).0.unwrap(), "done");
+        let again = stage.read_last(2);
+        assert!(again.starts_with(SUM_UP_SENT) && again.contains("only the summary"));
+        assert!(stage.read_last(3).contains("the summary"));
+    }
+}
+
+#[test]
+fn a_change_that_was_refused_is_not_told_as_done() {
+    let write = |id: &str| Call {
+        id: id.into(),
+        name: "write".into(),
+        arguments: format!(r#"{{"path":"{id}"}}"#),
+    };
+    let entries = [
+        Entry::from(Answer {
+            calls: vec![write("good"), write("bad")],
+            ..says("").unwrap()
+        }),
+        Entry::Returned {
+            call: "good".into(),
+            text: "Written.".into(),
+            picture: None,
+        },
+        Entry::Returned {
+            call: "bad".into(),
+            text: format!("{REFUSED}no such place"),
+            picture: None,
+        },
+    ];
+    assert!(compaction::changed(&entries).iter().eq(["good"]));
+}
+
+#[test]
+fn a_call_cut_midway_is_not_run() {
+    let mut cut = calls(r#"{"path":"a","timeout":1"#).unwrap();
+    cut.ending = Ending::Cut;
+    let mut stage = Stage::new([Ok(cut), says("done")]);
+    let (_, session) = stage.run(None);
+    let said = |entry: &Entry| matches!(entry, Entry::Returned { text, .. } if text.contains("nothing was done"));
+    assert!(session.entries().iter().any(said));
 }
 
 #[test]

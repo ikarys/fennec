@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use fennec_core::text::head;
 
-use crate::model::{Answer, Call, Failure, Model, Prompt, arguments};
+use crate::model::{Answer, Call, Ending, Failure, Model, Prompt, arguments};
 use crate::protocol::{Report, Work};
 use crate::session::Session;
 use crate::session::entry::Entry;
@@ -42,6 +42,8 @@ const LONGEST_ANSWER: u64 = 32_000;
 const SHORTEST_ANSWER: u64 = 1_000;
 /// Tokens left free, for what is counted wrong.
 const MARGIN: u64 = 1_000;
+/// What the result of a call starts with when nothing was done.
+const REFUSED: &str = "Error: ";
 /// Longest line said about a tool.
 const STEP_WIDTH: usize = 160;
 
@@ -109,7 +111,8 @@ impl Turn<'_> {
     /// One answer, taken to its end however many times it is cut: all it says, and the tools it calls.
     fn answer(&mut self) -> Result<(String, Vec<Call>), Failed> {
         let mut said = String::new();
-        for _ in 0..=GO_ONS {
+        let mut go_ons = GO_ONS;
+        loop {
             if history::size(self.session.entries()) > tight(self.context) {
                 // Without a summary, there is still room for a while.
                 self.make_room()?;
@@ -119,6 +122,11 @@ impl Turn<'_> {
             let Some(text) = nudge(&answer) else {
                 return Ok((said.trim().into(), answer.calls));
             };
+            // The last one is not asked to go on: the next thing it reads is what the user says.
+            if go_ons == 0 {
+                break;
+            }
+            go_ons -= 1;
             self.session.append(Entry::Nudged { text: text.into() })?;
         }
         match said.trim() {
@@ -137,6 +145,9 @@ impl Turn<'_> {
         for (at, call) in answer.calls.iter_mut().enumerate() {
             if call.id.is_empty() {
                 call.id = format!("call-{before}-{at}");
+            }
+            if answer.ending != Ending::Whole && !arguments::are_valid(&call.arguments) {
+                call.arguments = arguments::UNFINISHED.into();
             }
         }
         let mut kept = answer.clone();
@@ -195,7 +206,7 @@ impl Turn<'_> {
             }
         };
         let Output { mut text, picture } =
-            result.unwrap_or_else(|why| format!("Error: {why}").into());
+            result.unwrap_or_else(|why| format!("{REFUSED}{why}").into());
         let verdict = repeats.look(call, &text);
         if verdict == Verdict::Told {
             text.push_str(repeats::TOLD);

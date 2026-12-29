@@ -41,9 +41,14 @@ impl Tool for Edit {
         let path = files::locate(&self.work, args.text("path")?);
         let (old, new) = (args.text("old")?, args.text("new")?);
         let text = files::text(&path)?;
-        // The model never sees the ends of lines of Windows, nor writes them.
-        let is_windows = text.contains("\r\n");
-        let text = text.replace("\r\n", "\n");
+        // The model never sees the ends of lines of Windows, nor writes them. A file that mixes both is left as it is.
+        let windows = text.matches("\r\n").count();
+        let is_windows = windows > 0 && windows == text.matches('\n').count();
+        let text = if is_windows {
+            text.replace("\r\n", "\n")
+        } else {
+            text
+        };
         let (old, new) = (old.replace("\r\n", "\n"), new.replace("\r\n", "\n"));
         let (mut edited, places) = replace(&text, &old, &new, args.is_set("all"))?;
         if is_windows {
@@ -111,16 +116,30 @@ fn loose(text: &str, old: &str, new: &str) -> Option<(Range<usize>, String)> {
         return None;
     };
     let start: usize = lines[..at].iter().map(|line| line.len()).sum();
-    let end = start + place.concat().trim_end_matches('\n').len();
-    let old = old.trim_matches('\n').lines().next()?;
-    let moved = reindent(new.trim_matches('\n'), indent(old), indent(place[0]));
+    let place = place.concat();
+    let new = without_edges(old, new);
+    if new.is_empty() {
+        // The lines go, their line break too.
+        return Some((start..start + place.len(), String::new()));
+    }
+    let first = old.trim_matches('\n').lines().next()?;
+    let moved = reindent(new, indent(first), indent(&place));
+    let end = start + place.strip_suffix('\n').unwrap_or(&place).len();
     Some((start..end, moved))
+}
+
+/// `new` without the empty lines that `old` has around it too: they are not part of the change.
+fn without_edges<'a>(old: &str, new: &'a str) -> &'a str {
+    let before = old.len() - old.trim_start_matches('\n').len();
+    let after = old.len() - old.trim_end_matches('\n').len();
+    let new = (0..before).fold(new, |new, _| new.strip_prefix('\n').unwrap_or(new));
+    (0..after).fold(new, |new, _| new.strip_suffix('\n').unwrap_or(new))
 }
 
 /// Moves a text from an indentation to another.
 fn reindent(text: &str, from: &str, to: &str) -> String {
     let moved: Vec<String> = text
-        .lines()
+        .split('\n')
         .map(|line| match line.strip_prefix(from) {
             Some(rest) if !line.trim().is_empty() => format!("{to}{rest}"),
             _ => line.into(),
@@ -200,6 +219,17 @@ mod tests {
     }
 
     #[test]
+    fn a_loose_place_loses_and_gains_only_what_is_asked() {
+        let text = "a:\n    one\n    two\nb\n";
+        assert_eq!(edited(text, "one\n  two\n", ""), Ok("a:\nb\n".into()));
+        assert_eq!(edited(text, "one\n  two", ""), Ok("a:\nb\n".into()));
+        assert_eq!(
+            edited(text, "one\n  two\n", "one\n\n"),
+            Ok("a:\n    one\n\nb\n".into())
+        );
+    }
+
+    #[test]
     fn what_is_not_there_is_explained() {
         let near = edited("let a = 1;\nlet b = 2;\n", "let a = 1;\nlet c", "x").unwrap_err();
         assert!(near.contains("at line 1"));
@@ -226,5 +256,8 @@ mod tests {
         .unwrap();
         assert!(said.ends_with("at line 1."));
         assert_eq!(std::fs::read(&path).unwrap(), b"1\r\n2\r\n");
+        std::fs::write(&path, "one\r\ntwo\nthree\n").unwrap();
+        run(&tool, json!({ "path": "a", "old": "three", "new": "3" })).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"one\r\ntwo\n3\n");
     }
 }

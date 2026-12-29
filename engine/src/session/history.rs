@@ -111,7 +111,7 @@ fn since_summary(entries: &[Entry]) -> &[Entry] {
 }
 
 /// Adds something said to the model. Two in a row are one message: some models refuse two.
-fn say(messages: &mut Vec<Value>, text: &str) {
+pub fn say(messages: &mut Vec<Value>, text: &str) {
     match messages.last_mut() {
         Some(last) if last["role"] == "user" => {
             let said = last["content"].as_str().unwrap_or_default();

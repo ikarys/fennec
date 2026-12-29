@@ -3,19 +3,20 @@
 use std::collections::BTreeSet;
 
 use fennec_core::text::head;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::model::{Failure, arguments};
+use crate::model::{Ending, Failure, arguments};
 use crate::protocol::Work;
 use crate::session::entry::Entry;
 use crate::session::history;
 use crate::tools::args::Args;
-use crate::turn::{Failed, Turn};
+use crate::turn::{Failed, REFUSED, Turn};
 
 /// What the model is asked.
 const SUM_UP: &str = include_str!("../../prompts/sum_up.md");
-/// What it is told when it uses a tool instead.
-const NO_TOOLS: &str = "Do not use any tool now. Write only the summary, as asked.";
+/// What is added when it did something else, or did not reach the end.
+const AGAIN: &str =
+    "Do not use any tool now. Write only the summary, as asked, and shorter than usual.";
 /// Characters kept of each result, when even the request for a summary does not fit.
 const RESULT_KEPT: usize = 400;
 /// Tools that change a file.
@@ -28,10 +29,10 @@ impl Turn<'_> {
             return Ok(false);
         }
         let mut messages = history::messages(self.session.entries(), &self.session.pictures());
-        let summary = match self.sum_up(&mut messages) {
+        let summary = match self.sum_up(&messages) {
             Err(Failed::Model(Failure::Full)) => {
                 messages.iter_mut().for_each(shorten);
-                self.sum_up(&mut messages)
+                self.sum_up(&messages)
             }
             summary => summary,
         };
@@ -45,19 +46,16 @@ impl Turn<'_> {
         Ok(true)
     }
 
-    /// Asks for the summary, a second time when the model does something else. The conversation is sent as it is, tools
+    /// Asks for the summary, a second time when the model gives none, or only a part of one. The conversation is sent as it is, tools
     /// included, so that the server has almost nothing to read again.
-    fn sum_up(&mut self, messages: &mut Vec<Value>) -> Result<Option<String>, Failed> {
-        let kept = messages.len();
-        for text in [SUM_UP, NO_TOOLS] {
-            messages.push(json!({ "role": "user", "content": text }));
-            let answer = self.send(messages, Work::Compaction);
-            if answer.is_err() {
-                messages.truncate(kept);
-            }
-            let summary = answer?.text;
-            if !summary.trim().is_empty() {
-                return Ok(Some(summary.trim().into()));
+    fn sum_up(&mut self, messages: &[Value]) -> Result<Option<String>, Failed> {
+        for asked in [SUM_UP.to_owned(), format!("{SUM_UP}\n{AGAIN}")] {
+            let mut messages = messages.to_vec();
+            history::say(&mut messages, &asked);
+            let answer = self.send(&messages, Work::Compaction)?;
+            let summary = answer.text.trim();
+            if answer.ending == Ending::Whole && answer.calls.is_empty() && !summary.is_empty() {
+                return Ok(Some(summary.into()));
             }
         }
         Ok(None)
@@ -84,15 +82,22 @@ fn carry_on(summary: &str, entries: &[Entry]) -> String {
     )
 }
 
-/// The files changed since the start.
-fn changed(entries: &[Entry]) -> BTreeSet<String> {
+/// The files changed since the start, without the changes that were refused.
+pub(super) fn changed(entries: &[Entry]) -> BTreeSet<String> {
+    let refused: BTreeSet<&str> = entries
+        .iter()
+        .filter_map(|entry| match entry {
+            Entry::Returned { call, text, .. } if text.starts_with(REFUSED) => Some(call.as_str()),
+            _ => None,
+        })
+        .collect();
     let calls = entries.iter().filter_map(|entry| match entry {
         Entry::Answered { calls, .. } => Some(calls),
         _ => None,
     });
     calls
         .flatten()
-        .filter(|call| WRITERS.contains(&call.name.as_str()))
+        .filter(|call| WRITERS.contains(&call.name.as_str()) && !refused.contains(call.id.as_str()))
         .filter_map(|call| arguments::read(&call.arguments).ok())
         .filter_map(|given| Args::from(given).maybe_text("path").map(str::to_owned))
         .collect()

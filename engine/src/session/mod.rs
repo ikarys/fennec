@@ -41,7 +41,8 @@ impl Session {
         let id = known.map_or_else(new_name, str::to_owned);
         let path = path(memory, &id);
         let kept = if known.is_some() {
-            fs::read_to_string(&path)?
+            // A kill can cut a character in two.
+            String::from_utf8_lossy(&fs::read(&path)?).into_owned()
         } else {
             String::new()
         };
@@ -197,7 +198,10 @@ mod tests {
         let memory = tempfile::tempdir().unwrap();
         let mut session = Session::open(memory.path(), None).unwrap();
         session.append(asked("one")).unwrap();
-        session.log.write_all(b"{\"kind\":\"ask").unwrap();
+        session
+            .log
+            .write_all(b"{\"kind\":\"asked\",\"text\":\"\xc3")
+            .unwrap();
         let mut again = Session::open(memory.path(), Some(session.id())).unwrap();
         again.append(asked("two")).unwrap();
         let last = Session::open(memory.path(), Some(session.id())).unwrap();

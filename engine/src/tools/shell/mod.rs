@@ -1,9 +1,8 @@
 //! Runs a command.
 
 mod output;
+mod record;
 
-use std::cell::Cell;
-use std::fs::File;
 use std::io;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -15,7 +14,8 @@ use rustix::process::{Pid, Signal, kill_process_group};
 use serde_json::{Value, json};
 
 use crate::tools::args::Args;
-use crate::tools::{Output, Tool};
+use crate::tools::shell::record::Record;
+use crate::tools::{Output, Tool, files};
 
 /// Seconds given when none are asked.
 const USUAL: usize = 120;
@@ -23,8 +23,8 @@ const USUAL: usize = 120;
 const LONGEST: usize = 900;
 /// Time between two looks at a command, at most.
 const PULSE: Duration = Duration::from_millis(100);
-/// Bytes after which a command that prints without end is stopped: they are kept in memory.
-const FLOOD: u64 = 100_000_000;
+/// Bytes after which a command that prints without end is stopped.
+const FLOOD: u64 = if cfg!(test) { 1_000_000 } else { 100_000_000 };
 
 /// The tool.
 pub struct Shell {
@@ -32,8 +32,6 @@ pub struct Shell {
     work: PathBuf,
     /// Where outputs are kept.
     outputs: PathBuf,
-    /// Commands run so far.
-    ran: Cell<usize>,
 }
 
 /// How a command ended.
@@ -53,31 +51,29 @@ impl Shell {
         Self {
             work: work.into(),
             outputs: outputs.into(),
-            ran: Cell::new(0),
         }
     }
 
-    /// Runs a command to its end. Its output goes to a file and not through a pipe: a program it leaves running does
-    /// not hold the turn.
+    /// Runs a command to its end. What it prints goes in the file `output`.
     fn execute(&self, command: &str, output: &Path, longest: Duration) -> io::Result<Ended> {
-        let file = File::create(output)?;
+        let (record, writer) = Record::start(output, FLOOD)?;
         let mut child = Command::new("bash")
             .args(["-c", command])
             .current_dir(&self.work)
             .stdin(Stdio::null())
-            .stdout(file.try_clone()?)
-            .stderr(file.try_clone()?)
+            .stdout(writer.try_clone()?)
+            .stderr(writer)
             .process_group(0)
             .spawn()?;
         let started = Instant::now();
         let mut pulse = Duration::from_millis(2);
-        loop {
+        let ended = loop {
             if let Some(status) = child.try_wait()? {
-                return Ok(Ended::Alone(ExitStatus::code(&status)));
+                break Ended::Alone(ExitStatus::code(&status));
             }
             let ended = if started.elapsed() >= longest {
                 Ended::Late
-            } else if file.metadata()?.len() > FLOOD {
+            } else if record.is_full() {
                 Ended::Flooding
             } else {
                 thread::sleep(pulse);
@@ -85,8 +81,10 @@ impl Shell {
                 continue;
             };
             kill(&mut child)?;
-            return Ok(ended);
-        }
+            break ended;
+        };
+        record.settle();
+        Ok(ended)
     }
 }
 
@@ -115,16 +113,20 @@ impl Tool for Shell {
     fn run(&self, args: &Args) -> Result<Output, String> {
         let command = args.text("command")?;
         let seconds = args.count("timeout").unwrap_or(USUAL).clamp(1, LONGEST);
-        self.ran.set(self.ran.get() + 1);
-        let file = self.outputs.join(format!("output-{}.txt", self.ran.get()));
+        let file = files::kept(&self.outputs, command, "txt");
         let started = Instant::now();
         let ended = std::fs::create_dir_all(&self.outputs)
             .and_then(|()| self.execute(command, &file, Duration::from_secs(seconds as u64)))
             .map_err(|error| format!("The command cannot be run: {error}."))?;
         let printed = std::fs::read(&file).unwrap_or_default();
-        let printed = output::cut(&String::from_utf8_lossy(&printed), &file);
+        let printed = String::from_utf8_lossy(&printed);
+        let given = output::cut(&printed, &file);
+        if given == printed {
+            // The model has it all.
+            let _ = std::fs::remove_file(&file);
+        }
         let ending = ending(ended, started.elapsed(), seconds);
-        let parts = [printed.trim_end(), &ending];
+        let parts = [given.trim_end(), &ending];
         let said = parts.into_iter().filter(|part| !part.is_empty());
         Ok(said.collect::<Vec<_>>().join("\n").into())
     }
@@ -177,6 +179,46 @@ mod tests {
         assert_eq!(shell("exit 3", 9), "[exit code 3]");
         assert_eq!(shell("kill -9 $$", 9), "[ended by a signal]");
         assert_eq!(shell("cat", 9), "[done]", "nothing to read");
+    }
+
+    #[test]
+    fn a_command_that_opens_its_output_again_loses_nothing() {
+        let said = shell(
+            "echo one; echo two >/dev/stderr; echo three | tee /dev/stderr",
+            9,
+        );
+        assert_eq!(said, "one\ntwo\nthree\nthree\n[done]");
+    }
+
+    #[test]
+    fn a_long_output_is_kept_until_the_same_command_runs_again() {
+        let work = tempfile::tempdir().unwrap();
+        let outputs = work.path().join("outputs");
+        let tool = Shell::new(work.path(), &outputs);
+        let long = |last| run(&tool, json!({ "command": format!("seq 1 {last}") })).unwrap();
+        assert_eq!(
+            long(20_000),
+            long(20_000),
+            "a model that repeats itself is seen"
+        );
+        assert_ne!(long(20_000), long(30_000));
+        assert_eq!(long(3), "1\n2\n3\n[done]");
+        let kept = outputs
+            .read_dir()
+            .unwrap()
+            .flatten()
+            .map(|file| file.path());
+        let mut lines: Vec<_> = kept
+            .map(|file| std::fs::read_to_string(file).unwrap().lines().count())
+            .collect();
+        lines.sort_unstable();
+        assert_eq!(lines, [20_000, 30_000]);
+    }
+
+    #[test]
+    fn a_command_that_never_stops_printing_is_stopped() {
+        assert!(shell("yes", 60).ends_with("[Stopped: it printed too much.]"));
+        assert!(shell("yes & echo started", 9).ends_with("[done]"));
     }
 
     #[test]

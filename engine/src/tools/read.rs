@@ -5,14 +5,13 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::tools::args::Args;
+use crate::tools::line::short;
 use crate::tools::{Output, Tool, files};
 
 /// Lines given at once.
 const LINES: usize = 2000;
 /// Bytes given at once.
 const BYTES: usize = 50_000;
-/// Longest line given whole: beyond, it is data or built code.
-const LINE: usize = 2000;
 /// Entries of a folder given at once.
 const ENTRIES: usize = 300;
 /// Largest picture given to the model.
@@ -53,7 +52,7 @@ impl Tool for Read {
         if path.is_dir() {
             return folder(&path).map(Output::from);
         }
-        let bytes = std::fs::read(&path).map_err(|error| files::failed("read", &path, &error))?;
+        let bytes = files::bytes(&path)?;
         if let Some(mime) = picture(&bytes) {
             return self.look(&path, mime, bytes);
         }
@@ -99,13 +98,7 @@ fn lines(text: &str, first: usize, limit: usize) -> Result<String, String> {
     let mut given = String::new();
     let mut last = first - 1;
     for line in text.lines().skip(first - 1).take(limit) {
-        let kept = &line[..line.floor_char_boundary(LINE)];
-        let cut = if kept.len() < line.len() {
-            "… [line cut]"
-        } else {
-            ""
-        };
-        let line = format!("{}\t{kept}{cut}\n", last + 1);
+        let line = format!("{}\t{}\n", last + 1, short(line));
         if !given.is_empty() && given.len() + line.len() > BYTES {
             break;
         }
@@ -207,7 +200,7 @@ mod tests {
     #[test]
     fn a_huge_file_is_given_in_parts() {
         let long = lines(&"x".repeat(9000), 1, LINES).unwrap();
-        assert!(long.len() < LINE + 50 && long.contains("[line cut]"));
+        assert!(long.len() < crate::tools::line::LONGEST + 50 && long.contains("[line cut]"));
         let many = lines(&format!("{}\n", "y".repeat(1000)).repeat(200), 1, LINES).unwrap();
         assert!(many.len() < BYTES + 100 && many.contains("Read on with offset"));
     }

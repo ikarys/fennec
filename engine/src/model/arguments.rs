@@ -22,6 +22,14 @@ pub fn read(raw: &str) -> Result<Map<String, Value>, String> {
         })
 }
 
+/// Stands for arguments whose end is lost: never valid, never mended.
+pub const UNFINISHED: &str = "unfinished";
+
+/// Whether arguments are valid as they were written.
+pub fn are_valid(raw: &str) -> bool {
+    raw.trim().is_empty() || serde_json::from_str::<Map<String, Value>>(raw).is_ok()
+}
+
 /// Arguments as they can be sent back: as they were written when they are valid, else mended, else empty. The model
 /// server refuses a conversation that holds anything else.
 pub fn sendable(raw: &str) -> String {
@@ -31,9 +39,10 @@ pub fn sendable(raw: &str) -> String {
     }
 }
 
-/// Escapes line breaks left bare in texts, drops commas before a closing, and closes what was left open.
+/// Escapes line breaks, and what else cannot be bare in texts, drops commas before a closing, and closes what was left open.
 ///
-/// `None` when a text is not closed: its end is lost, and half a file must not be written.
+/// `None` when a text is not closed: its end is lost, and half a file must not be written. The same when a line break
+/// follows a backslash: what was meant is not known.
 fn mend(raw: &str) -> Option<String> {
     let mut mended = String::with_capacity(raw.len());
     let mut open = Vec::new();
@@ -41,15 +50,15 @@ fn mend(raw: &str) -> Option<String> {
     for c in raw.chars() {
         if in_text {
             match c {
+                _ if escaped && c < ' ' => return None,
                 _ if escaped => escaped = false,
                 '\\' => escaped = true,
                 '"' => in_text = false,
-                '\n' => mended.push_str("\\n"),
-                '\r' => mended.push_str("\\r"),
-                '\t' => mended.push_str("\\t"),
                 _ => {}
             }
-            if !c.is_control() {
+            if c < ' ' {
+                mended.push_str(&format!("\\u{:04x}", u32::from(c)));
+            } else {
                 mended.push(c);
             }
             continue;
@@ -103,6 +112,14 @@ mod tests {
         assert_eq!(text("{\"a\":\"x\n\ty\"}"), r#"{"a":"x\n\ty"}"#);
         assert_eq!(text(r#"{"a":[1,2,],}"#), r#"{"a":[1,2]}"#);
         assert_eq!(text(r#"{"a":{"b":1"#), r#"{"a":{"b":1}}"#);
+    }
+
+    #[test]
+    fn nothing_of_a_text_is_lost() {
+        let read = read("{\"a\":\"\u{1b}[1m\u{7f}\u{85}\n\"}").unwrap();
+        assert_eq!(read["a"], "\u{1b}[1m\u{7f}\u{85}\n");
+        assert!(super::read("{\"command\":\"ls \\\ntmp\"}").is_err());
+        assert!(super::read(UNFINISHED).is_err() && !are_valid(UNFINISHED));
     }
 
     #[test]

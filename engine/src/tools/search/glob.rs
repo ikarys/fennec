@@ -39,13 +39,13 @@ impl Tool for Glob {
     }
 
     fn run(&self, args: &Args) -> Result<Output, String> {
-        let pattern = format!("--glob={}", args.text("pattern")?);
+        let pattern = args.text("pattern")?;
         let path = args.maybe_text("path").unwrap_or_default();
         let folder = files::locate(&self.work, path);
         if !folder.is_dir() {
             return Err(format!("{path} is not a folder."));
         }
-        let (found, more) = search(&folder, &["--files", &pattern], FILES)?;
+        let (found, more) = search(&folder, Some(pattern), &["--files"], FILES)?;
         if found.is_empty() {
             return Ok("No file has such a name.".to_owned().into());
         }
@@ -68,15 +68,29 @@ mod tests {
     #[test]
     fn files_are_found_by_name() {
         let work = tempfile::tempdir().unwrap();
-        for name in ["a.rs", "src/b.rs", "src/deep/c.rs", "src/d.md", ".git/e.rs"] {
+        for name in [
+            "a.rs",
+            "src/b.rs",
+            "src/deep/c.rs",
+            "src/d.md",
+            ".git/e.rs",
+            "built/f.rs",
+        ] {
             files::write(&work.path().join(name), "").unwrap();
         }
+        files::write(&work.path().join("built/.gitignore"), "*").unwrap();
         let tool = Glob {
             work: work.path().into(),
         };
         let glob = |given| run(&tool, given);
         let all = glob(json!({ "pattern": "*.rs" })).unwrap();
         assert_eq!(all, "a.rs\nsrc/b.rs\nsrc/deep/c.rs");
+        assert_eq!(
+            glob(json!({ "pattern": "**/*" })).unwrap(),
+            "a.rs\nsrc/b.rs\nsrc/d.md\nsrc/deep/c.rs"
+        );
+        assert_eq!(glob(json!({ "pattern": "*.{md,py}" })).unwrap(), "src/d.md");
+        assert_eq!(glob(json!({ "pattern": "!*.rs" })).unwrap(), "src/d.md");
         let some = glob(json!({ "pattern": "deep/*", "path": "src" })).unwrap();
         assert_eq!(some, "src/deep/c.rs");
         assert_eq!(

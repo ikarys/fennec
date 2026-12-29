@@ -2,30 +2,34 @@
 
 use std::path::Path;
 
+use crate::tools::line::{self, short};
+
 /// Most bytes given.
 const BYTES: usize = 30_000;
-/// Longest line given whole.
-const LINE: usize = 2000;
 
 /// The output, cut in the middle when it is long. The whole of it stays in `file`.
 pub fn cut(output: &str, file: &Path) -> String {
     let lines: Vec<&str> = output.lines().collect();
-    if output.len() <= BYTES && lines.iter().all(|line| line.len() <= LINE) {
+    if output.len() <= BYTES && lines.iter().all(|line| line.len() <= line::LONGEST) {
         return output.into();
     }
     let start = fitting(lines.iter(), BYTES / 5 * 2);
     let end = fitting(lines[start..].iter().rev(), BYTES / 5 * 3);
     let hidden = lines.len() - start - end;
     let short = |lines: &[&str]| -> String {
-        let short = lines
-            .iter()
-            .map(|line| &line[..line.floor_char_boundary(LINE)]);
-        short.collect::<Vec<_>>().join("\n")
+        let short: Vec<_> = lines.iter().map(|line| short(line)).collect();
+        short.join("\n")
     };
+    let place = format!(
+        "The whole output is in {}: search it with grep.",
+        file.display()
+    );
+    if hidden == 0 {
+        return format!("{}\n[Long lines are cut. {place}]", short(&lines));
+    }
     format!(
-        "{}\n[… {hidden} lines hidden. The whole output is in {}: search it with grep.]\n{}",
+        "{}\n[… {hidden} lines hidden. {place}]\n{}",
         short(&lines[..start]),
-        file.display(),
         short(&lines[lines.len() - end..]),
     )
 }
@@ -34,7 +38,7 @@ pub fn cut(output: &str, file: &Path) -> String {
 fn fitting<'a>(lines: impl Iterator<Item = &'a &'a str>, room: usize) -> usize {
     lines
         .scan(0, |used, line| {
-            *used += line.len().min(LINE) + 1;
+            *used += line.len().min(line::LONGEST) + 1;
             (*used <= room).then_some(())
         })
         .count()
@@ -62,6 +66,7 @@ mod tests {
     #[test]
     fn a_line_without_end_is_cut() {
         let kept = cut(&"é".repeat(90_000), Path::new("/tmp/o"));
-        assert!(kept.len() < LINE + 200);
+        assert!(kept.len() < line::LONGEST + 200);
+        assert!(kept.contains("[line cut]\n[Long lines are cut. The whole output is in /tmp/o"));
     }
 }

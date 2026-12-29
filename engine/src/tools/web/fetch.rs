@@ -1,6 +1,5 @@
 //! Reads a page of the Internet.
 
-use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
 use htmd::HtmlToMarkdown;
@@ -25,8 +24,6 @@ const NOISE: [&str; 6] = ["script", "style", "noscript", "svg", "iframe", "nav"]
 pub struct Fetch {
     /// Where pages are kept.
     pages: PathBuf,
-    /// Pages read so far.
-    read: Cell<usize>,
     /// What sends the requests.
     agent: Agent,
 }
@@ -50,7 +47,6 @@ impl Fetch {
     fn with(pages: &Path, agent: Agent) -> Self {
         Self {
             pages: pages.into(),
-            read: Cell::new(0),
             agent,
         }
     }
@@ -106,8 +102,7 @@ impl Tool for Fetch {
         if text.len() <= WHOLE {
             return Ok(text.into());
         }
-        self.read.set(self.read.get() + 1);
-        let file = self.pages.join(format!("page-{}.md", self.read.get()));
+        let file = files::kept(&self.pages, url, "md");
         files::write(&file, &text)?;
         let start = &text[..text.floor_char_boundary(START)];
         Ok(format!(
@@ -158,7 +153,9 @@ mod tests {
         let long = format!("# One\n{}\n# Two\n", "text\n".repeat(5000));
         let said = fetch("200 OK\r\ncontent-type: text/plain", &long, pages.path()).unwrap();
         assert!(said.contains("5003\t# Two") && said.len() < START + 500);
-        let kept = std::fs::read_to_string(pages.path().join("page-1.md")).unwrap();
+        let file = pages.path().read_dir().unwrap().flatten().next().unwrap();
+        assert!(said.contains(&file.path().display().to_string()));
+        let kept = std::fs::read_to_string(file.path()).unwrap();
         assert_eq!(kept, long);
     }
 

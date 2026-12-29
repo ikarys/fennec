@@ -1,16 +1,45 @@
 //! What the tools on files share: where they are, and what is said when they cannot be used.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
+
+/// Largest file read whole, in bytes.
+const LARGEST: u64 = 50_000_000;
 
 /// Where a path leads: from the folder of the work, unless it is absolute.
 pub fn locate(work: &Path, path: &str) -> PathBuf {
     work.join(path.trim())
 }
 
+/// Where to keep what comes from `source`, a command or an address. Always the same place for the same source, so that
+/// two same results look the same, and that what the model was told is still true later.
+pub fn kept(folder: &Path, source: &str, extension: &str) -> PathBuf {
+    let mut hasher = DefaultHasher::new();
+    source.hash(&mut hasher);
+    folder.join(format!("{:016x}.{extension}", hasher.finish()))
+}
+
+/// Reads a file whole. The error is for the model.
+pub fn bytes(path: &Path) -> Result<Vec<u8>, String> {
+    // Looked at before it is opened: a pipe would wait for ever, and a device has no end.
+    let about = std::fs::metadata(path).map_err(|error| failed("read", path, &error))?;
+    if !about.is_file() {
+        return Err(format!("{} is not a file.", path.display()));
+    }
+    if about.len() > LARGEST {
+        return Err(format!(
+            "{} is too large to be read ({} bytes). Search it with grep.",
+            path.display(),
+            about.len()
+        ));
+    }
+    std::fs::read(path).map_err(|error| failed("read", path, &error))
+}
+
 /// Reads a text file. The error is for the model.
 pub fn text(path: &Path) -> Result<String, String> {
-    let bytes = std::fs::read(path).map_err(|error| failed("read", path, &error))?;
+    let bytes = bytes(path)?;
     String::from_utf8(bytes).map_err(|_| format!("{} is not a text file.", path.display()))
 }
 
@@ -83,5 +112,15 @@ mod tests {
         let path = work.path().join("a");
         std::fs::write(&path, [0xff, 0x00]).unwrap();
         assert!(text(&path).unwrap_err().contains("not a text file"));
+        assert!(
+            text(Path::new("/dev/zero"))
+                .unwrap_err()
+                .contains("not a file")
+        );
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(LARGEST + 1)
+            .unwrap();
+        assert!(text(&path).unwrap_err().contains("too large"));
     }
 }

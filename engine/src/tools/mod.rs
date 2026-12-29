@@ -4,6 +4,7 @@ pub mod args;
 pub mod draw;
 pub mod edit;
 mod files;
+mod line;
 pub mod read;
 pub mod search;
 pub mod shell;
