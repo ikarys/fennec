@@ -29,5 +29,10 @@ thiserror.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
 ureq = { version = "3", features = ["json"] }
 
+# Compares the engines on the same tasks. Its checks are tested like the rest.
+[[example]]
+name = "compare"
+test = true
+
 [lints]
 workspace = true
