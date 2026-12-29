@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use crate::error::{ApiError, Result};
 use crate::workspace::copies::Copies;
-use crate::workspace::names::skipped;
+use crate::workspace::names::{PICTURES, skipped};
 use crate::workspace::tree;
 
 /// What the agent writes to start an app that needs a server of its own.
@@ -64,12 +64,18 @@ pub struct Pages {
     pub pages_at: f64,
 }
 
-/// Lists what was made since the conversation began: the app, the web pages, the texts and the pictures.
+/// Lists what was made since the conversation began: the app, the web pages, the texts and the pictures, those shown in
+/// the talk too.
 // ponytail: walks the copy at every read; keep the list in the state if big folders make it slow
 pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
     let work = copies.work();
+    let shown = tree::files(&work.join(PICTURES))
+        .into_iter()
+        .map(|(path, file)| (format!("{PICTURES}/{path}"), file))
+        .filter(|(path, _)| kind_of(path) == Some(Kind::Picture));
     let mut fresh: Vec<(String, f64)> = tree::files(&work)
         .into_iter()
+        .chain(shown)
         .filter_map(|(path, file)| Some((path, modified(&file)?)))
         .filter(|(_, at)| *at + CLOCK_STEP >= c.created)
         .collect();
@@ -262,6 +268,17 @@ mod tests {
         assert_eq!(paths(&made(&c, &copies, 1))[..2], [APP, "site/a b.html"]);
         c.created = f64::MAX;
         assert_eq!(paths(&made(&c, &copies, 1)), [APP]);
+    }
+
+    #[test]
+    fn a_picture_shown_in_the_talk_is_there_too() {
+        let (_dir, copies, c) = setup(&[".fennec/fox.png", ".fennec/draw.html"]);
+        let shown = made(&c, &copies, 4780);
+        assert_eq!(paths(&shown), [".fennec/fox.png"]);
+        assert_eq!(
+            shown.pages[0].url,
+            "http://0a0a0a0a.localhost:4780/.fennec/fox.png"
+        );
     }
 
     #[test]
