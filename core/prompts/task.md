@@ -1,5 +1,5 @@
 The user has left. Work alone until this is finished, in /work.
-Overall goal: <<goal>>
+<<member>>Overall goal: <<goal>>
 Do not touch: <<limits>>
 Now do this: <<title>>
 It is finished when: <<proof>>

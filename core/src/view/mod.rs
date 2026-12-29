@@ -2,9 +2,12 @@
 
 pub mod activity;
 pub mod approval;
+pub mod canvas;
 pub mod composer;
 pub mod entry;
+pub mod factory;
 pub mod item;
+pub mod job;
 pub mod progress;
 pub mod report;
 pub mod standing;

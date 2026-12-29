@@ -221,6 +221,8 @@ pub enum ItemStatus {
     Failed,
     /// The user stopped it.
     Stopped,
+    /// Sent back to an earlier step of its workflow.
+    Refused,
 }
 
 impl ItemStatus {
@@ -230,7 +232,7 @@ impl ItemStatus {
             Self::Done => TaskStatus::Done,
             Self::Blocked => TaskStatus::Blocked,
             Self::Failed => TaskStatus::Failed,
-            Self::Stopped => TaskStatus::Todo,
+            Self::Stopped | Self::Refused => TaskStatus::Todo,
         }
     }
 }
@@ -254,6 +256,15 @@ impl ItemResult {
             status: ItemStatus::Done,
             summary,
             evidence,
+            ..Self::default()
+        }
+    }
+
+    /// What it was given does not hold: it goes back, with the reason.
+    pub fn refused(raw: &Map<String, Value>) -> Self {
+        Self {
+            status: ItemStatus::Refused,
+            summary: reply::text(raw, "summary"),
             ..Self::default()
         }
     }

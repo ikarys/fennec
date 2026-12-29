@@ -5,6 +5,7 @@
 
 pub mod changes;
 pub mod conversation;
+pub mod factory;
 pub mod library;
 pub mod plan;
 pub mod prepared;

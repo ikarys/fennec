@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::changes::Change;
+use crate::factory::job::Job;
 use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::prepared::Prepared;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
@@ -184,6 +185,9 @@ pub struct Conversation {
     /// What it starts from, when another session prepared it and the user has not started it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prepared: Option<Prepared>,
+    /// What makes it a work of the factory. A session of the user has none.
+    #[serde(rename = "_job", skip_serializing_if = "Option::is_none")]
+    pub job: Option<Job>,
     /// The engine's session.
     #[serde(rename = "_session")]
     pub session: Option<String>,
@@ -302,7 +306,9 @@ impl Conversation {
             }
             Phase::Blocked | Phase::OffTrack => {
                 self.say(Role::User, text, now);
-                self.resume(text, now);
+                if !self.decide(text, now) {
+                    self.resume(text, now);
+                }
                 Ok(Heard::Noted)
             }
             phase => {
@@ -316,6 +322,7 @@ impl Conversation {
                 if self.messages.len() == 1 {
                     self.title = shorten(text, TITLE_WIDTH);
                 }
+                self.seat_maker(now);
                 self.busy = true;
                 Ok(Heard::Answer {
                     planned: matches!(phase, Phase::Questions | Phase::Ready),
@@ -356,12 +363,13 @@ impl Conversation {
     fn queue_again(&mut self, text: &str, now: f64) {
         if let Some(frame) = self.frame.as_mut().filter(|frame| frame.all_settled()) {
             frame.add_fix(text);
+            self.hand_fix();
         }
         self.enqueue(now);
     }
 
     /// Takes its place in line.
-    fn enqueue(&mut self, now: f64) {
+    pub(crate) fn enqueue(&mut self, now: f64) {
         self.phase = Phase::Queued;
         self.queued_at = now;
     }
@@ -438,11 +446,9 @@ impl Conversation {
         if self.phase != Phase::Queued {
             return;
         }
-        if self
-            .report
-            .as_ref()
-            .is_some_and(|report| report.started > 0.0)
-        {
+        let started = |report: &Report| report.started > 0.0;
+        // A work of the factory has no plan to go back to.
+        if self.job.is_some() || self.report.as_ref().is_some_and(started) {
             self.end_work(Ending::Stopped, &[], now);
         } else {
             self.phase = Phase::Ready;

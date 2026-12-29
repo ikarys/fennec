@@ -55,7 +55,7 @@ impl<'a> Progress<'a> {
                 if works && current == Some(at) {
                     Mark::Now
                 } else {
-                    mark_of(task.status)
+                    Mark::of(task.status)
                 }
             })
             .collect();
@@ -66,11 +66,16 @@ impl<'a> Progress<'a> {
             .iter()
             .filter(|task| task.status == TaskStatus::Done)
             .count();
+        let (name, unit) = if c.job.is_some() {
+            ("Step", "step")
+        } else {
+            ("Task", "task")
+        };
         let text = match (tasks.len(), current) {
             (0, _) => String::new(),
-            (all, Some(at)) => format!("Task {} of {all}", at + 1),
-            (all, None) if done == all => plural(done, "task") + " done",
-            (all, None) => format!("{done} of {all} tasks done"),
+            (all, Some(at)) => format!("{name} {} of {all}", at + 1),
+            (all, None) if done == all => plural(done, unit) + " done",
+            (all, None) => format!("{done} of {all} {unit}s done"),
         };
         Self {
             marks,
@@ -82,13 +87,15 @@ impl<'a> Progress<'a> {
     }
 }
 
-/// The mark of a task that is not the current one.
-fn mark_of(status: TaskStatus) -> Mark {
-    match status {
-        TaskStatus::Done => Mark::Done,
-        TaskStatus::Blocked => Mark::Needs,
-        TaskStatus::Failed => Mark::Bad,
-        TaskStatus::Todo | TaskStatus::Doing | TaskStatus::Dropped => Mark::Todo,
+impl Mark {
+    /// The mark of a task that is not the current one.
+    pub fn of(status: TaskStatus) -> Self {
+        match status {
+            TaskStatus::Done => Self::Done,
+            TaskStatus::Blocked => Self::Needs,
+            TaskStatus::Failed => Self::Bad,
+            TaskStatus::Todo | TaskStatus::Doing | TaskStatus::Dropped => Self::Todo,
+        }
     }
 }
 

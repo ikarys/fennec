@@ -17,6 +17,8 @@ pub enum Part {
     Files,
     /// The tasks of a work that ended.
     Tasks,
+    /// Who passes a work of the factory to whom.
+    Workflow,
     /// What was said.
     Log,
 }
@@ -35,8 +37,10 @@ pub struct Tab {
 /// The parts of a conversation that made `previews` things to look at, in their order.
 pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<Tab> {
     let started = c.prepared.is_none();
+    let follows = c.job.as_ref().is_some_and(|job| job.graph.is_some());
     let tasks = match sheet {
-        // A plan and a work show them already.
+        // A plan and a work show them already, and the steps of a workflow have their own part.
+        _ if follows => 0,
         Some(Sheet::Report { progress, .. }) => progress.tasks.len(),
         _ => 0,
     };
@@ -57,6 +61,7 @@ pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<T
         counted(Part::Preview, "Preview", previews).filter(|_| started),
         counted(Part::Files, "Files", c.pending.len()),
         counted(Part::Tasks, "Tasks", tasks),
+        follows.then(|| plain(Part::Workflow, "Workflow")),
         started.then(|| plain(Part::Log, "Log")),
     ]
     .into_iter()

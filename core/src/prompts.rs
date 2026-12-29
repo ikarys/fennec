@@ -6,6 +6,8 @@ pub const FRAME: &str = include_str!("../prompts/frame.md");
 pub const PLAN_NOTE: &str = include_str!("../prompts/plan_note.md");
 /// Hands one task over.
 pub const TASK: &str = include_str!("../prompts/task.md");
+/// Tells an agent of the factory who it is, before the task it is handed.
+pub const MEMBER: &str = include_str!("../prompts/member.md");
 /// Asks a fresh reader whether a work holds what it claims.
 pub const REVIEW: &str = include_str!("../prompts/review.md");
 /// Asks a fresh reader to sort the notes of a work made of several tasks.
@@ -83,10 +85,18 @@ mod tests {
             "url",
             "model",
             "props",
+            "member",
+            "name",
+            "role",
+            "mission",
+            "rights",
+            "before",
+            "fault",
+            "verdict",
         ];
         let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
         for prompt in [
-            FRAME, PLAN_NOTE, TASK, REVIEW, CLOSE, LOSS, COMMIT, RULES, LOOK_RULES,
+            FRAME, PLAN_NOTE, TASK, MEMBER, REVIEW, CLOSE, LOSS, COMMIT, RULES, LOOK_RULES,
         ] {
             let filled = fill(prompt, &values);
             assert!(

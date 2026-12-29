@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::factory::graph::ME;
 use crate::reply;
 use crate::text::shorten;
 
@@ -109,6 +110,9 @@ impl From<Written> for Choice {
 pub struct Task {
     /// Unique in its plan.
     pub id: String,
+    /// Who does it, in a workflow; "" otherwise.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub who: String,
     /// What the user reads in the list.
     pub title: String,
     /// What it gives and how the user will see it.
@@ -173,15 +177,16 @@ impl Frame {
         }
     }
 
-    /// The next task whose dependencies are settled.
+    /// The next task whose dependencies are settled. The user's own come last: they are called once nobody else can go on.
     pub fn next_task(&self) -> Option<&Task> {
-        self.tasks.iter().find(|task| {
+        let open = self.tasks.iter().filter(|task| {
             task.status == TaskStatus::Todo
                 && task
                     .after
                     .iter()
                     .all(|id| self.task(id).is_none_or(|dep| dep.status.settled()))
-        })
+        });
+        open.min_by_key(|task| task.who == ME)
     }
 
     /// The task with this id.
@@ -210,7 +215,13 @@ impl Frame {
     /// Position of the task to show as the current one: the one in progress, else the next one.
     pub fn current(&self) -> Option<usize> {
         let at = |status| self.tasks.iter().position(|task| task.status == status);
-        at(TaskStatus::Doing).or_else(|| at(TaskStatus::Todo))
+        let next = || {
+            let next = self.next_task()?;
+            self.tasks.iter().position(|task| task.id == next.id)
+        };
+        at(TaskStatus::Doing)
+            .or_else(next)
+            .or_else(|| at(TaskStatus::Todo))
     }
 
     /// Puts back in the list what was being done when the work was cut.

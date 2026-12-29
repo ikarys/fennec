@@ -111,6 +111,12 @@ impl Standing {
         }
         let undecided = !c.pending.is_empty();
         match c.phase {
+            Phase::Blocked if !c.verdict_hint().is_empty() => Self::new(
+                Bucket::Needs,
+                Tone::Needs,
+                Sign::Decide,
+                "Waits for your yes",
+            ),
             Phase::Blocked => Self::new(Bucket::Needs, Tone::Needs, Sign::Question, "Needs you"),
             Phase::OffTrack => Self::new(
                 Bucket::Needs,

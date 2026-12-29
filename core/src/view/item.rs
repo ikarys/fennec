@@ -10,6 +10,7 @@ use crate::view::activity;
 use crate::view::approval::{Approval, Place};
 use crate::view::composer::Composer;
 use crate::view::entry::Project;
+use crate::view::job::JobView;
 use crate::view::progress::{Now, Progress};
 use crate::view::report::ReportView;
 use crate::view::standing::Standing;
@@ -52,6 +53,8 @@ pub struct Item<'a> {
     pub messages: &'a [Message],
     /// The files that wait.
     pub approval: Option<Approval<'a>>,
+    /// Who has it, and what each one did, for a work of the factory.
+    pub job: Option<JobView<'a>>,
     /// The line one writes in.
     pub composer: Composer,
     /// Tokens.
@@ -131,6 +134,7 @@ impl<'a> Item<'a> {
             sheet,
             messages: &c.messages,
             approval: Approval::of(c, place),
+            job: JobView::of(c),
             composer: Composer::of(c),
             usage: c.usage,
             project,
@@ -188,7 +192,8 @@ fn meta(c: &Conversation, project: &str, place: &Place) -> String {
     }
     if let Some(frame) = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty()) {
         let done = frame.count(crate::plan::TaskStatus::Done);
-        parts.push(format!("{done} of {} tasks done", frame.tasks.len()));
+        let unit = if c.job.is_some() { "steps" } else { "tasks" };
+        parts.push(format!("{done} of {} {unit} done", frame.tasks.len()));
     }
     if !c.pending.is_empty() {
         parts.push(plural(c.pending.len(), "file") + " changed");

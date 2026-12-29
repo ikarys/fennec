@@ -39,6 +39,10 @@ impl Composer {
             Phase::Ready | Phase::Questions => ("Correct", "Correct something, or just talk"),
             Phase::Chat | Phase::Framing | Phase::Done => ("Say", "Say what you want"),
         };
+        let placeholder = match c.verdict_hint() {
+            "" => placeholder,
+            hint => hint,
+        };
         let leave = match (c.phase.under_way(), c.notes.is_empty(), more) {
             (false, ..) => "",
             (_, true, _) => "You can leave, this page will call you.",
@@ -58,7 +62,9 @@ impl Composer {
             leave,
             can_send: c.phase.under_way() || !(c.busy || c.phase == Phase::Framing),
             can_stop: runs,
+            // A work of the factory is handed over already.
             can_hand_over: !runs
+                && c.job.is_none()
                 && matches!(c.phase, Phase::Chat | Phase::Done)
                 && !c.messages.is_empty(),
         }
