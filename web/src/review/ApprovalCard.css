@@ -1,13 +1,18 @@
 .approval__place {
+  display: flex;
+  gap: 0.6rem;
   min-width: 0;
   margin-left: auto;
   padding: 0.05rem 0.5rem;
-  overflow: hidden;
   color: var(--soft);
   background: var(--surface2);
   border-radius: 4px;
   font-family: var(--mono);
   font-size: 12px;
+}
+
+.approval__folder {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   /* The end of the path tells the project: the start is cut. */

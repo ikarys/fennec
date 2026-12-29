@@ -21,6 +21,7 @@ const approval: Approval = {
   tree: [file("a.py"), file("b.py")],
   count: 2,
   open: true,
+  later: false,
   unproved: false,
   analysis: "The discount and its tests.",
   message: "feat(cart): add a discount",
@@ -91,6 +92,14 @@ test("nothing can be decided while the agent works, nor without a file", () => {
   fireEvent.click(screen.getByRole("checkbox", { name: "a.py" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "b.py" }));
   expect(button(/Confirm & commit/).disabled && button(/Accept without/).disabled).toBe(true);
+});
+
+test("before the end of a work there is only something to look at", () => {
+  render(card({ open: false, later: true }));
+  expect(screen.getByText("Changes so far")).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: /ommit|Discard/ })).toBeNull();
+  expect(screen.getByRole("checkbox", { name: "Auto-approve commits" })).toBeTruthy();
 });
 
 test("an unproved work says so on its buttons", () => {

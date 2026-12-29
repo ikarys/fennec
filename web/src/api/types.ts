@@ -150,6 +150,7 @@ export interface Approval {
   tree: TreeNode[];
   count: number;
   open: boolean;
+  later: boolean;
   unproved: boolean;
   analysis: string;
   message: string;

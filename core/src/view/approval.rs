@@ -36,6 +36,8 @@ pub struct Approval<'a> {
     pub count: usize,
     /// It can be decided now.
     pub open: bool,
+    /// Its turn comes after a plan or a work: until then the files are only shown.
+    pub later: bool,
     /// The work is not proved.
     pub unproved: bool,
     /// What the files hold together, "" when nobody wrote it.
@@ -73,6 +75,7 @@ impl<'a> Approval<'a> {
             tree: tree(&c.pending),
             count: c.pending.len(),
             open: !c.busy && c.phase.reviewable(),
+            later: !c.phase.reviewable(),
             unproved: matches!(c.phase, Phase::Blocked | Phase::OffTrack),
             analysis: c
                 .proposal
@@ -226,12 +229,14 @@ mod tests {
             message: "fix: a".into(),
         });
         let card = Approval::of(&c, Place::default()).unwrap();
-        assert!(card.open && card.unproved);
+        assert!(card.open && card.unproved && !card.later);
         assert_eq!(
             (card.count, card.analysis, card.message),
             (1, "why", "fix: a")
         );
         c.busy = true;
         assert!(!Approval::of(&c, Place::default()).unwrap().open);
+        c.phase = Phase::Working;
+        assert!(Approval::of(&c, Place::default()).unwrap().later);
     }
 }

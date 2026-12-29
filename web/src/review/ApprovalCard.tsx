@@ -28,7 +28,7 @@ export interface ApprovalCardProps {
 /** The files that wait: read them, choose them, then commit them or only put them in place. */
 export function ApprovalCard(props: ApprovalCardProps) {
   const { id, approval, version, onAccept, onDiscard, onPropose, onAutoCommit } = props;
-  const { place, tree, count, open, unproved, analysis } = approval;
+  const { place, tree, count, open, later, unproved, analysis } = approval;
   const [out, setOut] = useState<Selection>(new Set());
   const [draft, setDraft] = useState<string | null>(null);
   const [said, setSaid] = useState("");
@@ -44,21 +44,24 @@ export function ApprovalCard(props: ApprovalCardProps) {
     setDraft(null);
   };
   const anyway = unproved ? " anyway" : "";
+  const name = branch === null ? "Changes to accept" : "Commit proposal";
   const none = !open || paths.length === 0;
 
   return (
     <Card
       icon="commit"
-      title={branch === null ? "Changes to accept" : "Commit proposal"}
+      title={later ? "Changes so far" : name}
       calls={open && !unproved}
       aside={
         <span className="approval__place" title={place.folder}>
-          <bdi>{place.folder}</bdi>
-          {branch !== null && ` · ${branch}`}
+          <span className="approval__folder">
+            <bdi>{place.folder}</bdi>
+          </span>
+          {branch !== null && <span>{branch}</span>}
         </span>
       }
       footer={
-        <>
+        later && branch === null ? undefined : <>
           {branch !== null && (
             <label className="approval__auto" title="A proved work is accepted and committed without asking">
               <input
@@ -69,13 +72,17 @@ export function ApprovalCard(props: ApprovalCardProps) {
               Auto-approve commits
             </label>
           )}
-          <Button kind="quiet" hot="d" disabled={!open} onPress={onDiscard}>
-            Discard
-          </Button>
-          <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
-            {branch === null ? `Accept${anyway}` : "Accept without commit"}
-          </Button>
-          {branch !== null && (
+          {!later && (
+            <Button kind="quiet" hot="d" disabled={!open} onPress={onDiscard}>
+              Discard
+            </Button>
+          )}
+          {!later && (
+            <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
+              {branch === null ? `Accept${anyway}` : "Accept without commit"}
+            </Button>
+          )}
+          {!later && branch !== null && (
             <Button
               kind={unproved ? "plain" : "primary"}
               hot="c"
@@ -96,7 +103,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
           <p className="approval__analysis">{analysis}</p>
         </CardPart>
       )}
-      <CardPart title={branch === null ? "Files" : "Files to stage"} note={`${paths.length} selected of ${count}`}>
+      <CardPart title={later || branch === null ? "Files" : "Files to stage"} note={later ? undefined : `${paths.length} selected of ${count}`}>
         <div className="approval__files">
           <FileTree
             nodes={tree}
@@ -107,7 +114,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
           />
         </div>
       </CardPart>
-      {branch !== null && (
+      {!later && branch !== null && (
         <CardPart
           title="Commit message"
           action={
