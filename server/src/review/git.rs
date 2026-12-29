@@ -26,6 +26,8 @@ const STATUS: [&str; 5] = [
 ];
 /// Last commit messages shown to who writes the next one.
 const LOG: &str = "-8";
+/// New commits shown to who wakes up for them.
+const RECENT: &str = "-20";
 /// What an operation cut half-way leaves in a repository, and its name.
 const UNFINISHED: [(&str, &str); 5] = [
     ("MERGE_HEAD", "merge"),
@@ -134,6 +136,38 @@ impl Repository {
         self.ask(&["log", LOG, "--format=%B%x00"])
             .unwrap_or_default()
             .replace("\n\0", "\n---")
+    }
+
+    /// The last commit, "" when there is none.
+    pub fn head(&self) -> String {
+        self.name_of("HEAD")
+    }
+
+    /// The commit before the last one, "" when there is none.
+    pub fn parent(&self) -> String {
+        self.name_of("HEAD~1")
+    }
+
+    /// The whole name of a commit, "" when it does not exist.
+    fn name_of(&self, commit: &str) -> String {
+        let name = self.ask(&["rev-parse", "--verify", "--quiet", commit]);
+        name.unwrap_or_default().trim().to_owned()
+    }
+
+    /// The commits made after this one in this folder, the newest first. `None` when the last one does not follow it.
+    pub fn since(&self, commit: &str) -> Option<String> {
+        self.ask(&["merge-base", "--is-ancestor", commit, "HEAD"])?;
+        let range = format!("{commit}..HEAD");
+        let log = self.ask(&[
+            "log",
+            RECENT,
+            "--format=%h %s",
+            "--stat=100",
+            &range,
+            "--",
+            ".",
+        ])?;
+        Some(log.trim().to_owned())
     }
 
     /// Whether a commit runs programs here, outside of any sandbox.
@@ -269,6 +303,35 @@ pub mod tests {
 
     fn paths(names: &[&str]) -> Vec<String> {
         names.iter().map(|name| (*name).into()).collect()
+    }
+
+    #[test]
+    fn a_folder_hears_of_its_own_new_commits_only() {
+        let dir = tempfile::tempdir().unwrap();
+        repository(dir.path());
+        let sub = dir.path().join("sub");
+        fs::create_dir(&sub).unwrap();
+        let repo = Repository::of(&sub).unwrap();
+        let start = repo.head();
+        for name in ["top.txt", "sub/in.txt"] {
+            fs::write(dir.path().join(name), "x").unwrap();
+            git(dir.path(), &["add", "."]);
+            git(dir.path(), &["commit", "-qm", &format!("add {name}")]);
+        }
+        let news = repo.since(&start).unwrap();
+        assert!(
+            news.contains("add sub/in.txt") && !news.contains("top.txt"),
+            "{news}"
+        );
+        assert_eq!(repo.since(&repo.head()).unwrap(), "");
+        assert_eq!(
+            repo.parent(),
+            git(dir.path(), &["rev-parse", "HEAD~1"]).trim()
+        );
+        // The history was written again: the last commit seen is not in it.
+        let lost = repo.head();
+        git(dir.path(), &["commit", "-q", "--amend", "-m", "other"]);
+        assert_eq!(repo.since(&lost), None);
     }
 
     #[test]

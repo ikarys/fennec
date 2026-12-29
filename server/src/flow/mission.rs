@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use fennec_core::conversation::{Ending, Role};
+use fennec_core::conversation::{Conversation, Ending, Role};
+use fennec_core::factory::graph::ME;
 use fennec_core::plan::{Frame, TaskStatus};
 use fennec_core::prepared::Prepared;
 use fennec_core::report::{ItemResult, ItemStatus, Notes};
@@ -10,6 +11,7 @@ use fennec_core::{prompts, reply};
 use serde_json::{Map, Value, json};
 
 use crate::error::Result;
+use crate::factory::after;
 use crate::fennec::Fennec;
 use crate::flow::judge::{self, Piece};
 use crate::flow::prepare::prepare;
@@ -43,7 +45,11 @@ pub fn run(app: &Arc<Fennec>, id: &str) {
 
 /// Takes the work out of the line. False when it left it meanwhile.
 fn start(app: &Fennec, id: &str) -> Result<bool> {
-    let stop = app.store.stop(id)?;
+    let (stop, c) = (app.store.stop(id)?, app.store.get(id)?);
+    if c.job.is_some() {
+        // It may have waited long enough for the folder to change.
+        app.store.copies(id).refresh(c.source.as_deref())?;
+    }
     app.store.update(id, |c| {
         let started = c.begin_work(now());
         if started {
@@ -59,8 +65,16 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
     loop {
         let c = app.store.get(id)?;
         let frame = c.frame.clone().unwrap_or_default();
+        // One question at a time in a workflow: what comes next may depend on the answer.
+        let asks = c.job.is_some() && frame.count(TaskStatus::Blocked) > 0;
         let piece = match frame.next_task() {
             _ if stop.is_set() => return end(app, id, Ending::Stopped, summaries),
+            _ if asks => break,
+            Some(task) if task.who == ME => {
+                app.store.update(id, |c| c.call(&task.id))?;
+                break;
+            }
+            Some(_) if gives_way(app, &c) => return app.store.update(id, |c| c.yield_place()),
             Some(task) => Piece {
                 task: Some(task.id.clone()),
                 title: task.title.clone(),
@@ -74,12 +88,18 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
         if result.status == ItemStatus::Stopped {
             return end(app, id, Ending::Stopped, summaries);
         }
-        summaries.extend(Some(result.summary.clone()).filter(|summary| !summary.is_empty()));
+        let refused = result.status == ItemStatus::Refused;
+        summaries
+            .extend(Some(result.summary.clone()).filter(|summary| !summary.is_empty() && !refused));
         let pending = app.store.copies(id).pending();
         app.store.update(id, |c| {
             c.set_pending(pending);
             match (&piece.task, &mut c.frame) {
-                (Some(task), Some(frame)) => settle(frame, task, result),
+                (Some(task), Some(frame)) => {
+                    let (status, said) = (result.status, result.summary.clone());
+                    settle(frame, task, result);
+                    c.hand_on(task, status, &said, now());
+                }
                 _ => c.last_item = Some(result),
             }
         })?;
@@ -89,6 +109,12 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
     }
     let ending = conclude(app, id, summaries)?;
     end(app, id, ending, summaries)
+}
+
+/// A work of the factory leaves its place between two steps: to a session of the user, or while who comes next rests.
+fn gives_way(app: &Fennec, c: &Conversation) -> bool {
+    let first = || app.store.next_in_line(|c| c.job.is_none()).is_some();
+    c.job.is_some() && (first() || !app.factory.read().holds(c).is_empty())
 }
 
 /// Writes the result of a task in the plan.
@@ -106,9 +132,13 @@ fn settle(frame: &mut Frame, task: &str, result: ItemResult) {
 fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
     let stop = app.store.stop(id)?;
     let (mut attempts, mut retry) = (0, String::new());
+    app.store.update(id, |c| c.seat(&whose(c, piece), now()))?;
     while attempts < ATTEMPTS {
         if stop.is_set() {
             return Ok(ItemResult::stopped());
+        }
+        if turn::time_left(&app.store.get(id)?).is_some_and(|left| left.is_zero()) {
+            return Ok(ItemResult::failed(&format!("It ran out of time. {retry}")));
         }
         let (prompt, notes) = hand_over(app, id, piece, &retry)?;
         let said = match turn::ask(app, id, &prompt, On::Work)?.text {
@@ -132,7 +162,9 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
                 continue;
             }
         };
-        change_list(app, id, &raw)?;
+        if app.store.get(id)?.job.is_none() {
+            change_list(app, id, &raw)?;
+        }
         // Only the user asks for a session: here, in a note.
         if notes > 0
             && let Some(session) = Prepared::read(&raw, &app.store.get(id)?)
@@ -142,6 +174,12 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
         if reply::text(&raw, "status") == "blocked" {
             note(app, id, &raw)?;
             return Ok(ItemResult::blocked(&raw));
+        }
+        if reply::text(&raw, "status") == "refused"
+            && let Some(refused) = refusal(&app.store.get(id)?, piece, &raw)
+        {
+            note(app, id, &raw)?;
+            return Ok(refused);
         }
         let summary = reply::text(&raw, "summary");
         let (passed, evidence) = judge::verify(app, id, piece, &summary)?;
@@ -155,6 +193,37 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
     Ok(ItemResult::failed(&retry))
 }
 
+/// Who does a piece of a work of the factory: the agent of its step, else who may change files.
+fn whose(c: &Conversation, piece: &Piece) -> String {
+    let Some(job) = &c.job else {
+        return String::new();
+    };
+    let frame = c.frame.as_ref();
+    let task = piece.task.as_ref().and_then(|task| frame?.task(task));
+    let who = task.map_or(&job.who, |task| &task.who);
+    if who.is_empty() {
+        job.maker()
+    } else {
+        who.clone()
+    }
+}
+
+/// What a refusal gives: the work goes back, or the user decides when it can go to nobody. `None` for a session.
+fn refusal(c: &Conversation, piece: &Piece, raw: &Map<String, Value>) -> Option<ItemResult> {
+    let graph = c.job.as_ref()?.graph.as_ref();
+    let refused = ItemResult::refused(raw);
+    let back = graph.and_then(|graph| graph.back_of(piece.task.as_deref()?));
+    Some(if back.is_some() {
+        refused
+    } else {
+        ItemResult {
+            status: ItemStatus::Blocked,
+            question: refused.summary.clone(),
+            ..refused
+        }
+    })
+}
+
 /// What the agent is told for one attempt, and how many of the user's notes it holds.
 fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<(String, usize)> {
     let c = app.store.update(id, |c| {
@@ -166,6 +235,8 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<(Stri
             .for_each(|task| task.status = TaskStatus::Doing);
         c.clone()
     })?;
+    let step = piece.task.as_deref().unwrap_or_default();
+    let member = c.job.as_ref().map(|job| job.brief(step, &whose(&c, piece)));
     let frame = c.frame.unwrap_or_default();
     let limits = if frame.limits.is_empty() {
         "(none)".into()
@@ -188,6 +259,7 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<(Stri
         .map(|task| json!([task.id, task.title, task.status]))
         .collect();
     let values = [
+        ("member", member.as_deref().unwrap_or_default()),
         ("goal", frame.goal.as_str()),
         ("limits", &limits),
         ("title", &piece.title),
@@ -291,5 +363,5 @@ fn end(app: &Arc<Fennec>, id: &str, ending: Ending, summaries: &[String]) -> Res
             )
         })?;
     }
-    Ok(())
+    after::ended(app, id)
 }

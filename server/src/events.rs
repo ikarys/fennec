@@ -31,7 +31,8 @@ impl Call {
     /// A call when a work that was under way ended by itself.
     fn of(before: Phase, c: &Conversation) -> Option<Self> {
         let (label, body) = match c.phase {
-            _ if !before.under_way() => return None,
+            // An agent that woke up and found nothing to do calls nobody.
+            _ if !before.under_way() || c.quiet() => return None,
             Phase::Done => ("Finished", "It is finished."),
             Phase::Blocked => ("Needs you", "It needs you."),
             Phase::OffTrack => ("Off track", "It stopped, off track."),

@@ -53,6 +53,11 @@ impl Piece {
 
 /// Whether a piece of work holds, and what shows it: its command, else a reader who did not do it.
 pub fn verify(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(bool, String)> {
+    let c = app.store.get(id)?;
+    // Who changes nothing has nothing to prove: its word is the result.
+    if let Some(reader) = reader(&c, piece) {
+        return Ok((true, format!("Read by {reader}")));
+    }
     let Piece {
         title,
         proof,
@@ -80,7 +85,7 @@ pub fn verify(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(b
     } else {
         changed.join(", ")
     };
-    let said = json!(last_said(&app.store.get(id)?, SAID_KEPT)).to_string();
+    let said = json!(last_said(&c, SAID_KEPT)).to_string();
     let values = [
         ("title", title.as_str()),
         ("proof", proof),
@@ -97,6 +102,18 @@ pub fn verify(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(b
             Err(error) => (false, error),
         },
     )
+}
+
+/// Who did a piece of a work of the factory, when they may not change files. "the team" when nobody there may.
+fn reader(c: &Conversation, piece: &Piece) -> Option<String> {
+    let job = c.job.as_ref()?;
+    if job.maker().is_empty() {
+        return Some("the team".into());
+    }
+    let agent = job.seated().filter(|agent| !agent.may.write);
+    agent
+        .filter(|_| piece.task.is_some())
+        .map(|agent| agent.name.clone())
 }
 
 /// What the user had and lost, from a reader of the real changes. `None` when it could not tell.

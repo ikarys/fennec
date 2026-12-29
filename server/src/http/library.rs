@@ -7,6 +7,7 @@ use axum::extract::{Query, State};
 use fennec_core::conversation::Conversation;
 use fennec_core::library::Library;
 use fennec_core::view::entry::key_of;
+use fennec_core::view::factory::calls;
 use fennec_core::view::tree::{self, Search, Tree};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -56,7 +57,8 @@ pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<
     let built = blocking(app, move |app| {
         Ok(Tree {
             serving: app.apps.running(),
-            ..Tree::of(&app.store.all(), &app.library.read(), &search)
+            works: calls(&app.store.works()),
+            ..Tree::of(&app.store.sessions(), &app.library.read(), &search)
         })
     });
     built.await.map(Json)
@@ -118,7 +120,7 @@ async fn arrange(
     change: impl FnOnce(&mut Library, &[Conversation]) -> Result<()> + Send + 'static,
 ) -> Result<Json<Value>> {
     let done = blocking(app, move |app| {
-        let sessions = app.store.all();
+        let sessions = app.store.sessions();
         app.library.change(|library| change(library, &sessions))?;
         app.store.events.arranged();
         Ok(json!({}))

@@ -1,0 +1,212 @@
+//! The factory: its screen, its team, its workflows, and the works it is given.
+
+use std::sync::Arc;
+
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use fennec_core::factory::agent::Change;
+use fennec_core::factory::team::{Edit, Team};
+use fennec_core::view::factory::{Factory, Look};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::error::{ApiError, Result};
+use crate::factory::{clock, works};
+use crate::fennec::Fennec;
+use crate::http::blocking;
+use crate::http::body::Body;
+use crate::store::now;
+use crate::workspace::folders;
+
+/// The program, as handlers get it.
+type App = State<Arc<Fennec>>;
+
+/// Something put on or off.
+#[derive(Debug, Deserialize)]
+pub struct Switch {
+    /// On, or off.
+    on: bool,
+}
+
+/// Work to give.
+#[derive(Debug, Deserialize)]
+pub struct Given {
+    /// The agent or the workflow.
+    to: String,
+    /// The folder, "" for none.
+    project: String,
+    /// What to do.
+    text: String,
+}
+
+/// The screen.
+pub async fn show(State(app): App, Query(look): Query<Look>) -> Result<Json<Value>> {
+    let built = blocking(app, move |app| {
+        let (team, all) = (app.factory.read(), app.store.all());
+        let calendar = clock::calendar(&team.agents, &clock::local(now()));
+        let view = Factory::of(&team, &all, &app.library.read(), &calendar, &look);
+        serde_json::to_value(view).map_err(|error| ApiError::new(500, error.to_string()))
+    });
+    built.await.map(Json)
+}
+
+/// Pauses the whole factory, or puts it back to work.
+pub async fn halt(State(app): App, Body(halt): Body<Switch>) -> Result<Json<Value>> {
+    team(app, move |team| {
+        team.halted = halt.on;
+        Ok(String::new())
+    })
+    .await
+}
+
+/// Hires a team that is ready.
+pub async fn start_up(State(app): App, Body(_): Body<Value>) -> Result<Json<Value>> {
+    team(app, |team| {
+        team.start_up(now())?;
+        Ok(String::new())
+    })
+    .await
+}
+
+/// Adds an agent.
+pub async fn hire(State(app): App, Body(_): Body<Value>) -> Result<Json<Value>> {
+    team(app, |team| Ok(team.hire())).await
+}
+
+/// Changes an agent.
+pub async fn change(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(mut change): Body<Change>,
+) -> Result<Json<Value>> {
+    let home = app.config.home.clone();
+    team(app, move |team| {
+        let agent = team.agent_mut(&id)?;
+        if let Some(projects) = &mut change.projects {
+            // Only a folder that is new to it is looked at: one that is gone can still be taken out.
+            for project in projects
+                .iter_mut()
+                .filter(|one| !agent.projects.contains(one))
+            {
+                *project = folders::open(&home, project)?.display().to_string();
+            }
+        }
+        agent.change(change, now())?;
+        Ok(String::new())
+    })
+    .await
+}
+
+/// Puts an agent to work, or to rest.
+pub async fn turn(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(turn): Body<Switch>,
+) -> Result<Json<Value>> {
+    team(app, move |team| {
+        team.agent_mut(&id)?.turn(turn.on, now())?;
+        Ok(String::new())
+    })
+    .await
+}
+
+/// Removes an agent. The works it has go on.
+pub async fn fire(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    team(app, move |team| {
+        team.fire(&id)?;
+        Ok(String::new())
+    })
+    .await
+}
+
+/// Has an agent do its mission now.
+pub async fn run(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, move |app| works::run_now(app, &id)).await
+}
+
+/// Adds a workflow.
+pub async fn draw(State(app): App, Body(_): Body<Value>) -> Result<Json<Value>> {
+    team(app, |team| Ok(team.draw())).await
+}
+
+/// Changes a workflow.
+pub async fn edit(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(edit): Body<Edit>,
+) -> Result<Json<Value>> {
+    team(app, move |team| Ok(team.edit(&id, edit)?)).await
+}
+
+/// Removes a workflow. The works that follow it go on.
+pub async fn erase(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    team(app, move |team| {
+        team.erase(&id)?;
+        Ok(String::new())
+    })
+    .await
+}
+
+/// Gives work.
+pub async fn give(State(app): App, Body(work): Body<Given>) -> Result<Json<Value>> {
+    let given = blocking(app, move |app| {
+        let id = works::give(app, &work.to, &work.project, &work.text)?;
+        Ok(json!({ "id": id }))
+    });
+    given.await.map(Json)
+}
+
+/// Puts a work first in line.
+pub async fn first(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, move |app| works::first(app, &id)).await
+}
+
+/// Removes a work.
+pub async fn remove(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, move |app| works::remove(app, &id)).await
+}
+
+/// Changes the team, and tells the pages. Answers with the id of what was added, "" for nothing.
+async fn team(
+    app: Arc<Fennec>,
+    change: impl FnOnce(&mut Team) -> Result<String> + Send + 'static,
+) -> Result<Json<Value>> {
+    let done = blocking(app, move |app| {
+        let id = app.factory.change(change)?;
+        app.store.events.arranged();
+        Ok(json!({ "id": id }))
+    });
+    done.await.map(Json)
+}
+
+/// Does something with the works.
+async fn act(
+    app: Arc<Fennec>,
+    action: impl FnOnce(&Arc<Fennec>) -> Result<()> + Send + 'static,
+) -> Result<Json<Value>> {
+    let done = blocking(app, move |app| {
+        action(app)?;
+        Ok(json!({}))
+    });
+    done.await.map(Json)
+}

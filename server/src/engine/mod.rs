@@ -28,6 +28,8 @@ pub struct Ask<'a> {
     pub session: Option<&'a str>,
     /// It works on a copy, dropped afterwards.
     pub throwaway: bool,
+    /// It may run commands.
+    pub shell: bool,
     /// Longest time given.
     pub timeout: Duration,
 }

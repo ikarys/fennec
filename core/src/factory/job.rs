@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::conversation::{Conversation, Role};
+use crate::conversation::{Conversation, Phase, Role};
 use crate::factory::agent::Agent;
 use crate::factory::graph::{Graph, ME};
 use crate::factory::team::Workflow;
@@ -120,8 +120,8 @@ impl Job {
         current.map_or(self.who.as_str(), |task| task.who.as_str())
     }
 
-    /// The last one who may change files.
-    fn maker(&self) -> String {
+    /// The last one who may change files, "" when nobody may.
+    pub fn maker(&self) -> String {
         let steps = self.graph.iter().flat_map(Graph::steps);
         let mut who: Vec<&str> = steps.map(|step| step.who.as_str()).collect();
         who.push(&self.who);
@@ -278,6 +278,13 @@ impl Conversation {
         self.enqueue(now);
     }
 
+    /// An agent woke up for it, and it leaves nothing to decide.
+    pub fn quiet(&self) -> bool {
+        let woke = self.job.as_ref().is_some_and(|job| job.woke);
+        let talked = self.messages.iter().any(|said| said.role == Role::User);
+        woke && self.phase == Phase::Done && self.pending.is_empty() && !talked
+    }
+
     /// Gives the engine's session to who works now: each has its own, and finds it again when the work comes back.
     pub fn seat(&mut self, who: &str, now: f64) {
         let Some(job) = &mut self.job else { return };
@@ -422,7 +429,7 @@ impl Conversation {
     /// Leaves the place to a session of the user, and keeps its own in line.
     pub fn yield_place(&mut self) {
         self.rest();
-        self.phase = crate::conversation::Phase::Queued;
+        self.phase = Phase::Queued;
     }
 }
 
@@ -449,7 +456,7 @@ fn choices(labels: &[&str]) -> Vec<Choice> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::{Ending, Heard, Phase};
+    use crate::conversation::{Ending, Heard};
     use crate::factory::graph::Node;
     use crate::factory::team::Team;
 

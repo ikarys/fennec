@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use fennec_core::conversation::{Conversation, Role, Usage};
+use fennec_core::factory::team::Team;
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
@@ -17,9 +18,10 @@ use crate::config::Config;
 use crate::engine::model::{Model, Status};
 use crate::engine::sandbox::View;
 use crate::engine::{Ask, Checked, Engine, Reply, process};
+use crate::factory::waking;
 use crate::fennec::Fennec;
 use crate::stop::Stop;
-use crate::store::lock;
+use crate::store::{lock, now};
 
 /// Longest wait for something that must happen.
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -36,6 +38,8 @@ pub struct Script {
     prompts: Mutex<Vec<String>>,
     /// Sessions it was asked to go on with.
     sessions: Mutex<Vec<Option<String>>>,
+    /// Whether it was given a shell.
+    shells: Mutex<Vec<bool>>,
     /// The model does not answer.
     away: AtomicBool,
 }
@@ -44,6 +48,7 @@ impl Engine for Script {
     fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply {
         lock(&self.prompts).push(ask.prompt.into());
         lock(&self.sessions).push(ask.session.map(Into::into));
+        lock(&self.shells).push(ask.shell);
         let turn = lock(&self.turns).pop_front();
         on_step("shell ls".into());
         let view = View::open(ask.work, ask.throwaway).unwrap();
@@ -232,6 +237,28 @@ impl Place {
     /// The sessions it was asked to go on with.
     pub fn sessions(&self) -> Vec<Option<String>> {
         lock(&self.script.sessions).clone()
+    }
+
+    /// Whether it was given a shell, each time.
+    pub fn shells(&self) -> Vec<bool> {
+        lock(&self.script.shells).clone()
+    }
+
+    /// Changes the team of the factory, whatever the interface allows.
+    pub fn team<T>(&self, change: impl FnOnce(&mut Team) -> T) -> T {
+        self.app.factory.change(|team| Ok(change(team))).unwrap()
+    }
+
+    /// Lets the agents wake up, as if it was `later` seconds from now.
+    pub fn wake(&self, later: f64) {
+        waking::look(&self.app, now() + later).unwrap();
+    }
+
+    /// The works of the factory, the oldest first.
+    pub fn works(&self) -> Vec<Conversation> {
+        let mut works = self.app.store.works();
+        works.sort_by(|a, b| a.created.total_cmp(&b.created));
+        works
     }
 
     /// Starts a conversation, on the project or on nothing.

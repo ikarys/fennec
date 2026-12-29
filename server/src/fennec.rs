@@ -3,10 +3,13 @@
 use std::io;
 use std::sync::Arc;
 
+use fennec_core::factory::team::Team;
+use fennec_core::library::Library;
+
 use crate::config::Config;
 use crate::engine::Engine;
 use crate::flow::wake::Idle;
-use crate::library::Shelves;
+use crate::kept::Kept;
 use crate::preview::app::Apps;
 use crate::profile::sampler::Sampler;
 use crate::store::Store;
@@ -18,7 +21,9 @@ pub struct Fennec {
     /// The conversations.
     pub store: Store,
     /// How they are arranged.
-    pub library: Shelves,
+    pub library: Kept<Library>,
+    /// The team of the factory.
+    pub factory: Kept<Team>,
     /// What does the work.
     pub engine: Arc<dyn Engine>,
     /// The app being shown.
@@ -34,7 +39,8 @@ impl Fennec {
     pub fn open(config: Config, engine: Arc<dyn Engine>) -> io::Result<Arc<Self>> {
         Ok(Arc::new(Self {
             store: Store::open(config.data.clone())?,
-            library: Shelves::open(&config.data)?,
+            library: Kept::open(config.data.join("library.json"))?,
+            factory: Kept::open(config.data.join("factory.json"))?,
             config,
             engine,
             apps: Apps::default(),
@@ -43,10 +49,12 @@ impl Fennec {
         }))
     }
 
-    /// Starts what lives as long as the program: the line of works and the readings.
+    /// Starts what lives as long as the program: the line of works, the wake-ups and the readings.
     pub fn start(self: &Arc<Self>) {
         let worker = Arc::clone(self);
         std::thread::spawn(move || crate::flow::worker::run(&worker));
+        let clock = Arc::clone(self);
+        std::thread::spawn(move || crate::factory::waking::run(&clock));
         let works = Arc::clone(self);
         self.profile.start(move || works.idle.asking());
     }

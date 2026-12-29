@@ -57,6 +57,8 @@ pub struct Tree {
     pub next: Option<String>,
     /// The session whose app runs, for who can tell.
     pub serving: Option<String>,
+    /// Works of the factory that wait for the user, for who can tell.
+    pub works: usize,
 }
 
 /// A project and what is under it.
@@ -159,6 +161,7 @@ impl Tree {
             working: holds.working,
             next: next.map(|(_, entry)| entry.id.clone()),
             serving: None,
+            works: 0,
             projects,
         }
     }

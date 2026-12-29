@@ -4,6 +4,7 @@ mod body;
 mod client;
 mod conversations;
 mod events;
+mod factory;
 mod guard;
 mod library;
 mod machine;
@@ -47,12 +48,28 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/proposal", post(conversations::propose))
         .route("/app", get(conversations::app).post(conversations::run_app))
         .route("/settings", post(conversations::settle));
+    let factory = Router::new()
+        .route("/", get(factory::show))
+        .route("/halt", post(factory::halt))
+        .route("/start-up", post(factory::start_up))
+        .route("/agents", post(factory::hire))
+        .route("/agents/{id}", post(factory::change))
+        .route("/agents/{id}/on", post(factory::turn))
+        .route("/agents/{id}/run", post(factory::run))
+        .route("/agents/{id}/remove", post(factory::fire))
+        .route("/flows", post(factory::draw))
+        .route("/flows/{id}", post(factory::edit))
+        .route("/flows/{id}/remove", post(factory::erase))
+        .route("/works", post(factory::give))
+        .route("/works/{id}/first", post(factory::first))
+        .route("/works/{id}/remove", post(factory::remove));
     Router::new()
         .route(
             "/api/conversations",
             get(library::tree).post(conversations::create),
         )
         .nest("/api/conversations/{id}", conversation)
+        .nest("/api/factory", factory)
         .route("/api/projects/place", post(library::place))
         .route("/api/projects/pin", post(library::pin))
         .route("/api/groups", post(library::add))

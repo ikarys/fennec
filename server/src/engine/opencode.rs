@@ -43,7 +43,7 @@ impl OpenCode {
     }
 
     /// Writes its configuration, at each turn so that older conversations get the current one.
-    fn configure(&self, memory: &Path) -> io::Result<()> {
+    fn configure(&self, memory: &Path, shell: bool) -> io::Result<()> {
         let config = memory.join("cfg/opencode");
         for folder in [
             &config,
@@ -55,20 +55,24 @@ impl OpenCode {
         }
         std::fs::write(
             config.join("opencode.json"),
-            serde_json::to_vec_pretty(&self.settings())?,
+            serde_json::to_vec_pretty(&self.settings(shell))?,
         )?;
         std::fs::write(config.join("AGENTS.md"), self.rules())
     }
 
     /// The local model only, nothing from the user's own setup.
-    fn settings(&self) -> Value {
+    fn settings(&self, shell: bool) -> Value {
+        let mut permission = json!({ "question": "deny" });
+        if !shell {
+            permission["bash"] = "deny".into();
+        }
         let Model { url, id } = &self.model;
         json!({
             "$schema": "https://opencode.ai/config.json",
             "model": "local/model", "small_model": "local/model", "autoupdate": false, "share": "disabled",
             // Without a provider, or with the question tool, the engine waits for an answer in a window nobody
             // sees here, and the whole reply is lost. "random" is Exa or Parallel, without a key.
-            "websearch": { "provider": "random" }, "permission": { "question": "deny" },
+            "websearch": { "provider": "random" }, "permission": permission,
             "provider": { "local": {
                 "npm": "@ai-sdk/openai-compatible", "name": "local",
                 "options": { "baseURL": url, "apiKey": "none" },
@@ -106,7 +110,7 @@ impl OpenCode {
         on_step: &mut dyn FnMut(String),
         stop: &Stop,
     ) -> io::Result<Reply> {
-        self.configure(ask.memory)?;
+        self.configure(ask.memory, ask.shell)?;
         let view = View::open(ask.work, ask.throwaway)?;
         let mut command = self.sandbox.command(view.path(), Some(ask.memory));
         command.args([
@@ -322,6 +326,20 @@ mod tests {
                 session: Some("s1".into())
             }
         );
+    }
+
+    #[test]
+    fn the_shell_is_taken_away_on_demand() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = OpenCode {
+            sandbox: Sandbox::new(dir.path(), &dir.path().join("opencode")).unwrap(),
+            model: Model {
+                url: String::new(),
+                id: String::new(),
+            },
+        };
+        let shell = |has| engine.settings(has)["permission"].get("bash").cloned();
+        assert_eq!((shell(true), shell(false)), (None, Some("deny".into())));
     }
 
     #[test]

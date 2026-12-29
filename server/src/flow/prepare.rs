@@ -55,7 +55,10 @@ pub fn beside(app: &Fennec, from: &str) -> Option<Beside> {
 
 /// Removes a prepared session that nobody started, and its place in the tree.
 pub fn remove(app: &Fennec, id: &str) -> Result<()> {
-    let from = app.store.remove_prepared(id)?;
+    let from = app.store.remove(id, |c| match &c.prepared {
+        Some(prepared) => Ok(prepared.from.clone()),
+        None => Err(ApiError::busy("this session has already started")),
+    })?;
     library::file(app, id, "", "")?;
     app.store.events.touched(&from);
     Ok(())

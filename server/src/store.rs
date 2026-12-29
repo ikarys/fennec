@@ -103,6 +103,15 @@ impl Store {
 
     /// Creates a conversation, with its copies of `source`.
     pub fn create(&self, source: Option<&Path>) -> Result<Conversation> {
+        self.make(source, |_| ())
+    }
+
+    /// Same as `create`, for one that holds something from the start.
+    pub fn make(
+        &self,
+        source: Option<&Path>,
+        fill: impl FnOnce(&mut Conversation),
+    ) -> Result<Conversation> {
         if source.is_some_and(|source| tree::measure(source) > LARGEST) {
             return Err(ApiError::invalid(
                 "This folder is too big to copy (over 1 GB)",
@@ -114,15 +123,31 @@ impl Store {
             .iter()
             .fold("c_".to_owned(), |id, byte| format!("{id}{byte:02x}"));
         self.copies(&id).create(source)?;
-        let conversation =
-            Conversation::new(id, source.map(|path| path.display().to_string()), now());
+        let source = source.map(|path| path.display().to_string());
+        let mut conversation = Conversation::new(id, source, now());
+        fill(&mut conversation);
         self.save(&conversation)?;
         self.insert(conversation.clone());
         Ok(conversation)
     }
 
+    /// A copy of every session of the user.
+    pub fn sessions(&self) -> Vec<Conversation> {
+        self.copy(|c| c.job.is_none())
+    }
+
+    /// A copy of every work of the factory.
+    pub fn works(&self) -> Vec<Conversation> {
+        self.copy(|c| c.job.is_some())
+    }
+
     /// A copy of every conversation.
     pub fn all(&self) -> Vec<Conversation> {
+        self.copy(|_| true)
+    }
+
+    /// A copy of some conversations.
+    fn copy(&self, wanted: impl Fn(&Conversation) -> bool) -> Vec<Conversation> {
         let slots: Vec<Arc<Slot>> = self
             .slots
             .read()
@@ -130,10 +155,11 @@ impl Store {
             .values()
             .cloned()
             .collect();
-        slots
-            .iter()
-            .map(|slot| lock(&slot.conversation).clone())
-            .collect()
+        let copies = slots.iter().filter_map(|slot| {
+            let c = lock(&slot.conversation);
+            wanted(&c).then(|| c.clone())
+        });
+        copies.collect()
     }
 
     /// A copy of one conversation.
@@ -141,14 +167,17 @@ impl Store {
         Ok(lock(&self.slot(id)?.conversation).clone())
     }
 
-    /// The approved work that has waited the longest.
-    pub fn next_in_line(&self) -> Option<String> {
+    /// The approved work that has waited the longest, among those that may start. The sessions of the user go first.
+    pub fn next_in_line(&self, starts: impl Fn(&Conversation) -> bool) -> Option<String> {
         let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner);
         let waiting = slots.values().filter_map(|slot| {
             let c = lock(&slot.conversation);
-            (c.phase == Phase::Queued).then(|| (c.queued_at, c.id.clone()))
+            let rank = (c.job.is_some(), c.queued_at);
+            (c.phase == Phase::Queued && starts(&c)).then(|| (rank, c.id.clone()))
         });
-        waiting.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
+        let first = waiting
+            .min_by(|((job, at), _), ((other, then), _)| job.cmp(other).then(at.total_cmp(then)));
+        first.map(|(_, id)| id)
     }
 
     /// The last conversation that this one prepared and nobody started, with its name.
@@ -163,24 +192,21 @@ impl Store {
         last.map(|(_, id, title)| (id, title))
     }
 
-    /// Deletes a conversation that nobody started, with its copies. Gives the one that prepared it.
-    pub fn remove_prepared(&self, id: &str) -> Result<String> {
+    /// Deletes a conversation, with its copies, unless `check` refuses. Gives what `check` read.
+    pub fn remove<T>(&self, id: &str, check: impl FnOnce(&Conversation) -> Result<T>) -> Result<T> {
         let slot = self.slot(id)?;
         // The slots first, as everywhere: the other way round, two could wait for each other.
         let mut slots = self.slots.write().unwrap_or_else(PoisonError::into_inner);
         // Held to the end: it cannot start meanwhile.
         let current = lock(&slot.conversation);
-        let from = match &current.prepared {
-            Some(prepared) => prepared.from.clone(),
-            None => return Err(ApiError::busy("this session has already started")),
-        };
+        let read = check(&current)?;
         slots.remove(id);
         drop(slots);
         let folder = self.data.join(id);
         // Its state first: cut in the middle, it is no longer a conversation, rather than one that lost its files.
         fs::remove_file(folder.join("state.json"))?;
         fs::remove_dir_all(folder)?;
-        Ok(from)
+        Ok(read)
     }
 
     /// Takes a conversation for something long: it shows as busy until it is put at rest.
@@ -270,6 +296,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fennec_core::factory::job::Job;
 
     #[test]
     fn a_change_survives_a_restart_and_a_refusal_leaves_no_trace() {
@@ -286,6 +313,24 @@ mod tests {
         let again = Store::open(dir.path().into()).unwrap();
         assert_eq!(again.get(&id).unwrap(), store.get(&id).unwrap());
         assert_eq!(again.get("c_nope").unwrap_err().status, 404);
+    }
+
+    #[test]
+    fn the_sessions_of_the_user_start_before_the_works_of_the_factory() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().into()).unwrap();
+        let line = |job: Option<Job>, at: f64| {
+            let fill = |c: &mut Conversation| {
+                (c.phase, c.queued_at, c.job) = (Phase::Queued, at, job);
+            };
+            store.make(None, fill).unwrap().id
+        };
+        let work = line(Some(Job::default()), 1.0);
+        let (late, first) = (line(None, 3.0), line(None, 2.0));
+        assert_eq!(store.next_in_line(|_| true), Some(first));
+        assert_eq!(store.next_in_line(|c| c.job.is_some()), Some(work));
+        assert_eq!(store.next_in_line(|c| c.id == late), Some(late.clone()));
+        assert_eq!(store.next_in_line(|_| false), None);
     }
 
     #[test]

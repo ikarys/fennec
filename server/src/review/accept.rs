@@ -11,6 +11,7 @@ use fennec_core::view::approval::Place;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ApiError, Result};
+use crate::factory::after;
 use crate::fennec::Fennec;
 use crate::review::git::{self, Repository};
 use crate::stop::Stop;
@@ -118,6 +119,9 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
             Err(error) => done.commit_error = error.to_string(),
         }
     }
+    if done.commit.is_some() {
+        after::committed(app, &c, true)?;
+    }
     done.said = said(
         &done,
         &c,
@@ -166,8 +170,8 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
             paths: None,
             commit: Some(commit),
         },
-    )
-    .map(drop)
+    )?;
+    after::committed(app, &c, false)
 }
 
 /// Drops every change that waits.

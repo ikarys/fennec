@@ -108,6 +108,12 @@ pub struct Target {
     pub flow: bool,
 }
 
+/// How many works of the factory wait for the user.
+pub fn calls(all: &[Conversation]) -> usize {
+    let works: Vec<&Conversation> = all.iter().filter(|c| c.job.is_some()).collect();
+    waiting(&works, |_| true)
+}
+
 impl<'a> Factory<'a> {
     /// The screen, for what is looked at. `all` holds the sessions of the user too: they go first.
     pub fn of(
@@ -157,10 +163,9 @@ fn waiting(works: &[&Conversation], counts: impl Fn(&Conversation) -> bool) -> u
     works.iter().filter(waits).count()
 }
 
-/// The model answers a session of the user: the factory waits.
+/// A session of the user works, or is in line: the factory waits.
 fn sessions_work(all: &[Conversation]) -> bool {
-    all.iter()
-        .any(|c| c.job.is_none() && (c.busy || c.phase.under_way()))
+    all.iter().any(|c| c.job.is_none() && c.phase.under_way())
 }
 
 /// What the factory does now.
