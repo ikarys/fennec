@@ -11,7 +11,7 @@ use fennec_engine::session::tokens;
 use crate::config::Config;
 use crate::engine::model::{Model, Status};
 use crate::engine::process::{self, Ended};
-use crate::engine::sandbox::{MEMORY, Sandbox, View, WORK};
+use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, View, WORK};
 use crate::engine::{Ask, Checked, Engine, Reply, commands, rules};
 use crate::models::efforts;
 use crate::models::hominfer::Hominfer;
@@ -22,7 +22,7 @@ use crate::stop::Stop;
 pub const COMMAND: &str = "engine";
 /// Where this program is, in the sandbox.
 const PROGRAM: &str = "/opt/fennec/fennec";
-/// The file of the request, in the memory.
+/// The file of the request, among what is given.
 const REQUEST: &str = "request.json";
 
 /// Our engine in its sandbox.
@@ -55,10 +55,17 @@ impl Own {
         std::fs::create_dir_all(ask.memory)?;
         let rules = rules::standing(ask.model, &self.sandbox);
         let request = request(ask, rules, self.hominfer.pictures());
-        std::fs::write(ask.memory.join(REQUEST), serde_json::to_vec(&request)?)?;
+        let given = tempfile::tempdir()?;
+        std::fs::write(given.path().join(REQUEST), serde_json::to_vec(&request)?)?;
         let view = View::open(ask.work, ask.throwaway)?;
-        let mut command = self.sandbox.command(view.path(), Some(ask.memory));
-        command.args([PROGRAM, COMMAND, &format!("{MEMORY}/{REQUEST}")]);
+        let mut command = self.sandbox.command(
+            view.path(),
+            Some(Mounts {
+                memory: ask.memory,
+                given: given.path(),
+            }),
+        );
+        command.args([PROGRAM, COMMAND, &format!("{GIVEN}/{REQUEST}")]);
         let mut heard = Heard {
             session: ask.session.map(Into::into),
             end: None,
@@ -266,5 +273,44 @@ mod tests {
             request.model.settings,
             json!({ "chat_template_kwargs": { "reasoning_effort": "low" } })
         );
+    }
+
+    #[test]
+    fn a_link_left_in_the_memory_leads_nowhere() {
+        let home = tempfile::tempdir().unwrap();
+        let (memory, work) = (home.path().join("engine"), home.path().join("work"));
+        std::fs::create_dir_all(&memory).unwrap();
+        std::fs::create_dir_all(&work).unwrap();
+        let precious = home.path().join("precious");
+        std::fs::write(&precious, "mine").unwrap();
+        std::os::unix::fs::symlink(&precious, memory.join(REQUEST)).unwrap();
+        let model = Model {
+            url: String::new(),
+            id: String::new(),
+        };
+        let engine = Own {
+            sandbox: Sandbox::new(home.path()).unwrap(),
+            hominfer: Hominfer(String::new()),
+        };
+        let ask = Ask {
+            prompt: "hi",
+            model: &model,
+            effort: "",
+            work: &work,
+            memory: &memory,
+            session: None,
+            past: None,
+            throwaway: false,
+            shell: true,
+            timeout: Duration::from_secs(20),
+        };
+        // There is no model and no answer, but the turn did start.
+        assert!(
+            engine
+                .ask(&ask, &mut |_| (), &Stop::default())
+                .text
+                .is_err()
+        );
+        assert_eq!(std::fs::read_to_string(precious).unwrap(), "mine");
     }
 }

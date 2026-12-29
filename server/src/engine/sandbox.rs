@@ -14,6 +14,8 @@ const HOME: &str = "/home/agent";
 pub const WORK: &str = "/work";
 /// Where the engine keeps its memory, inside.
 pub const MEMORY: &str = "/home/agent/engine";
+/// Where the engine finds what it is given for a turn, inside.
+pub const GIVEN: &str = "/opt/given";
 /// Parts of the Rust installation. The root of `~/.cargo` may hold a registry token.
 const RUST_PARTS: [&str; 3] = [".cargo/bin", ".cargo/registry", ".rustup"];
 /// Drives a browser from the sandbox. Kept in JavaScript: so are Playwright and the steps the agent writes.
@@ -30,6 +32,15 @@ pub struct Sandbox {
     has_browser: bool,
     /// Holds `look`, written out for the time of this process.
     _look: Option<TempDir>,
+}
+
+/// What an engine has for a turn, besides the folder of the work.
+#[derive(Debug, Clone, Copy)]
+pub struct Mounts<'a> {
+    /// Its memory. What runs inside writes there as it likes, links included: nothing outside may write there.
+    pub memory: &'a Path,
+    /// What it is given: a folder made for this turn, filled before anything runs.
+    pub given: &'a Path,
 }
 
 impl Sandbox {
@@ -75,7 +86,7 @@ impl Sandbox {
     }
 
     /// A command that will run inside, in `/work`. Add the program and its arguments to it.
-    pub fn command(&self, work: &Path, memory: Option<&Path>) -> Command {
+    pub fn command(&self, work: &Path, mounts: Option<Mounts<'_>>) -> Command {
         let mut command = Command::new("bwrap");
         command
             .args([
@@ -112,14 +123,11 @@ impl Sandbox {
             command.arg("--ro-bind").arg(here).arg(inside);
         }
         command.arg("--bind").arg(work).arg(WORK).arg("--clearenv");
-        if let Some(memory) = memory {
+        if let Some(Mounts { memory, given }) = mounts {
             command.arg("--bind").arg(memory).arg(MEMORY);
-            for (name, folder) in [
-                ("CONFIG", "cfg"),
-                ("DATA", "data"),
-                ("STATE", "state"),
-                ("CACHE", "cache"),
-            ] {
+            command.arg("--bind").arg(given).arg(GIVEN);
+            command.args(["--setenv", "XDG_CONFIG_HOME", GIVEN]);
+            for (name, folder) in [("DATA", "data"), ("STATE", "state"), ("CACHE", "cache")] {
                 command.args([
                     "--setenv",
                     &format!("XDG_{name}_HOME"),

@@ -13,7 +13,7 @@ fennec-core.workspace = true
 # Pages come with any HTML there is: reading it by hand would be longer and worse.
 htmd = "0.8"
 llm-providers-connector = "0.3"
-rustix = { version = "1", features = ["process"] }
+rustix = { version = "1", features = ["event", "fs", "process"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::config::Config;
 use crate::engine::model::{CONTEXT, Model, Status};
 use crate::engine::process::{self, Ended};
-use crate::engine::sandbox::{Sandbox, View};
+use crate::engine::sandbox::{Mounts, Sandbox, View};
 use crate::engine::{Ask, Checked, Engine, Reply, commands, rules, usage};
 use crate::models::efforts;
 use crate::profile::timing;
@@ -39,18 +39,10 @@ impl OpenCode {
         Ok(Self { sandbox })
     }
 
-    /// Writes its configuration, at each turn so that older conversations get the current one.
-    fn configure(&self, ask: &Ask<'_>) -> io::Result<()> {
-        let memory = ask.memory;
-        let config = memory.join("cfg/opencode");
-        for folder in [
-            &config,
-            &memory.join("data"),
-            &memory.join("state"),
-            &memory.join("cache"),
-        ] {
-            std::fs::create_dir_all(folder)?;
-        }
+    /// Writes its configuration among what it is given for a turn.
+    fn configure(&self, ask: &Ask<'_>, given: &Path) -> io::Result<()> {
+        let config = given.join("opencode");
+        std::fs::create_dir_all(&config)?;
         std::fs::write(
             config.join("opencode.json"),
             serde_json::to_vec_pretty(&settings(ask))?,
@@ -68,9 +60,17 @@ impl OpenCode {
         on_step: &mut dyn FnMut(String),
         stop: &Stop,
     ) -> io::Result<Reply> {
-        self.configure(ask)?;
+        std::fs::create_dir_all(ask.memory)?;
+        let given = tempfile::tempdir()?;
+        self.configure(ask, given.path())?;
         let view = View::open(ask.work, ask.throwaway)?;
-        let mut command = self.sandbox.command(view.path(), Some(ask.memory));
+        let mut command = self.sandbox.command(
+            view.path(),
+            Some(Mounts {
+                memory: ask.memory,
+                given: given.path(),
+            }),
+        );
         command.args([
             "/opt/opencode/opencode",
             "run",
@@ -353,5 +353,47 @@ mod tests {
             step(&json!({ "tool": "read", "state": { "input": { "filePath": "/work/a" } } })),
             "read /work/a"
         );
+    }
+
+    #[test]
+    fn a_link_left_in_the_memory_leads_nowhere() {
+        let home = tempfile::tempdir().unwrap();
+        let (memory, work) = (home.path().join("engine"), home.path().join("work"));
+        std::fs::create_dir_all(&memory).unwrap();
+        std::fs::create_dir_all(&work).unwrap();
+        let precious = home.path().join("precious");
+        std::fs::write(&precious, "mine").unwrap();
+        let config = memory.join("cfg/opencode");
+        std::fs::create_dir_all(&config).unwrap();
+        for name in ["opencode.json", "AGENTS.md"] {
+            std::os::unix::fs::symlink(&precious, config.join(name)).unwrap();
+        }
+        let model = Model {
+            url: String::new(),
+            id: String::new(),
+        };
+        let engine = OpenCode {
+            sandbox: Sandbox::new(home.path()).unwrap(),
+        };
+        let ask = Ask {
+            prompt: "hi",
+            model: &model,
+            effort: "",
+            work: &work,
+            memory: &memory,
+            session: None,
+            past: None,
+            throwaway: false,
+            shell: true,
+            timeout: Duration::from_secs(20),
+        };
+        // There is no model and no answer, but the turn did start.
+        assert!(
+            engine
+                .ask(&ask, &mut |_| (), &Stop::default())
+                .text
+                .is_err()
+        );
+        assert_eq!(std::fs::read_to_string(precious).unwrap(), "mine");
     }
 }
