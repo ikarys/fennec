@@ -1,0 +1,92 @@
+# Fennec
+
+Hand real work to an agent on the local model, leave, and come back to something worth keeping: it works on a
+private copy, proves what it did, and nothing reaches your files or your repository before you say so.
+
+## Run it
+
+Needed: Linux, Rust, Node, `bwrap`, `git`, [opencode](https://opencode.ai) and a model server that speaks the
+OpenAI API. From the root of the repository:
+
+```
+just dev
+```
+
+Then open http://127.0.0.1:4780. `just check` runs the format, the lints and every test. `just release` builds
+`target/release/fennec`, one file that holds the page too.
+
+To see the web pages it makes, the agent also needs a Playwright `chromium_headless_shell` in
+`~/.cache/ms-playwright`, `playwright-core` in the npx cache (`npx playwright install chromium` once gives both), and
+a model that reads images. Without them it works, but it cannot look at its pages.
+
+| Variable | Default |
+|---|---|
+| `FENNEC_PORT` | `4780` |
+| `FENNEC_DATA` | `~/.local/share/new-fennec` |
+| `FENNEC_MODEL_URL` | `http://127.0.0.1:8000/v1` |
+| `FENNEC_MODEL` | `glimmer` |
+| `FENNEC_OPENCODE` | `~/.opencode/bin/opencode` |
+
+The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
+first start.
+
+## The flow
+
+1. Talk normally. A greeting gets an answer, nothing else. When it needs you to pick, it asks on a card, with ready
+   answers and a picture when seeing helps to choose.
+2. Ask for something big, or press "I leave you to it": it does not start yet. It asks what it is missing, all at
+   once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as you like: nothing is built before you approve.
+3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
+   at a time.
+4. It calls you when it is finished, blocked or off track.
+5. Decide in the conversation. In a git repository the files come as a commit proposal: what they hold together, the
+   files to stage, what changed in each, and a message to correct. Elsewhere, you accept the files.
+
+## Commits
+
+- Only the selected files are committed, on the branch shown on the card. What you had staged stays staged. Nothing
+  is ever pushed.
+- The proposal is written at the end of a planned work. In a talk, "Write it for me" asks for it.
+- "Auto-approve commits" commits a finished work by itself, only when its proof passed. It is refused in a repository
+  with git hooks: they would run what the agent wrote, outside of the sandbox, before you read it. When you confirm a
+  commit yourself, your hooks run.
+
+## Keys
+
+When you are not writing. A key that changes something only selects its button: `Enter` confirms.
+
+| Key | Does |
+|---|---|
+| `j` `k`, arrows | Next and previous item |
+| `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
+| `n` | New request, in the project picked at the top |
+| `p` `l` `t` | The page it made, the log, the task list |
+| `g` `a` `c` `s` `h` | Go, Accept, Commit, Stop, hand over |
+| `1` `2` `3` | A ready answer |
+| `d` | Discard, which asks first |
+
+## Limits to know
+
+- Web searches go through Exa or Parallel, which receive the search terms. The agent is told to keep your files, names
+  and secrets out of them, but nothing enforces it.
+- The network is open inside the sandbox, including the services on this machine.
+- Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
+  such as `node_modules`, are not copied: the agent does not see them.
+- A result with no command to prove it is judged by the same model, in a separate session. It can be wrong.
+- The pages it makes are kept away from the tool, not from the internet.
+- An app that needs a server is started by the `preview.sh` the agent writes, in the sandbox, on a throwaway copy.
+  One app runs at a time.
+
+## Code
+
+| Folder | Holds |
+|---|---|
+| `core/` | The rules, without any input or output: conversation, plan, report, changes, prompts, and what the page shows |
+| `server/` | What touches the world: engine, sandbox, copies, git, previews, figures, HTTP |
+| `web/` | The page, in React. It draws what the server decides, nothing more |
+
+`server/assets/look.js` is the one script outside of the page: Playwright, which lets the agent see its pages, is
+driven in JavaScript. The API is in [CONTRACT.md](CONTRACT.md).
+
+The bottom line of the page opens the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
+goes. The machine is only read while someone looks or while an agent works.
