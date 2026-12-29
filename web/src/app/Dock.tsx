@@ -30,7 +30,7 @@ export function Dock({ screen: shown, waiting, onPick }: DockProps) {
           key={screen}
           type="button"
           title={name}
-          aria-label={name}
+          aria-label={screen === "sessions" && waiting > 0 ? `${name}, ${waiting} for you` : name}
           aria-current={screen === shown ? "page" : undefined}
           onClick={() => onPick(screen)}
         >

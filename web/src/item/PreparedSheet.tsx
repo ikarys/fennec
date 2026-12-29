@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Item, Prepared } from "../api/types";
 import { open } from "../app/useAddress";
 import { Button } from "../ui/Button";
@@ -28,6 +28,10 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
     return saving.current;
   };
   const isSaved = (): boolean => saved.current.request === request && saved.current.knows === knows;
+  // "Back" takes the page away without leaving the field first.
+  const leave = useRef(() => {});
+  leave.current = () => void (isSaved() || keep(knows));
+  useEffect(() => () => leave.current(), []);
   const drop = (at: number): Promise<unknown> => {
     const left = knows.toSpliced(at, 1);
     setKnows(left);
@@ -51,7 +55,9 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
         <Button
           kind="danger"
           onPress={async () => {
-            if ((await act("remove")) === true) open(prepared.from);
+            if ((await act("remove")) !== true) return;
+            saved.current = { request, knows };
+            open(prepared.from);
           }}
         >
           <Icon name="drop" />

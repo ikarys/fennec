@@ -199,6 +199,12 @@ impl Apps {
         }
     }
 
+    /// The conversation whose app runs.
+    pub fn running(&self) -> Option<String> {
+        let app = lock(&self.0).clone().filter(|app| app.is_alive())?;
+        Some(app.id.clone())
+    }
+
     /// Ends the app, whatever its conversation.
     pub fn leave(&self) {
         let app = lock(&self.0).take();

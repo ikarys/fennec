@@ -24,7 +24,7 @@ test("what is shown stays, unless something else answers the last request", () =
   act(() => result.current.show("b.html"));
   rerender(made(2, a, b));
   expect(result.current.view?.path).toBe("b.html");
-  rerender(made(3, { ...a, fresh: true }, b));
+  rerender(made(3, a, { ...b, stays: false }));
   expect(result.current.view?.path).toBe("a.html");
   rerender(made(4));
   expect(result.current.view).toBeNull();

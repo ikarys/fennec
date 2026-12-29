@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { arrange } from "../api/client";
 import type { Action, Decision } from "../api/client";
-import type { Accepted, Item, Part, Tab } from "../api/types";
+import type { Accepted, Item, ModelStatus, Part, Tab } from "../api/types";
 import { Preview } from "../preview/Preview";
 import { usePreview } from "../preview/usePreview";
 import { QuestionsCard } from "../questions/QuestionsCard";
@@ -25,8 +25,8 @@ import "./ItemPage.css";
 /** Props for {@link ItemPage}. */
 export interface ItemPageProps {
   item: Item;
-  /** What the model can hold, 0 when it is not known. */
-  context: number;
+  /** `null` when it does not answer. */
+  model: ModelStatus | null;
   /** Does something in this conversation. */
   act: (action: Action, body?: object) => Promise<unknown>;
   accept: (decision: Decision) => Promise<Accepted | undefined>;
@@ -38,7 +38,7 @@ export interface ItemPageProps {
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, context, act, accept, begin }: ItemPageProps) {
+export function ItemPage({ item, model, act, accept, begin }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
@@ -107,7 +107,7 @@ export function ItemPage({ item, context, act, accept, begin }: ItemPageProps) {
         <div className="item__meta">
           {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
           <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
-          {item.usage !== null && <Tokens usage={item.usage} context={context} />}
+          {item.usage !== null && <Tokens usage={item.usage} model={model} />}
           <GroupPicker
             group={item.group}
             groups={item.groups}

@@ -69,6 +69,8 @@ export interface Tree {
   working: number;
   /** The session that waits for the user the most. */
   next: string | null;
+  /** The session whose app runs. */
+  serving: string | null;
 }
 
 /** What the user looks for in the tree. */
@@ -202,7 +204,8 @@ export interface ComposerState {
 export interface Page {
   path: string;
   kind: "app" | "page" | "text" | "picture";
-  fresh: boolean;
+  /** After a change, who looks at it goes on looking at it. */
+  stays: boolean;
   at: number;
   url: string;
 }
@@ -298,6 +301,8 @@ export interface ModelStatus {
   model: string;
   served: string[];
   context: number;
+  /** From this many tokens on, it starts to forget. */
+  tight: number;
   reachable: boolean;
 }
 

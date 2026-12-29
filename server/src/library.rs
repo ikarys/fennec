@@ -9,7 +9,7 @@ use fennec_core::library::Library;
 
 use crate::error::Result;
 use crate::fennec::Fennec;
-use crate::store::{lock, write};
+use crate::store::{lock, now, write};
 
 /// The arrangement and its file.
 #[derive(Debug)]
@@ -29,7 +29,9 @@ impl Shelves {
             read => match serde_json::from_slice(&read?) {
                 Ok(library) => library,
                 Err(_) => {
-                    fs::rename(&path, path.with_extension("unreadable"))?;
+                    // One name each: a second one never takes the place of the first.
+                    let name = format!("{}.unreadable", now());
+                    fs::rename(&path, path.with_extension(name))?;
                     Library::default()
                 }
             },
@@ -78,11 +80,22 @@ mod tests {
         let add = |library: &mut Library| Ok(library.add_group("a", "UI")?);
         shelves.change(add).unwrap();
         assert!(shelves.change(add).is_err());
-        let aside = fs::read_to_string(dir.path().join("library.unreadable")).unwrap();
-        assert_eq!(aside, "{");
         assert_eq!(
             Shelves::open(dir.path()).unwrap().read().groups("a"),
             ["UI"]
         );
+        fs::write(dir.path().join("library.json"), "[").unwrap();
+        Shelves::open(dir.path()).unwrap();
+        let aside = fs::read_dir(dir.path()).unwrap().flatten();
+        let mut aside: Vec<_> = aside
+            .filter(|file| {
+                file.path()
+                    .extension()
+                    .is_some_and(|end| end == "unreadable")
+            })
+            .map(|file| fs::read_to_string(file.path()).unwrap())
+            .collect();
+        aside.sort();
+        assert_eq!(aside, ["[", "{"]);
     }
 }

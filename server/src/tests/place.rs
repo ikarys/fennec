@@ -112,6 +112,7 @@ impl Engine for Script {
             model: "script".into(),
             served: Vec::new(),
             context: 1,
+            tight: 1,
             reachable: self.reachable(),
         }
     }

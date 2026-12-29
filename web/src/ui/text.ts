@@ -21,7 +21,7 @@ export function ago(at: number): string {
   return `${plural(Math.floor(past / DAY), "day")} ago`;
 }
 
-/** "3m", for the queue. */
+/** "3m", for a line of the tree. */
 export function age(at: number): string {
   const past = since(at);
   if (past < MINUTE) return "now";

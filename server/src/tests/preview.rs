@@ -134,7 +134,10 @@ fn an_app_is_stopped_and_started_again_by_the_user() {
     let seen = place.get(&address).body;
     assert_eq!(seen["state"], "running");
     assert!(seen["output"].as_str().unwrap().contains("hello"));
+    let serving = || place.get("/api/conversations").body["serving"].clone();
+    assert_eq!(serving(), json!(id));
     assert_eq!(order("stop").body["app"]["state"], "stopped");
+    assert_eq!(serving(), json!(null));
     let again = order("restart").body;
     assert_eq!(again["app"]["state"], "running");
     assert_ne!(again["app"]["port"], seen["port"]);

@@ -13,6 +13,7 @@ import { NewRequestDialog } from "../request/NewRequestDialog";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
+import { Icon } from "../ui/Icon";
 import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
 import { open } from "./useAddress";
@@ -97,9 +98,16 @@ export function App() {
         )}
       </Side>
       <section className="app__work">
+        {id !== null && (
+          <button type="button" className="app__back" onClick={() => open(null)}>
+            <Icon name="chevron" />
+            Sessions{" "}
+            {tree !== null && tree.you > 0 && <em>{tree.you}</em>}
+          </button>
+        )}
         <main className="app__main">
           {id === null && <Home place={place} onPick={() => setPicking(true)} onNowhere={() => start(NOWHERE)} />}
-          {id !== null && item !== null && <ItemPage key={item.id} item={item} context={fennec.model?.context ?? 0} act={act} accept={fennec.accept} begin={(other) => attempt(() => api.act(other, "start"))} />}
+          {id !== null && item !== null && <ItemPage key={item.id} item={item} model={fennec.model} act={act} accept={fennec.accept} begin={(other) => attempt(() => api.act(other, "start"))} />}
         </main>
         <footer className="app__foot">
           <Composer
@@ -122,7 +130,7 @@ export function App() {
         <Dock screen={screen} waiting={tree?.you ?? 0} onPick={setScreen} />
         {screen === "usage" && <UsageScreen />}
         {/* Hidden, not removed: what is being typed stays. */}
-        <div className="app__sessions" hidden={screen !== "sessions"}>
+        <div className={id === null ? "app__sessions" : "app__sessions app__sessions--open"} hidden={screen !== "sessions"}>
           {sessions}
         </div>
       </div>

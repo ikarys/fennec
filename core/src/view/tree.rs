@@ -55,6 +55,8 @@ pub struct Tree {
     pub working: usize,
     /// The session that waits for the user the most. Whatever the search.
     pub next: Option<String>,
+    /// The session whose app runs, for who can tell.
+    pub serving: Option<String>,
 }
 
 /// A project and what is under it.
@@ -156,6 +158,7 @@ impl Tree {
             you: holds.you,
             working: holds.working,
             next: next.map(|(_, entry)| entry.id.clone()),
+            serving: None,
             projects,
         }
     }

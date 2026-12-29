@@ -28,6 +28,8 @@ pub struct Status {
     pub served: Vec<String>,
     /// How many tokens it holds, never above `CONTEXT`.
     pub context: u64,
+    /// From this many tokens on, it starts to forget.
+    pub tight: u64,
     /// Something answers.
     pub reachable: bool,
 }
@@ -54,13 +56,15 @@ impl Model {
             .and_then(|model| model["max_model_len"].as_u64().filter(|window| *window > 0)) // vLLM and the like
             .or_else(|| get(&self.props_url())?["default_generation_settings"]["n_ctx"].as_u64()) // llama.cpp
             .filter(|window| answer.is_some() && *window > 0);
+        let context = window.map_or(CONTEXT, |window| window.min(CONTEXT));
         Status {
             model: self.id.clone(),
             served: models
                 .iter()
                 .map(|model| model["id"].as_str().unwrap_or_default().to_owned())
                 .collect(),
-            context: window.map_or(CONTEXT, |window| window.min(CONTEXT)),
+            context,
+            tight: context / 5 * 4,
             reachable: answer.is_some(),
         }
     }
@@ -249,6 +253,7 @@ mod tests {
             id: "asked".to_owned(),
         };
         assert_eq!(model.status().context, 4_096);
+        assert_eq!(model.status().tight, 3_276);
     }
 
     /// llama.cpp `n_ctx` in `/props` is used when no `max_model_len` is told.

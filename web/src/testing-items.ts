@@ -33,10 +33,10 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
 });
 
 /** Something the agent made. */
-export const makePage = (path: string, fresh = false): Page => ({
+export const makePage = (path: string, stays = true): Page => ({
   path,
   kind: "page",
-  fresh,
+  stays,
   at: 1,
   url: `http://0a.localhost/${path}`,
 });
@@ -76,5 +76,6 @@ export const makeTree = (projects: Branch[], changes: Partial<Tree> = {}): Tree 
   you: 0,
   working: 0,
   next: null,
+  serving: null,
   ...changes,
 });

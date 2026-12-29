@@ -227,6 +227,10 @@ impl Conversation {
     pub fn revise(&mut self, request: String, mut knows: Vec<String>) -> Result<(), Refused> {
         let prepared = self.prepared.as_mut().ok_or(STARTED)?;
         knows.retain(|fact| !fact.trim().is_empty());
+        if request != prepared.request && !request.trim().is_empty() {
+            prepared.title = shorten(&request, TITLE_WIDTH);
+            self.title.clone_from(&prepared.title);
+        }
         (prepared.request, prepared.knows) = (request, knows);
         Ok(())
     }
@@ -330,7 +334,8 @@ impl Conversation {
             text.to_owned()
         } else {
             format!(
-                "You asked: {asked}\nThe answer is: {text}\nUse it and go on, do not ask it again."
+                "You asked: {asked}\nThe user says: {text}\nWhen it settles the question, use it, go on, and do not ask it \
+                 again. When it asks for another session, answer with that session, blocked again on the same question."
             )
         });
         for task in self.frame.iter_mut().flat_map(|frame| &mut frame.tasks) {
@@ -665,12 +670,16 @@ mod tests {
         assert!(c.clone().open(1.0).is_err(), "nothing to ask");
         c.revise("Add a card".into(), vec!["Euros".into(), " ".into()])
             .unwrap();
+        assert_eq!(c.title, "Add a card", "the name follows the request");
+        c.revise(" ".into(), Vec::new()).unwrap();
+        assert_eq!(c.title, "Add a card");
+        c.revise("Add a card".into(), vec!["Euros".into()]).unwrap();
         let text = c.open(2.0).unwrap();
         assert_eq!(
             text,
             "Add a card\n\nFrom the session \"The shop\":\n- Euros"
         );
-        assert_eq!((c.title.as_str(), c.messages.len()), ("A card", 1));
+        assert_eq!((c.title.as_str(), c.messages.len()), ("Add a card", 1));
         assert!(c.busy && c.prepared.is_none() && c.open(3.0).is_err());
     }
 

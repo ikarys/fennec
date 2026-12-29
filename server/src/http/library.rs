@@ -54,7 +54,10 @@ pub struct Named {
 /// Every session under its project, narrowed to what is looked for.
 pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<Tree>> {
     let built = blocking(app, move |app| {
-        Ok(Tree::of(&app.store.all(), &app.library.read(), &search))
+        Ok(Tree {
+            serving: app.apps.running(),
+            ..Tree::of(&app.store.all(), &app.library.read(), &search)
+        })
     });
     built.await.map(Json)
 }

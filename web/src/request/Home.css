@@ -47,3 +47,14 @@
   margin: 0;
   color: var(--soft);
 }
+
+/* A small screen has no keyboard, and the tree needs the room. */
+@media (max-width: 720px) {
+  .home {
+    flex: none;
+  }
+
+  .home :is(h3, .home__keys) {
+    display: none;
+  }
+}

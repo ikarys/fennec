@@ -6,7 +6,7 @@
 
 .app__sessions {
   display: grid;
-  grid-template: minmax(0, 1fr) / 18rem minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / var(--tree, 18rem) minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -24,19 +24,56 @@
   min-height: 0;
 }
 
+.app__back {
+  display: none;
+}
+
 .app__foot {
   flex: none;
   padding: 8px 16px;
   border-top: 1px solid var(--line);
 }
 
+/* Not enough room for both: the tree, or the session that is open with a way back. */
 @media (max-width: 720px) {
   .app__sessions {
-    grid-template: minmax(170px, 36dvh) minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  .app__sessions--open {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .app__sessions:not(.app__sessions--open) .app__main {
+    flex: none;
+  }
+
+  .app__sessions--open > .side {
+    display: none;
   }
 
   .side {
     border-right: 0;
     border-bottom: 1px solid var(--line);
+  }
+
+  .app__back {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px 0;
+    color: var(--soft);
+    font-size: 13.5px;
+  }
+
+  .app__back > .icon {
+    transform: rotate(180deg);
+  }
+
+  .app__back > em {
+    color: var(--you);
+    font-style: normal;
+    font-weight: 700;
   }
 }

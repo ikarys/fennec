@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Search, Tree } from "../api/types";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { Grip } from "./Grip";
 import "./Side.css";
 
 /** What the tree can be narrowed to. */
@@ -64,6 +65,7 @@ export function Side({ tree, search, onSearch, onNew, children, foot }: SideProp
         {children}
       </nav>
       <div className="side__foot">{foot}</div>
+      <Grip />
     </aside>
   );
 }

@@ -61,6 +61,7 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
         key={entry.id}
         entry={entry}
         current={entry.id === current}
+        serves={entry.id === tree.serving}
         onOpen={onOpen}
         handle={drag.handle({ project, session: entry.id })}
       />

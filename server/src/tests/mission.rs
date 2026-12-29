@@ -113,7 +113,7 @@ fn a_question_stops_the_work_and_its_answer_sends_it_back() {
     place.says(done("blue it is"));
     place.act(&id, "messages", &json!({ "text": "Blue" }));
     place.until(&id, |c| c["phase"] == "done");
-    assert!(place.prompts()[2].contains("You asked: Red or blue?\nThe answer is: Blue"));
+    assert!(place.prompts()[2].contains("You asked: Red or blue?\nThe user says: Blue"));
 }
 
 #[test]

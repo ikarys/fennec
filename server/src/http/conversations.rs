@@ -25,10 +25,7 @@ use crate::profile::timing;
 use crate::review::accept::{self, Accepted, Decision};
 use crate::review::{diff, proposal};
 use crate::store::now;
-use crate::workspace::{folders, tree};
-
-/// Largest folder that is copied.
-const LARGEST: u64 = 1024 * 1024 * 1024;
+use crate::workspace::folders;
 
 /// The program, as handlers get it.
 type App = State<Arc<Fennec>>;
@@ -122,14 +119,6 @@ pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode
             "" => None,
             text => Some(folders::open(&app.config.home, text)?),
         };
-        if source
-            .as_deref()
-            .is_some_and(|source| tree::measure(source) > LARGEST)
-        {
-            return Err(ApiError::invalid(
-                "This folder is too big to copy (over 1 GB)",
-            ));
-        }
         let project = source.as_ref().map(|path| path.display().to_string());
         let project = project.as_deref().unwrap_or(NO_FOLDER);
         if !new.group.is_empty() {

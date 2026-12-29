@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Item, Page } from "../api/types";
+import type { Item } from "../api/types";
 
 /** What is looked at. */
 export interface View {
@@ -27,12 +27,6 @@ interface Shown {
   asked: number;
 }
 
-/** What to show after a change: the same thing, unless another answers the last request better. */
-function next(pages: Page[], path: string): Page | undefined {
-  const same = pages.find((page) => page.path === path);
-  return same !== undefined && (same.fresh || pages[0]?.fresh !== true) ? same : pages[0];
-}
-
 /** Address of a file: a listed one knows its own, a text has none, the others are in the folder. */
 function urlOf(item: Item, path: string): string {
   const page = item.pages.find((one) => one.path === path);
@@ -47,7 +41,7 @@ export function usePreview(item: Item): PreviewControls {
     const { pages, pages_at: at, standing } = item;
     setShown((was) => {
       if (was !== null && (was.at === at || standing.bucket === "running")) return was;
-      const page = was === null ? pages[0] : next(pages, was.path);
+      const page = pages.find((one) => one.path === was?.path && one.stays) ?? pages[0];
       return page === undefined ? null : { path: page.path, at, asked: was?.asked ?? 0 };
     });
   }, [item]);

@@ -42,8 +42,8 @@ pub struct Page {
     pub path: String,
     /// How to show it.
     pub kind: Kind,
-    /// It answers the last request.
-    pub fresh: bool,
+    /// After a change, who looks at it goes on: nothing else answers the last request better.
+    pub stays: bool,
     /// Its last change, in Unix seconds.
     pub at: f64,
     /// Its own address, "" for a text: the client shows it itself.
@@ -101,10 +101,12 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         )
     });
     let host = c.id.trim_start_matches("c_");
+    let answers = |at: f64| at + CLOCK_STEP >= asked;
+    let answered = app || fresh.first().is_some_and(|(_, at)| answers(*at));
     let first = app.then(|| Page {
         path: APP.into(),
         kind: Kind::App,
-        fresh: true,
+        stays: true,
         at: pages_at,
         url: format!("http://app-{host}.localhost:{port}/"),
     });
@@ -118,7 +120,7 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         Some(Page {
             path,
             kind,
-            fresh: at + CLOCK_STEP >= asked,
+            stays: answers(at) || !answered,
             at,
             url,
         })
@@ -271,7 +273,7 @@ mod tests {
         c.say(Role::User, "again", 20.0);
         let shown = made(&c, &copies, 1);
         assert_eq!(paths(&shown), ["new.md", "index.html"]);
-        assert_eq!((shown.pages[0].fresh, shown.pages[1].fresh), (true, false));
+        assert_eq!((shown.pages[0].stays, shown.pages[1].stays), (true, false));
     }
 
     #[test]

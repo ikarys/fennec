@@ -18,7 +18,7 @@ beforeEach(() => {
     return () => undefined;
   });
   vi.mocked(api.wake).mockResolvedValue(undefined);
-  vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, reachable: true });
+  vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, tight: 80, reachable: true });
   vi.mocked(api.getTree).mockResolvedValue(shop);
   vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}` }));
 });
@@ -69,6 +69,27 @@ test("a refusal is said in the words of the server", async () => {
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
   expect(screen.getByRole("alert").textContent).toBe("conversation is busy");
+});
+
+test("an open session has a way back to the tree, and says how many wait", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2, serving: "c_2" });
+  window.location.hash = "c_1";
+  await start();
+  expect(screen.getByRole("button", { name: "Sessions, 2 for you" })).toBeTruthy();
+  expect(screen.getAllByRole("img", { name: "Its app runs" })).toHaveLength(1);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Sessions 2" }));
+    await vi.waitFor(() => expect(heading()).toBe("New request"));
+  });
+});
+
+test("the edge of the tree moves with the arrows and is remembered", async () => {
+  await start();
+  const edge = screen.getByRole("separator");
+  fireEvent.keyDown(edge, { key: "ArrowRight" });
+  expect([edge.getAttribute("aria-valuenow"), localStorage.getItem("treeWidth")]).toEqual(["304", "304"]);
+  fireEvent.doubleClick(edge);
+  expect(edge.getAttribute("aria-valuenow")).toBe("288");
 });
 
 test("a lost server is said until it is back", async () => {
@@ -123,8 +144,8 @@ test("the figures take the place of the sessions, and what waits is still said",
   await start();
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Usage" })));
   expect(heading()).toBe("Usage");
-  expect(screen.getByRole("button", { name: "Sessions" }).textContent).toBe("2");
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Sessions" })));
+  expect(screen.getByRole("button", { name: /^Sessions/ }).textContent).toBe("2");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Sessions/ })));
   expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
 });
 

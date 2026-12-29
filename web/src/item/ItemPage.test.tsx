@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Approval, Item, Message, Part, Progress, Report, Tab, Task } from "../api/types";
 import { makeItem, makePage } from "../testing-items";
@@ -21,7 +21,7 @@ const show = (changes: Partial<Item>) => {
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} context={100} act={doing} accept={async () => undefined} begin={begin} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} model={null} act={doing} accept={async () => undefined} begin={begin} />;
   };
   const shown = render(page(changes));
   return {
@@ -158,6 +158,13 @@ test("a request that could not be kept does not start, and is sent again at the 
   page.act.mockResolvedValue(true);
   await press(/^Start/);
   expect(page.act.mock.calls.slice(-2)).toEqual([["prepared", { request: "x", knows: ["Euros", "No push"] }], ["start"]]);
+});
+
+test("the request of a prepared session is kept when the page goes away under it", async () => {
+  const page = show(waiting);
+  fireEvent.change(screen.getByRole("textbox", { name: "Request" }), { target: { value: "x" } });
+  await act(async () => cleanup());
+  expect(page.act.mock.calls).toEqual([["prepared", { request: "x", knows: ["Euros", "No push"] }]]);
 });
 
 test("what a prepared session knows can be left out, and the session removed", async () => {

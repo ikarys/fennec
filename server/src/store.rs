@@ -14,6 +14,10 @@ use crate::error::{ApiError, Result};
 use crate::events::Events;
 use crate::stop::Stop;
 use crate::workspace::copies::Copies;
+use crate::workspace::tree;
+
+/// Largest folder that is copied.
+const LARGEST: u64 = 1024 * 1024 * 1024;
 
 /// Every conversation.
 #[derive(Debug)]
@@ -99,6 +103,11 @@ impl Store {
 
     /// Creates a conversation, with its copies of `source`.
     pub fn create(&self, source: Option<&Path>) -> Result<Conversation> {
+        if source.is_some_and(|source| tree::measure(source) > LARGEST) {
+            return Err(ApiError::invalid(
+                "This folder is too big to copy (over 1 GB)",
+            ));
+        }
         let mut bytes = [0; 4];
         getrandom::fill(&mut bytes).map_err(|error| ApiError::new(500, error.to_string()))?;
         let id = bytes

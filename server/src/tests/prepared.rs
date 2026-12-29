@@ -68,7 +68,7 @@ fn it_starts_with_what_the_user_made_of_it() {
     assert!(log(&c)[0].starts_with("Add a card, no points\n") && log(&c)[0].ends_with("- Euros"));
     assert_eq!(
         (&c["prepared"], &c["title"]),
-        (&json!(null), &json!("Loyalty card"))
+        (&json!(null), &json!("Add a card, no points"))
     );
     assert!(place.prompts()[1].contains("Add a card, no points"));
     assert_eq!(place.show(&first)["beside"], json!(null));
@@ -105,6 +105,18 @@ fn a_folder_that_is_gone_is_said_and_the_answer_stays() {
         place.get("/api/conversations").body["projects"][0]["holds"]["all"],
         1
     );
+}
+
+#[test]
+fn a_folder_that_became_too_big_is_not_copied() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    let huge = std::fs::File::create(place.project().join("huge.bin")).unwrap();
+    huge.set_len(2 << 30).unwrap();
+    place.says(SESSION);
+    place.talk(&id, "open another session for a loyalty card");
+    let c = place.until(&id, |c| c["messages"].as_array().unwrap().len() == 3);
+    assert!(log(&c)[2].contains("too big to copy"));
 }
 
 #[test]
