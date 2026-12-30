@@ -4,8 +4,12 @@
 use fennec_core::mind::Known;
 use serde_json::Value;
 
-use crate::engine::model::Model;
+use crate::engine::model::{self, Model};
 use crate::models::efforts;
+
+/// Fewest tokens a model must hold to be talked to: the rules and the tools take half of that before the first word.
+/// Servers list small models made for other work, like embeddings, as if they wrote text.
+const SMALLEST: u64 = 8192;
 
 /// A model a server gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,7 +18,7 @@ pub struct Served {
     pub known: Known,
     /// How it is reached.
     pub model: Model,
-    /// It answers in words. Taken for granted when its server does not tell.
+    /// It can be talked to. Taken for granted when its server does not tell.
     pub talks: bool,
     /// It makes pictures.
     pub draws: bool,
@@ -43,7 +47,8 @@ pub fn read(url: &str, line: &Value) -> Option<Served> {
             url: url.into(),
             id: id.into(),
         },
-        talks: makes("text").unwrap_or(true),
+        talks: makes("text").unwrap_or(true)
+            && model::window(line).is_none_or(|window| window >= SMALLEST),
         draws: makes("image").unwrap_or(false),
     })
 }
@@ -72,6 +77,18 @@ mod tests {
             "architecture": { "output_modalities": ["image"] },
         }));
         assert!(flux.known.up && !flux.talks && flux.draws);
+    }
+
+    #[test]
+    fn a_model_too_small_to_work_is_not_talked_to() {
+        let talks = |window: u64| {
+            of(&json!({
+                "id": "one", "context_length": window, "architecture": { "output_modalities": ["text"] },
+            }))
+            .talks
+        };
+        assert!(!talks(2048) && talks(8192));
+        assert!(talks(0), "it was not told");
     }
 
     #[test]

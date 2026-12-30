@@ -23,6 +23,12 @@ pub struct Model {
     pub id: String,
 }
 
+/// How many tokens a model holds, as its line in the list of its server says. `None` when it does not.
+pub fn window(line: &Value) -> Option<u64> {
+    let told = ["max_model_len", "context_length"].map(|name| line[name].as_u64());
+    told.into_iter().flatten().find(|window| *window > 0)
+}
+
 /// What answers at the model address.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Status {
@@ -65,11 +71,8 @@ impl Model {
             .flatten();
         let models: Vec<&Value> = listed.filter(|model| model.is_object()).collect();
         let mine = self.mine(&models);
-        let window = mine
-            .and_then(|model| {
-                let told = ["max_model_len", "context_length"].map(|name| model[name].as_u64());
-                told.into_iter().flatten().find(|window| *window > 0)
-            })
+        let holds = mine
+            .and_then(window)
             .or_else(|| self.props(mine)?["default_generation_settings"]["n_ctx"].as_u64())
             .filter(|window| answer.is_some() && *window > 0);
         Status {
@@ -81,7 +84,7 @@ impl Model {
             reachable: answer.is_some(),
             ..Status::default()
         }
-        .holding(window)
+        .holding(holds)
     }
 
     /// Has it loaded: a request is what does it, on every server. `None` when nobody answers, else why it cannot be.

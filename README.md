@@ -40,6 +40,8 @@ Fennec reads `/v1/models` on each and puts the lists together. A request names i
 of its server: with one that swaps, like llama-swap or llama.cpp with several models, the agent can have a picture made
 by another model than its own, on a graphics card that only holds one.
 
+A model that holds less than 8,192 tokens is not offered: it could not even read the tools.
+
 A server may say a lot of its models (`status`, `architecture`, `context_length`, `reasoning`) or only their names. What
 it does not say can be set:
 
