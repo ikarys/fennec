@@ -116,10 +116,7 @@ impl Fennec {
             took: start.elapsed(),
             read: told["usage"]["input"].as_u64().unwrap_or(0),
             written: told["usage"]["output"].as_u64().unwrap_or(0),
-            steps: heard
-                .iter()
-                .filter_map(|message| message["steps"].as_array().map(Vec::len))
-                .sum(),
+            steps: steps(&told),
         })
     }
 
@@ -196,4 +193,32 @@ fn messages(told: &Value) -> &[Value] {
 /// What the agent asks, and waits to know.
 fn questions(told: &Value) -> &[Value] {
     told["questions"].as_array().map_or(&[], Vec::as_slice)
+}
+
+/// How many tools were used: for the answers, for each task of a plan, and for a work in one piece.
+fn steps(told: &Value) -> usize {
+    let progress = &told["sheet"]["progress"];
+    let tasks = progress["tasks"].as_array().map_or(&[][..], Vec::as_slice);
+    let done = messages(told).iter().chain(tasks).chain([progress]);
+    done.filter_map(|done| done["work"]["rows"].as_array())
+        .flatten()
+        .filter(|row| row["row"] == "step" && row["kind"] != "think")
+        .count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tools_are_counted_wherever_they_were_used_and_thoughts_are_not() {
+        let work = json!({ "rows": [
+            { "row": "words" }, { "row": "step", "kind": "think" }, { "row": "step", "kind": "run" },
+        ] });
+        let told = json!({
+            "messages": [{ "work": work }, { "work": null }],
+            "sheet": { "progress": { "tasks": [{ "work": work }], "work": work } },
+        });
+        assert_eq!((steps(&told), steps(&json!({}))), (3, 0));
+    }
 }

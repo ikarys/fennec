@@ -96,3 +96,23 @@
   align-items: flex-start;
   padding-block: 4px;
 }
+
+/* Narrow: the words take the whole width, the rest goes under them. */
+@media (max-width: 720px) {
+  .said__line {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+
+  .said__line > p {
+    flex-basis: 100%;
+  }
+
+  .said__line .acts {
+    margin-left: -6px;
+  }
+
+  .said__at {
+    margin-left: auto;
+  }
+}

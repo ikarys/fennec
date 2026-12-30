@@ -55,3 +55,22 @@
   color: var(--faint);
   font-size: 13.5px;
 }
+
+/* Narrow: what was said goes under the name, over the whole width. */
+@media (max-width: 720px) {
+  .trail b {
+    grid-column: 2 / 4;
+  }
+
+  .trail small {
+    grid-area: 1 / 4;
+  }
+
+  .trail > li > span:not(.face) {
+    grid-area: 2 / 2 / auto / -1;
+  }
+
+  .trail .sum {
+    grid-row: 3;
+  }
+}
