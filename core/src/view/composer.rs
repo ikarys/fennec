@@ -10,9 +10,7 @@ use crate::waiting::Waiting;
 /// The state of the line for one conversation.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Composer<'a> {
-    /// What sending does: "Say", "Note", "Answer"…
-    pub target: &'static str,
-    /// What to write.
+    /// What to write, and what sending it does.
     pub placeholder: &'static str,
     /// What they will probably say next, one key away. "" when nothing is worth offering.
     pub next: String,
@@ -54,17 +52,16 @@ impl<'a> Composer<'a> {
         } else {
             "read after this step"
         };
-        let (target, placeholder) = match c.phase {
-            Phase::Framing => ("Say", "Add or correct something while it works"),
+        let placeholder = match c.phase {
+            Phase::Framing | Phase::Working => "Add or correct something while it works",
             Phase::Chat | Phase::Done | Phase::Ready | Phase::Questions if c.busy => {
-                ("Say", "Add or correct something while it works")
+                "Add or correct something while it works"
             }
-            Phase::Working => ("Note", "Add or correct something while it works"),
-            Phase::Queued => ("Note", "Leave a note, read when it starts"),
-            Phase::Blocked => ("Answer", "Answer, and it goes on"),
-            Phase::OffTrack => ("Fix", "Tell it what to change, and it goes on"),
-            Phase::Ready | Phase::Questions => ("Correct", "Correct something, or just talk"),
-            Phase::Chat | Phase::Done => ("Say", "Say what you want"),
+            Phase::Queued => "Leave a note, read when it starts",
+            Phase::Blocked => "Answer, and it goes on",
+            Phase::OffTrack => "Tell it what to change, and it goes on",
+            Phase::Ready | Phase::Questions => "Correct something, or just talk",
+            Phase::Chat | Phase::Done => "Say what you want",
         };
         let placeholder = match c.verdict_hint() {
             "" => placeholder,
@@ -92,7 +89,6 @@ impl<'a> Composer<'a> {
         let (next, next_files) = handed::split(offered);
         let waiting = c.waiting.iter().filter(|_| runs);
         Self {
-            target,
             placeholder,
             next: next.into(),
             next_files,
@@ -136,14 +132,14 @@ mod tests {
 
     #[test]
     fn the_line_says_where_the_words_go() {
-        for (phase, target) in [
+        for (phase, wanted) in [
             (Phase::Chat, "Say"),
-            (Phase::Working, "Note"),
+            (Phase::Working, "Add"),
             (Phase::Blocked, "Answer"),
-            (Phase::OffTrack, "Fix"),
+            (Phase::OffTrack, "Tell"),
             (Phase::Ready, "Correct"),
         ] {
-            assert_eq!(composer(phase, |_| ()).target, target);
+            assert!(composer(phase, |_| ()).placeholder.starts_with(wanted));
         }
     }
 
@@ -242,7 +238,7 @@ mod tests {
             let line = composer(phase, answers);
             let wait = &line.waiting[0];
             assert_eq!((wait.text, wait.when), ("in blue", "read after this step"));
-            assert_eq!((line.target, line.next.as_str()), ("Say", ""));
+            assert!(line.placeholder.starts_with("Add") && line.next.is_empty());
         }
         let framing = composer(Phase::Framing, answers);
         assert_eq!(framing.waiting[0].when, "read once the plan is written");

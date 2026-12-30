@@ -1,20 +1,15 @@
 /* Quiet: read at a glance, changed once in a while. */
 .mind {
   display: flex;
-  flex: 0 99999 auto;
+  flex: 0 1 auto;
   gap: 2px;
   min-width: 0;
 }
 
-/* The name of the model is the longest: it gets shorter before the rest does. */
-.mind select:first-child {
-  flex-shrink: 99999;
-}
-
-:is(.mind, .composer__filing) select {
+.mind select {
   field-sizing: content;
   min-width: 0;
-  max-width: 260px;
+  max-width: 200px;
   height: 26px;
   padding: 0 4px;
   overflow: hidden;
@@ -27,21 +22,18 @@
   cursor: pointer;
 }
 
-:is(.mind, .composer__filing) select:hover {
+/* The name of the model is the longest: it gets shorter before the rest does, down to its first word. */
+.mind select:first-child {
+  flex-shrink: 99999;
+  min-width: 80px;
+}
+
+.mind select:hover {
   color: var(--ink);
   background: var(--hover);
 }
 
-:is(.mind, .composer__filing) option {
+.mind option {
   color: var(--ink);
   background: var(--raised);
-}
-
-/* A line of their own, else nothing is left to read. */
-@container composer (max-width: 660px) {
-  .mind {
-    flex-basis: 100%;
-    order: -1;
-    margin-left: -4px;
-  }
 }

@@ -1,0 +1,40 @@
+/* As a button with a drawing: the menu itself lies over it, unseen. */
+.filing {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--soft);
+  border-radius: 4px;
+}
+
+.filing:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.filing--alone,
+.filing--alone:hover {
+  color: var(--you);
+}
+
+.filing:focus-within {
+  outline: 2px solid var(--you);
+}
+
+.filing select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.filing option {
+  color: var(--ink);
+  background: var(--raised);
+}

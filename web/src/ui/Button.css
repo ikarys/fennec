@@ -54,7 +54,7 @@
   color: var(--soft);
 }
 
-.button--icon {
+.button--bare {
   width: 28px;
   padding: 0;
 }

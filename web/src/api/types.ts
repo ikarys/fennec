@@ -295,7 +295,6 @@ export interface Waiting {
 
 /** The line one writes in. */
 export interface ComposerState {
-  target: string;
   placeholder: string;
   next: string;
   next_files: Handed[];

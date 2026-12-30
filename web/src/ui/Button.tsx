@@ -9,6 +9,8 @@ export interface ButtonProps {
   /** What it does. It stays disabled until done. */
   onPress: () => void | Promise<unknown>;
   children: ReactNode;
+  /** It only holds a drawing, whatever its kind: `title` is its name, and its key shows there. */
+  bare?: boolean;
   /** The key that presses it, shown on it. */
   hot?: string;
   /** The key only selects it and Enter confirms: one stray key never changes files or stops a work. */
@@ -19,7 +21,7 @@ export interface ButtonProps {
 }
 
 /** A button that shows its key and cannot be pressed twice. */
-export function Button({ kind, onPress, children, hot, arm = false, disabled = false, title }: ButtonProps) {
+export function Button({ kind, onPress, children, hot, arm = false, disabled = false, title, bare = kind === "icon" }: ButtonProps) {
   const [running, setRunning] = useState(false);
   const press = async (): Promise<void> => {
     setRunning(true);
@@ -32,17 +34,17 @@ export function Button({ kind, onPress, children, hot, arm = false, disabled = f
   return (
     <button
       type="button"
-      className={`button button--${kind}`}
+      className={`button button--${kind}${bare ? " button--bare" : ""}`}
       data-hot={hot}
       aria-keyshortcuts={hot === "↵" ? "Enter" : hot}
       data-arm={arm || undefined}
       disabled={disabled || running}
-      title={title}
-      aria-label={kind === "icon" ? title : undefined}
+      title={bare && hot !== undefined ? `${title} (${hot.toUpperCase()})` : title}
+      aria-label={bare ? title : undefined}
       onClick={() => void press()}
     >
       <span className="button__label">{children}</span>
-      {hot !== undefined && <kbd aria-hidden="true">{hot}</kbd>}
+      {hot !== undefined && !bare && <kbd aria-hidden="true">{hot}</kbd>}
     </button>
   );
 }

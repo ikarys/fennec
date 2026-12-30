@@ -37,8 +37,7 @@ const LAST_FOLDER = "lastFolder";
 const NOWHERE: Place = { folder: "", label: "", group: "" };
 
 /** The line for a new request: nothing runs, nothing to hand over. */
-const fresh = ({ label, group }: Place): ComposerState => ({
-  target: ["New", ...(label === "" ? [] : ["in", label]), ...(group === "" ? [] : ["/", group])].join(" "),
+const FRESH: ComposerState = {
   placeholder: "Say what you want",
   next: "",
   next_files: [],
@@ -46,7 +45,7 @@ const fresh = ({ label, group }: Place): ComposerState => ({
   waiting: [],
   can_stop: false,
   can_hand_over: false,
-});
+};
 
 /** The whole page. */
 export function App() {
@@ -159,7 +158,7 @@ export function App() {
       <Composer
         place={of?.id ?? "new"}
         here={{ id: of?.id ?? "", folder: of === null ? place.folder : "" }}
-        state={of?.composer ?? fresh(place)}
+        state={of?.composer ?? FRESH}
         brain={of === null ? fennec.brain : of.brain}
         closed={of?.prepared != null}
         filing={of?.filing ?? []}

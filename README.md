@@ -73,16 +73,17 @@ first start.
    answers and a picture when seeing helps to choose. A request that can be read in several ways that would look
    different is made in each of them, three at most: click the picture of the version you want, it takes the place
    of your files and the others are removed.
-2. Ask for something big, or press "I leave you to it": it does not start yet. It asks what it is missing, all at
-   once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as you like: nothing is built before you approve.
+2. Ask for something big, or press the cup under the line, "I leave you to it": it does not start yet. It asks what it
+   is missing, all at once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as
+   you like: nothing is built before you approve.
 3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
    at a time.
 4. It calls you when it is finished, blocked or off track.
 5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
    files to stage, what changed in each, and a message to correct. Elsewhere, you put the files in your folder.
-   In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The menu
-   beside the model spares you the question: "Files: auto in this session", or "always auto in this folder". Files
-   then go in place after each answer, without a commit. Still asked: a file you changed meanwhile, what other agents
+   In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The folder
+   under the line spares you the question: "Files: auto in this session", or "always auto in this folder". It is then
+   lit, and files go in place after each answer, without a commit. Still asked: a file you changed meanwhile, what other agents
    obey (`AGENTS.md`, `CLAUDE.md`, `.claude/`), and the commit at the end of a planned work.
    A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
    all its changes, or those since your last request, are one choice away.

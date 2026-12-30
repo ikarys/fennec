@@ -8,8 +8,8 @@ import { useCommands } from "../commands/useCommands";
 import { HandedFiles } from "../files/HandedFiles";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
-import { Choice } from "../ui/Choice";
 import { Icon } from "../ui/Icon";
+import { FilingMenu } from "./FilingMenu";
 import { Line } from "./Line";
 import { useQuoted, withQuote } from "./quote";
 import { WaitingRow } from "./WaitingRow";
@@ -184,15 +184,8 @@ export function Composer(props: ComposerProps) {
           <Button kind="icon" title="Add files or pictures" disabled={taking} onPress={() => picker.current?.click()}>
             <Icon name="plus" />
           </Button>
-          <label className="composer__target" htmlFor={id}>
-            {state.target}
-          </label>
+          {filing.length > 0 && <FilingMenu picks={filing} onPick={onFiling} />}
           {brain !== null && <MindMenus brain={brain} onChange={onMind} />}
-          {filing.length > 0 && (
-            <span className="composer__filing">
-              <Choice label="Who puts the files the agent makes in your folder" picks={filing} onPick={onFiling} />
-            </span>
-          )}
           <div className="composer__acts">
             {offers && (
               <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>
@@ -200,19 +193,17 @@ export function Composer(props: ComposerProps) {
               </Button>
             )}
             {state.can_stop && (
-              <Button kind="danger" hot="s" arm onPress={onStop}>
+              <Button kind="danger" bare title="Stop" hot="s" arm onPress={onStop}>
                 <Icon name="stop" />
-                Stop
               </Button>
             )}
             {state.can_hand_over && (
-              <Button kind="quiet" hot="h" arm onPress={() => give(onHandOver)}>
-                I leave you to it
+              <Button kind="icon" title="I leave you to it: it works alone and calls you" hot="h" arm onPress={() => give(onHandOver)}>
+                <Icon name="coffee" />
               </Button>
             )}
-            <Button kind="primary" title="Enter sends, Shift+Enter starts a line" disabled={taking} onPress={send}>
+            <Button kind="primary" bare title="Send" disabled={taking} onPress={send}>
               <Icon name="send" />
-              Send
             </Button>
           </div>
         </div>

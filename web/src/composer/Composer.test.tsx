@@ -9,7 +9,7 @@ vi.mock("../api/client");
 
 const here = { id: "c_0a", folder: "" };
 const state: ComposerState = {
-  target: "Say", placeholder: "Say what you want", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: true,
+  placeholder: "Say what you want", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: true,
 };
 /** A file as the agent was handed it. */
 const handed = (name: string): Handed => ({ path: `.fennec/${name}`, name, kind: name.endsWith(".png") ? "picture" : "file" });

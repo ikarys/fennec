@@ -1,6 +1,5 @@
 .composer {
   max-width: 860px;
-  container: composer / inline-size;
 }
 
 /* The words on top, over the whole width; what can be done with them under. */
@@ -25,34 +24,20 @@
   resize: none;
 }
 
-/* One line: the menus get shorter before anything moves. */
+/* Always one line: the menus get shorter. */
 .composer__bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px 6px;
+  gap: 4px 2px;
   margin-top: 5px;
+  margin-left: -7px;
 }
 
 .composer__acts {
   display: flex;
   flex: none;
-  justify-content: flex-end;
-  gap: 4px 6px;
+  gap: 4px;
   margin-left: auto;
-}
-
-.composer__filing {
-  display: flex;
-  min-width: 0;
-}
-
-.composer__target {
-  flex: none;
-  color: var(--you);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .composer__error,
@@ -67,16 +52,4 @@
 
 .composer__leave {
   color: var(--soft);
-}
-
-/* Too narrow for one line. What can be done stays together. */
-@container composer (max-width: 660px) {
-  .composer__bar,
-  .composer__acts {
-    flex-wrap: wrap;
-  }
-
-  .composer__acts {
-    flex: 0 1 auto;
-  }
 }
