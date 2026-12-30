@@ -89,15 +89,14 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     let mut frame = match written {
         Ok(frame) => frame,
         Err(reason) => {
-            let reason = if stop.is_set() {
-                "Stopped.".into()
-            } else {
-                reason
-            };
             return app.store.update(id, |c| {
                 c.rest();
                 c.phase = Phase::Chat;
-                c.say(Role::System, reason, now());
+                if stop.is_set() {
+                    c.say(Role::System, "Stopped.", now());
+                } else {
+                    c.fail(&reason, now());
+                }
             });
         }
     };

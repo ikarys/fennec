@@ -139,6 +139,12 @@ impl Standing {
             Phase::Working => Self::new(Bucket::Running, Tone::Running, Sign::Work, "Working"),
             Phase::Queued => Self::new(Bucket::Running, Tone::Running, Sign::Wait, "In line"),
             Phase::Framing => Self::new(Bucket::Running, Tone::Running, Sign::Work, "Preparing"),
+            Phase::Done | Phase::Chat if c.failed() => Self::new(
+                Bucket::Needs,
+                Tone::Bad,
+                Sign::Stuck,
+                "Needs you — it failed",
+            ),
             Phase::Done | Phase::Chat if undecided && was_stopped(c) => {
                 Self::new(Bucket::Needs, Tone::Needs, Sign::Decide, "Stopped — decide")
             }
@@ -232,6 +238,25 @@ mod tests {
         ] {
             assert_eq!(standing(phase, |_| ()), (bucket, tone, label.into()));
         }
+    }
+
+    #[test]
+    fn a_failure_calls_the_user_until_something_else_is_said() {
+        let label = |more: fn(&mut Conversation)| {
+            standing(Phase::Chat, |c| {
+                with_file(c);
+                c.fail("Engine error: gone", 1.0);
+                more(c);
+            })
+        };
+        assert_eq!(
+            label(|_| ()),
+            (Bucket::Needs, Tone::Bad, "Needs you — it failed".into())
+        );
+        assert_eq!(
+            label(|c| c.answer("done".into(), vec![], 2.0)).2,
+            "Finished — decide"
+        );
     }
 
     #[test]

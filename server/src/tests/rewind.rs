@@ -48,6 +48,22 @@ fn another_request_takes_the_place_of_one_and_of_what_is_below() {
 }
 
 #[test]
+fn a_request_left_without_an_answer_is_asked_again_from_the_failure() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.does(|_, _| Err(r#"HTTP 500: {"error": {"message": "no memory"}}"#.into()));
+    assert_eq!(
+        log(&place.talk(&id, "one")),
+        ["one", "Engine error: HTTP 500: no memory"]
+    );
+    place.says("one done");
+    assert_eq!(back(&place, &id, "replay", 1, &json!(null)).0, 200);
+    let c = place.rest(&id);
+    assert_eq!(log(&c), ["one", "one done"]);
+    assert_eq!(c["standing"]["bucket"], "chat");
+}
+
+#[test]
 fn an_answer_is_asked_again_with_the_same_words() {
     let place = Place::new();
     let id = talked(&place);

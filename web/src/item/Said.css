@@ -54,6 +54,25 @@
   border-color: transparent;
 }
 
+.said--failed {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-block: 9px;
+  border-left: 3px solid var(--bad);
+}
+
+.said--failed > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.said--failed > .button {
+  flex: none;
+}
+
 .said__steps {
   margin: 0.2rem 0 0.2rem 1.2rem;
   padding: 0;

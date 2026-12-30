@@ -12,7 +12,7 @@ const show = (warning = "") => {
     { kind: "edit", warning },
     { kind: "replay", warning },
   ];
-  const message: Message = { role: "user", text: "Do it", steps: [], at: 7, offers };
+  const message: Message = { role: "user", text: "Do it", steps: [], at: 7, failed: false, offers };
   const goBack = {
     replay: vi.fn<GoBack["replay"]>().mockResolvedValue(true),
     fork: vi.fn<GoBack["fork"]>().mockResolvedValue(undefined),
@@ -70,4 +70,17 @@ test("an edit that is refused keeps its words, and Escape leaves the request as 
   fireEvent.keyDown(field(), { key: "Escape" });
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.getByText("Do it")).toBeTruthy();
+});
+
+test("a failure shows how to ask again, without pointing at it", async () => {
+  const replay = vi.fn<GoBack["replay"]>().mockResolvedValue(true);
+  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", steps: [], at: 8, failed: true, offers });
+  const goBack: GoBack = { replay, fork: async () => undefined };
+  const { rerender } = render(<Said message={failure([{ kind: "replay", warning: "" }])} goBack={goBack} />);
+  expect(screen.getByRole("alert").textContent).toContain("no memory");
+  expect(screen.queryByRole("group")).toBeNull();
+  await press("Ask again");
+  expect(replay).toHaveBeenCalledWith(8);
+  rerender(<Said message={failure([])} goBack={goBack} />);
+  expect(screen.queryByRole("button")).toBeNull();
 });

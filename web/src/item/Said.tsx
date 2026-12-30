@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { Message, Offer } from "../api/types";
+import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Fold } from "../ui/Fold";
+import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { ago, plural } from "../ui/text";
 import { EditField } from "./EditField";
@@ -24,7 +26,7 @@ export interface SaidProps {
 
 /** One message, with what can be done with it. */
 export function Said({ message, goBack }: SaidProps) {
-  const { role, text, at, offers } = message;
+  const { role, text, at, failed, offers } = message;
   /** What was picked and waits for a word of the user. */
   const [open, setOpen] = useState<Offer | null>(null);
   const close = (): void => setOpen(null);
@@ -35,6 +37,19 @@ export function Said({ message, goBack }: SaidProps) {
     setOpen(offer);
   };
   const editing = open?.kind === "edit";
+  if (failed) {
+    return (
+      <div className="said said--failed">
+        <p role="alert">{text}</p>
+        {offers.map((offer) => (
+          <Button key={offer.kind} kind="plain" onPress={() => pick(offer)}>
+            <Icon name="reload" />
+            Ask again
+          </Button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className={role === "agent" ? "said" : `said said--${role}`}>
       {offers.length > 0 && !editing && <MessageActions offers={offers} onPick={pick} />}

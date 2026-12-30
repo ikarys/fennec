@@ -95,7 +95,7 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
         c.set_pending(pending);
         match turn.text {
             _ if stopped => c.say(Role::System, "Stopped.", now()),
-            Err(error) => c.say(Role::System, format!("Engine error: {error}"), now()),
+            Err(error) => c.fail(&format!("Engine error: {error}"), now()),
             Ok(said) => {
                 let read = read(&said, c);
                 if !read.said.is_empty() {

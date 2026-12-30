@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use fennec_core::changes::ChangeKind;
-use fennec_core::conversation::{Conversation, Proposal, Role};
+use fennec_core::conversation::{Conversation, Proposal};
 use fennec_core::{prompts, reply};
 
 use crate::error::{ApiError, Result};
@@ -52,9 +52,8 @@ pub fn begin(app: &Arc<Fennec>, id: &str) -> Result<()> {
         app.store.update(id, |c| {
             c.rest();
             if let Err(reason) = written {
-                c.say(
-                    Role::System,
-                    format!("Could not write the commit message: {reason}"),
+                c.fail(
+                    &format!("Could not write the commit message: {reason}"),
                     now(),
                 );
             }

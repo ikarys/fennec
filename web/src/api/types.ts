@@ -175,6 +175,8 @@ export interface Message {
   steps: string[];
   /** When it was said. It names the message in what is asked. */
   at: number;
+  /** It says what went wrong. */
+  failed: boolean;
   offers: Offer[];
 }
 

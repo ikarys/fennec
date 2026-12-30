@@ -39,7 +39,12 @@ fn an_engine_that_fails_says_why_and_leaves_the_conversation_free() {
     let place = Place::new();
     let id = place.conversation("");
     place.does(|_, _| Err("overflow".into()));
-    assert_eq!(log(&place.talk(&id, "hi"))[1], "Engine error: overflow");
+    let c = place.talk(&id, "hi");
+    assert_eq!(log(&c)[1], "Engine error: overflow");
+    assert_eq!(
+        (&c["messages"][1]["failed"], &c["standing"]["sign"]),
+        (&json!(true), &json!("stuck"))
+    );
     place.does(|_, _| panic!("a bug"));
     assert!(log(&place.talk(&id, "hi"))[3].starts_with("Error: "));
 }

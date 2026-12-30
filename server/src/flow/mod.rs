@@ -14,7 +14,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::thread;
 
-use fennec_core::conversation::{Phase, Role};
+use fennec_core::conversation::Phase;
 
 use crate::error::Result;
 use crate::fennec::Fennec;
@@ -40,7 +40,7 @@ pub fn spawn(
             if c.phase == Phase::Framing {
                 c.phase = Phase::Chat;
             }
-            c.say(Role::System, format!("Error: {reason}"), now());
+            c.fail(&format!("Error: {reason}"), now());
         });
     });
 }

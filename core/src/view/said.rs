@@ -16,6 +16,8 @@ pub struct Said<'a> {
     pub steps: &'a [String],
     /// When, in Unix seconds. It names the message in what the page asks.
     pub at: f64,
+    /// It says what went wrong.
+    pub failed: bool,
     /// What can be done with it.
     pub offers: Vec<Offer>,
 }
@@ -45,7 +47,7 @@ pub enum Kind {
 
 /// The whole log.
 pub fn all(c: &Conversation) -> Vec<Said<'_>> {
-    let said = |(at, message): (usize, &'_ Message)| Offer::of(c, at, message.role);
+    let said = |(at, message): (usize, &'_ Message)| Offer::of(c, at, message);
     let messages = c.messages.iter();
     let offers = messages.clone().enumerate().map(said);
     messages
@@ -55,6 +57,7 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
             text: &message.text,
             steps: &message.steps,
             at: message.at,
+            failed: message.failed,
             offers,
         })
         .collect()
@@ -62,15 +65,22 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
 
 impl Offer {
     /// What can be done with the message at this place.
-    fn of(c: &Conversation, at: usize, role: Role) -> Vec<Self> {
-        if role == Role::System {
+    fn of(c: &Conversation, at: usize, message: &Message) -> Vec<Self> {
+        let role = message.role;
+        // What failed is only asked again when it was the answer.
+        let unanswered = message.failed && at > 0 && c.messages[at - 1].role == Role::User;
+        if role == Role::System && !unanswered {
             return Vec::new();
         }
         let free = |kind| Self {
             kind,
             warning: String::new(),
         };
-        let mut offers = vec![free(Kind::Copy)];
+        let mut offers = if unanswered {
+            Vec::new()
+        } else {
+            vec![free(Kind::Copy)]
+        };
         // A work of the factory belongs to its team, and nothing moves under an agent that works.
         if c.job.is_some() || c.at_rest().is_err() {
             return offers;
@@ -145,6 +155,19 @@ mod tests {
             kinds(&talked()),
             [request.clone(), answer.clone(), request, answer, vec![]]
         );
+    }
+
+    #[test]
+    fn what_was_left_without_an_answer_is_asked_again() {
+        let mut c = talked();
+        c.fail("Not committed", 5.0);
+        c.say(Role::User, "more", 6.0);
+        c.messages[6].mark = Some(Mark::default());
+        c.fail("Engine error: gone", 7.0);
+        let found = kinds(&c);
+        assert_eq!((&found[5], &found[7]), (&vec![], &vec![Kind::Replay]));
+        assert_eq!(c.request_of(c.marked(7.0).unwrap()), Some(6));
+        assert!(all(&c)[7].failed && !all(&c)[6].failed);
     }
 
     #[test]

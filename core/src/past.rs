@@ -47,6 +47,7 @@ mod tests {
             steps: vec!["read a".into()],
             at: 1.0,
             mark: None,
+            failed: false,
         }
     }
 

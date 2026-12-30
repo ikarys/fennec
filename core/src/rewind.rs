@@ -27,13 +27,13 @@ pub struct Mark {
 }
 
 impl Conversation {
-    /// The message said at this time that one can go back to.
+    /// The message said at this time that one can go back to. A failure leads to the request it left without an answer.
     pub fn marked(&self, said_at: f64) -> Result<usize, Refused> {
         self.at_rest()?;
         let same = |message: &Message| message.at.total_cmp(&said_at).is_eq();
         self.messages
             .iter()
-            .position(|message| same(message) && message.mark.is_some())
+            .position(|message| same(message) && (message.mark.is_some() || message.failed))
             .ok_or(Refused("one cannot go back to this message"))
     }
 

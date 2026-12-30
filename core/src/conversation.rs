@@ -9,7 +9,7 @@ use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::prepared::Prepared;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::rewind::Mark;
-use crate::text::shorten;
+use crate::text::{complaint, shorten};
 
 /// Longest title taken from a first message.
 const TITLE_WIDTH: usize = 90;
@@ -82,6 +82,9 @@ pub struct Message {
     /// What it can go back to. `None` for what is not a request or its answer, and for old messages.
     #[serde(default, rename = "_mark", skip_serializing_if = "Option::is_none")]
     pub mark: Option<Mark>,
+    /// It says what went wrong, not something that was done.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub failed: bool,
 }
 
 /// Tokens, as the engine counted them.
@@ -278,7 +281,21 @@ impl Conversation {
             steps: Vec::new(),
             at: now,
             mark: None,
+            failed: false,
         });
+    }
+
+    /// Says what went wrong, in words made to be read.
+    pub fn fail(&mut self, what: &str, now: f64) {
+        self.say(Role::System, complaint(what), now);
+        if let Some(message) = self.messages.last_mut() {
+            message.failed = true;
+        }
+    }
+
+    /// The last thing said is that something went wrong: nothing came of it since.
+    pub fn failed(&self) -> bool {
+        self.messages.last().is_some_and(|message| message.failed)
     }
 
     /// Adds the agent's answer, with the tools it used.
@@ -289,6 +306,7 @@ impl Conversation {
             steps,
             at: now,
             mark: None,
+            failed: false,
         });
     }
 
@@ -511,7 +529,7 @@ impl Conversation {
             }
             Ending::OffTrack { error } => {
                 if !error.is_empty() {
-                    self.say(Role::System, format!("Mission error: {error}"), now);
+                    self.fail(&format!("Mission error: {error}"), now);
                 }
                 report.evidence = if error.is_empty() {
                     failures_of(&frame, &last)
@@ -547,7 +565,7 @@ impl Conversation {
         match phase {
             Phase::Framing => {
                 self.phase = Phase::Chat;
-                self.say(Role::System, "Framing was interrupted by a restart.", now);
+                self.fail("Framing was interrupted by a restart.", now);
             }
             Phase::Working => {
                 self.frame.iter_mut().for_each(Frame::release);
@@ -555,8 +573,7 @@ impl Conversation {
             }
             Phase::Queued => {}
             _ if was_busy => {
-                self.say(
-                    Role::System,
+                self.fail(
                     "The answer was interrupted by a restart. Say it again.",
                     now,
                 );
