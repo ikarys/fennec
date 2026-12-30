@@ -118,6 +118,9 @@ Point at a message, or reach it with Tab, to act on it:
 
 A message from before this existed, or a work of the factory, can only be copied.
 
+To answer one passage, select it in the chat and press **Reply**: it goes in the line as a quote, and you write
+under it. Do it again for each passage you answer.
+
 ## The model and its effort
 
 Pick them next to "Say": they hold for the session, from the next message on, and the next new session starts with

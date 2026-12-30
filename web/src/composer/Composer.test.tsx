@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Brain, CommandChoice, CommandMenu, ComposerState, MindChange } from "../api/types";
 import { Composer } from "./Composer";
+import { quote } from "./quote";
 
 vi.mock("../api/client");
 
@@ -253,4 +254,16 @@ test("it says what the command being written expects, and what it says", async (
   expect(screen.getByText("/fix <what>")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "See what it says" }));
   expect(screen.getByRole("dialog").textContent).toContain("Find the cause.");
+});
+
+test("a passage to answer is added under what is typed, as a quote", () => {
+  const { field } = setup();
+  fireEvent.change(field, { target: { value: "First" } });
+  act(() => quote("Keep the sort by date?\nOr drop it?"));
+  expect(field.value).toBe("First\n\n> Keep the sort by date?\n> Or drop it?\n");
+  expect(document.activeElement).toBe(field);
+  fireEvent.change(field, { target: { value: "" } });
+  act(() => quote(" alone "));
+  expect(field.value).toBe("> alone\n");
+  fireEvent.change(field, { target: { value: "" } });
 });

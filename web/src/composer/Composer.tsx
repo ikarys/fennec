@@ -9,6 +9,7 @@ import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Line } from "./Line";
+import { useQuoted, withQuote } from "./quote";
 import { WaitingRow } from "./WaitingRow";
 import { useKept } from "./useKept";
 import "./Composer.css";
@@ -71,6 +72,10 @@ export function Composer(props: ComposerProps) {
     setText((now) => (now.trim() === "" ? said : `${said}\n${now}`));
     field.current?.focus();
   };
+  useQuoted((passage) => {
+    setText((now) => withQuote(now, passage));
+    field.current?.focus();
+  });
   const commands = useCommands(text, here, (picked) => {
     setText(() => (picked.do === "write" ? picked.text : ""));
     field.current?.focus();
