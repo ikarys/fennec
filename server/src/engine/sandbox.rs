@@ -238,7 +238,11 @@ fn entries(folder: &Path) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::*;
+    use crate::engine::process;
+    use crate::stop::Stop;
 
     #[test]
     fn a_copy_is_dropped_and_the_original_stays() {
@@ -252,6 +256,25 @@ mod tests {
         assert_eq!(std::fs::read_to_string(work.path().join("a")).unwrap(), "1");
         assert_eq!(View::open(work.path(), false).unwrap().path(), work.path());
         assert!(View::open(Path::new("/no/such/folder"), true).is_err());
+    }
+
+    #[test]
+    fn what_is_left_running_ends_with_the_program() {
+        let (home, work) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let mut command = Sandbox::new(home.path())
+            .unwrap()
+            .command(work.path(), None);
+        command.args(["bash", "-c", "sleep 60 & echo done"]);
+        let (started, mut said) = (Instant::now(), String::new());
+        let long = Duration::from_secs(30);
+        let ended = process::run(
+            &mut command,
+            &mut |line| said += &line,
+            &Stop::default(),
+            long,
+        );
+        assert_eq!((ended.unwrap().code, said.as_str()), (Some(0), "done\n"));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     #[test]
