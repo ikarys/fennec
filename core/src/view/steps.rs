@@ -5,10 +5,10 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::live::Live;
+use crate::live::{Live, Pending};
 use crate::reply::showable;
 use crate::step::{Gave, Step, Took, Used};
-use crate::text::{lasted, plural};
+use crate::text::{kilo, lasted, plural};
 use crate::view::activity::{self, Doing, Kind};
 
 /// Under this, in milliseconds, a step took no time worth telling.
@@ -153,10 +153,19 @@ impl Doings {
                 ..Line::now(doing.kind, doing.during, doing.on.clone())
             }));
             doing.alone()
-        } else if let Some(tool) = &live.preparing {
-            let doing = activity::preparing(tool);
-            rows.push(Row::Step(Line::now(Kind::Write, doing, String::new())));
-            doing.into()
+        } else if let Some((pending, since)) = &live.pending {
+            let (kind, doing) = match pending {
+                Pending::Waiting { tokens } => (
+                    Kind::Think,
+                    format!("Waiting for the model, prompt of {} tokens", kilo(*tokens)),
+                ),
+                Pending::Preparing { tool } => (Kind::Write, activity::preparing(tool).into()),
+            };
+            rows.push(Row::Step(Line {
+                since: *since,
+                ..Line::now(kind, &doing, String::new())
+            }));
+            doing
         } else if words.is_empty() {
             let doing = "Working on it";
             rows.push(Row::Step(Line::now(Kind::Think, doing, String::new())));
@@ -415,6 +424,10 @@ mod tests {
     fn what_happens_now_is_the_last_line() {
         let mut live = Live::new(0, false, 5.0);
         assert_eq!(Doings::of(&live).line, "Working on it");
+        live.wait(48_300, 5.5);
+        let now = Doings::of(&live);
+        assert_eq!(now.line, "Waiting for the model, prompt of 48k tokens");
+        assert_eq!(line(&now.rows[0]).since, 5.5);
         live.say("I run it. [[NE");
         let now = Doings::of(&live);
         assert_eq!(now.line, "Writing");
@@ -424,7 +437,7 @@ mod tests {
                 text: "I run it.".into()
             }]
         );
-        live.prepare("shell".into());
+        live.prepare("shell".into(), 5.8);
         assert_eq!(Doings::of(&live).line, "Writing a command");
         live.begin("shell make".into(), 6.0);
         live.print("one".into());

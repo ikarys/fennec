@@ -68,6 +68,15 @@ pub fn lasted(ms: u64) -> String {
     }
 }
 
+/// "1.2k": a number of tokens, short.
+pub fn kilo(count: u64) -> String {
+    match count {
+        0..1000 => count.to_string(),
+        1000..10_000 => format!("{:.1}k", count as f64 / 1000.0),
+        _ => format!("{}k", (count + 500) / 1000),
+    }
+}
+
 /// The last `max` characters of a text.
 pub fn tail(text: &str, max: usize) -> &str {
     let skipped = text.chars().count().saturating_sub(max);
@@ -180,6 +189,12 @@ mod tests {
             (plural(1, "file"), plural(0, "file")),
             ("1 file".into(), "0 files".into())
         );
+    }
+
+    #[test]
+    fn tokens_are_said_short() {
+        let said = [999, 1000, 9_940, 10_000, 48_600].map(kilo);
+        assert_eq!(said, ["999", "1.0k", "9.9k", "10k", "49k"]);
     }
 
     #[test]

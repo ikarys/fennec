@@ -400,9 +400,10 @@ export interface Folders {
 export interface ModelStatus {
   model: string;
   served: string[];
-  context: number;
+  /** `null` when its server does not say. */
+  context: number | null;
   /** From this many tokens on, it starts to forget. */
-  tight: number;
+  tight: number | null;
   reachable: boolean;
 }
 

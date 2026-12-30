@@ -8,12 +8,14 @@ export interface TokensProps {
   model: ModelStatus | null;
 }
 
-/** What a conversation costs the model. */
+/** What a conversation costs the model. Without the size of its memory, no share of it is made up. */
 export function Tokens({ usage, model }: TokensProps) {
-  const share = model === null ? 0 : Math.round((100 * usage.context) / model.context);
+  const { context = null, tight = null } = model ?? {};
+  const held = context === null ? kilo(usage.context) : `${Math.round((100 * usage.context) / context)}%`;
+  const memory = context === null ? "Tokens in the conversation (the model server does not say how many it can hold)" : `Memory of the model in use, out of ${kilo(context)} tokens`;
   return (
-    <span title="Memory of the model in use, tokens read, tokens written">
-      {share > 0 && <span className={model !== null && usage.context >= model.tight ? "tone--needs" : undefined}>ctx {share}% · </span>}
+    <span title={`${memory}, tokens read, tokens written`}>
+      {usage.context > 0 && <span className={tight !== null && usage.context >= tight ? "tone--needs" : undefined}>ctx {held} · </span>}
       {kilo(usage.input)} in · {kilo(usage.output)} out
     </span>
   );

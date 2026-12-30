@@ -37,7 +37,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `POST /api/groups/rename {"project", "name", "to"}` | Renames a group |
 | `POST /api/groups/remove {"project", "name"}` | Removes a group. Its sessions stay, right under the project |
 | `GET /api/folders?path=P` | Folders to pick from, inside the home |
-| `GET /api/status` | The model: the one asked for, the ones served, its context, the number of tokens from which it gets `tight`, whether it answers |
+| `GET /api/status` | The model: the one asked for, the ones served, its `context` and the number of tokens from which it gets `tight`, both `null` when its server does not say, whether it answers |
 | `GET /api/mind` | The models and the efforts a new session can pick from, the ones it would take marked, and a `note` when the model has to be loaded: what that stops |
 | `POST /api/mind {"model"?, "effort"?}` | Changes what a new session takes |
 | `GET /api/profile` | CPU, memory and GPU over the last ten minutes, and where the time goes |

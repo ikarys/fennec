@@ -142,8 +142,8 @@ impl Engine for Script {
         Status {
             model: "script".into(),
             served: Vec::new(),
-            context: 1,
-            tight: 1,
+            context: Some(1),
+            tight: Some(1),
             reachable: self.reachable(model),
         }
     }

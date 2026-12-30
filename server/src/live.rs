@@ -129,7 +129,8 @@ fn hear(app: &Fennec, id: &str, report: Report, on_step: &mut dyn FnMut(&str)) -
     let lives = &app.lives;
     match report {
         Report::Said { text } => lives.change(id, |live| live.say(&text)),
-        Report::Preparing { tool } => lives.change(id, |live| live.prepare(tool)),
+        Report::Preparing { tool } => lives.change(id, |live| live.prepare(tool, now())),
+        Report::Waiting { tokens } => lives.change(id, |live| live.wait(tokens, now())),
         Report::Step { text } => {
             on_step(&text);
             lives.change(id, |live| live.begin(text, now()))

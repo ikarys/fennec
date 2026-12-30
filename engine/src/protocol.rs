@@ -56,6 +56,11 @@ pub enum Report {
         /// Its name.
         id: String,
     },
+    /// The model was asked, and has not written anything yet: its server loads it, is busy or reads the prompt.
+    Waiting {
+        /// About how many tokens the prompt holds.
+        tokens: u64,
+    },
     /// It says something, a piece at a time.
     Said {
         /// What comes after what it said so far.

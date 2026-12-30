@@ -10,8 +10,8 @@ pub struct Live {
     pub steps: Vec<Step>,
     /// What it says since the last step, as it writes it.
     pub words: String,
-    /// The tool whose use it is writing.
-    pub preparing: Option<String>,
+    /// What the model is at while nothing of it can be shown, and since when, in Unix seconds.
+    pub pending: Option<(Pending, f64)>,
     /// The step that runs.
     pub now: Option<Now>,
     /// Its words are for Fennec alone.
@@ -22,6 +22,21 @@ pub struct Live {
     pub took: Took,
     /// Number of the next step.
     pub next_step: u64,
+}
+
+/// What the model does while nothing of it can be shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pending {
+    /// It was asked and has not written anything yet.
+    Waiting {
+        /// About how many tokens it was given.
+        tokens: u64,
+    },
+    /// It writes what a tool will be given.
+    Preparing {
+        /// The tool.
+        tool: String,
+    },
 }
 
 /// The step that runs.
@@ -51,18 +66,23 @@ impl Live {
 
     /// It says something more.
     pub fn say(&mut self, text: &str) {
-        self.preparing = None;
+        self.pending = None;
         self.words.push_str(text);
     }
 
+    /// The model was given this many tokens, and is waited for.
+    pub fn wait(&mut self, tokens: u64, now: f64) {
+        self.pending = Some((Pending::Waiting { tokens }, now));
+    }
+
     /// It starts to write what a tool will be given.
-    pub fn prepare(&mut self, tool: String) {
-        self.preparing = Some(tool);
+    pub fn prepare(&mut self, tool: String, now: f64) {
+        self.pending = Some((Pending::Preparing { tool }, now));
     }
 
     /// It starts to do something. Only a tool ends what it was saying: an answer goes on after a thought.
     pub fn begin(&mut self, what: String, now: f64) {
-        self.preparing = None;
+        self.pending = None;
         if uses_a_tool(&what) {
             self.put_words();
         }
@@ -104,7 +124,7 @@ impl Live {
     /// before its end.
     pub fn close(&mut self, answered: bool, now: f64) -> Option<Shown> {
         self.took.ms = millis(self.since, now);
-        self.preparing = None;
+        self.pending = None;
         let cut = self.now.clone().and_then(|step| {
             let id = self.end(millis(step.since, now), Gave::Stopped)?;
             let title = step
@@ -158,9 +178,9 @@ mod tests {
         live.begin("think".into(), 10.0);
         assert_eq!(live.end(5, Gave::Nothing), Some(4));
         live.say(" at it.");
-        live.prepare("read".into());
+        live.prepare("read".into(), 10.5);
         live.begin("read a".into(), 11.0);
-        assert_eq!(live.preparing, None);
+        assert_eq!(live.pending, None);
         assert_eq!(live.end(6, Gave::Counted { count: 2 }), Some(5));
         assert_eq!(live.steps[1], said("I look at it."));
         live.count(100, 500);

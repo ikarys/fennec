@@ -5,8 +5,9 @@ use serde_json::Value;
 
 use crate::http_json::get;
 
-/// Tokens the engine is told the model holds: it compacts the session before that.
-const CONTEXT: u64 = 200_000;
+/// The most tokens the engine counts on, and what it tries when the server does not say how many the model holds: it
+/// sums the conversation up before that, or once the server refuses it.
+pub const CONTEXT: u64 = 200_000;
 
 /// The model the engine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,10 +25,10 @@ pub struct Status {
     pub model: String,
     /// The names it says it runs.
     pub served: Vec<String>,
-    /// How many tokens it holds, never above `CONTEXT`.
-    pub context: u64,
+    /// How many tokens it holds, never above `CONTEXT`. `None` when its server does not say.
+    pub context: Option<u64>,
     /// From this many tokens on, it starts to forget.
-    pub tight: u64,
+    pub tight: Option<u64>,
     /// Something answers.
     pub reachable: bool,
 }
@@ -51,10 +52,13 @@ impl Model {
             .find(|model| model["id"] == self.id.as_str())
             .or(models.first());
         let window = mine
-            .and_then(|model| model["max_model_len"].as_u64().filter(|window| *window > 0)) // vLLM and the like
+            .and_then(|model| {
+                let told = ["max_model_len", "context_length"].map(|name| model[name].as_u64());
+                told.into_iter().flatten().find(|window| *window > 0)
+            })
             .or_else(|| get(&self.props_url())?["default_generation_settings"]["n_ctx"].as_u64()) // llama.cpp
             .filter(|window| answer.is_some() && *window > 0);
-        let context = window.map_or(CONTEXT, |window| window.min(CONTEXT));
+        let context = window.map(|window| window.min(CONTEXT));
         Status {
             model: self.id.clone(),
             served: models
@@ -62,7 +66,7 @@ impl Model {
                 .map(|model| model["id"].as_str().unwrap_or_default().to_owned())
                 .collect(),
             context,
-            tight: fennec_engine::turn::tight(context),
+            tight: context.map(fennec_engine::turn::tight),
             reachable: answer.is_some(),
         }
     }
@@ -226,7 +230,7 @@ mod tests {
         let status = model.status();
         assert_eq!(status.model, "asked");
         assert_eq!(status.served, vec!["served-name".to_owned()]);
-        assert_eq!(status.context, 65_536);
+        assert_eq!(status.context, Some(65_536));
         assert!(status.reachable);
     }
 
@@ -244,7 +248,7 @@ mod tests {
         };
         let status = model.status();
         assert_eq!(status.served, vec!["first".to_owned(), "asked".to_owned()]);
-        assert_eq!(status.context, 32_768);
+        assert_eq!(status.context, Some(32_768));
     }
 
     /// The asked model without a window falls back to `/props`, not the first.
@@ -259,8 +263,23 @@ mod tests {
             url,
             id: "asked".to_owned(),
         };
-        assert_eq!(model.status().context, 4_096);
-        assert_eq!(model.status().tight, 3_276);
+        assert_eq!(model.status().context, Some(4_096));
+        assert_eq!(model.status().tight, Some(3_276));
+    }
+
+    /// Some servers call it `context_length`.
+    #[test]
+    fn context_length_is_read_too() {
+        let url = serve(
+            r#"{"data":[{"id":"asked","max_model_len":null,"context_length":32000}]}"#,
+            None,
+            200,
+        );
+        let model = Model {
+            url,
+            id: "asked".to_owned(),
+        };
+        assert_eq!(model.status().context, Some(32_000));
     }
 
     /// llama.cpp `n_ctx` in `/props` is used when no `max_model_len` is told.
@@ -276,7 +295,7 @@ mod tests {
             id: "asked".to_owned(),
         };
         let status = model.status();
-        assert_eq!(status.context, 16_384);
+        assert_eq!(status.context, Some(16_384));
         assert_eq!(status.served, vec!["asked".to_owned()]);
         assert!(status.reachable);
     }
@@ -293,7 +312,7 @@ mod tests {
             url,
             id: "asked".to_owned(),
         };
-        assert_eq!(model.status().context, CONTEXT);
+        assert_eq!(model.status().context, Some(CONTEXT));
     }
 
     /// A window from `/props` never exceeds `CONTEXT`.
@@ -308,37 +327,37 @@ mod tests {
             url,
             id: "asked".to_owned(),
         };
-        assert_eq!(model.status().context, CONTEXT);
+        assert_eq!(model.status().context, Some(CONTEXT));
     }
 
-    /// Nothing told keeps `CONTEXT`.
+    /// Nothing told is not made up.
     #[test]
-    fn context_when_nothing_is_told() {
+    fn a_window_nobody_tells_is_not_known() {
         let url = serve(r#"{"data":[{"id":"asked"}]}"#, Some("{}"), 200);
         let model = Model {
             url,
             id: "asked".to_owned(),
         };
         let status = model.status();
-        assert_eq!(status.context, CONTEXT);
+        assert_eq!(status.context, None);
         assert!(status.reachable);
         assert_eq!(status.served, vec!["asked".to_owned()]);
     }
 
-    /// A missing `/props` keeps `CONTEXT`.
+    /// A missing `/props` is not made up.
     #[test]
-    fn context_when_props_missing() {
+    fn a_window_is_not_known_without_props() {
         let url = serve(r#"{"data":[{"id":"asked"}]}"#, None, 200);
         let model = Model {
             url,
             id: "asked".to_owned(),
         };
-        assert_eq!(model.status().context, CONTEXT);
+        assert_eq!(model.status().context, None);
     }
 
-    /// Empty `data` is reachable with no served ids and `CONTEXT`.
+    /// Empty `data` is reachable with no served ids.
     #[test]
-    fn empty_data_keeps_context_and_reachable() {
+    fn empty_data_is_reachable() {
         let url = serve(r#"{"data":[]}"#, None, 200);
         let model = Model {
             url,
@@ -347,7 +366,7 @@ mod tests {
         let status = model.status();
         assert!(status.reachable);
         assert!(status.served.is_empty());
-        assert_eq!(status.context, CONTEXT);
+        assert_eq!(status.context, None);
     }
 
     /// Missing `data` is still reachable and uses `/props`.
@@ -365,7 +384,7 @@ mod tests {
         let status = model.status();
         assert!(status.reachable);
         assert!(status.served.is_empty());
-        assert_eq!(status.context, 8_192);
+        assert_eq!(status.context, Some(8_192));
     }
 
     /// A non-object `/models` body is unreachable.
@@ -379,10 +398,10 @@ mod tests {
         let status = model.status();
         assert!(!status.reachable);
         assert!(status.served.is_empty());
-        assert_eq!(status.context, CONTEXT);
+        assert_eq!(status.context, None);
     }
 
-    /// Nothing listening gives unreachable, empty served, and `CONTEXT`.
+    /// Nothing listening gives unreachable and empty served.
     #[test]
     fn nothing_listening_status() {
         let model = Model {
@@ -393,7 +412,7 @@ mod tests {
         assert_eq!(status.model, "asked");
         assert!(!status.reachable);
         assert!(status.served.is_empty());
-        assert_eq!(status.context, CONTEXT);
+        assert_eq!(status.context, None);
     }
 
     /// A zero `max_model_len` falls back to `/props`.
@@ -408,7 +427,7 @@ mod tests {
             url,
             id: "asked".to_owned(),
         };
-        assert_eq!(model.status().context, 12_288);
+        assert_eq!(model.status().context, Some(12_288));
     }
 
     /// Non-dict entries are ignored and non-string ids become empty.
@@ -425,7 +444,7 @@ mod tests {
         };
         let status = model.status();
         assert_eq!(status.served, vec![String::new(), "real".to_owned()]);
-        assert_eq!(status.context, 4_096);
+        assert_eq!(status.context, Some(4_096));
     }
 
     /// Malformed `/models` JSON is unreachable.
@@ -439,7 +458,7 @@ mod tests {
         let status = model.status();
         assert!(!status.reachable);
         assert!(status.served.is_empty());
-        assert_eq!(status.context, CONTEXT);
+        assert_eq!(status.context, None);
     }
 
     /// A float window is not an integer window.
@@ -454,7 +473,7 @@ mod tests {
             url,
             id: "asked".to_owned(),
         };
-        assert_eq!(model.status().context, CONTEXT);
+        assert_eq!(model.status().context, None);
     }
 
     /// A negative window is ignored.
@@ -465,7 +484,7 @@ mod tests {
             url,
             id: "asked".to_owned(),
         };
-        assert_eq!(model.status().context, CONTEXT);
+        assert_eq!(model.status().context, None);
     }
 
     /// Only a server that says it is blind is.

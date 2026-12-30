@@ -9,7 +9,7 @@ use fennec_engine::protocol::{Report, Request, Served, Work};
 use fennec_engine::session::{self, tokens};
 
 use crate::config::Config;
-use crate::engine::model::{Model, Status};
+use crate::engine::model::{self, Model, Status};
 use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, View, WORK};
 use crate::engine::{Ask, Checked, Engine, Hear, Reply, commands, rules};
@@ -150,7 +150,7 @@ fn request(ask: &Ask<'_>, rules: String, pictures: Option<String>) -> Request {
         model: Served {
             url: ask.model.url.clone(),
             id: ask.model.id.clone(),
-            context: ask.model.status().context,
+            context: ask.model.status().context.unwrap_or(model::CONTEXT),
             sees: ask.model.sees(),
             settings: efforts::in_request(ask.effort),
         },

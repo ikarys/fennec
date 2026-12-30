@@ -66,8 +66,14 @@ pub fn messages(entries: &[Entry], pictures: &Path) -> Vec<Value> {
     messages
 }
 
-/// About how many tokens the next prompt holds: the last size the server gave, and what came since.
-pub fn size(entries: &[Entry]) -> u64 {
+/// About how many tokens a text holds.
+pub fn estimated(text: &str) -> usize {
+    text.len() / TOKEN
+}
+
+/// About how many tokens the next prompt holds: the last size the server gave, and what came since. Until it gave one,
+/// `around` is added for what goes with the entries: the rules and the tools, which no summary makes smaller.
+pub fn size(entries: &[Entry], around: usize) -> u64 {
     let mut since = 0;
     for entry in since_summary(entries).iter().rev() {
         match entry {
@@ -77,7 +83,7 @@ pub fn size(entries: &[Entry]) -> u64 {
             _ => since += weight(entry),
         }
     }
-    since as u64
+    (around + since) as u64
 }
 
 /// The calls of the last answer that have no result.
@@ -278,10 +284,10 @@ mod tests {
             answered_with(&["a"], 1000),
             returned("a", Some("p")),
         ];
-        assert_eq!(size(&log), 1000 + 2 + PICTURE_TOKENS as u64);
-        assert_eq!(size(&[asked("123456")]), 2);
+        assert_eq!(size(&log, 40), 1000 + 2 + PICTURE_TOKENS as u64);
+        assert_eq!(size(&[asked("123456")], 40), 42);
         let summary = Entry::Compacted { text: "123".into() };
-        assert_eq!(size(&[answered_with(&[], 5000), summary]), 1);
+        assert_eq!(size(&[answered_with(&[], 5000), summary], 40), 41);
     }
 
     #[test]

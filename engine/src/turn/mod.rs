@@ -129,7 +129,7 @@ impl Turn<'_> {
         let mut said = String::new();
         let mut go_ons = GO_ONS;
         loop {
-            if history::size(self.session.entries()) > tight(self.context) {
+            if history::size(self.session.entries(), 0) > tight(self.context) {
                 // Without a summary, there is still room for a while.
                 self.make_room()?;
             }
@@ -182,7 +182,7 @@ impl Turn<'_> {
 
     /// Sends messages to the model, again when its server does not answer.
     fn send(&mut self, messages: &[serde_json::Value], work: Work) -> Result<Answer, Failed> {
-        let used = history::size(self.session.entries()) + MARGIN;
+        let used = history::size(self.session.entries(), 0) + MARGIN;
         let room = self.context.saturating_sub(used);
         let room = room.clamp(SHORTEST_ANSWER, LONGEST_ANSWER);
         let tools = self.tools.described();
@@ -192,10 +192,13 @@ impl Turn<'_> {
             tools: &tools,
             room: u32::try_from(room).unwrap_or(u32::MAX),
         };
+        let around = history::estimated(self.rules) + history::estimated(&tools.to_string());
+        let given = history::size(self.session.entries(), around);
         let mut waits = RETRIES.iter();
         loop {
             let started = Instant::now();
             let asked = if work == Work::Model {
+                (self.report)(Report::Waiting { tokens: given });
                 let mut speech = Speech::new(self.report);
                 let asked = self.model.answer(&prompt, &mut |piece| speech.hear(piece));
                 speech.end(asked.as_ref().map_or(0, |answer| answer.tokens.written));

@@ -113,6 +113,7 @@ mod tests {
             told.as_slice(),
             [
                 Report::Session { .. },
+                Report::Waiting { .. },
                 Report::Said { .. },
                 Report::Wrote { tokens: 2, .. },
                 Report::Spent { .. },

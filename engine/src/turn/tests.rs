@@ -149,6 +149,25 @@ fn unreachable() -> Result<Answer, Failure> {
 }
 
 #[test]
+fn the_model_is_waited_for_with_the_size_of_what_it_was_given() {
+    let mut stage = Stage::new([costs(calls("{}"), 500), says("done")]);
+    stage.run(None).0.unwrap();
+    let waits = stage.reports.iter().filter_map(|report| match report {
+        Report::Waiting { tokens } => Some(*tokens),
+        _ => None,
+    });
+    let [first, second] = waits.collect::<Vec<_>>()[..] else {
+        panic!("{:?}", stage.reports);
+    };
+    assert!((20..200).contains(&first), "rules and tools too: {first}");
+    assert!(
+        (500..600).contains(&second),
+        "as the server counts: {second}"
+    );
+    assert!(matches!(stage.reports[0], Report::Waiting { .. }));
+}
+
+#[test]
 fn a_tool_runs_then_the_model_answers() {
     let mut stage = Stage::new([calls(r#"{"path":"a.rs"}"#), says("done")]);
     let (ended, session) = stage.run(None);
