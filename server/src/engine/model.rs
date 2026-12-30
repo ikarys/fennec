@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::http_json::get;
 
 /// Tokens the engine is told the model holds: it compacts the session before that.
-pub const CONTEXT: u64 = 200_000;
+const CONTEXT: u64 = 200_000;
 
 /// The model the engine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]

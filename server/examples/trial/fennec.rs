@@ -1,4 +1,4 @@
-//! A Fennec of its own for each engine, driven through its HTTP API as the page does.
+//! A Fennec of its own, driven through its HTTP API as the page does.
 
 use std::error::Error;
 use std::net::TcpListener;
@@ -26,8 +26,6 @@ const ADVICE: &str = "Do as you think best.";
 /// A running Fennec.
 #[derive(Debug)]
 pub struct Fennec {
-    /// The engine it runs.
-    pub name: String,
     /// The process, ours to end.
     process: Child,
     /// Where its API is.
@@ -57,7 +55,7 @@ pub struct Done {
 
 impl Fennec {
     /// Starts one, beside this program: `target/<profile>/fennec`.
-    pub fn start(engine: &str, door: &Door) -> Result<Self, Box<dyn Error>> {
+    pub fn start(door: &Door) -> Result<Self, Box<dyn Error>> {
         let here = std::env::current_exe()?;
         let program = here
             .ancestors()
@@ -67,19 +65,17 @@ impl Fennec {
         // Free now, and taken again at once.
         let port = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
         let data = tempfile::Builder::new()
-            .prefix(&format!("fennec-compare-{engine}-"))
+            .prefix("fennec-trial-")
             .tempdir()?
             .keep();
-        println!("{engine:<9} works in {}", data.display());
+        println!("works in {}", data.display());
         let process = Command::new(program)
-            .env("FENNEC_ENGINE", engine)
             .env("FENNEC_DATA", &data)
             .env("FENNEC_PORT", port.to_string())
-            // The door refuses all: no model is ever loaded or stopped by a comparison.
+            // The door refuses all: no model is ever loaded or stopped by a trial.
             .env("FENNEC_HOMINFER", &door.url)
             .spawn()?;
         let started = Self {
-            name: engine.into(),
             process,
             api: format!("http://127.0.0.1:{port}/api"),
             data,
@@ -91,7 +87,7 @@ impl Fennec {
             }
             thread::sleep(PACE);
         }
-        Err(format!("Fennec with {engine} does not answer").into())
+        Err("Fennec does not answer".into())
     }
 
     /// Does a task, from its first message to its last.

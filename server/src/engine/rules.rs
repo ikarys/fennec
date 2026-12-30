@@ -1,4 +1,4 @@
-//! The standing rules the model is given, whatever the engine.
+//! The standing rules the model is given.
 
 use fennec_core::prompts;
 

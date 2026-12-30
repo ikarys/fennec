@@ -1,13 +1,11 @@
-//! What does the work: a borrowed engine, the model behind it, and the commands that prove a result.
+//! What does the work: the engine, the model behind it, and the commands that prove a result.
 
 mod commands;
 pub mod model;
-pub mod opencode;
 pub mod own;
 pub mod process;
 mod rules;
 pub mod sandbox;
-pub mod usage;
 
 use std::io;
 use std::path::Path;
@@ -35,7 +33,7 @@ pub struct Ask<'a> {
     pub session: Option<&'a str>,
     /// How much of it still holds, when the user went back.
     pub session_length: Option<u64>,
-    /// What was said in it, for an engine that does not know this session.
+    /// What was said in it, for a session the engine does not know.
     pub past: Option<&'a str>,
     /// It works on a copy, dropped afterwards.
     pub throwaway: bool,
@@ -89,7 +87,7 @@ pub trait Engine: Send + Sync {
     /// Tokens spent by the engine that keeps its memory here.
     fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage>;
 
-    /// How long a session is, to come back to it as it is now. `None` when this engine cannot.
+    /// How long a session is, to come back to it as it is now. `None` when it is not known.
     fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64>;
 
     /// The model answers.

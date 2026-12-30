@@ -1,11 +1,11 @@
-//! What a comparison counts.
+//! What a trial counts.
 
 use std::fmt;
 use std::time::Duration;
 
 use crate::fennec::Done;
 
-/// What an engine did over all its runs.
+/// What the engine did over all its runs.
 #[derive(Debug, Clone, Default)]
 pub struct Score {
     /// Tasks whose check passed.

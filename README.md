@@ -5,8 +5,7 @@ private copy, proves what it did, and nothing reaches your files or your reposit
 
 ## Run it
 
-Needed: Linux, Rust, Node, `bwrap`, `git`, [opencode](https://opencode.ai) and a model server that speaks the
-OpenAI API. From the root of the repository:
+Needed: Linux, Rust, Node, `bwrap`, `git` and a model server that speaks the OpenAI API. From the root of the repository:
 
 ```
 just dev
@@ -26,8 +25,6 @@ a model that reads images. Without them it works, but it cannot look at its page
 | `FENNEC_MODEL_URL` | `http://127.0.0.1:8000/v1` |
 | `FENNEC_MODEL` | `glimmer` |
 | `FENNEC_HOMINFER` | `http://127.0.0.1:8090` |
-| `FENNEC_ENGINE` | `own`, Fennec's own engine; `opencode` for the one it replaces |
-| `FENNEC_OPENCODE` | `~/.opencode/bin/opencode` |
 
 The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
 first start.
@@ -57,7 +54,7 @@ Point at a message, or reach it with Tab, to act on it:
 - **Edit** a request, or **ask again**: what is below is dropped, and the agent's files are as they were before. What
   you accepted in your folder is never touched. The page asks first when other requests go with it.
 
-They need Fennec's own engine. A message from before, or a work of the factory, can only be copied.
+A message from before this existed, or a work of the factory, can only be copied.
 
 ## The model and its effort
 
@@ -118,7 +115,7 @@ When you are not writing. A key that changes something only selects its button: 
 
 ## Limits to know
 
-- Web searches go through Exa or Parallel, which receive the search terms. The agent is told to keep your files, names
+- Web searches go through Exa, which receives the search terms. The agent is told to keep your files, names
   and secrets out of them, but nothing enforces it.
 - The network is open inside the sandbox, including the services on this machine.
 - Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
@@ -133,11 +130,15 @@ When you are not writing. A key that changes something only selects its button: 
 | Folder | Holds |
 |---|---|
 | `core/` | The rules, without any input or output: conversation, plan, report, changes, prompts, and what the page shows |
-| `server/` | What touches the world: engine, sandbox, copies, git, previews, figures, HTTP |
+| `engine/` | The agent engine: the loop with the model, its tools, the session it keeps. Run in the sandbox for one turn |
+| `server/` | What touches the world: sandbox, models, copies, git, previews, figures, HTTP |
 | `web/` | The page, in React. It draws what the server decides, nothing more |
 
 `server/assets/look.js` is the one script outside of the page: Playwright, which lets the agent see its pages, is
 driven in JavaScript. The API is in [CONTRACT.md](CONTRACT.md).
+
+`just trial 3 bug page` tries the engine on known tasks with the model that is loaded, and counts the checks passed, the
+time and the tokens. Without arguments, every task is done once.
 
 Usage, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
 goes. The machine is only read while someone looks or while an agent works.

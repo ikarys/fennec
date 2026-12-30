@@ -1,30 +1,8 @@
 //! Settings, read once from the environment.
 
 use std::path::PathBuf;
-use std::str::FromStr;
 
 use crate::engine::model::Model;
-
-/// The engines there are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Which {
-    /// Ours.
-    Own,
-    /// The borrowed one.
-    OpenCode,
-}
-
-impl FromStr for Which {
-    type Err = String;
-
-    fn from_str(name: &str) -> Result<Self, String> {
-        match name {
-            "own" => Ok(Self::Own),
-            "opencode" => Ok(Self::OpenCode),
-            _ => Err(format!("FENNEC_ENGINE is neither own nor opencode: {name}")),
-        }
-    }
-}
 
 /// Where Fennec keeps its data, listens, and finds what it drives.
 #[derive(Debug, Clone)]
@@ -39,15 +17,10 @@ pub struct Config {
     pub model: Model,
     /// Address of Hominfer, which loads the models.
     pub hominfer: String,
-    /// What does the work.
-    pub engine: Which,
-    /// The borrowed engine.
-    pub opencode: PathBuf,
 }
 
 impl Config {
-    /// Reads `FENNEC_DATA`, `FENNEC_PORT`, `FENNEC_MODEL_URL`, `FENNEC_MODEL`, `FENNEC_HOMINFER`,
-    /// `FENNEC_ENGINE` and `FENNEC_OPENCODE`.
+    /// Reads `FENNEC_DATA`, `FENNEC_PORT`, `FENNEC_MODEL_URL`, `FENNEC_MODEL` and `FENNEC_HOMINFER`.
     pub fn from_env() -> Result<Self, String> {
         let home = std::env::home_dir().ok_or("no home directory")?;
         let text =
@@ -66,8 +39,6 @@ impl Config {
                 id: text("FENNEC_MODEL", "glimmer"),
             },
             hominfer: text("FENNEC_HOMINFER", "http://127.0.0.1:8090"),
-            engine: text("FENNEC_ENGINE", "own").parse()?,
-            opencode: path("FENNEC_OPENCODE", home.join(".opencode/bin/opencode")),
             home,
         })
     }

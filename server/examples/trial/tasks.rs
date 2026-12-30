@@ -77,7 +77,7 @@ impl Task {
 
 /// A folder of a task.
 fn folder(task: &str, part: &str) -> PathBuf {
-    let tasks = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/compare/tasks");
+    let tasks = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/trial/tasks");
     Path::new(tasks).join(task).join(part)
 }
 

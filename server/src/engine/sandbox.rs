@@ -126,14 +126,6 @@ impl Sandbox {
         if let Some(Mounts { memory, given }) = mounts {
             command.arg("--bind").arg(memory).arg(MEMORY);
             command.arg("--bind").arg(given).arg(GIVEN);
-            command.args(["--setenv", "XDG_CONFIG_HOME", GIVEN]);
-            for (name, folder) in [("DATA", "data"), ("STATE", "state"), ("CACHE", "cache")] {
-                command.args([
-                    "--setenv",
-                    &format!("XDG_{name}_HOME"),
-                    &format!("{MEMORY}/{folder}"),
-                ]);
-            }
         }
         command
             .args([
