@@ -1,0 +1,587 @@
+/** What the server sends. The rules behind each field live in `fennec-core`, never here. */
+
+import type { Job } from "./factory-types";
+import type { Doings, Work } from "./step-types";
+
+/** How a state calls the user. */
+export type Tone = "needs" | "bad" | "running" | "calm";
+
+/** The drawing of a state. */
+export type Sign = "question" | "plan" | "start" | "decide" | "stuck" | "work" | "wait" | "done" | "stopped" | "talk";
+
+/** Where a conversation stands. */
+export interface Standing {
+  bucket: "needs" | "running" | "finished" | "chat";
+  tone: Tone;
+  sign: Sign;
+  label: string;
+  badge: string;
+}
+
+/** A folder conversations work in. */
+export interface Project {
+  key: string;
+  /** Where a new request of this project works, "" for nowhere. */
+  folder: string;
+  label: string;
+}
+
+/** One line of the tree. */
+export interface Entry {
+  id: string;
+  title: string;
+  project: string;
+  standing: Standing;
+  hint: string;
+  count: string;
+  meta: string;
+  updated: number;
+  /** Where the words the user looks for are, when they are in a message. */
+  found: Found | null;
+  care: Care;
+}
+
+/** Where a session stands for who puts things in order. */
+export interface Care {
+  archived: boolean;
+  /** Why it can be neither archived nor deleted now, "" when it can. */
+  held: string;
+  /** What goes with it when it is deleted. */
+  loss: string;
+}
+
+/** A word in a message. */
+export interface Found {
+  /** The time of the message: it names it. */
+  at: number;
+  before: string;
+  word: string;
+  after: string;
+}
+
+/** What is inside a branch, to say it when it is folded. */
+export interface Holds {
+  all: number;
+  you: number;
+  working: number;
+}
+
+/** A session and the ones under it. */
+export interface Stem extends Entry {
+  /** What is under it, without it. */
+  holds: Holds;
+  under: Entry[];
+}
+
+/** A group the user made in a project. */
+export interface Group {
+  name: string;
+  holds: Holds;
+  sessions: Stem[];
+}
+
+/** A project and what is under it. */
+export interface Branch extends Project {
+  pinned: boolean;
+  holds: Holds;
+  groups: Group[];
+  /** In no group. */
+  sessions: Stem[];
+}
+
+/** Every session, under its project. */
+export interface Tree {
+  projects: Branch[];
+  /** Only what the user looks for is there: nothing stays folded. */
+  narrowed: boolean;
+  /** What to say when there is nothing to show, "" otherwise. */
+  empty: string;
+  you: number;
+  working: number;
+  /** The session that waits for the user the most. */
+  next: string | null;
+  /** The session whose app runs. */
+  serving: string | null;
+  /** Works of the factory that wait for the user. */
+  works: number;
+}
+
+/** What the user looks for in the tree. */
+export interface Search {
+  find: string;
+  only: "you" | "working" | "archived" | null;
+}
+
+/** A ready answer. */
+export interface Choice {
+  label: string;
+  why: string;
+  /** A sketch of what this answer gives, as a path in the folder. */
+  picture?: string;
+}
+
+/** Something only the user can settle. */
+export interface Question {
+  tag: string;
+  q: string;
+  why: string;
+  options: Choice[];
+  picture: string;
+}
+
+/** Where a task stands. */
+export type TaskStatus = "todo" | "doing" | "done" | "blocked" | "failed" | "dropped";
+
+/** One task of a plan. */
+export interface Task {
+  id: string;
+  title: string;
+  proof: string;
+  summary: string;
+  status: TaskStatus;
+}
+
+/** A plan. */
+export interface Frame {
+  goal: string;
+  proof: string;
+  check: string;
+  limits: string[];
+  tasks: Task[];
+}
+
+/** How a step is drawn. */
+export type StepMark = "todo" | "now" | "done" | "needs" | "bad";
+
+/** A task of a work, with what was done for it. */
+export interface DoneTask extends Task {
+  /** `null` before anything. */
+  work: Work | null;
+}
+
+/** How far a work is. */
+export interface Progress {
+  marks: StepMark[];
+  text: string;
+  tasks: DoneTask[];
+  /** What was done for a work in one piece. */
+  work: Work | null;
+  current: number | null;
+  under_way: boolean;
+}
+
+/** One line of proof. */
+export interface Proof {
+  trust: "verified" | "judged" | "failed";
+  label: string;
+  text: string;
+  command: string;
+}
+
+/** The page the user comes back to. */
+export interface Report {
+  heading: string;
+  options: Choice[];
+  picture: string;
+  done: string[];
+  proof: Proof[];
+  evidence_label: string;
+  evidence: string;
+  went_wrong: boolean;
+  removed: string[] | null;
+  choices_label: string;
+  choices: string[];
+  list_changes: string[];
+}
+
+/** What stands now and what is asked of the user. */
+export type Sheet =
+  | { kind: "plan"; frame: Frame; proves_nothing: boolean }
+  | { kind: "work"; progress: Progress; now: { title: string; gives: string; step: string }; started: number }
+  | { kind: "report"; progress: Progress; report: Report; started: number; ended: number };
+
+/** Something to do with a message. */
+export interface Offer {
+  kind: "copy" | "keep" | "fork" | "edit" | "replay";
+  /** What it costs, to read before. "" when nothing is lost. */
+  warning: string;
+}
+
+/** A part of what the model got: words of the user, or of the file of a command. */
+export interface Piece {
+  text: string;
+  typed: boolean;
+}
+
+/** One entry of the log. */
+export interface Handed {
+  /** Where it is kept: it names the file in what is sent. */
+  path: string;
+  name: string;
+  kind: "picture" | "file";
+}
+
+/** One message of the log. */
+export interface Message {
+  role: "user" | "agent" | "system";
+  text: string;
+  /** The files the user handed with it. */
+  files: Handed[];
+  /** How it starts when it calls a command, like `/fix`. "" when it does not. */
+  command: string;
+  /** What the model got in its place. Empty when it got the same. */
+  prompt: Piece[];
+  /** What was done before saying it, `null` when it only spoke. */
+  work: Work | null;
+  /** How long it took, and how fast the model wrote on average. "" when it is not known. */
+  time: string;
+  speed: string;
+  /** When it was said. It names the message in what is asked. */
+  at: number;
+  /** It says what went wrong. */
+  failed: boolean;
+  /** It says that the conversation was summed up. */
+  summed: boolean;
+  /** What to know of it, "" for nothing. */
+  note: string;
+  offers: Offer[];
+}
+
+/** A changed file, or a folder (`kind` null) that holds some. */
+export interface TreeNode {
+  name: string;
+  path: string;
+  kind: "added" | "modified" | "deleted" | null;
+  added: number;
+  removed: number;
+  /** Where the user stands with a file: `null` when they never opened it. */
+  seen: "read" | "changed" | null;
+  files: number;
+  children: TreeNode[];
+}
+
+/** What changed in a file that waits. */
+export interface OpenedFile {
+  diff: string;
+  /** From when on it can be shown. Empty when there is no choice. */
+  since: Pick[];
+}
+
+/** The files that wait for the user, and the commit they would make. */
+export interface Approval {
+  place: { folder: string; git: { branch: string; refusal: string } | null };
+  tree: TreeNode[];
+  count: number;
+  open: boolean;
+  /** It is put in front of the user now. */
+  asks: boolean;
+  /** One line is enough to ask. */
+  brief: boolean;
+  later: boolean;
+  unproved: boolean;
+  analysis: string;
+  message: string;
+  /** `null` when it is not offered. */
+  auto_commit: boolean | null;
+}
+
+/** A message that waits to be read. */
+export interface Waiting {
+  text: string;
+  files: Handed[];
+  /** When it was said. It names the message in what is asked. */
+  at: number;
+  /** When it will be read. */
+  when: string;
+}
+
+/** The line one writes in. */
+export interface ComposerState {
+  placeholder: string;
+  next: string;
+  next_files: Handed[];
+  leave: string;
+  /** What was said while it works, and not read yet. */
+  waiting: Waiting[];
+  can_stop: boolean;
+  can_hand_over: boolean;
+}
+
+/** Something the agent made, to look at. */
+export interface Page {
+  path: string;
+  kind: "app" | "page" | "text" | "picture";
+  /** After a change, who looks at it goes on looking at it. */
+  stays: boolean;
+  at: number;
+  url: string;
+}
+
+/** Where the app of a conversation stands. */
+export interface AppView {
+  /** `off`: opening its page starts it. `stopped`: only the user starts it again. */
+  state: "off" | "running" | "stopped";
+  port: number;
+  output: string;
+}
+
+/** A part of the page of a conversation. */
+export type Part = "now" | "preview" | "files" | "tasks" | "workflow" | "log";
+
+/** What opens a part. */
+export interface Tab {
+  part: Part;
+  label: string;
+  count: number | null;
+}
+
+/** What a session starts from, when another one prepared it. */
+export interface Prepared {
+  request: string;
+  /** What the other session learned that matters for it. */
+  knows: string[];
+  /** The session that prepared it. */
+  from: string;
+  from_title: string;
+}
+
+/** Something to choose. */
+export interface Pick {
+  value: string;
+  label: string;
+  on: boolean;
+  off_limits: boolean;
+}
+
+/** Who can answer: the models, and how long the chosen one thinks. */
+export interface Brain {
+  models: Pick[];
+  /** Empty when it has no such setting. */
+  efforts: Pick[];
+  /** What using it does to the machine, "" for nothing. */
+  note: string;
+}
+
+/** Another model, another effort. What is absent stays as it is. */
+export interface MindChange {
+  model?: string;
+  effort?: string;
+}
+
+/** What picking a line of the commands does. */
+export type CommandAct = { do: "write"; text: string } | { do: "model"; model: string } | { do: "new" } | { do: "compact" };
+
+/** A line of the commands. Its name comes in three parts, to show the one that was typed. */
+export interface CommandChoice {
+  before: string;
+  word: string;
+  after: string;
+  /** What it does. */
+  what: string;
+  /** Where it comes from. */
+  from: string;
+  act: CommandAct;
+}
+
+/** What a command expects after its name. */
+export interface ExpectedCommand {
+  usage: string;
+  what: string;
+  /** Where its file is. */
+  path: string;
+  /** What the file says. */
+  text: string;
+}
+
+/** What can be called for what is typed. */
+export interface CommandMenu {
+  /** The best first. */
+  picks: CommandChoice[];
+  /** The command whose name is written in full. */
+  command: ExpectedCommand | null;
+}
+
+/** A command to keep. */
+export interface NewCommand {
+  name: string;
+  what: string;
+  text: string;
+  /** Where it can be called. */
+  scope: "project" | "user";
+}
+
+/** A session another one can be under. */
+export interface Head {
+  id: string;
+  title: string;
+}
+
+/** Everything the page of a conversation shows. */
+export interface Item {
+  id: string;
+  title: string;
+  project: Project;
+  /** The group it is in, "" for none. */
+  group: string;
+  /** The groups of its project. */
+  groups: string[];
+  /** The session it is under, "" for none. */
+  above: string;
+  /** The sessions it can be under. */
+  heads: Head[];
+  /** The instructions of its project its agent follows. */
+  guide: { path: string; note: string } | null;
+  /** `null` for a work of the factory: each agent has its own. */
+  brain: Brain | null;
+  /** Who can put its files in its folder. Empty when there is nothing to choose. */
+  filing: Pick[];
+  phase: string;
+  updated: number;
+  standing: Standing;
+  meta: string;
+  tabs: Tab[];
+  /** The part to open first. What is asked of the user is at its end. */
+  front: Part;
+  /** Set while it waits for the user to start it. */
+  prepared: Prepared | null;
+  /** The last session it prepared that waits to be started. */
+  beside: { id: string; title: string; group: string } | null;
+  activity: { plain: string; raw: string } | null;
+  /** What its agent does now, `null` when it does nothing. */
+  live: Doings | null;
+  questions: Question[];
+  sheet: Sheet | null;
+  /** The start of its last answer, for who looks at another part than the log. */
+  reply: string | null;
+  messages: Message[];
+  approval: Approval | null;
+  composer: ComposerState;
+  /** How full its model is, `null` before its first answer. */
+  context: Gauge | null;
+  pages: Page[];
+  app: AppView | null;
+  files_url: string;
+  pages_at: number;
+  /** Set for a work of the factory. */
+  job: Job | null;
+  /** `null` for a work of the factory. */
+  care: Care | null;
+}
+
+/** How full the model of a conversation is, in one line. */
+export interface Gauge {
+  /** "79%", or "12k" when nobody knows how much it can hold. */
+  held: string;
+  /** In hundredths of what it can hold: what is used, and where it sums up. */
+  level: { used: number; tight: number; is_tight: boolean } | null;
+  /** It is being summed up. */
+  sums_up: boolean;
+  /** Tokens read and written since the start. */
+  cost: string;
+}
+
+/** What fills the model of a conversation. */
+export interface Makeup {
+  held: string;
+  of: string;
+  /** The largest first. */
+  rows: ContextRow[];
+  /** Why it cannot be summed up now, "" when it can. */
+  blocked: string;
+  foot: string;
+}
+
+/** One part of what fills a model, or a piece of one. */
+export interface ContextRow {
+  name: string;
+  /** How many there are, "" when that says nothing. */
+  count: string;
+  size: string;
+  share: string;
+  /** In hundredths of the longest bar. */
+  width: number;
+  /** It is what is left. */
+  free: boolean;
+  rows: ContextRow[];
+}
+
+/** What came of an approval. */
+export interface Accepted {
+  applied: string[];
+  conflicts: string[];
+  commit: string | null;
+  commit_error: string;
+  said: string;
+}
+
+/** A piece of a Markdown file, with what happened to it. */
+export interface Passage {
+  mark: "same" | "new" | "gone";
+  text: string;
+}
+
+/** Folders to pick from. Paths are seen from home. */
+export interface Folders {
+  path: string;
+  parent: string | null;
+  exact: boolean;
+  folders: { name: string; path: string }[];
+}
+
+/** What answers at the model address. */
+export interface ModelStatus {
+  model: string;
+  served: string[];
+  /** `null` when its server does not say. */
+  context: number | null;
+  /** From this many tokens on, it starts to forget. */
+  tight: number | null;
+  reachable: boolean;
+}
+
+/** What one or several processes cost. */
+export interface Load {
+  cpu_percent: number;
+  memory_mb: number;
+  processes: number;
+}
+
+/** One graphics card. */
+export interface Gpu {
+  name: string;
+  percent: number;
+  memory_mb: number;
+  memory_total_mb: number;
+}
+
+/** One reading of the machine. */
+export interface Sample {
+  at: number;
+  fennec: Load;
+  engine: Load;
+  memory_used_mb: number;
+  memory_total_mb: number;
+  gpus: Gpu[];
+}
+
+/** Where the time goes. */
+export interface Timing {
+  name: string;
+  count: number;
+  total_ms: number;
+  mean_ms: number;
+  max_ms: number;
+}
+
+/** What Fennec costs. */
+export interface Profile {
+  samples: Sample[];
+  timings: Timing[];
+}
+
+/** A conversation changed; `call` when it wants the user back. With `live`, only what its agent does changed. */
+export interface Change {
+  id?: string;
+  call?: { title: string; body: string };
+  live?: Doings;
+}

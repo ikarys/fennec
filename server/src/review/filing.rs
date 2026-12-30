@@ -1,0 +1,87 @@
+//! Puts files in the folder without asking, for a session or for all those of a folder, when the user chose so.
+
+use std::path::Path;
+
+use fennec_core::conversation::{Conversation, Phase, Refused};
+use fennec_core::filing::{Filing, waits_anyway};
+
+use crate::error::Result;
+use crate::fennec::Fennec;
+use crate::review::accept::{self, Decision};
+use crate::review::git::Repository;
+use crate::store::now;
+
+/// What the user chose for a session. `None` when there is nothing to choose: it has no folder, or the factory has it.
+pub fn of(app: &Fennec, c: &Conversation) -> Option<Filing> {
+    let source = c.source.as_ref().filter(|_| c.job.is_none())?;
+    Some(if app.trusted.read().contains(source) {
+        Filing::Always
+    } else if c.auto_file {
+        Filing::Session
+    } else {
+        Filing::Ask
+    })
+}
+
+/// Keeps what the user chose. The files that wait already go too.
+pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
+    let c = app.store.get(id)?;
+    let source = c.source.filter(|_| c.job.is_none());
+    let source = source.ok_or(Refused("This session has no folder to put files in"))?;
+    app.trusted.change(|trusted| {
+        if filing == Filing::Always {
+            trusted.insert(source);
+        } else {
+            trusted.remove(&source);
+        }
+        Ok(())
+    })?;
+    app.store.note(id, |c| {
+        c.auto_file = filing == Filing::Session;
+        Ok(())
+    })?;
+    by_itself(app, id)
+}
+
+/// Puts in the folder what waits, when the user chose so. A file they changed meanwhile, or that other agents obey,
+/// still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
+pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
+    let c = app.store.get(id)?;
+    let Some(source) = c.source.as_deref().map(Path::new) else {
+        return Ok(());
+    };
+    let proved = || c.report.as_ref().is_some_and(|report| report.proof_ok);
+    let ripe = match c.phase {
+        Phase::Chat => true,
+        Phase::Done => proved() && Repository::of(source).is_none(),
+        _ => false,
+    };
+    if !ripe || c.at_rest().is_err() || matches!(of(app, &c), None | Some(Filing::Ask)) {
+        return Ok(());
+    }
+    let copies = app.store.copies(id);
+    let free = c
+        .pending
+        .iter()
+        .filter(|change| !waits_anyway(change) && !accept::conflicts(source, &copies, change));
+    let paths: Vec<String> = free.map(|change| change.path.clone()).collect();
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let decision = Decision {
+        paths: Some(paths),
+        commit: None,
+    };
+    let Err(error) = accept::accept(app, id, &decision) else {
+        return Ok(());
+    };
+    app.store.update(id, |c| {
+        // Something said meanwhile comes first: the files go after its answer.
+        if c.at_rest().is_ok() {
+            c.fail(
+                &format!("The files were not put in the folder: {}", error.message),
+                now(),
+            );
+        }
+    })
+}

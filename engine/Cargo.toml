@@ -1,0 +1,26 @@
+[package]
+name = "fennec-engine"
+description = "Fennec's agent engine: one turn of a local model with its tools, inside the sandbox."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+base64 = "0.23"
+fennec-core.workspace = true
+# Pages come with any HTML there is: reading it by hand would be longer and worse.
+htmd = "0.8"
+llm-providers-connector = "0.3"
+rustix = { version = "1", features = ["event", "fs", "process"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

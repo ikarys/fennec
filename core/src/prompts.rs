@@ -1,0 +1,139 @@
+//! What Fennec says to the model. The texts live in `prompts/*.md`; `<<name>>` marks a value to fill in.
+
+/// Asks for the plan of a work: goal, proof, questions, tasks.
+pub const FRAME: &str = include_str!("../prompts/frame.md");
+/// Added to a message sent while a plan waits for the user's approval.
+pub const PLAN_NOTE: &str = include_str!("../prompts/plan_note.md");
+/// Hands one task over.
+pub const TASK: &str = include_str!("../prompts/task.md");
+/// Tells an agent of the factory who it is, before the task it is handed.
+pub const MEMBER: &str = include_str!("../prompts/member.md");
+/// Asks a fresh reader whether a work holds what it claims.
+pub const REVIEW: &str = include_str!("../prompts/review.md");
+/// Asks a fresh reader to sort the notes of a work made of several tasks.
+pub const CLOSE: &str = include_str!("../prompts/close.md");
+/// Asks a fresh reader what the user no longer has.
+pub const LOSS: &str = include_str!("../prompts/loss.md");
+/// Asks a fresh reader for a commit proposal.
+pub const COMMIT: &str = include_str!("../prompts/commit.md");
+/// Hands what was said to an engine that does not know the conversation.
+pub const PAST: &str = include_str!("../prompts/past.md");
+/// Tells the agent what the user says while it works.
+pub const MIDWAY: &str = include_str!("../prompts/midway.md");
+/// The engine's standing rules.
+pub const RULES: &str = include_str!("../prompts/rules.md");
+/// Among them, what to know of the model when it runs at the user's.
+pub const LOCAL_MODEL: &str = include_str!("../prompts/local_model.md");
+/// The same, when it is opened by a key or on the Internet.
+pub const LENT_MODEL: &str = include_str!("../prompts/lent_model.md");
+/// More rules, when a browser is there to look at pages.
+pub const LOOK_RULES: &str = include_str!("../prompts/look_rules.md");
+/// The user's own instructions for a project, after the rules.
+pub const GUIDE: &str = include_str!("../prompts/guide.md");
+
+/// The skills the agent can read, after the rules.
+pub const SKILLS: &str = include_str!("../prompts/skills.md");
+
+/// Fills the `<<name>>` marks of a prompt. What is filled in is never read again for marks.
+pub fn fill(prompt: &str, values: &[(&str, &str)]) -> String {
+    let (mut out, mut rest) = (String::with_capacity(prompt.len()), prompt);
+    while let Some(start) = rest.find("<<") {
+        let after = &rest[start + 2..];
+        let known = after.find(">>").and_then(|end| {
+            values
+                .iter()
+                .find(|(name, _)| *name == &after[..end])
+                .map(|(_, value)| (end, value))
+        });
+        match known {
+            Some((end, value)) => {
+                out.push_str(&rest[..start]);
+                out.push_str(value);
+                rest = &after[end + 2..];
+            }
+            None => {
+                out.push_str(&rest[..start + 2]);
+                rest = after;
+            }
+        }
+    }
+    out + rest
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_are_filled_once() {
+        assert_eq!(
+            fill("a <<x>> << b <<y>>", &[("x", "<<y>>"), ("y", "2")]),
+            "a <<y>> << b 2"
+        );
+    }
+
+    #[test]
+    fn every_mark_of_the_prompts_is_known() {
+        let names = [
+            "today",
+            "extra",
+            "goal",
+            "limits",
+            "title",
+            "proof",
+            "check_line",
+            "notes",
+            "retry",
+            "tasks",
+            "summary",
+            "said",
+            "files",
+            "check",
+            "done",
+            "choices",
+            "unchecked",
+            "diff",
+            "asked",
+            "log",
+            "cut",
+            "url",
+            "model",
+            "props",
+            "served",
+            "member",
+            "name",
+            "role",
+            "mission",
+            "rights",
+            "before",
+            "fault",
+            "verdict",
+            "path",
+            "guide",
+        ];
+        let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
+        for prompt in [
+            FRAME,
+            PLAN_NOTE,
+            TASK,
+            MEMBER,
+            REVIEW,
+            CLOSE,
+            LOSS,
+            COMMIT,
+            PAST,
+            RULES,
+            LOOK_RULES,
+            GUIDE,
+            LOCAL_MODEL,
+            LENT_MODEL,
+        ] {
+            let filled = fill(prompt, &values);
+            assert!(
+                !filled.contains("<<"),
+                "a mark is left in: {}",
+                &filled[..60]
+            );
+        }
+    }
+}

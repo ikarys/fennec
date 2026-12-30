@@ -1,0 +1,257 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { arrange, keepCommand } from "../api/client";
+import type { Action, Decision } from "../api/client";
+import type { Accepted, Item, Part, Tab } from "../api/types";
+import { SessionActs } from "../care/SessionActs";
+import type { Keep } from "../care/SessionActs";
+import type { Keeping } from "../commands/KeepDialog";
+import { WorkflowPart } from "../factory/WorkflowPart";
+import { Portrait } from "../factory/Portrait";
+import { Preview } from "../preview/Preview";
+import { usePreview } from "../preview/usePreview";
+import { QuestionsCard } from "../questions/QuestionsCard";
+import { ApprovalCard } from "../review/ApprovalCard";
+import { ApprovalLine } from "../review/ApprovalLine";
+import { DiscardDialog } from "../review/DiscardDialog";
+import { useDraft } from "../review/useDraft";
+import { SessionContext } from "../steps/session";
+import { ErrandCard } from "../terminal/ErrandCard";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+import { Icon } from "../ui/Icon";
+import { FilesContext, Markdown } from "../ui/Markdown";
+import { NameField } from "../ui/NameField";
+import { ago } from "../ui/text";
+import { useFollow } from "../ui/useFollow";
+import { GroupPicker } from "./GroupPicker";
+import { Log } from "./Log";
+import { Now } from "./Now";
+import { Beside } from "./PreparedSheet";
+import { Tabs } from "./Tabs";
+import { TaskList } from "./Tasks";
+import "./ItemPage.css";
+
+/** Props for {@link ItemPage}. */
+export interface ItemPageProps {
+  item: Item;
+  /** The message to go to, named by its time. Another object goes there again. */
+  aim?: { at: number } | null;
+  /** Pictures are shown in the text, not only linked. */
+  pictures: boolean;
+  /** Does something in this conversation. */
+  act: (action: Action, body?: object) => Promise<boolean>;
+  /** Goes on another way from a message, in a new session. */
+  fork: (at: number) => Promise<unknown>;
+  accept: (decision: Decision) => Promise<Accepted | undefined>;
+  /** Starts the session this one prepared. */
+  begin: (id: string) => Promise<unknown>;
+  /** What keeps the sessions in order. */
+  keep: Keep;
+  /** The terminal of the user, beside the session. `null` where there is none. */
+  terminal: { open: boolean; show: () => void; hide: () => void } | null;
+}
+
+/** For a file the agent speaks of when nothing else can be looked at. */
+const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
+
+/** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
+export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin, keep, terminal }: ItemPageProps) {
+  const [discarding, setDiscarding] = useState(false);
+  const [naming, setNaming] = useState(false);
+  // A choice holds for one phase: the next one puts what matters then in front.
+  const [chosen, setChosen] = useState({ part: item.front, phase: "" });
+  const preview = usePreview(item);
+  const { standing, activity, live, messages, approval, sheet, front } = item;
+  const draft = useDraft(approval !== null);
+
+  const listed = item.tabs.some((tab) => tab.part === "preview");
+  const tabs = listed || preview.view === null ? item.tabs : [...item.tabs, UNLISTED];
+  const part = chosen.phase === item.phase && tabs.some((tab) => tab.part === chosen.part) ? chosen.part : front;
+  const go = (to: Part): void => setChosen({ part: to, phase: item.phase });
+
+  // Something comes: the log stays at its end. Then the answer is read from its start.
+  const awaits = live !== null || messages.at(-1)?.role === "user";
+  const { view, following, onScroll, onClick, follow, goTo } = useFollow<HTMLDivElement>(part === "log" && awaits);
+  const answer = (): void => goTo(view.current?.querySelector<HTMLElement>(".said:nth-last-child(1 of :not(.said--system))")?.offsetTop ?? 0);
+  // What puts the view elsewhere: another part, another request in the log, another phase in the rest.
+  const request = messages.findLast(({ role, note }) => role === "user" && note === "");
+  const place = part === "log" ? `log ${request?.at}` : `${part} ${item.phase}`;
+  useLayoutEffect(() => {
+    if (part !== "log") goTo(0);
+    else if (awaits) follow();
+    else answer();
+  }, [place]);
+  useLayoutEffect(() => {
+    // Who went up is reading something else.
+    if (part === "log" && !awaits && following) answer();
+  }, [awaits]);
+  // Last: it wins over the two above.
+  const reached = useRef<typeof aim>(null);
+  useLayoutEffect(() => {
+    if (aim === null || reached.current === aim) return;
+    if (part !== "log") {
+      go("log");
+      return;
+    }
+    reached.current = aim;
+    const message = view.current?.querySelector<HTMLElement>(".said--found");
+    if (message) goTo(message.offsetTop);
+  }, [aim, part]);
+
+  const review = approval !== null && (
+    <ApprovalCard
+      id={item.id}
+      approval={approval}
+      draft={draft}
+      version={item.updated}
+      onAccept={accept}
+      onDiscard={() => setDiscarding(true)}
+      onPropose={() => act("proposal")}
+      onAutoCommit={(on) => act("settings", { auto_commit: on })}
+      onFiles={part === "files" ? undefined : () => go("files")}
+    />
+  );
+  const keeping: Keeping = {
+    project: item.project.folder !== "",
+    save: (command) => keepCommand({ id: item.id, folder: "" }, command),
+  };
+  const views: Record<Part, () => ReactNode> = {
+    now: () => <Now item={item} act={act} />,
+    preview: () =>
+      preview.view && (
+        <Preview
+          id={item.id}
+          view={preview.view}
+          pages={item.pages}
+          app={item.app}
+          onPick={preview.show}
+          onReload={preview.reload}
+          onReveal={(path) => act("reveal", { path })}
+          onRun={(order) => act("app", { do: order })}
+        />
+      ),
+    files: () => review,
+    tasks: () =>
+      sheet?.kind === "report" && (
+        <Card icon="tasks" title="Tasks">
+          <TaskList progress={sheet.progress} />
+        </Card>
+      ),
+    workflow: () => item.job && <WorkflowPart job={item.job} />,
+    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text, files) => act("replay", { at, text, files }) }} keeping={keeping} />,
+  };
+  const show = (path: string): void => {
+    preview.show(path);
+    go("preview");
+  };
+  return (
+    <SessionContext value={item.id}>
+      <FilesContext value={{ url: item.files_url, show, pictures }}>
+        <header className="item__head">
+          <div className="item__name">
+            {naming ? (
+              <NameField label="Session name" initial={item.title} onName={(name) => keep.rename(item.id, name)} onClose={() => setNaming(false)} />
+            ) : (
+              <h2 className="item__title">{item.title || "Untitled"}</h2>
+            )}
+            {item.care !== null && !naming && (
+              <SessionActs id={item.id} title={item.title} care={item.care} keep={keep} onRename={() => setNaming(true)} />
+            )}
+            {terminal !== null && (
+              <span className="item__terminal">
+                <Button kind="icon" title={terminal.open ? "Hide the terminal" : "Open a terminal"} onPress={terminal.open ? terminal.hide : terminal.show}>
+                  <Icon name="terminal" />
+                </Button>
+              </span>
+            )}
+          </div>
+          <div className="item__meta">
+            {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
+            {item.care?.archived && <span className="item__badge tone--calm">Archived</span>}
+            <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
+            {item.guide !== null && (
+              <button type="button" className="item__guide" title={item.guide.note} onClick={() => item.guide && show(item.guide.path)}>
+                {item.guide.path}
+              </button>
+            )}
+            {item.job === null ? (
+              <GroupPicker
+                group={item.group}
+                groups={item.groups}
+                above={item.above}
+                heads={item.heads}
+                onPick={(group) => act("settings", { group })}
+                onUnder={(under) => act("settings", { under })}
+                onNew={async (name) => {
+                  await arrange("groups", { project: item.project.key, name });
+                  await act("settings", { group: name });
+                }}
+              />
+            ) : (
+              <span className="item__who">
+                <Portrait face={item.job.face} />
+                {[item.job.face.name, item.job.flow].filter((part) => part !== "").join(", ")}
+              </span>
+            )}
+          </div>
+        </header>
+        <Tabs tabs={tabs} current={part} onPick={go} />
+        <div ref={view} className={`item__body item__body--${part}`} onScroll={onScroll} onClick={onClick}>
+          {/* Hidden, not removed: what is being typed stays while another part is looked at. The log takes no typing. */}
+          <div hidden={part !== front}>
+            {(part === front || front !== "log") && views[front]()}
+            {item.questions.length > 0 && (
+              <QuestionsCard
+                key={item.questions.map((question) => question.q).join("\n")}
+                questions={item.questions}
+                filesUrl={item.files_url}
+                onSubmit={(answers) => act("answers", { answers })}
+                onCancel={() => act("cancel")}
+              />
+            )}
+          </div>
+          {part === front ? approval?.asks && !approval.brief && review : views[part]()}
+        </div>
+        {part === "log" && live !== null && !following && (
+          <div className="item__follow">
+            <Button kind="plain" title="Stay on what it does now" onPress={follow}>
+              <Icon name="down" />
+              Follow
+            </Button>
+          </div>
+        )}
+        {/* The log already shows it, line by line. */}
+        {activity !== null && (part !== "log" || live === null) && (
+          <p className="item__said item__said--now" aria-live="polite" title={activity.raw}>
+            <Icon name="work" spins />
+            {live?.line ?? activity.plain}
+          </p>
+        )}
+        {item.reply !== null && part !== "log" && (
+          <p className="item__said">
+            <button type="button" title="Read it in the chat" onClick={() => go("log")}>
+              <Icon name="talk" />
+              Read
+            </button>
+            <Markdown text={item.reply} inline />
+          </p>
+        )}
+        {approval?.asks && approval.brief && part === front && (
+          <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onDiscard={() => setDiscarding(true)} onSee={() => go("files")} />
+        )}
+        {live?.asks && (
+          <ErrandCard
+            key={live.asks.number}
+            errand={live.asks}
+            onWord={async (word) => {
+              if ((await act("errand", { number: live.asks?.number, word })) && word === "terminal") terminal?.show();
+            }}
+          />
+        )}
+        {item.beside !== null && <Beside session={item.beside} onStart={begin} />}
+        {discarding && <DiscardDialog onDiscard={() => act("discard")} onClose={() => setDiscarding(false)} />}
+      </FilesContext>
+    </SessionContext>
+  );
+}

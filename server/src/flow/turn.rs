@@ -1,0 +1,209 @@
+//! One turn of the engine for a conversation: waits for the model, tells what it does, counts what it spends.
+
+use std::path::Path;
+use std::time::Duration;
+
+use fennec_core::conversation::{Conversation, Phase};
+use fennec_core::factory::agent::Rights;
+use fennec_core::live::Live;
+use fennec_core::machine as errand;
+use fennec_core::mcp::Lent;
+use fennec_core::past;
+use fennec_core::step::{Step, Took};
+use fennec_engine::protocol::Report;
+use serde_json::json;
+
+use crate::engine::Ask;
+use crate::error::Result;
+use crate::fennec::Fennec;
+use crate::live;
+use crate::machine;
+use crate::models::take::take;
+use crate::store::now;
+use crate::workspace::skills;
+
+/// Longest turn.
+const LONGEST: Duration = Duration::from_secs(1800);
+
+/// Where a turn happens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum On {
+    /// In the conversation, on the agent's copy.
+    Work,
+    /// In the conversation, on a copy dropped afterwards: nothing can be built.
+    Copy,
+    /// Outside the conversation, on a copy dropped afterwards: a reader who did not do the work.
+    Apart,
+}
+
+/// What a turn gave.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Did {
+    /// What was done, line by line.
+    pub steps: Vec<Step>,
+    /// What it took.
+    pub took: Took,
+}
+
+impl Did {
+    /// Goes on with what another turn did.
+    pub fn add(&mut self, next: Self) {
+        self.steps.extend(next.steps);
+        self.took.ms += next.took.ms;
+        self.took.tokens += next.took.tokens;
+        self.took.writing += next.took.writing;
+    }
+}
+
+/// What a turn answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    /// The answer, or why there is none.
+    pub text: std::result::Result<String, String>,
+    /// What it did, to be kept with what came of it.
+    pub did: Did,
+    /// There is no answer because the model stopped answering.
+    pub model_left: bool,
+}
+
+/// Asks the engine, once the model of the conversation answers. What it does is shown meanwhile, unless it is asked apart.
+/// It stays on the page until `app.lives.end`: who asks puts what came of it in its place. The words of a `silent` turn
+/// are not for the user.
+pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result<Turn> {
+    run(app, id, Some(prompt), on, silent)
+}
+
+/// Has the conversation summed up by its own model, and nothing else. It is given what an answer would be: the model
+/// server then has almost nothing to read again.
+pub fn sum_up(app: &Fennec, id: &str) -> Result<Turn> {
+    run(app, id, None, On::Work, false)
+}
+
+/// Runs the engine once.
+fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Result<Turn> {
+    let asked = now();
+    let taken = match take(app, id)? {
+        Ok(taken) => taken,
+        Err(why) => {
+            return Ok(Turn {
+                text: Err(why),
+                did: Did::default(),
+                model_left: false,
+            });
+        }
+    };
+    let (copies, stop) = (app.store.copies(id), app.store.stop(id)?);
+    let (work, memory) = (copies.work(), copies.engine());
+    let c = app.store.get(id)?;
+    // An agent of the factory has the rights the user gave it. A reader asked apart is nobody of the team.
+    let job = c.job.as_ref().filter(|_| on != On::Apart);
+    // Nobody seated has no right at all.
+    let may = job.map(|job| job.seated().map_or(Rights::default(), |agent| agent.may));
+    let session = c.session.as_deref().filter(|_| on != On::Apart);
+    // Without a session it starts afresh on purpose: an agent of the factory that just sat down, for one.
+    let past = session.and_then(|_| past::told(&c.messages));
+    let guide = copies.guide();
+    // The user's version of the project, as for its instructions: what the agent writes there counts once accepted.
+    let mut skills = skills::known(&app.config.home, Some(&copies.base()));
+    skills::tell(&mut skills, &app.silenced.read());
+    // A reader is asked about the work, nothing else. What acts on the world does so for good, whatever happens to the copy.
+    let acts = on == On::Work && may.is_none_or(|may| may.write && may.run);
+    let loans = if on == On::Apart {
+        Vec::new()
+    } else {
+        app.mcp.lend(acts)
+    };
+    let mut lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
+    // The user is there in a talk. A work goes on without them, and nobody would answer it.
+    let asks = on == On::Work && c.job.is_none() && !c.phase.under_way();
+    if asks {
+        lent.push(errand::lent());
+    }
+    let model = app.models.relay.lend(taken.model)?;
+    let painter = app.models.drawing();
+    let painter = painter.map(|one| app.models.relay.lend(one)).transpose()?;
+    let ask = Ask {
+        prompt,
+        model: &model,
+        effort: &taken.effort,
+        context: app.models.context(&model),
+        painter: painter.as_deref(),
+        work: &work,
+        memory: &memory,
+        session,
+        session_length: c.session_length.filter(|_| on != On::Apart),
+        past: past.as_deref(),
+        guide: guide.as_ref().map(|guide| guide.text.as_str()),
+        skills: &skills,
+        lent: &lent,
+        throwaway: on != On::Work || may.is_some_and(|may| !may.write),
+        shell: may.is_none_or(|may| may.run),
+        timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),
+    };
+    let shown = on != On::Apart;
+    if shown {
+        // Nothing depends on what stays of steps that are gone.
+        let _ = copies.details().tidy(&c.shown_steps());
+        app.lives.begin(id, Live::new(c.next_step, silent, asked));
+    }
+    let mut on_step = |step: &str| {
+        // Missing one line about what it does is no reason to stop it.
+        let _ = app.store.update(id, |c| {
+            c.activity = step.into();
+            count(app, &memory, c);
+        });
+    };
+    let reply = {
+        let _use = app.idle.hold();
+        live::follow(app, id, &mut on_step, |hear| {
+            let mut hear = |report| match report {
+                Report::Call { tool, args } if asks && tool == errand::TOOL => {
+                    let mut printed = |text| drop(hear(Report::Printed { text }));
+                    Some(json!(machine::call(app, id, &args, &stop, &mut printed)))
+                }
+                Report::Call { tool, args } => {
+                    Some(json!(app.mcp.call(&loans, &tool, args, &stop)))
+                }
+                report => hear(report),
+            };
+            app.engine.ask(&ask, &mut hear, &stop)
+        })
+    };
+    // On a copy: the page goes on showing it until what came of it is there.
+    let mut live = app.lives.get(id).filter(|_| shown).unwrap_or_default();
+    let answered = reply.text.is_ok() && !stop.is_set();
+    if let Some((step, detail)) = live.close(answered, now()) {
+        let _ = copies.details().keep(step, &detail);
+    }
+    app.store.update(id, |c| {
+        if shown {
+            c.next_step = live.next_step;
+            if reply.session.is_some() && c.session != reply.session {
+                (c.session, c.session_length) = (reply.session, None);
+            }
+        }
+        count(app, &memory, c);
+    })?;
+    Ok(Turn {
+        model_left: reply.text.is_err() && !model.reachable(),
+        text: reply.text,
+        did: Did {
+            steps: live.steps,
+            took: live.took,
+        },
+    })
+}
+
+/// What is left of the time an agent was given for its step. `None` for a session, or once its work is over.
+pub fn time_left(c: &Conversation) -> Option<Duration> {
+    let job = c.job.as_ref().filter(|_| c.phase == Phase::Working)?;
+    let given = f64::from(job.seated()?.limit) * 60.0;
+    Some(Duration::try_from_secs_f64(given - (now() - job.since)).unwrap_or_default())
+}
+
+/// Counts the tokens. The context shown is the conversation's own, not the one of a question asked apart.
+fn count(app: &Fennec, memory: &Path, c: &mut Conversation) {
+    if let Some(usage) = app.engine.usage(memory, c.session.as_deref()) {
+        c.usage = Some(usage);
+    }
+}

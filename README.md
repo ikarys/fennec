@@ -1,0 +1,285 @@
+# Fennec
+
+Hand real work to an agent on the local model, leave, and come back to something worth keeping: it works on a
+private copy, proves what it did, and nothing reaches your files or your repository before you say so.
+
+## Run it
+
+Needed: Linux, Rust, Node, `bwrap`, `git` and a model server that speaks the OpenAI API. From the root of the repository:
+
+```
+just dev
+```
+
+Then open the address it prints. It ends with a key that each browser needs once: without it, what the agent runs could
+use the page in your place. The key stays the same, in `key` of the data folder. `just check` runs the format, the lints and every test. `just release` builds
+`target/release/fennec`, one file that holds the page too.
+
+To see the web pages it makes, the agent also needs a Playwright `chromium_headless_shell` in
+`~/.cache/ms-playwright`, `playwright-core` in the npx cache (`npx playwright install chromium` once gives both), and
+a model that reads images. Without them it works, but it cannot look at its pages.
+
+| Variable | Default |
+|---|---|
+| `FENNEC_PORT` | `4780` |
+| `FENNEC_DATA` | `~/.local/share/new-fennec` |
+| `FENNEC_MODEL_URL` | the usual ports of this machine, see below |
+| `FENNEC_IMAGE_MODEL` | none: the model whose server says it makes pictures |
+| `FENNEC_CONTEXT` | none: the number of tokens the server gives |
+
+### The model servers
+
+Any server that speaks the OpenAI API will do: [llama-swap](https://github.com/mostlygeek/llama-swap),
+[llama.cpp](https://github.com/ggml-org/llama.cpp), vLLM, Ollama, LM Studio… On its usual port of this machine (8080,
+8000, 11434 or 1234), there is nothing to set. Otherwise give its address, or several between spaces:
+
+```
+FENNEC_MODEL_URL="http://127.0.0.1:9000/v1 http://192.168.1.20:8080/v1"
+```
+
+Servers can also be added from the page, in Settings > Models, with an API key when they want one (OpenRouter, OpenAI,
+Mistral…). The ones of `FENNEC_MODEL_URL` come first and the ones of the page after. When two servers have a model of the
+same name, the first one answers.
+
+A server of the Internet, or one with a key, starts with no model in the menus: tick the ones you want. Its models carry
+its name there, and Fennec never takes one by itself. What you ask, and the files the agent reads, then go to that
+server. The key does not: the agent works in a sandbox whose shell could read it, so it is given an address of Fennec
+that lasts one turn, and Fennec passes its requests on with the key.
+
+Fennec reads `/v1/models` on each and puts the lists together. A request names its model, and loading it is the business
+of its server: with one that swaps, like llama-swap or llama.cpp with several models, the agent can have a picture made
+by another model than its own, on a graphics card that only holds one.
+
+A model that holds less than 8,192 tokens is not offered: it could not even read the tools.
+
+A server may say a lot of its models (`status`, `architecture`, `context_length`, `reasoning`) or only their names. What
+it does not say can be set:
+
+What follows can be set from the page too, see [Settings](#settings). What is picked there wins, and the variable counts
+until then.
+
+- `FENNEC_CONTEXT`: how many tokens a model holds. Without it Fennec counts on 200,000 until the server refuses, and
+  some servers, instead of refusing, drop the start of the conversation without a word.
+- `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`. To change a picture
+  and keep the rest of it ("the same, but as a photo"), the agent starts from the picture itself, on `/v1/images/edits`:
+  a server without that call only makes new ones, and the agent says so.
+
+The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
+first start.
+
+## The flow
+
+1. Talk normally. A greeting gets an answer, nothing else. When it needs you to pick, it asks on a card, with ready
+   answers and a picture when seeing helps to choose. A request that can be read in several ways that would look
+   different is made in each of them, three at most: click the picture of the version you want, it takes the place
+   of your files and the others are removed.
+2. Ask for something big, or press the cup under the line, "I leave you to it": it does not start yet. It asks what it
+   is missing, all at once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as
+   you like: nothing is built before you approve.
+3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
+   at a time.
+4. It calls you when it is finished, blocked or off track.
+5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
+   files to stage, what changed in each, and a message to correct. Elsewhere, you put the files in your folder.
+   In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The folder
+   under the line spares you the question: "Files: auto in this session", or "always auto in this folder". It is then
+   lit, and files go in place after each answer, without a commit. Still asked: a file you changed meanwhile, what other agents
+   obey (`AGENTS.md`, `CLAUDE.md`, `.claude/`), and the commit at the end of a planned work.
+   A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
+   all its changes, or those since your last request, are one choice away.
+   Without a folder nothing is asked: Preview and Files show them, and say where they are.
+   Preview lists what can be looked at by name, as icons or as large icons, as in a file explorer.
+
+The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
+title line says so. What the agent writes in it counts once you accept it.
+
+### On your machine
+
+The agent works in a sandbox. For what only your machine can do, there are two ways out, and both need you:
+
+- **It asks.** The exact command shows above the line. Run lets it go, in your folder and with your rights, and the
+  agent reads the result. Refuse tells the agent no. You can allow the same command, to the letter, until the session
+  ends; not when it uses a file the agent can change.
+- **▶ on a block of commands** opens a terminal on the right and runs it there. The agent does not see this terminal.
+  A command with `sudo` only goes there: you type your password in it, and Fennec keeps nothing of what is typed.
+
+The terminal is bash, one by session, in your folder. Hidden, it goes on; it ends with `exit`, with the session or with
+Fennec. `/work`, the name of the private copy in the sandbox, is replaced by its real place.
+
+### Commands
+
+Type `/` to call a prompt you use often. A command is a Markdown file, at the place and in the form Claude Code gives
+them, so the same files serve both:
+
+- `.claude/commands/NAME.md` in the folder of the session, for this project. It wins when both have the name;
+- `~/.claude/commands/NAME.md`, for all your projects.
+
+`/NAME what follows` sends the text of the file, with what follows in the place of `$ARGUMENTS`, or at the end when the
+file does not have it. The message keeps what you typed, and shows what the model received. `description` and
+`argument-hint` are read at the top of the file. Not handled: `$1`, `` !`command` ``, `@file` and folders of commands: the
+text is sent as it is, nothing in it is run. A command that counts on the tools of Claude Code will not find them here.
+
+### Skills
+
+A skill is a folder with a `SKILL.md`: a way of working for one kind of task, with scripts or models of documents beside
+it when it needs some. They are read where Claude Code keeps them, so the same folders serve both:
+
+- `.claude/skills/NAME/` in the folder of the session, for this project. It wins when both have the name;
+- `~/.claude/skills/NAME/`, for all your projects. One that is a link is followed.
+
+The agent is only told the name and the `description` of each one, 300 characters at most: that is what decides when it
+is used, and what it costs in every request. When a task matches, it reads the `SKILL.md` by itself, says which skill
+it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it to use that one; they are in the list of
+`/` with the commands, which win over a skill of the same name. The folder of a skill is shown to the agent read-only,
+whole. A skill written for another tool may name tools the agent does not have: it does the same with its own, and
+says what it could not do. A hundred skills at most are told.
+
+"Make it a command", on any of your requests, writes such a file. Fennec has two of its own: `/model` and `/new`.
+
+Ask for another session at any time ("open another session for X"): it is prepared under this one, or beside it if you say
+so, with what this one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
+
+## Going back to a message
+
+Point at a message, or reach it with Tab, to act on it:
+
+- **Copy** its text.
+- **Fork**: a new session of the same group holds all up to there, files included. The first one does not change.
+- **Edit** a request, or **ask again**: what is below is dropped, and the agent's files are as they were before. What
+  you accepted in your folder is never touched. The page asks first when other requests go with it.
+
+A message from before this existed, or a work of the factory, can only be copied.
+
+Add files with **+**, paste a picture in the line, or drop any file on it. A picture shows as a thumbnail that opens
+large, any other file by its name; the cross takes it off the message. A file can go without a word. Files are kept
+in `.fennec/` of the agent's copy, at most 25 MB each. The agent reads them before it answers, and sees a picture
+when its model can. Adding one before the first message starts the session.
+
+To answer one passage, select it in the chat and press **Reply**: it goes in the line as a quote, and you write
+under it. Do it again for each passage you answer.
+
+## The model and its effort
+
+Pick them next to "Say": they hold for the session, from the next message on, and the next new session starts with
+them. An agent of the factory has its own, on its page.
+
+- The models are the ones of your [model servers](#the-model-servers). Without a choice, the one that is loaded answers,
+  else the first.
+- A model that is not loaded is loaded when its turn comes, not when you pick it. The page says so, when its server tells.
+- When the server of the model you chose stops, Fennec waits for it: no other model answers in its place.
+- The efforts are the ones its server tells, else the ones the model really tells apart, known once it has been loaded a
+  first time. A server that gives neither has no such menu.
+
+## Sessions
+
+Every session stands under its project, the folder it works in, and in a group when you make some. Drag a project to
+move it, a session to change its group or to put it under another one; the menu on the title line does the same from
+the keyboard. There is one level, inside one project, and it only sorts: a session under another one does not see what
+is said there. A pinned project stays at the top.
+
+Rename a session, archive it or delete it from its line in the tree, or beside its title:
+
+- The name you give stays: neither a message nor a plan replaces it.
+- An archived session leaves the tree and no longer calls you. "Archived" and any search still find it. It comes back
+  with the button, or by itself as soon as something is said in it.
+- Deleting is final. The question says what goes with the session, files you did not accept included. Your folder is not
+  touched.
+
+## Settings
+
+The last button of the bar on the left. Looks are kept on each browser: the theme (night, day, or the one of the
+computer), the size of everything, the font of the text and the font of the code (any font of the computer).
+
+The rest is kept by Fennec, in its data folder:
+
+- **Models** (`models.json`): the providers to ask, with their keys, which models the menus offer, the name of each and
+  how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with.
+  What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
+- **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
+  others cost in every request.
+- **Sessions**: how many there are, how many are archived and what each one takes on the disk. Tick several to archive
+  them or delete them for good. A session under way cannot be ticked.
+- **MCP** (`mcp.json`): programs that lend their tools to the agent, at an address or started by a command. The ones
+  of Claude Code are imported in one click. Tools that say they only read are ticked, the others wait for you. Fennec
+  calls them itself, outside of the sandbox: the agent sees neither the address nor the token, but what a ticked tool
+  does is real, and taking the files back does not undo it. A request that may not write and run commands only gets
+  the ones that read; who judges a work gets none. The screen says what they cost in every request.
+  A server is opened by an API key, by headers of your choice, or by OAuth: Connect opens its login page, which comes
+  back to Fennec. There is nothing to give, Fennec registers there by itself and renews the login. A client ID, with or
+  without a secret, is only for a server that refuses this. What is kept is never shown again: left empty in Edit, it
+  stays. All of it is in clear in `mcp.json`, which the agent cannot read.
+
+Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.css`: a theme only sets
+`color-scheme`.
+
+## The factory
+
+The second screen of the bar on the left: agents that work without a session. You set them up, leave, and come back
+to decide. "Start with a ready team" hires five of them and two workflows.
+
+- **An agent** has a mission, a way to know it is done, and rights: write in a private copy, run commands, commit
+  without you. It starts when you give it work, at each commit, every 15 minutes, every night or every Monday.
+- **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to
+  approve before it goes on. After two refusals the work calls you.
+- **A work** opens on the same page as a session: the chat, what stands now, the files, and where it is on its workflow.
+- Works go one at a time, after your sessions: there is one model.
+- Your files do not change until you accept. The one exception for the factory is a right you give: an agent alone, with a proof
+  command that passes, may commit by itself. A workflow never does.
+- An agent does not wake up again while a work of its own waits for you, and pauses after two failures in a row.
+- A work keeps the team and the workflow it started with: changing them never disturbs it.
+
+## Commits
+
+- Only the selected files are committed, on the branch shown on the card. What you had staged stays staged. Nothing
+  is ever pushed.
+- The proposal is written at the end of a planned work. In a talk, "Write it for me" asks for it.
+- "Auto-approve commits" commits a finished work by itself, only when its proof passed. It is refused in a repository
+  with git hooks: they would run what the agent wrote, outside of the sandbox, before you read it. When you confirm a
+  commit yourself, your hooks run.
+
+## Keys
+
+When you are not writing. A key that changes something only selects its button: `Enter` confirms.
+
+| Key | Does |
+|---|---|
+| `j` `k`, arrows | Next and previous item |
+| `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
+| `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
+| `n` | New request, in the folder of the open session |
+| `r` `p` `f` `t` `w` `l` | Parts of the session: what stands now, preview, files, tasks, workflow, log |
+| `g` `a` `c` `s` `h` | Go or Start, Accept, Commit, Stop, hand over |
+| `1` `2` `3` | A ready answer |
+| `d` | Discard, which asks first |
+
+## Limits to know
+
+- Web searches go through Exa, which receives the search terms. The agent is told to keep your files, names
+  and secrets out of them, but nothing enforces it.
+- A command you allow has all your rights, and nothing takes back what it did: read it first. The agent waits
+  15 minutes for your word, and a command stops after 10 minutes.
+- The network is open inside the sandbox, including the services on this machine. Fennec itself asks for its key.
+- Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
+  such as `node_modules`, are not copied: the agent does not see them.
+- A result with no command to prove it is judged by the same model, in a separate session. It can be wrong.
+- The pages it makes are kept away from the tool, not from the internet.
+- An app that needs a server is started by the `preview.sh` the agent writes, in the sandbox, on a throwaway copy.
+  One app runs at a time.
+
+## Code
+
+| Folder | Holds |
+|---|---|
+| `core/` | The rules, without any input or output: conversation, plan, report, changes, prompts, and what the page shows |
+| `engine/` | The agent engine: the loop with the model, its tools, the session it keeps. Run in the sandbox for one turn |
+| `server/` | What touches the world: sandbox, models, copies, git, previews, figures, HTTP |
+| `web/` | The page, in React. It draws what the server decides, nothing more |
+
+`server/assets/look.js` is the one script outside of the page: Playwright, which lets the agent see its pages, is
+driven in JavaScript. The API is in [CONTRACT.md](CONTRACT.md).
+
+`just trial 3 bug page` tries the engine on known tasks with the model that is loaded, and counts the checks passed, the
+time and the tokens. Without arguments, every task is done once.
+
+Usage, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
+goes. The machine is only read while someone looks or while an agent works.

@@ -1,0 +1,57 @@
+//! What happens after the user speaks: an answer, a plan, a work, its proof, its report.
+
+pub mod chat;
+pub mod compact;
+pub mod framing;
+pub mod judge;
+pub mod mission;
+pub mod prepare;
+pub mod rewind;
+pub mod turn;
+pub mod wake;
+pub mod worker;
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+use std::thread;
+
+use fennec_core::conversation::Phase;
+
+use crate::error::Result;
+use crate::fennec::Fennec;
+use crate::store::now;
+
+/// Runs one step of a conversation in the background. Whatever happens, the conversation does not stay busy.
+pub fn spawn(
+    app: &Arc<Fennec>,
+    id: &str,
+    step: impl FnOnce(&Arc<Fennec>, &str) -> Result<()> + Send + 'static,
+) {
+    let (app, id) = (Arc::clone(app), id.to_owned());
+    thread::spawn(move || {
+        let ended = catch_unwind(AssertUnwindSafe(|| step(&app, &id)));
+        let reason = match ended {
+            Ok(Ok(())) => return,
+            Ok(Err(error)) => error.message,
+            Err(_) => "something broke in Fennec, see its terminal".into(),
+        };
+        app.lives.end(&id);
+        // An error here means that the state cannot be written at all: nothing is left to tell it with.
+        let _ = app.store.update(&id, |c| {
+            c.rest();
+            if c.phase == Phase::Framing {
+                c.phase = Phase::Chat;
+            }
+            c.fail(&format!("Error: {reason}"), now());
+        });
+    });
+}
+
+/// Stops what runs for a conversation, or takes it out of the line.
+pub fn stop(app: &Fennec, id: &str) -> Result<()> {
+    let stop = app.store.stop(id)?;
+    app.store.update(id, |c| {
+        c.leave_line(now());
+        stop.set();
+    })
+}

@@ -1,0 +1,160 @@
+@font-face {
+  font-family: Figtree;
+  src: url("../fonts/figtree.woff2");
+  font-weight: 300 900;
+}
+
+@font-face {
+  font-family: Figtree;
+  src: url("../fonts/figtree-ext.woff2");
+  font-weight: 300 900;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/geist-mono.woff2");
+  font-weight: 100 900;
+}
+
+/* Day, then night: the colours of the first Fennec. The theme only sets `color-scheme`. One meaning each: --you is the user's turn, --run what works by itself, --bad what fails, stops or removes. */
+:root {
+  color-scheme: dark;
+  --bg: light-dark(#e9edf6, #0e1013);
+  --panel: light-dark(#ffffff, #15181d);
+  --raised: light-dark(#dde3ef, #20252d);
+  --hover: light-dark(#d0d8e8, #2a313b);
+  --line: light-dark(#ccd4e3, #272c34);
+  --ink: light-dark(#171b2e, #e7e9ec);
+  --soft: light-dark(#4d5573, #9aa2ae);
+  --faint: light-dark(#5f6785, #7d848f);
+  --you: light-dark(#b83c06, #f08a4b);
+  --you-soft: color-mix(in srgb, var(--you) 15%, transparent);
+  --act: var(--you);
+  --on-you: light-dark(#ffffff, #16110d);
+  --run: light-dark(#3b4358, #c5cad2);
+  --ok: light-dark(#0b7d50, #4cc38a);
+  --bad: light-dark(#c22540, #f2555a);
+  --talk: light-dark(#1b5fc4, #6aa6f2);
+  --text: var(--text-font, Figtree), Figtree, system-ui, sans-serif;
+  --mono: var(--code-font, "Geist Mono"), "Geist Mono", ui-monospace, monospace;
+  zoom: var(--zoom, 1);
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-color: var(--hover) transparent;
+  scrollbar-width: thin;
+}
+
+/* Kept for later, but not there: whatever a class says. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 450 14.5px/1.5 var(--text);
+  overflow-wrap: anywhere;
+}
+
+:is(h1, h2, h3, h4, p) {
+  margin: 0;
+}
+
+:is(b, strong) {
+  font-weight: 650;
+}
+
+button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: 2px;
+}
+
+:is(code, pre) {
+  font: 450 12.5px/1.65 var(--mono);
+}
+
+code {
+  padding: 0.05em 0.3em;
+  background: var(--raised);
+  border-radius: 3px;
+}
+
+pre {
+  margin: 6px 0;
+  padding: 8px 12px;
+  overflow-x: auto;
+  background: var(--panel);
+  border-radius: 4px;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 0.35em;
+  font: 550 11px/1.6 var(--text);
+  text-align: center;
+  text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 4px;
+  opacity: 0.8;
+}
+
+/* While one writes, a letter alone is text: the keys say what presses their button then. */
+body:has(:is(textarea, input:not([type="radio"], [type="checkbox"])):focus) :is(.button:not([data-hot="↵"]), .option) > kbd::before {
+  content: "Alt ";
+}
+
+/* The terminal takes every key. */
+body:has(.terminal :focus) :is(.button, .option) > kbd {
+  display: none;
+}
+
+:is(input[type="text"], input[type="search"], textarea, select) {
+  font: inherit;
+  color: var(--ink);
+}
+
+::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--act);
+}
+
+/* How a state calls, wherever it is said. */
+.tone--needs {
+  color: var(--you);
+}
+
+.tone--bad {
+  color: var(--bad);
+}
+
+.tone--running {
+  color: var(--run);
+}

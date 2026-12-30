@@ -1,0 +1,43 @@
+/* Dashed: it is not in the log yet. */
+.waiting {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 3px 4px 3px 12px;
+  font-size: 13.5px;
+  border: 1px dashed var(--you);
+  border-radius: 4px;
+}
+
+.waiting > .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--you);
+}
+
+.waiting p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waiting .handed {
+  flex: none;
+  max-width: 50%;
+  margin: 0;
+}
+
+.waiting .handed__item {
+  height: 26px;
+}
+
+.waiting small {
+  flex: none;
+  color: var(--soft);
+  font-size: 12.5px;
+}

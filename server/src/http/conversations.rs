@@ -1,0 +1,554 @@
+//! The conversations: read one, and everything the user can do in it.
+
+use std::sync::Arc;
+
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use fennec_core::changes::Passage;
+use fennec_core::filing::Filing;
+use fennec_core::mind::MindChange;
+use fennec_core::reading::Since;
+use fennec_core::step::Detail;
+use fennec_core::view::care::Care;
+use fennec_core::view::context::Gauge;
+use fennec_core::view::entry::{NO_FOLDER, key_of};
+use fennec_core::view::item::Item;
+use fennec_core::view::mind::MindView;
+use fennec_core::view::pick::Pick;
+use fennec_core::view::steps::Doings;
+use fennec_core::view::tree::is_archived;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::error::{ApiError, Result};
+use crate::fennec::Fennec;
+use crate::flow::prepare::{self, Beside};
+use crate::flow::{self, chat, framing, rewind};
+use crate::http::blocking;
+use crate::http::body::Body;
+use crate::http::context;
+use crate::http::machine::At;
+use crate::library::{self, Head};
+use crate::machine::explorer;
+use crate::preview::app::AppView;
+use crate::preview::pages::{self, Kind, Pages};
+use crate::profile::timing;
+use crate::review::accept::{self, Accepted, Decision};
+use crate::review::filing;
+use crate::review::proposal;
+use crate::review::reading::{self, Opened};
+use crate::store::now;
+use crate::workspace::commands;
+use crate::workspace::folders;
+use crate::workspace::guide::Guide;
+use crate::workspace::handed;
+
+/// The program, as handlers get it.
+type App = State<Arc<Fennec>>;
+
+/// A conversation, with its place in the tree and what it made.
+#[derive(Serialize)]
+struct Shown<'a> {
+    /// The conversation.
+    #[serde(flatten)]
+    item: Item<'a>,
+    /// The group it is in, "" for none.
+    group: &'a str,
+    /// The groups of its project.
+    groups: &'a [String],
+    /// The session it is under, "" for none.
+    above: &'a str,
+    /// The sessions it can be under.
+    heads: Vec<Head>,
+    /// The instructions of its project its agent follows, when there are some.
+    guide: Option<Guide>,
+    /// The models and the efforts there are. An agent of the factory has them on its own page.
+    brain: Option<MindView>,
+    /// Who can put its files in its folder. Empty when there is nothing to choose.
+    filing: Vec<Pick>,
+    /// How full its model is, `None` before its first answer.
+    context: Option<Gauge>,
+    /// What it made.
+    #[serde(flatten)]
+    pages: Pages,
+    /// Its app, when it made one.
+    app: Option<AppView>,
+    /// The last session it prepared that waits to be started.
+    beside: Option<Beside>,
+    /// What its agent does now.
+    live: Option<Doings>,
+    /// What can be done to keep it in order. A work of the factory is kept there.
+    care: Option<Care>,
+}
+
+/// What to do with the app of a conversation.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Order {
+    /// End it.
+    Stop,
+    /// Start it, again when it runs.
+    Restart,
+}
+
+/// An order for an app.
+#[derive(Debug, Deserialize)]
+pub struct Ordered {
+    /// What to do.
+    #[serde(rename = "do")]
+    order: Order,
+}
+
+/// Where a new conversation works.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct New {
+    /// The user's folder, "" for none.
+    source: String,
+    /// A group of this folder's project, "" for none.
+    group: String,
+    /// The first message, "" when it is not known yet. It is said after: here, only one that cannot be said is refused.
+    text: String,
+}
+
+/// The changes of a file.
+#[derive(Debug, Deserialize)]
+pub struct Wanted {
+    /// The file.
+    path: String,
+    /// From when on, what is new to the user when absent.
+    since: Option<Since>,
+}
+
+/// Something the user says.
+#[derive(Debug, Deserialize)]
+pub struct Said {
+    /// The message.
+    #[serde(default)]
+    text: String,
+    /// Where the files that go with it are kept.
+    #[serde(default)]
+    files: Vec<String>,
+}
+
+/// A message that waits.
+#[derive(Debug, Deserialize)]
+pub struct Unread {
+    /// When it was said: it names it.
+    at: f64,
+}
+
+/// A message to go back to.
+#[derive(Debug, Deserialize)]
+pub struct Back {
+    /// When it was said: it names it.
+    at: f64,
+    /// What to say in its place, the same when absent.
+    #[serde(default)]
+    text: Option<String>,
+    /// Where the files that go with this text are kept.
+    #[serde(default)]
+    files: Vec<String>,
+}
+
+/// Answers to the questions of a plan, in their order.
+#[derive(Debug, Deserialize)]
+pub struct Answers {
+    /// One per question.
+    answers: Vec<String>,
+}
+
+/// What a prepared session starts from, as the user wants it.
+#[derive(Debug, Deserialize)]
+pub struct Revised {
+    /// What to do.
+    request: String,
+    /// What goes with it.
+    knows: Vec<String>,
+}
+
+/// What the user chose for a conversation. What is absent stays as it is.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// A proved work is accepted and committed without asking.
+    auto_commit: Option<bool>,
+    /// Who puts its files in its folder.
+    filing: Option<Filing>,
+    /// The group it goes in, "" for none.
+    group: Option<String>,
+    /// The session it goes under.
+    under: Option<String>,
+    /// Its name, from now on.
+    title: Option<String>,
+    /// It is put away, or taken back.
+    archived: Option<bool>,
+    /// Another model, another effort, from the next message on.
+    #[serde(flatten)]
+    mind: MindChange,
+}
+
+/// Starts a conversation, on a copy of a folder or on nothing.
+pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode, Json<Value>)> {
+    let made = blocking(app, move |app| {
+        let _span = timing::span("folder copy");
+        let source = match new.source.trim() {
+            "" => None,
+            text => Some(folders::open(&app.config.home, text)?),
+        };
+        // Before the copy: a refusal leaves nothing behind.
+        commands::words(&app.config.home, source.as_deref(), &new.text)?;
+        let project = source.as_ref().map(|path| path.display().to_string());
+        let project = project.as_deref().unwrap_or(NO_FOLDER);
+        if !new.group.is_empty() {
+            app.library.read().known(project, &new.group)?;
+        }
+        let last = app.models.last.read();
+        let c = app.store.make(source.as_deref(), |c| c.mind = last)?;
+        library::file(app, &c.id, project, &new.group)?;
+        shown(app, &c.id)
+    });
+    Ok((StatusCode::CREATED, Json(made.await?)))
+}
+
+/// One conversation.
+pub async fn show(State(app): App, Path(id): Path<String>) -> Result<Json<Value>> {
+    act(app, id, |_, _| Ok(())).await
+}
+
+/// What changed in one file, which counts as read from then on.
+pub async fn diff(
+    State(app): App,
+    Path(id): Path<String>,
+    Query(wanted): Query<Wanted>,
+) -> Result<Json<Opened>> {
+    blocking(app, move |app| {
+        reading::open(app, &id, &wanted.path, wanted.since)
+    })
+    .await
+    .map(Json)
+}
+
+/// A Markdown file, with what changed in it.
+pub async fn text(
+    State(app): App,
+    Path(id): Path<String>,
+    Query(at): Query<At>,
+) -> Result<Json<Vec<Passage>>> {
+    let read = blocking(app, move |app| {
+        app.store.get(&id)?;
+        pages::text(&app.store.copies(&id), &at.path)
+    });
+    read.await.map(Json)
+}
+
+/// Shows a file in the file explorer of the machine.
+pub async fn reveal(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(at): Body<At>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| explorer::show(app, id, &at.path)).await
+}
+
+/// What there is to see of a step.
+pub async fn step(State(app): App, Path((id, step)): Path<(String, u64)>) -> Result<Json<Detail>> {
+    let read = blocking(app, move |app| {
+        app.store.get(&id)?;
+        let detail = app.store.copies(&id).details().read(step);
+        detail.ok_or_else(|| ApiError::missing("What this step showed is gone"))
+    });
+    read.await.map(Json)
+}
+
+/// Says something.
+pub async fn say(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(said): Body<Said>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        chat::hear(app, id, &named(app, id, &said.text, &said.files)?)
+    })
+    .await
+}
+
+/// Takes back a message the agent has not read.
+pub async fn unsay(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(unread): Body<Unread>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        app.store.change(id, |c| Ok(c.take_back(unread.at)?))
+    })
+    .await
+}
+
+/// Asks a request again, or something else in its place: what is below it is dropped.
+pub async fn replay(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(back): Body<Back>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        let text = back.text.map(|text| named(app, id, &text, &back.files));
+        rewind::replay(app, id, back.at, text.transpose()?)
+    })
+    .await
+}
+
+/// Starts a session that holds all up to a message. Answers with the new one.
+pub async fn fork(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(back): Body<Back>,
+) -> Result<(StatusCode, Json<Value>)> {
+    let made = blocking(app, move |app| {
+        let made = rewind::fork(app, &id, back.at)?;
+        shown(app, &made)
+    });
+    Ok((StatusCode::CREATED, Json(made.await?)))
+}
+
+/// Hands the work over, with a last word or none: asks for a plan.
+pub async fn hand_over(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(last): Body<Said>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        let text = last.text.trim();
+        if text.is_empty() && last.files.is_empty() {
+            return framing::hand_over(app, id, "");
+        }
+        framing::hand_over(app, id, &named(app, id, text, &last.files)?)
+    })
+    .await
+}
+
+/// Answers the questions of a plan.
+pub async fn answer(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(given): Body<Answers>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        chat::settle(app, id, &given.answers)
+    })
+    .await
+}
+
+/// Starts a prepared session, else approves the plan.
+pub async fn start(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, id, |app, id| {
+        if app.store.get(id)?.prepared.is_some() {
+            chat::open(app, id)
+        } else {
+            app.store.change(id, |c| Ok(c.approve(now())?))
+        }
+    })
+    .await
+}
+
+/// Changes what a prepared session starts from.
+pub async fn revise(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(to): Body<Revised>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        app.store
+            .change(id, |c| Ok(c.revise(to.request, to.knows)?))
+    })
+    .await
+}
+
+/// Deletes a session.
+pub async fn remove(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    let done = blocking(app, move |app| {
+        library::remove(app, &id)?;
+        Ok(json!({}))
+    });
+    done.await.map(Json)
+}
+
+/// Drops the plan.
+pub async fn cancel(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, id, |app, id| {
+        app.store.change(id, |c| Ok(c.drop_plan()?))
+    })
+    .await
+}
+
+/// Stops what runs.
+pub async fn stop(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, id, |app, id| flow::stop(app, id)).await
+}
+
+/// Accepts files, and commits them when asked.
+pub async fn accept(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(decision): Body<Decision>,
+) -> Result<Json<Accepted>> {
+    blocking(app, move |app| accept::accept(app, &id, &decision))
+        .await
+        .map(Json)
+}
+
+/// Drops every change that waits.
+pub async fn discard(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, id, |app, id| accept::discard(app, id)).await
+}
+
+/// Has the commit message written.
+pub async fn propose(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, id, proposal::begin).await
+}
+
+/// Where its app stands, with the end of what it printed.
+pub async fn app(State(app): App, Path(id): Path<String>) -> Result<Json<AppView>> {
+    let seen = blocking(app, move |app| {
+        app.store.get(&id)?;
+        Ok(app.apps.look(app, &id))
+    });
+    seen.await.map(Json)
+}
+
+/// Stops or restarts its app.
+pub async fn run_app(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(ordered): Body<Ordered>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| match ordered.order {
+        Order::Stop => {
+            app.apps.stop(id);
+            Ok(())
+        }
+        Order::Restart => app.apps.restart(app, id),
+    })
+    .await
+}
+
+/// Keeps what the user chose.
+pub async fn settle(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(settings): Body<Settings>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        if let Some(group) = &settings.group {
+            library::file(app, id, key_of(&app.store.get(id)?), group)?;
+        }
+        if let Some(above) = &settings.under {
+            library::put_under(app, id, above)?;
+        }
+        if let Some(title) = &settings.title {
+            app.store.note(id, |c| Ok(c.rename(title)?))?;
+        }
+        if let Some(archived) = settings.archived {
+            library::archive(app, id, archived)?;
+        }
+        if let Some(auto_commit) = settings.auto_commit {
+            app.store.change(id, |c| {
+                if auto_commit && !c.commits_alone() {
+                    return Err(ApiError::busy("this work is not committed without you"));
+                }
+                c.auto_commit = auto_commit;
+                Ok(())
+            })?;
+        }
+        if let Some(filing) = settings.filing {
+            filing::choose(app, id, filing)?;
+        }
+        if !settings.mind.is_empty() {
+            let known = app.models.known();
+            let mind = app.store.change(id, |c| {
+                if c.job.is_some() {
+                    return Err(ApiError::busy("each agent has its own model, on its page"));
+                }
+                c.mind.change(&settings.mind, &known)?;
+                Ok(c.mind.clone())
+            })?;
+            app.models.follow(mind)?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// The text of a message of a conversation, with the files that go with it.
+fn named(app: &Fennec, id: &str, words: &str, files: &[String]) -> Result<String> {
+    // Only for a conversation there is.
+    app.store.get(id)?;
+    handed::named(&app.store.copies(id).work(), words, files)
+}
+
+/// Does something in a conversation, then answers with what it became.
+pub async fn act(
+    app: Arc<Fennec>,
+    id: String,
+    action: impl FnOnce(&Arc<Fennec>, &str) -> Result<()> + Send + 'static,
+) -> Result<Json<Value>> {
+    let done = blocking(app, move |app| {
+        action(app, &id)?;
+        shown(app, &id)
+    });
+    done.await.map(Json)
+}
+
+/// A conversation as its page shows it.
+fn shown(app: &Fennec, id: &str) -> Result<Value> {
+    let c = app.store.get(id)?;
+    let copies = app.store.copies(id);
+    let pages = pages::made(&c, &copies, app.config.port);
+    let library = app.library.read();
+    let shown = Shown {
+        item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
+        group: library.group_of(id),
+        groups: library.groups(key_of(&c)),
+        above: library.above(id),
+        heads: library::heads(app, &library, &c),
+        guide: copies.guide(),
+        brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
+        context: context::gauge(app, &c),
+        filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
+        app: pages
+            .pages
+            .first()
+            .filter(|page| page.kind == Kind::App)
+            .map(|_| app.apps.look(app, id)),
+        pages,
+        beside: prepare::beside(app, id),
+        live: app.lives.view(id),
+        care: (c.job.is_none()).then(|| Care::of(&c, is_archived(&c, &library))),
+    };
+    serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))
+}

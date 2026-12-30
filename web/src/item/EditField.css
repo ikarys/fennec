@@ -1,0 +1,14 @@
+.edit__bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.edit__warning {
+  margin: 0 auto 0 0;
+  color: var(--bad);
+  font-size: 13px;
+  font-weight: 450;
+}

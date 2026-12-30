@@ -1,0 +1,132 @@
+import { useRef, useState } from "react";
+import type { ReactNode } from "react";
+import type { AppView, Page } from "../api/types";
+import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
+import { ago } from "../ui/text";
+import { useFlag } from "../ui/useFlag";
+import { AppOutput } from "./AppOutput";
+import { KINDS, nameOf } from "./kinds";
+import { LayoutPicker } from "./LayoutPicker";
+import { useLayout } from "./layouts";
+import { Shelf } from "./Shelf";
+import { TextPage } from "./TextPage";
+import type { View } from "./usePreview";
+import "./Preview.css";
+
+/** Name under which it is remembered that the list only shows its drawings. */
+const SLIM = "slimShelf";
+
+/** Props for {@link Preview}. */
+export interface PreviewProps {
+  /** The conversation it belongs to. */
+  id: string;
+  view: View;
+  pages: Page[];
+  app: AppView | null;
+  onPick: (path: string) => void;
+  onReload: () => void;
+  /** Shows a file in the file explorer of the machine. */
+  onReveal: (path: string) => Promise<unknown>;
+  /** Stops the app, or starts it again. */
+  onRun: (order: "stop" | "restart") => Promise<unknown>;
+}
+
+/** What the agent made, one thing at a time, and beside it the list of all there is. */
+export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRun }: PreviewProps) {
+  const [slim, thin] = useFlag(SLIM);
+  const [layout, lay] = useLayout();
+  const [output, setOutput] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const known = pages.find((page) => page.path === view.path);
+  const server = known?.kind === "app" ? app : null;
+  const stopped = server?.state === "stopped";
+  const restart = (): Promise<unknown> => onRun("restart").then(onReload);
+  return (
+    <section className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview">
+      <header className="preview__bar">
+        <Icon name={known === undefined ? "file" : KINDS[known.kind].icon} />
+        <b title={view.path}>{known === undefined ? view.path : nameOf(known)}</b>
+        <Said server={server} at={known?.at ?? 0} />
+        <div className="preview__tools">
+          {server !== null && (
+            <Button kind="icon" title="Output of the server" onPress={() => setOutput(!output)}>
+              <Icon name="log" />
+            </Button>
+          )}
+          {!stopped && (
+            <Button kind="icon" title={server === null ? "Reload" : "Restart the server"} onPress={server === null ? onReload : restart}>
+              <Icon name="reload" />
+            </Button>
+          )}
+          {view.url !== "" && !stopped && (
+            <a className="button button--icon" href={view.url} target="_blank" rel="noopener noreferrer" title="Open in the browser" aria-label="Open in the browser">
+              <Icon name="open" />
+            </a>
+          )}
+          <Button kind="icon" title="Show in the file explorer" onPress={() => onReveal(view.path)}>
+            <Icon name="folder" />
+          </Button>
+          {document.fullscreenEnabled && !stopped && (
+            <Button kind="icon" title="Full screen" onPress={() => body.current?.requestFullscreen()}>
+              <Icon name="full" />
+            </Button>
+          )}
+          {!slim && <LayoutPicker layout={layout} onPick={lay} />}
+          <Button kind="icon" title={slim ? "Show the names" : "Narrow list"} onPress={thin}>
+            <Icon name="panel" />
+          </Button>
+          {server?.state === "running" && (
+            <Button kind="danger" onPress={() => onRun("stop")}>
+              <Icon name="stop" />
+              Stop
+            </Button>
+          )}
+        </div>
+      </header>
+      <div ref={body} className="preview__view">
+        {stopped ? (
+          <div className="preview__off">
+            <p>The server is stopped.</p>
+            <Button kind="primary" onPress={restart}>
+              <Icon name="play" />
+              Start it
+            </Button>
+          </div>
+        ) : (
+          <Looked id={id} view={view} kind={known?.kind} />
+        )}
+      </div>
+      {server !== null && (output || stopped) && <AppOutput key={`${server.state} ${server.port}`} id={id} known={server.output} />}
+      <Shelf pages={pages} current={view.path} app={app} slim={slim} layout={layout} onPick={onPick} />
+    </section>
+  );
+}
+
+/** Beside its name: where a server listens, or how old a file is. */
+function Said({ server, at }: { server: AppView | null; at: number }) {
+  if (server?.state === "running") return <span className="is-live">Running on :{server.port}</span>;
+  if (server !== null) return <span>{server.state === "stopped" ? "Stopped" : "Starting"}</span>;
+  return <span>{ago(at)}</span>;
+}
+
+/** The thing itself. A page runs on an address of its own: it cannot use the tool. */
+function Looked({ id, view, kind }: { id: string; view: View; kind: Page["kind"] | undefined }): ReactNode {
+  if (view.url === "") return <TextPage id={id} path={view.path} version={view.version} />;
+  if (kind === "picture") {
+    return (
+      <div className="preview__picture">
+        <img src={`${view.url}?v=${encodeURIComponent(view.version)}`} alt={view.path} />
+      </div>
+    );
+  }
+  return (
+    <iframe
+      key={`${view.url} ${view.version}`}
+      className="preview__frame"
+      title="Page made by the agent"
+      src={view.url}
+      sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads"
+    />
+  );
+}

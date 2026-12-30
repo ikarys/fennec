@@ -1,0 +1,31 @@
+.steps {
+  margin: 4px 0;
+}
+
+.steps__words {
+  margin: 4px 0;
+}
+
+/* The words come: a mark says where. */
+.steps__words--live > .markdown > :last-child::after {
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.18em;
+  background: var(--run);
+  content: "";
+  animation: blink 1s steps(2) infinite;
+}
+
+@keyframes blink {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steps__words--live > .markdown > :last-child::after {
+    animation: none;
+  }
+}

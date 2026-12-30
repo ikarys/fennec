@@ -1,0 +1,41 @@
+.dialog {
+  width: 100%;
+  max-width: min(34rem, 92vw / var(--zoom, 1));
+  padding: 12px 16px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 450;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+/* Its tools are over its title. */
+.dialog--wide {
+  max-width: calc(96vw / var(--zoom, 1));
+  max-height: calc(96vh / var(--zoom, 1));
+  overflow: hidden;
+}
+
+.dialog--wide .dialog__title {
+  padding-right: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog__title {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}

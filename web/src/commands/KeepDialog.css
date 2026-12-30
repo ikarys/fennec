@@ -1,0 +1,107 @@
+.keep-dialog {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 12px;
+  align-items: start;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.keep-dialog__label {
+  padding-top: 6px;
+  color: var(--soft);
+}
+
+.keep-dialog__input,
+.keep-dialog__textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.keep-dialog__input:focus,
+.keep-dialog__textarea:focus {
+  border-color: var(--you);
+  outline: none;
+}
+
+.keep-dialog__prompt {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.keep-dialog__textarea {
+  height: 7rem;
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.keep-dialog__hint {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.keep-dialog__choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 5px;
+}
+
+.keep-dialog__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.keep-dialog__radio input {
+  accent-color: var(--you);
+}
+
+.keep-dialog__radio input:focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: 1px;
+}
+
+.keep-dialog__path {
+  grid-column: -2;
+  margin: 0;
+  font: 12.5px/1.5 var(--mono);
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.keep-dialog__error {
+  margin: 8px 0 0;
+  color: var(--bad);
+}
+
+.keep-dialog__done {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.keep-dialog__done p {
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .keep-dialog {
+    grid-template-columns: 1fr;
+    gap: 6px 0;
+  }
+
+  .keep-dialog__label,
+  .keep-dialog__choice {
+    padding-top: 0;
+  }
+}

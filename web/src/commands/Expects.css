@@ -1,0 +1,49 @@
+.expects {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 6px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.expects > code {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.expects > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expects > button {
+  flex: none;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.expects > button:hover {
+  color: var(--ink);
+}
+
+.expects__path {
+  color: var(--faint);
+  font: 12.5px/1.5 var(--mono);
+}
+
+@media (max-width: 720px) {
+  .expects {
+    flex-wrap: wrap;
+  }
+
+  .expects > span {
+    flex-basis: 100%;
+    order: 2;
+    white-space: normal;
+  }
+}

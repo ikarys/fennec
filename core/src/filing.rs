@@ -1,0 +1,59 @@
+//! Whether the files of a session go in its folder with a word of the user, or without.
+
+use serde::{Deserialize, Serialize};
+
+use crate::changes::Change;
+use crate::view::pick::Pick;
+
+/// Files that agents outside of the sandbox obey: the user always sees them first.
+const OBEYED: [&str; 3] = ["agents.md", "claude.md", ".claude"];
+
+/// Who puts the files of a session in its folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Filing {
+    /// The user, each time.
+    Ask,
+    /// Fennec, in this session.
+    Session,
+    /// Fennec, in every session of this folder.
+    Always,
+}
+
+impl Filing {
+    /// The choices, for the menu.
+    pub fn picks(self) -> Vec<Pick> {
+        let all = [
+            (Self::Ask, "ask", "Files: ask me"),
+            (Self::Session, "session", "Files: auto in this session"),
+            (Self::Always, "always", "Files: always auto in this folder"),
+        ];
+        all.map(|(one, value, label)| Pick::new(value, label, one == self))
+            .into()
+    }
+}
+
+/// Whether a file waits for the user whatever they chose.
+pub fn waits_anyway(change: &Change) -> bool {
+    let path = change.path.to_lowercase();
+    path.split('/').any(|name| OBEYED.contains(&name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::changes::ChangeKind;
+
+    #[test]
+    fn what_other_agents_obey_always_waits() {
+        let waits = |path: &str| waits_anyway(&Change::new(path, ChangeKind::Added));
+        assert!(waits("AGENTS.md") && waits("a/Claude.md") && waits(".claude/commands/x.md"));
+        assert!(!waits("agents.md.txt") && !waits("src/claude.rs"));
+    }
+
+    #[test]
+    fn the_menu_shows_what_was_chosen() {
+        let on: Vec<bool> = Filing::Session.picks().iter().map(|pick| pick.on).collect();
+        assert_eq!(on, [false, true, false]);
+    }
+}

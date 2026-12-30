@@ -1,0 +1,55 @@
+.composer {
+  max-width: 860px;
+}
+
+/* The words on top, over the whole width; what can be done with them under. */
+.composer__box {
+  padding: 7px 7px 7px 13px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.composer__box:focus-within {
+  border-color: var(--you);
+}
+
+.composer__input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  resize: none;
+}
+
+/* Always one line: the menus get shorter. */
+.composer__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px 2px;
+  margin-top: 5px;
+  margin-left: -7px;
+}
+
+.composer__acts {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.composer__error,
+.composer__leave {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.composer__error {
+  color: var(--bad);
+}
+
+.composer__leave {
+  color: var(--soft);
+}

@@ -1,0 +1,74 @@
+.card {
+  max-width: 860px;
+  margin: 0 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.card--calls {
+  border-left: 3px solid var(--you);
+}
+
+/* What is set into a card goes one step darker than it. */
+.card pre {
+  background: var(--bg);
+}
+
+.card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+  border-radius: 3px 3px 0 0;
+}
+
+.card__head > .icon {
+  color: var(--soft);
+}
+
+.card--calls > .card__head > .icon {
+  color: var(--you);
+}
+
+.card__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 14px;
+}
+
+.card__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 28px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.card__note {
+  font-weight: 450;
+  color: var(--faint);
+}
+
+.card__action {
+  margin-left: auto;
+}
+
+.card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}

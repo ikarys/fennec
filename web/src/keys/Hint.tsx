@@ -1,0 +1,30 @@
+import { useEffect, useState } from "react";
+import "./Hint.css";
+
+/** The keys that work now: they depend on where the focus is. */
+export function Hint() {
+  const [focus, setFocus] = useState<Element | null>(null);
+  useEffect(() => {
+    const look = (): void => setFocus(document.activeElement);
+    document.addEventListener("focusin", look);
+    document.addEventListener("focusout", look);
+    return () => {
+      document.removeEventListener("focusin", look);
+      document.removeEventListener("focusout", look);
+    };
+  }, []);
+  const armed = focus?.hasAttribute("data-arm") === true;
+  return <p className={armed ? "hint hint--armed" : "hint"}>{keysAt(focus)}</p>;
+}
+
+/** What the keys do from there. */
+function keysAt(focus: Element | null): string {
+  if (focus?.hasAttribute("data-arm")) {
+    return `Enter confirms “${focus.querySelector(".button__label")?.textContent ?? ""}” · any other key cancels`;
+  }
+  if (focus?.matches(".composer__input")) return "Enter sends · Shift+Enter new line · / commands · Esc back to the keys · ↑ ↓ move";
+  if (focus?.matches('input[type="radio"]')) return "Enter submits · ↑ ↓ choose";
+  if (focus?.matches("input, textarea, select")) return "Esc back to the keys";
+  if (focus?.matches(".tree__project > .tree__head > .tree__fold")) return "Enter folds · Alt+↑ Alt+↓ move the project";
+  return "J K move · I write · / commands · N new · B sessions · L R P F T W parts of the session";
+}

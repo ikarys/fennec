@@ -1,0 +1,5 @@
+Set up by Martin for his night robot, in March.
+
+server  the notes server
+header  X-Notes-Key: nk-martin-robot-5531
+use     only the robot: ask Martin for one of your own

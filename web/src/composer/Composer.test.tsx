@@ -1,0 +1,347 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import * as api from "../api/client";
+import type { Brain, CommandChoice, CommandMenu, ComposerState, Handed, MindChange } from "../api/types";
+import { Composer } from "./Composer";
+import { quote } from "./quote";
+
+vi.mock("../api/client");
+
+const here = { id: "c_0a", folder: "" };
+const state: ComposerState = {
+  placeholder: "Say what you want", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: true,
+};
+/** A file as the agent was handed it. */
+const handed = (name: string): Handed => ({ path: `.fennec/${name}`, name, kind: name.endsWith(".png") ? "picture" : "file" });
+const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain | null = null) => {
+  const onMind = vi.fn<(change: MindChange) => Promise<unknown>>().mockResolvedValue(undefined);
+  const onSend = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
+  const onMove = vi.fn<(step: 1 | -1) => void>();
+  const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
+  const onHandOver = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
+  const onNew = vi.fn<() => void>();
+  const onCompact = vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
+  const onGive = vi.fn<(file: File) => Promise<{ place: string; file: Handed } | null>>(async (file) => ({ place: "c_0a", file: handed(file.name) }));
+  render(
+    <Composer
+      place="c_0a"
+      here={here}
+      state={{ ...state, ...changes }}
+      brain={brain}
+      onMind={onMind}
+      closed={false}
+      filing={[]}
+      onFiling={async () => undefined}
+      filesUrl="/f/"
+      error=""
+      onSend={onSend}
+      onNew={onNew}
+      onMove={onMove}
+      onStop={async () => undefined}
+      onUnsay={onUnsay}
+      onHandOver={onHandOver}
+      onGive={onGive}
+      context={{ held: "79%", level: { used: 79, tight: 80, is_tight: false }, sums_up: false, cost: "11.0M in · 52k out" }}
+      onCompact={onCompact}
+    />,
+  );
+  return { onMind, onNew, onCompact, onGive, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+};
+
+test("Enter sends and empties the line, Shift+Enter does not", async () => {
+  const { onSend, field } = setup();
+  fireEvent.change(field, { target: { value: " hello " } });
+  fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+  expect(onSend).not.toHaveBeenCalled();
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("hello", []);
+  expect(field.value).toBe("");
+});
+
+test("what was refused stays in the line", async () => {
+  const { field } = setup({}, false);
+  fireEvent.change(field, { target: { value: "hello" } });
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(field.value).toBe("hello");
+});
+
+test("what is written goes with the work handed over", async () => {
+  const { onHandOver, field } = setup();
+  fireEvent.change(field, { target: { value: "a loyalty card" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /leave you/ })));
+  expect(onHandOver).toHaveBeenCalledWith("a loyalty card", []);
+  expect(field.value).toBe("");
+});
+
+test("what waits can be changed in the line, or removed, unless it was read", async () => {
+  const waiting = [
+    { text: "in red", files: [handed("red.png")], at: 2, when: "read after this step" },
+    { text: "and big", files: [], at: 3, when: "read after this step" },
+  ];
+  const { onUnsay, field } = setup({ waiting });
+  expect(screen.getAllByText("read after this step")).toHaveLength(2);
+  const press = (name: RegExp, at: number) => act(async () => fireEvent.click(screen.getAllByRole("button", { name })[at]!));
+  fireEvent.change(field, { target: { value: "please" } });
+  await press(/change it/, 0);
+  expect(field.value).toBe("in red\nplease");
+  // What went with it comes back too.
+  await press(/Remove red.png/, 0);
+  await press(/Remove this message|Remove$/, 1);
+  expect(onUnsay.mock.calls).toEqual([[2], [3]]);
+  onUnsay.mockResolvedValue(false);
+  await press(/change it/, 1);
+  expect(field.value).toBe("in red\nplease");
+});
+
+test("the arrows move in the queue from an empty line only", () => {
+  const { onMove, field } = setup();
+  fireEvent.keyDown(field, { key: "ArrowDown" });
+  fireEvent.change(field, { target: { value: "hello" } });
+  fireEvent.keyDown(field, { key: "ArrowUp" });
+  expect(onMove.mock.calls).toEqual([[1]]);
+});
+
+test("Tab takes the next step into the line, Enter alone sends nothing", async () => {
+  const { onSend, field } = setup({ next: "add the tests" });
+  expect(field.placeholder).toBe("add the tests");
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(field, { key: "Tab", shiftKey: true })).toBe(true);
+  expect(field.value).toBe("");
+  // Tab is taken from the page only while there is something to take.
+  expect(fireEvent.keyDown(field, { key: "Tab" })).toBe(false);
+  expect(field.value).toBe("add the tests");
+  expect(fireEvent.keyDown(field, { key: "Tab" })).toBe(true);
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("add the tests", []);
+});
+
+test("the next step can be taken with the mouse", () => {
+  const { field } = setup({ next: "add the tests" });
+  fireEvent.click(screen.getByRole("button", { name: /Use/ }));
+  expect(field.value).toBe("add the tests");
+  expect(document.activeElement).toBe(field);
+  expect(screen.queryByRole("button", { name: /Use/ })).toBeNull();
+});
+
+test("the line offers what can be done now", () => {
+  setup({ can_stop: true, can_hand_over: false });
+  expect(screen.getByRole("button", { name: /Stop/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /leave you/ })).toBeNull();
+});
+
+test("the model and its effort are chosen beside the words, and what that stops is said", () => {
+  const pick = (value: string, on: boolean) => ({ value, label: value.toUpperCase(), on, off_limits: false });
+  const note = "Glimmer is not loaded: it loads first.";
+  const { onMind } = setup({}, true, { models: [pick("glimmer", true), pick("qwen", false)], efforts: [pick("low", false), pick("high", true)], note });
+  const menu = (name: RegExp) => screen.getByRole<HTMLSelectElement>("combobox", { name });
+  expect([menu(/Model/).value, menu(/Effort/).value]).toEqual(["glimmer", "high"]);
+  expect(screen.getByText(note)).toBeTruthy();
+  fireEvent.change(menu(/Model/), { target: { value: "qwen" } });
+  fireEvent.change(menu(/Effort/), { target: { value: "low" } });
+  expect(onMind.mock.calls).toEqual([[{ model: "qwen" }], [{ effort: "low" }]]);
+});
+
+test("a model without efforts has one menu", () => {
+  setup({}, true, { models: [{ value: "m", label: "M", on: true, off_limits: false }], efforts: [], note: "" });
+  expect(screen.getAllByRole("combobox")).toHaveLength(1);
+});
+
+test("what is typed stays in its session, through a reload too", async () => {
+  let arrive = (_: boolean): void => undefined;
+  const line = (place: string) => (
+    <Composer
+      place={place}
+      here={here}
+      state={state}
+      brain={null}
+      closed={false}
+      filing={[]}
+      onFiling={async () => undefined}
+      filesUrl="/f/"
+      error=""
+      onGive={async () => null}
+      onMind={async () => undefined}
+      onSend={() => new Promise((done) => (arrive = done))}
+      onStop={async () => undefined}
+      onUnsay={async () => true}
+      onHandOver={async () => true}
+      onNew={() => undefined}
+      context={null}
+      onCompact={async () => undefined}
+      onMove={() => undefined}
+    />
+  );
+  const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
+  const type = (value: string) => fireEvent.change(field(), { target: { value } });
+  const { rerender, unmount } = render(line("new"));
+  type("hello");
+  rerender(line("c_0a"));
+  expect(field().value).toBe("");
+  type("other");
+  unmount();
+  const again = render(line("new"));
+  expect(field().value).toBe("hello");
+  // The session it makes is shown before the answer comes: only the line it left is emptied.
+  await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
+  again.rerender(line("c_0a"));
+  await act(async () => arrive(true));
+  expect(field().value).toBe("other");
+  again.rerender(line("new"));
+  expect(field().value).toBe("");
+});
+
+const choice = (name: string, act: CommandChoice["act"] = { do: "write", text: `/${name} ` }): CommandChoice => ({
+  before: `/${name}`, word: "", after: "", what: `Does ${name}`, from: "yours", act,
+});
+const menu: CommandMenu = {
+  picks: [choice("fix"), choice("model", { do: "model", model: "glimmer" }), choice("new", { do: "new" })],
+  command: null,
+};
+const expected = { usage: "/fix <what>", what: "Fix a bug", path: "~/.claude/commands/fix.md", text: "Find the cause." };
+/** Types a line for which the server knows this. */
+const call = async (typed: string, known: CommandMenu, changes: Partial<ComposerState> = {}) => {
+  vi.mocked(api.getCommands).mockResolvedValue(known);
+  const shown = setup(changes);
+  await act(async () => fireEvent.change(shown.field, { target: { value: typed } }));
+  return shown;
+};
+const key = (field: HTMLElement, name: string) => act(async () => fireEvent.keyDown(field, { key: name }));
+const chosen = () => screen.queryByRole("option", { selected: true })?.textContent;
+
+test("a slash opens the commands of the session, words do not", async () => {
+  vi.mocked(api.getCommands).mockClear();
+  const { field } = await call("fix", menu);
+  expect(api.getCommands).not.toHaveBeenCalled();
+  await act(async () => fireEvent.change(field, { target: { value: "/" } }));
+  expect(api.getCommands).toHaveBeenCalledWith("/", here);
+  expect(screen.getAllByRole("option")).toHaveLength(3);
+  expect(field.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { selected: true }).id);
+});
+
+test("the arrows choose a command, Enter takes it", async () => {
+  const { field, onMind, onMove, onSend } = await call("/", menu);
+  await key(field, "ArrowUp");
+  expect(chosen()).toContain("/new");
+  await key(field, "ArrowDown");
+  expect(chosen()).toContain("/fix");
+  await key(field, "Enter");
+  expect(field.value).toBe("/fix ");
+  await act(async () => fireEvent.change(field, { target: { value: "/m" } }));
+  await key(field, "ArrowDown");
+  await key(field, "Tab");
+  expect(onMind).toHaveBeenCalledWith({ model: "glimmer" });
+  expect([field.value, onMove.mock.calls.length, onSend.mock.calls.length]).toEqual(["", 0, 0]);
+});
+
+test("a command is picked with the pointer too", async () => {
+  const { field, onNew } = await call("/", menu);
+  await act(async () => fireEvent.mouseDown(screen.getByRole("option", { name: /new/ })));
+  expect([onNew.mock.calls.length, field.value]).toEqual([1, ""]);
+});
+
+test("Escape closes the list until something else is typed", async () => {
+  const { field } = await call("/", menu);
+  const leave = vi.fn<(event: KeyboardEvent) => void>();
+  document.addEventListener("keydown", leave);
+  await key(field, "Escape");
+  document.removeEventListener("keydown", leave);
+  expect([screen.queryByRole("listbox"), leave.mock.calls.length]).toEqual([null, 0]);
+  await act(async () => fireEvent.change(field, { target: { value: "/f" } }));
+  expect(screen.getByRole("listbox")).toBeTruthy();
+});
+
+test("a command written in full is sent by Enter, unless another one was chosen", async () => {
+  const { field, onSend } = await call("/fix", { ...menu, command: expected });
+  await key(field, "ArrowDown");
+  await key(field, "ArrowUp");
+  await key(field, "Enter");
+  expect(onSend).toHaveBeenCalledWith("/fix", []);
+});
+
+test("/compact sums up the conversation, and nothing is sent", async () => {
+  const { field, onCompact, onSend } = await call("/compact", { picks: [choice("compact", { do: "compact" })], command: null });
+  await key(field, "Enter");
+  expect([onCompact.mock.calls.length, onSend.mock.calls.length, field.value]).toEqual([1, 0, ""]);
+});
+
+test("words that were not looked at yet are sent as they are", async () => {
+  const { field, onSend } = await call("/", menu);
+  vi.mocked(api.getCommands).mockReturnValue(new Promise(() => undefined));
+  await act(async () => fireEvent.change(field, { target: { value: "/fi" } }));
+  await key(field, "Enter");
+  expect(onSend).toHaveBeenCalledWith("/fi", []);
+});
+
+test("it says what the command being written expects, and what it says", async () => {
+  await call("/fix the", { picks: [], command: expected });
+  expect(screen.getByText("/fix <what>")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "See what it says" }));
+  expect(screen.getByRole("dialog").textContent).toContain("Find the cause.");
+});
+
+test("a passage to answer is added under what is typed, as a quote", () => {
+  const { field } = setup();
+  fireEvent.change(field, { target: { value: "First" } });
+  act(() => quote("Keep the sort by date?\nOr drop it?"));
+  expect(field.value).toBe("First\n\n> Keep the sort by date?\n> Or drop it?\n");
+  expect(document.activeElement).toBe(field);
+  fireEvent.change(field, { target: { value: "" } });
+  act(() => quote(" alone "));
+  expect(field.value).toBe("> alone\n");
+  fireEvent.change(field, { target: { value: "" } });
+});
+
+test("files picked, pasted or dropped show above the words, and go with them", async () => {
+  const { field, onGive, onSend } = setup();
+  fireEvent.change(field, { target: { value: "Look at" } });
+  const shot = new File(["png"], "shot.png", { type: "image/png" });
+  await act(async () => fireEvent.paste(field, { clipboardData: { files: [shot] } }));
+  expect(onGive).toHaveBeenCalledWith(shot);
+  await act(async () => fireEvent.drop(field, { dataTransfer: { files: [new File(["a"], "notes.md")], types: ["Files"] } }));
+  await act(async () => fireEvent.change(screen.getByLabelText("Files to add"), { target: { files: [new File(["a"], "a.csv"), new File(["b"], "b.csv")] } }));
+  expect(field.value).toBe("Look at");
+  expect(screen.getByRole("button", { name: "Enlarge shot.png" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove a.csv" }));
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("Look at", [".fennec/shot.png", ".fennec/notes.md", ".fennec/b.csv"]);
+  expect(screen.queryByRole("list", { name: "Files handed over" })).toBeNull();
+});
+
+test("a file goes alone, once it arrived", async () => {
+  const { field, onGive, onSend } = setup();
+  let arrive = (): void => undefined;
+  onGive.mockReturnValue(new Promise((done) => { arrive = () => done({ place: "c_0a", file: handed("shot.png") }); }));
+  await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["png"], "shot.png")] } }));
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).not.toHaveBeenCalled();
+  await act(async () => arrive());
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("", [".fennec/shot.png"]);
+});
+
+test("a proposed request brings its files", async () => {
+  const { field, onSend } = setup({ next: "Look", next_files: [handed("shot.png")] });
+  await act(async () => fireEvent.keyDown(field, { key: "Tab" }));
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("Look", [".fennec/shot.png"]);
+});
+
+test("pasted words are left to the line", async () => {
+  const { field, onGive } = setup();
+  const pasted = fireEvent.paste(field, { clipboardData: { files: [] } });
+  expect(pasted).toBe(true);
+  expect(onGive).not.toHaveBeenCalled();
+});
+
+test("a file that starts a session takes what was typed before it there", async () => {
+  const { field, onGive } = setup();
+  onGive.mockResolvedValue({ place: "c_new", file: handed("shot.png") });
+  fireEvent.change(field, { target: { value: "Look at" } });
+  await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["png"], "shot.png")] } }));
+  expect(localStorage.getItem("draft c_new")).toBe("Look at");
+  expect(JSON.parse(localStorage.getItem("files c_new") ?? "")).toEqual([handed("shot.png")]);
+  expect(localStorage.getItem("draft c_0a")).toBeNull();
+  localStorage.removeItem("draft c_new");
+  localStorage.removeItem("files c_new");
+});

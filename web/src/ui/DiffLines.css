@@ -1,0 +1,25 @@
+.diff {
+  padding: 6px 0 8px;
+  overflow-x: auto;
+  background: var(--bg);
+}
+
+.diff__line {
+  min-width: max-content;
+  padding: 0 12px;
+  font: 450 12.5px/1.65 var(--mono);
+  white-space: pre;
+}
+
+/* The sign at the start of the line says it too. */
+.diff__line--new {
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+}
+
+.diff__line--gone {
+  background: color-mix(in srgb, var(--bad) 16%, transparent);
+}
+
+.diff__line--where {
+  color: var(--faint);
+}

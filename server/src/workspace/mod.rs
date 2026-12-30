@@ -1,0 +1,13 @@
+//! Folders: the ones the user picks, and the private copies the agent works in.
+
+pub mod commands;
+pub mod copies;
+pub mod details;
+pub mod folders;
+pub mod guide;
+pub mod handed;
+mod history;
+pub mod names;
+mod readings;
+pub mod skills;
+pub mod tree;

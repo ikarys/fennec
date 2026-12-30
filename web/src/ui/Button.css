@@ -1,0 +1,65 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--raised);
+  border-radius: 4px;
+}
+
+.button:hover:enabled {
+  background: var(--hover);
+}
+
+.button[data-arm]:focus {
+  outline: 2px solid var(--you);
+  outline-offset: 2px;
+}
+
+.button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.button--primary {
+  background: var(--act);
+  color: var(--on-you);
+}
+
+.button--primary:hover:enabled {
+  background: color-mix(in srgb, var(--act) 86%, var(--ink));
+}
+
+/* Stops, drops or removes: the drawing says it too, never the colour alone. */
+.button--danger {
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+  color: var(--bad);
+}
+
+.button--danger:hover:enabled {
+  background: #cf2f3c;
+  color: #fff;
+}
+
+.button--quiet,
+.button--icon {
+  background: none;
+  color: var(--soft);
+}
+
+.button--bare {
+  width: 28px;
+  padding: 0;
+}
+
+:is(.button--quiet, .button--icon):hover:enabled {
+  background: var(--hover);
+  color: var(--ink);
+}

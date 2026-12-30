@@ -1,0 +1,111 @@
+.item__head {
+  flex: none;
+  padding: 9px 16px 7px;
+}
+
+.item__name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.item__name .naming {
+  flex: 1;
+  max-width: 60ch;
+}
+
+.item__terminal {
+  margin-left: auto;
+}
+
+.item__title {
+  margin-right: 6px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.item__guide {
+  color: inherit;
+}
+
+.item__guide:hover {
+  color: var(--ink);
+}
+
+.item__badge {
+  font-weight: 600;
+}
+
+.item__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px 24px;
+  overflow-y: auto;
+}
+
+.item__body--preview {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Over the end of the log, without taking any place. */
+.item__follow {
+  position: relative;
+  height: 0;
+}
+
+.item__follow .button {
+  position: absolute;
+  right: 24px;
+  bottom: 14px;
+  border: 1px solid var(--line);
+}
+
+/* What the agent does or just said: it stays in sight whatever is looked at. */
+.item__said {
+  flex: none;
+  margin: 0;
+  padding: 5px 16px;
+  overflow: hidden;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item__said .icon {
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+
+.item__said--now {
+  color: var(--run);
+}
+
+.item__said button {
+  margin-right: 12px;
+  color: var(--you);
+  font-weight: 650;
+}
+
+.item__said button:hover {
+  color: var(--ink);
+}
+
+.item__who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

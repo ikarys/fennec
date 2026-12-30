@@ -1,0 +1,92 @@
+//! Everything a request or a work needs, in one place.
+
+use std::collections::BTreeSet;
+use std::io;
+use std::sync::Arc;
+
+use fennec_core::factory::team::Team;
+use fennec_core::library::Library;
+
+use crate::config::Config;
+use crate::engine::Engine;
+use crate::flow::wake::Idle;
+use crate::http;
+use crate::kept::Kept;
+use crate::key::Key;
+use crate::live::Lives;
+use crate::machine::Machine;
+use crate::mcp::Hub;
+use crate::models::shelf::Shelf;
+use crate::preview::app::Apps;
+use crate::profile::sampler::Sampler;
+use crate::store::Store;
+
+/// The running program.
+pub struct Fennec {
+    /// Its settings.
+    pub config: Config,
+    /// What the user's browser proves itself with.
+    pub key: Key,
+    /// The conversations.
+    pub store: Store,
+    /// How they are arranged.
+    pub library: Kept<Library>,
+    /// The team of the factory.
+    pub factory: Kept<Team>,
+    /// The names of the skills the agent is not told of.
+    pub silenced: Kept<BTreeSet<String>>,
+    /// The folders where files go without asking.
+    pub trusted: Kept<BTreeSet<String>>,
+    /// The models it can use.
+    pub models: Shelf,
+    /// What sends the requests of the agent to the models that have a key.
+    pub relayed: reqwest::Client,
+    /// The programs it can ask on behalf of the agent.
+    pub mcp: Hub,
+    /// What does the work.
+    pub engine: Arc<dyn Engine>,
+    /// The app being shown.
+    pub apps: Apps,
+    /// What the agents do now.
+    pub lives: Lives,
+    /// What the agents ask to run on the machine, and the terminals of the user.
+    pub machine: Machine,
+    /// How long the model has not been used.
+    pub idle: Idle,
+    /// What it costs.
+    pub profile: Sampler,
+}
+
+impl Fennec {
+    /// Opens the data folder. Nothing runs yet.
+    pub fn open(config: Config, engine: Arc<dyn Engine>) -> io::Result<Arc<Self>> {
+        Ok(Arc::new(Self {
+            store: Store::open(config.data.clone())?,
+            key: Key::open(&config.data.join("key"))?,
+            library: Kept::open(config.data.join("library.json"))?,
+            factory: Kept::open(config.data.join("factory.json"))?,
+            silenced: Kept::open(config.data.join("skills.json"))?,
+            trusted: Kept::open(config.data.join("trusted.json"))?,
+            models: Shelf::open(&config)?,
+            relayed: http::relay::client().map_err(io::Error::other)?,
+            mcp: Hub::open(&config)?,
+            config,
+            engine,
+            apps: Apps::default(),
+            lives: Lives::default(),
+            machine: Machine::default(),
+            idle: Idle::default(),
+            profile: Sampler::default(),
+        }))
+    }
+
+    /// Starts what lives as long as the program: the line of works, the wake-ups and the readings.
+    pub fn start(self: &Arc<Self>) {
+        let worker = Arc::clone(self);
+        std::thread::spawn(move || crate::flow::worker::run(&worker));
+        let clock = Arc::clone(self);
+        std::thread::spawn(move || crate::factory::waking::run(&clock));
+        let works = Arc::clone(self);
+        self.profile.start(move || works.idle.asking());
+    }
+}

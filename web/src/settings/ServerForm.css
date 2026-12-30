@@ -1,0 +1,64 @@
+.server-form {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 8rem minmax(0, 1fr) 7rem auto;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+
+.server-form :is(input, select) {
+  min-width: 0;
+  height: 28px;
+  padding: 0 7px;
+  color: inherit;
+  font: inherit;
+  background: var(--raised);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  outline: 0;
+}
+
+.server-form :is(input, select):is(:hover, :focus) {
+  border-color: var(--faint);
+}
+
+/* What opens it goes under the address. */
+.server-form > :is(p, input:nth-of-type(n + 3), .server-form__headers) {
+  grid-column: 2 / 4;
+  margin: 0;
+}
+
+.server-form > p {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.server-form__acts {
+  display: flex;
+  gap: 4px;
+}
+
+.server-form__headers {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.server-form__headers > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .server-form,
+  .server-form__headers > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .server-form > :is(p, input:nth-of-type(n + 3), .server-form__headers) {
+    grid-column: 1;
+  }
+}

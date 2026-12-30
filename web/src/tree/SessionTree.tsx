@@ -1,0 +1,210 @@
+import { useEffect, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import type { Arrangement } from "../api/client";
+import type { Branch, Entry, Group, Stem, Tree } from "../api/types";
+import { SessionActs } from "../care/SessionActs";
+import type { Keep } from "../care/SessionActs";
+import { Icon } from "../ui/Icon";
+import { NameField } from "../ui/NameField";
+import { BranchLine, Sum } from "./BranchLine";
+import { Leaf } from "./Leaf";
+import { useDrag } from "./useDrag";
+import { useFolds } from "./useFolds";
+import "./SessionTree.css";
+
+/** Where a new session goes. */
+export interface Place {
+  /** The user's folder, "" for none. */
+  folder: string;
+  label: string;
+  /** A group of this project, "" for none. */
+  group: string;
+}
+
+/** Props for {@link SessionTree}. */
+export interface SessionTreeProps {
+  tree: Tree;
+  /** The open session. */
+  current: string | null;
+  /** Opens a session, at a message when words were found there. */
+  onOpen: (id: string, at?: number) => void;
+  onNew: (place: Place) => void;
+  onArrange: (what: Arrangement, body: object) => Promise<unknown>;
+  /** The same for a name being typed. A refusal is thrown: its field shows it. */
+  onName: (what: Arrangement, body: object) => Promise<unknown>;
+  /** Puts a session in a group of its project, "" for none. */
+  onFile: (id: string, group: string) => Promise<unknown>;
+  /** Puts a session under another one. */
+  onUnder: (id: string, above: string) => Promise<unknown>;
+  /** What keeps the sessions in order. */
+  keep: Keep;
+}
+
+/** The sessions under their project, in the groups the user made. Everything the mouse moves, the keyboard does too. */
+export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, onFile, onUnder, keep }: SessionTreeProps) {
+  const folds = useFolds();
+  const [naming, setNaming] = useState<{ project: string; was: string } | null>(null);
+  /** The session whose name is being typed. */
+  const [titling, setTitling] = useState("");
+  const drag = useDrag(({ project: key, session }, { project, group, above, after }) => {
+    if (session === null) return onArrange("projects/place", { key, beside: project, after });
+    return above === "" ? onFile(session, group) : onUnder(session, above);
+  });
+  // Follows the open session when it changes, never while the user scrolls.
+  useEffect(() => {
+    document.querySelector(".leaf[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [current]);
+
+  /** Alt and an arrow: the project goes past its neighbour. */
+  const shift = (key: string) => (event: KeyboardEvent): void => {
+    const step = event.altKey ? { ArrowUp: -1, ArrowDown: 1 }[event.key] : undefined;
+    if (step === undefined) return;
+    event.preventDefault();
+    const beside = tree.projects[tree.projects.findIndex((one) => one.key === key) + step];
+    if (beside !== undefined) void onArrange("projects/place", { key, beside: beside.key, after: step > 0 });
+  };
+  const leaf = (project: string, entry: Entry, heads = false, sum?: ReactNode) => {
+    const { id, title, care } = entry;
+    if (titling === id) {
+      return (
+        <div className="tree__naming">
+          <NameField label="Session name" initial={title} onName={(name) => keep.rename(id, name)} onClose={() => setTitling("")} />
+        </div>
+      );
+    }
+    return (
+      <div className="leafline">
+        <Leaf
+          entry={entry}
+          current={id === current}
+          serves={id === tree.serving}
+          onOpen={onOpen}
+          handle={drag.handle({ project, session: id, heads })}
+        >
+          {sum}
+        </Leaf>
+        <span className="leafline__acts">
+          <SessionActs id={id} title={title} care={care} keep={keep} onRename={() => setTitling(id)} />
+        </span>
+      </div>
+    );
+  };
+  const stems = (project: string, group: string, sessions: Stem[]) =>
+    sessions.map((stem) => {
+      const { id, title, under, holds } = stem;
+      const heads = under.length > 0;
+      const open = tree.narrowed || !folds.has(id);
+      return (
+        <li key={id} className="stem" {...drag.zone(project, group, id)}>
+          {heads && (
+            <button
+              type="button"
+              className="stem__fold"
+              aria-expanded={open}
+              aria-label={`Sessions under ${title || "Untitled"}`}
+              onClick={() => folds.fold(id)}
+            >
+              <Icon name="chevron" />
+            </button>
+          )}
+          {leaf(project, stem, heads, heads && !open && <Sum holds={holds} />)}
+          {heads && open && (
+            <ul>
+              {under.map((entry) => (
+                <li key={entry.id}>{leaf(project, entry)}</li>
+              ))}
+            </ul>
+          )}
+        </li>
+      );
+    });
+  const nameField = (project: string, was: string) => (
+    <div className="tree__naming">
+      <NameField
+        label="Group name"
+        initial={was}
+        onName={(name) =>
+          was === "" ? onName("groups", { project, name }) : onName("groups/rename", { project, name: was, to: name })
+        }
+        onClose={() => setNaming(null)}
+      />
+    </div>
+  );
+
+  const groupOf = ({ key, folder, label }: Branch) => ({ name, holds, sessions }: Group) => {
+    // No name holds a line break: a group is never mistaken for a project.
+    const path = `${key}\n${name}`;
+    const open = tree.narrowed || !folds.has(path);
+    return (
+      <li key={name} className="tree__group" {...drag.zone(key, name)}>
+        {naming?.project === key && naming.was === name ? (
+          nameField(key, name)
+        ) : (
+          <BranchLine
+            open={open}
+            holds={holds}
+            onFold={() => folds.fold(path)}
+            acts={[
+              { icon: "edit", label: `Rename ${name}`, onPress: () => setNaming({ project: key, was: name }) },
+              {
+                icon: "close",
+                label: `Remove the group ${name}, keep its sessions`,
+                removes: true,
+                onPress: () => void onArrange("groups/remove", { project: key, name }),
+              },
+              { icon: "plus", label: `New session in ${name}`, onPress: () => onNew({ folder, label, group: name }) },
+            ]}
+          >
+            <span>{name}</span>
+          </BranchLine>
+        )}
+        {open && <ul>{stems(key, name, sessions)}</ul>}
+      </li>
+    );
+  };
+
+  if (tree.projects.length === 0) return <p className="tree__empty">{tree.empty}</p>;
+  return tree.projects.map((branch) => {
+    const { key, folder, label, pinned, holds, groups, sessions } = branch;
+    const open = tree.narrowed || !folds.has(key);
+    return (
+      <section key={key} className="tree__project" aria-label={label} {...drag.zone(key, "")}>
+        <BranchLine
+          open={open}
+          holds={holds}
+          title={`${folder || label}\nDrag it, or Alt with an arrow, to move it`}
+          onFold={() => folds.fold(key)}
+          onKeyDown={shift(key)}
+          handle={drag.handle({ project: key, session: null })}
+          acts={[
+            {
+              icon: "folderPlus",
+              label: `New group in ${label}`,
+              onPress: () => {
+                folds.fold(key, true);
+                setNaming({ project: key, was: "" });
+              },
+            },
+            { icon: "plus", label: `New session in ${label}`, onPress: () => onNew({ folder, label, group: "" }) },
+            {
+              icon: "pin",
+              label: pinned ? `Unpin ${label}` : `Keep ${label} at the top`,
+              on: pinned,
+              onPress: () => void onArrange("projects/pin", { key, on: !pinned }),
+            },
+          ]}
+        >
+          <Icon name="folder" />
+          <span>{label}</span>
+        </BranchLine>
+        {open && (
+          <ul>
+            {stems(key, "", sessions)}
+            {naming?.project === key && naming.was === "" && <li className="tree__group">{nameField(key, "")}</li>}
+            {groups.map(groupOf(branch))}
+          </ul>
+        )}
+      </section>
+    );
+  });
+}

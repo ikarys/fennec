@@ -1,0 +1,22 @@
+.field {
+  display: block;
+  width: 100%;
+  padding: 4px 7px;
+  field-sizing: content;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  outline: 0;
+  resize: none;
+}
+
+.field:hover {
+  border-color: var(--line);
+}
+
+.field:focus {
+  background: var(--bg);
+  border-color: var(--you);
+}

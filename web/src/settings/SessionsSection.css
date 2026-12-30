@@ -1,0 +1,51 @@
+.storage__sum,
+.storage__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+
+.storage__sum > span,
+.storage__acts > span {
+  color: var(--soft);
+}
+
+.storage__sum > div {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.storage__sum button {
+  height: 26px;
+  padding: 0 8px;
+  color: var(--faint);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.storage__sum button:hover {
+  color: var(--ink);
+}
+
+.storage__sum [aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--hover);
+  font-weight: 650;
+}
+
+/* In sight however long the list is. */
+.storage__acts {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  gap: 6px;
+  padding: 6px 0;
+  background: var(--bg);
+  font-size: 13.5px;
+}
+
+.storage__acts > span {
+  margin-right: auto;
+}

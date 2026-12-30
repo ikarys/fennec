@@ -1,0 +1,40 @@
+/* As a button with a drawing: the menu itself lies over it, unseen. */
+.iconchoice {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--soft);
+  border-radius: 4px;
+}
+
+.iconchoice:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.iconchoice--lit,
+.iconchoice--lit:hover {
+  color: var(--you);
+}
+
+.iconchoice:focus-within {
+  outline: 2px solid var(--you);
+}
+
+.iconchoice select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.iconchoice option {
+  color: var(--ink);
+  background: var(--raised);
+}
