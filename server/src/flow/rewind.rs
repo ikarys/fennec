@@ -65,6 +65,6 @@ pub fn fork(app: &Fennec, id: &str, said_at: f64) -> Result<String> {
     })?;
     let pending = app.store.copies(&made.id).pending();
     app.store.update(&made.id, |c| c.set_pending(pending))?;
-    library::file_beside(app, &made.id, &c)?;
+    library::follow(app, &made.id, &c, true)?;
     Ok(made.id)
 }

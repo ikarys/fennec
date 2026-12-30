@@ -164,6 +164,62 @@
   padding-left: 44px;
 }
 
+/* A session with others under it: folded from the column on its left, where branches have theirs. */
+.stem {
+  position: relative;
+}
+
+.stem__fold {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 28px;
+  color: var(--faint);
+}
+
+.stem__fold:hover {
+  color: var(--ink);
+}
+
+.stem__fold .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.6;
+}
+
+.stem__fold[aria-expanded="true"] .icon {
+  rotate: 90deg;
+}
+
+.tree__group .stem__fold {
+  left: 25px;
+}
+
+.stem > ul .leaf {
+  padding-left: 44px;
+}
+
+.tree__group .stem > ul .leaf {
+  padding-left: 61px;
+}
+
+.stem > ul::before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 3px;
+  left: 33px;
+  width: 1px;
+  background: var(--line);
+}
+
+.tree__group .stem > ul::before {
+  left: 50px;
+}
+
 .leaf .icon {
   width: 14px;
   height: 14px;

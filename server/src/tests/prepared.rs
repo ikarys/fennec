@@ -37,6 +37,7 @@ fn a_session_is_prepared_in_the_same_group_and_waits() {
             &place.show(&first)["source"]
         )
     );
+    assert_eq!(made["above"], json!(first), "under the one it comes from");
     assert_eq!(made["standing"]["sign"], "start");
     assert_eq!(made["prepared"]["request"], "Add a loyalty card");
     assert_eq!(made["prepared"]["from"], json!(first));
@@ -46,6 +47,15 @@ fn a_session_is_prepared_in_the_same_group_and_waits() {
         ["It is ready.", "Prepared a session: Loyalty card"]
     );
     assert_eq!(place.prompts().len(), 1, "nothing starts by itself");
+}
+
+#[test]
+fn it_goes_beside_when_the_user_says_so() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says(SESSION.replace("\"knows\"", "\"beside\": true, \"knows\""));
+    place.talk(&id, "open a session beside this one for a loyalty card");
+    assert_eq!(beside(&place, &id)["above"], "");
 }
 
 #[test]

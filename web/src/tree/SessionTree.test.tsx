@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { makeBranch, makeEntry, makeTree } from "../testing-items";
+import { makeBranch, makeEntry, makeStem, makeTree } from "../testing-items";
 import { SessionTree } from "./SessionTree";
 import type { SessionTreeProps } from "./SessionTree";
 
@@ -14,6 +14,7 @@ const does = {
   onArrange: vi.fn<SessionTreeProps["onArrange"]>(async () => undefined),
   onName: vi.fn<SessionTreeProps["onName"]>(async () => undefined),
   onFile: vi.fn<SessionTreeProps["onFile"]>(async () => undefined),
+  onUnder: vi.fn<SessionTreeProps["onUnder"]>(async () => undefined),
 };
 beforeEach(() => vi.clearAllMocks());
 const show = (shown = tree) => render(<SessionTree tree={shown} current="c_2" {...does} />);
@@ -53,10 +54,35 @@ test("a session is dropped in a group of its project, and nowhere else", () => {
   show();
   drag(line(/c_1/), line("UI"));
   expect(does.onFile).toHaveBeenLastCalledWith("c_1", "UI");
-  drag(line(/c_2/), line(/c_1/));
+  drag(line(/c_2/), line("shop"));
   expect(does.onFile).toHaveBeenLastCalledWith("c_2", "");
   drag(line(/c_1/), line("zoo"));
   expect(does.onFile).toHaveBeenCalledTimes(2);
+});
+
+test("a session is dropped under another one, unless it has some under it", () => {
+  const family = makeStem(makeEntry("c_4"), [makeEntry("c_5")]);
+  show(makeTree([makeBranch("shop", [makeEntry("c_1"), family], "UI", [makeEntry("c_2")])]));
+  drag(line(/c_1/), line(/Title of c_2/));
+  expect(does.onUnder).toHaveBeenLastCalledWith("c_1", "c_2");
+  drag(line(/c_1/), line(/Title of c_5/));
+  expect(does.onUnder).toHaveBeenLastCalledWith("c_1", "c_4");
+  drag(line(/Title of c_5/), line("shop"));
+  expect(does.onFile).toHaveBeenLastCalledWith("c_5", "");
+  expect(does.onUnder).toHaveBeenCalledTimes(2);
+  drag(line(/Finished.*Title of c_4/), line(/Title of c_2/));
+  expect(does.onFile).toHaveBeenLastCalledWith("c_4", "UI");
+  expect(does.onUnder).toHaveBeenCalledTimes(2);
+});
+
+test("a session folds what is under it and says what waits there", () => {
+  show(makeTree([makeBranch("shop", [makeStem(makeEntry("c_4"), [makeEntry("c_5")], { you: 1 })])]));
+  const fold = line("Sessions under Title of c_4");
+  fireEvent.click(fold);
+  expect(screen.queryByText("Title of c_5")).toBeNull();
+  expect(line(/Finished.*Title of c_4/).textContent).toContain("1 for you");
+  fireEvent.click(fold);
+  expect(screen.getByText("Title of c_5")).toBeTruthy();
 });
 
 test("a project goes beside another one, with the mouse and with the keys", () => {

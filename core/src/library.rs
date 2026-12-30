@@ -18,6 +18,8 @@ pub struct Library {
     groups: BTreeMap<String, Vec<String>>,
     /// The group of each session that is in one.
     filed: BTreeMap<String, String>,
+    /// The session above each one that is under another. It is in the group of that one.
+    under: BTreeMap<String, String>,
 }
 
 impl Library {
@@ -39,7 +41,68 @@ impl Library {
 
     /// The group of a session, "" for none.
     pub fn group_of(&self, session: &str) -> &str {
-        self.filed.get(session).map_or("", String::as_str)
+        let head = self.under.get(session).map_or(session, String::as_str);
+        self.filed.get(head).map_or("", String::as_str)
+    }
+
+    /// The session this one is under, "" for none.
+    pub fn above(&self, session: &str) -> &str {
+        self.under.get(session).map_or("", String::as_str)
+    }
+
+    /// Refuses to put a session under this one. There is one level only: more could not be read.
+    pub fn fits(&self, session: &str, above: &str) -> Result<(), Refused> {
+        if session == above {
+            Err(Refused("a session cannot be under itself"))
+        } else if !self.above(above).is_empty() {
+            Err(Refused("this session is already under another one"))
+        } else if self.under.values().any(|head| head == session) {
+            Err(Refused("this session has others under it"))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Puts a session under another one of its project.
+    pub fn put_under(&mut self, session: &str, above: &str) -> Result<(), Refused> {
+        self.fits(session, above)?;
+        self.filed.remove(session);
+        self.under.insert(session.into(), above.into());
+        Ok(())
+    }
+
+    /// Puts a session that comes from another one under it, or where that one is when it is `apart`.
+    pub fn follow(
+        &mut self,
+        session: &str,
+        other: &str,
+        project: &str,
+        apart: bool,
+    ) -> Result<(), Refused> {
+        let above = match self.above(other) {
+            "" if apart => {
+                let group = self.group_of(other).to_owned();
+                return self.file(session, project, &group);
+            }
+            "" => other.to_owned(),
+            above => above.to_owned(),
+        };
+        self.put_under(session, &above)
+    }
+
+    /// Forgets a session that is gone. The ones under it take its place in its group.
+    pub fn forget(&mut self, session: &str) {
+        let group = self.filed.remove(session);
+        self.under.remove(session);
+        self.under.retain(|below, above| {
+            if above != session {
+                return true;
+            }
+            if let Some(group) = &group {
+                self.filed.insert(below.clone(), group.clone());
+            }
+            false
+        });
     }
 
     /// Keeps a project at the top, or no longer.
@@ -114,14 +177,15 @@ impl Library {
         Ok(())
     }
 
-    /// Puts a session in a group of its project, "" for none.
+    /// Puts a session in a group of its project, "" for none. It is no longer under another one.
     pub fn file(&mut self, session: &str, project: &str, group: &str) -> Result<(), Refused> {
         if group.is_empty() {
             self.filed.remove(session);
-            return Ok(());
+        } else {
+            self.known(project, group)?;
+            self.filed.insert(session.into(), group.into());
         }
-        self.known(project, group)?;
-        self.filed.insert(session.into(), group.into());
+        self.under.remove(session);
         Ok(())
     }
 
@@ -203,6 +267,43 @@ mod tests {
         assert_eq!((library.group_of("2"), library.groups("b").len()), ("", 0));
         library.file("1", "a", "").unwrap();
         assert_eq!(library.group_of("1"), "");
+    }
+
+    #[test]
+    fn a_session_is_under_another_one_and_in_its_group() {
+        let mut library = Library::default();
+        library.add_group("a", "UI").unwrap();
+        library.file("low", "a", "UI").unwrap();
+        library.put_under("low", "top").unwrap();
+        assert_eq!((library.above("low"), library.group_of("low")), ("top", ""));
+        library.file("top", "a", "UI").unwrap();
+        assert_eq!(library.group_of("low"), "UI");
+        for (session, above) in [("top", "top"), ("other", "low"), ("top", "other")] {
+            assert!(
+                library.put_under(session, above).is_err(),
+                "{session} under {above}"
+            );
+        }
+        assert!(library.file("low", "a", "Nope").is_err());
+        assert_eq!(library.above("low"), "top", "a refusal changes nothing");
+        library.file("low", "a", "").unwrap();
+        assert_eq!((library.above("low"), library.group_of("low")), ("", ""));
+    }
+
+    #[test]
+    fn a_session_goes_under_the_one_it_comes_from_or_beside_it() {
+        let mut library = Library::default();
+        library.add_group("a", "UI").unwrap();
+        library.file("top", "a", "UI").unwrap();
+        library.follow("low", "top", "a", false).unwrap();
+        library.follow("next", "low", "a", false).unwrap();
+        library.follow("twin", "low", "a", true).unwrap();
+        library.follow("apart", "top", "a", true).unwrap();
+        let above = ["low", "next", "twin", "apart"].map(|id| library.above(id));
+        assert_eq!(above, ["top", "top", "top", ""]);
+        assert_eq!(library.group_of("apart"), "UI");
+        library.forget("top");
+        assert_eq!((library.above("low"), library.group_of("low")), ("", "UI"));
     }
 
     #[test]

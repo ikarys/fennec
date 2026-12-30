@@ -28,6 +28,8 @@ pub struct Prepared {
     pub from: String,
     /// Its name then.
     pub from_title: String,
+    /// The user asked for it beside that session, not under it.
+    pub apart: bool,
 }
 
 impl Prepared {
@@ -55,6 +57,7 @@ impl Prepared {
             knows,
             from: from.id.clone(),
             from_title: from.title.clone(),
+            apart: session.get("beside") == Some(&Value::Bool(true)),
         })
     }
 
@@ -107,7 +110,7 @@ mod tests {
             (session.title.as_str(), session.request.as_str()),
             ("Loyalty card", "Add a card")
         );
-        assert_eq!(session.from, "c_1");
+        assert_eq!((session.from.as_str(), session.apart), ("c_1", false));
         assert_eq!(
             session.opening(),
             "Add a card\n\nFrom the session \"The shop\":\n- Prices are in euros"
@@ -134,6 +137,8 @@ mod tests {
             (open.title.as_str(), open.request.as_str()),
             ("New session", "")
         );
+        let apart = read(r#"{"session": {"request": "x", "beside": true}}"#, &from);
+        assert!(apart.unwrap().apart);
     }
 
     #[test]

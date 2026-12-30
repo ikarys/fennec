@@ -145,7 +145,10 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
               <GroupPicker
                 group={item.group}
                 groups={item.groups}
+                above={item.above}
+                heads={item.heads}
                 onPick={(group) => act("settings", { group })}
+                onUnder={(under) => act("settings", { under })}
                 onNew={async (name) => {
                   await arrange("groups", { project: item.project.key, name });
                   await act("settings", { group: name });

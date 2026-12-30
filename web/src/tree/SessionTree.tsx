@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import type { Arrangement } from "../api/client";
-import type { Branch, Entry, Group, Tree } from "../api/types";
+import type { Branch, Entry, Group, Stem, Tree } from "../api/types";
 import { Icon } from "../ui/Icon";
 import { NameField } from "../ui/NameField";
-import { BranchLine } from "./BranchLine";
+import { BranchLine, Sum } from "./BranchLine";
 import { Leaf } from "./Leaf";
 import { useDrag } from "./useDrag";
 import { useFolds } from "./useFolds";
@@ -32,17 +32,18 @@ export interface SessionTreeProps {
   onName: (what: Arrangement, body: object) => Promise<unknown>;
   /** Puts a session in a group of its project, "" for none. */
   onFile: (id: string, group: string) => Promise<unknown>;
+  /** Puts a session under another one. */
+  onUnder: (id: string, above: string) => Promise<unknown>;
 }
 
 /** The sessions under their project, in the groups the user made. Everything the mouse moves, the keyboard does too. */
-export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, onFile }: SessionTreeProps) {
+export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, onFile, onUnder }: SessionTreeProps) {
   const folds = useFolds();
   const [naming, setNaming] = useState<{ project: string; was: string } | null>(null);
-  const drag = useDrag((held, { project, group, after }) =>
-    held.session === null
-      ? onArrange("projects/place", { key: held.project, beside: project, after })
-      : onFile(held.session, group),
-  );
+  const drag = useDrag(({ project: key, session }, { project, group, above, after }) => {
+    if (session === null) return onArrange("projects/place", { key, beside: project, after });
+    return above === "" ? onFile(session, group) : onUnder(session, above);
+  });
   // Follows the open session when it changes, never while the user scrolls.
   useEffect(() => {
     document.querySelector(".leaf[aria-current]")?.scrollIntoView({ block: "nearest" });
@@ -56,17 +57,46 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
     const beside = tree.projects[tree.projects.findIndex((one) => one.key === key) + step];
     if (beside !== undefined) void onArrange("projects/place", { key, beside: beside.key, after: step > 0 });
   };
-  const leaves = (project: string, sessions: Entry[]) =>
-    sessions.map((entry) => (
-      <Leaf
-        key={entry.id}
-        entry={entry}
-        current={entry.id === current}
-        serves={entry.id === tree.serving}
-        onOpen={onOpen}
-        handle={drag.handle({ project, session: entry.id })}
-      />
-    ));
+  const leaf = (project: string, entry: Entry, heads = false, sum?: ReactNode) => (
+    <Leaf
+      entry={entry}
+      current={entry.id === current}
+      serves={entry.id === tree.serving}
+      onOpen={onOpen}
+      handle={drag.handle({ project, session: entry.id, heads })}
+    >
+      {sum}
+    </Leaf>
+  );
+  const stems = (project: string, group: string, sessions: Stem[]) =>
+    sessions.map((stem) => {
+      const { id, title, under, holds } = stem;
+      const heads = under.length > 0;
+      const open = tree.narrowed || !folds.has(id);
+      return (
+        <li key={id} className="stem" {...drag.zone(project, group, id)}>
+          {heads && (
+            <button
+              type="button"
+              className="stem__fold"
+              aria-expanded={open}
+              aria-label={`Sessions under ${title || "Untitled"}`}
+              onClick={() => folds.fold(id)}
+            >
+              <Icon name="chevron" />
+            </button>
+          )}
+          {leaf(project, stem, heads, heads && !open && <Sum holds={holds} />)}
+          {heads && open && (
+            <ul>
+              {under.map((entry) => (
+                <li key={entry.id}>{leaf(project, entry)}</li>
+              ))}
+            </ul>
+          )}
+        </li>
+      );
+    });
   const nameField = (project: string, was: string) => (
     <div className="tree__naming">
       <NameField
@@ -107,7 +137,7 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
             <span>{name}</span>
           </BranchLine>
         )}
-        {open && <ul>{leaves(key, sessions)}</ul>}
+        {open && <ul>{stems(key, name, sessions)}</ul>}
       </li>
     );
   };
@@ -148,7 +178,7 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
         </BranchLine>
         {open && (
           <ul>
-            {leaves(key, sessions)}
+            {stems(key, "", sessions)}
             {naming?.project === key && naming.was === "" && <li className="tree__group">{nameField(key, "")}</li>}
             {groups.map(groupOf(branch))}
           </ul>

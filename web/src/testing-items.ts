@@ -1,6 +1,6 @@
 import type { AgentSheet, Face, Factory, FlowSheet, Row, Step } from "./api/factory-types";
 import type { WorkRow } from "./api/step-types";
-import type { Brain, Branch, Entry, Item, Page, Standing, Tree } from "./api/types";
+import type { Brain, Branch, Entry, Item, Page, Standing, Stem, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
 
@@ -21,6 +21,8 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
   group: "",
   groups: [],
+  above: "",
+  heads: [],
   brain: null,
   phase: "chat",
   updated: 1,
@@ -89,15 +91,22 @@ export const makeEntry = (id: string, changes: Partial<Entry> = {}): Entry => ({
 /** What is inside a branch. */
 const holds = (all: number): Branch["holds"] => ({ all, you: 0, working: 0 });
 
+/** A session with others under it. */
+export const makeStem = (entry: Entry, under: Entry[] = [], changes: Partial<Branch["holds"]> = {}): Stem => ({
+  ...entry,
+  holds: { ...holds(under.length), ...changes },
+  under,
+});
+
 /** A project with its sessions, and one group when it is named. */
-export const makeBranch = (label: string, sessions: Entry[], group = "", inside: Entry[] = []): Branch => ({
+export const makeBranch = (label: string, sessions: (Entry | Stem)[], group = "", inside: Entry[] = []): Branch => ({
   key: `/home/me/${label}`,
   folder: `/home/me/${label}`,
   label,
   pinned: false,
   holds: holds(sessions.length + inside.length),
-  groups: group === "" ? [] : [{ name: group, holds: holds(inside.length), sessions: inside }],
-  sessions,
+  groups: group === "" ? [] : [{ name: group, holds: holds(inside.length), sessions: inside.map((entry) => makeStem(entry)) }],
+  sessions: sessions.map((one) => ("under" in one ? one : makeStem(one))),
 });
 
 /** A tree of these projects. */

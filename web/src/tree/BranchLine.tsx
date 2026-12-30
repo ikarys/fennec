@@ -28,6 +28,16 @@ export interface BranchLineProps {
   handle?: ComponentProps<"button">;
 }
 
+/** What is inside something that is folded: what waits there comes first. */
+export function Sum({ holds }: { holds: Holds }) {
+  return (
+    <span className="tree__sum">
+      {holds.working > 0 && <Icon name="work" label="Working" spins />}
+      {holds.you > 0 ? <em>{holds.you} for you</em> : holds.all}
+    </span>
+  );
+}
+
 /** A line that folds. What waits inside shows only once it is folded: open, the lines under it say it. */
 export function BranchLine({ open, holds, acts, children, onFold, onKeyDown, title, handle }: BranchLineProps) {
   return (
@@ -49,12 +59,7 @@ export function BranchLine({ open, holds, acts, children, onFold, onKeyDown, tit
           <Icon name={icon} />
         </button>
       ))}
-      {!open && (
-        <span className="tree__sum">
-          {holds.working > 0 && <Icon name="work" label="Working" spins />}
-          {holds.you > 0 ? <em>{holds.you} for you</em> : holds.all}
-        </span>
-      )}
+      {!open && <Sum holds={holds} />}
     </div>
   );
 }

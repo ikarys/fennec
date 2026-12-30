@@ -158,21 +158,21 @@ impl Store {
 
     /// A copy of every session of the user.
     pub fn sessions(&self) -> Vec<Conversation> {
-        self.copy(|c| c.job.is_none())
+        self.pick(|c| c.job.is_none().then(|| c.clone()))
     }
 
     /// A copy of every work of the factory.
     pub fn works(&self) -> Vec<Conversation> {
-        self.copy(|c| c.job.is_some())
+        self.pick(|c| c.job.is_some().then(|| c.clone()))
     }
 
     /// A copy of every conversation.
     pub fn all(&self) -> Vec<Conversation> {
-        self.copy(|_| true)
+        self.pick(|c| Some(c.clone()))
     }
 
-    /// A copy of some conversations.
-    fn copy(&self, wanted: impl Fn(&Conversation) -> bool) -> Vec<Conversation> {
+    /// What `read` takes from each conversation it wants.
+    pub fn pick<T>(&self, read: impl Fn(&Conversation) -> Option<T>) -> Vec<T> {
         let slots: Vec<Arc<Slot>> = self
             .slots
             .read()
@@ -180,11 +180,10 @@ impl Store {
             .values()
             .cloned()
             .collect();
-        let copies = slots.iter().filter_map(|slot| {
-            let c = lock(&slot.conversation);
-            wanted(&c).then(|| c.clone())
-        });
-        copies.collect()
+        let picked = slots
+            .iter()
+            .filter_map(|slot| read(&lock(&slot.conversation)));
+        picked.collect()
     }
 
     /// A copy of one conversation.

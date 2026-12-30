@@ -56,11 +56,18 @@ export interface Holds {
   working: number;
 }
 
+/** A session and the ones under it. */
+export interface Stem extends Entry {
+  /** What is under it, without it. */
+  holds: Holds;
+  under: Entry[];
+}
+
 /** A group the user made in a project. */
 export interface Group {
   name: string;
   holds: Holds;
-  sessions: Entry[];
+  sessions: Stem[];
 }
 
 /** A project and what is under it. */
@@ -69,7 +76,7 @@ export interface Branch extends Project {
   holds: Holds;
   groups: Group[];
   /** In no group. */
-  sessions: Entry[];
+  sessions: Stem[];
 }
 
 /** Every session, under its project. */
@@ -313,6 +320,12 @@ export interface MindChange {
   effort?: string;
 }
 
+/** A session another one can be under. */
+export interface Head {
+  id: string;
+  title: string;
+}
+
 /** Everything the page of a conversation shows. */
 export interface Item {
   id: string;
@@ -322,6 +335,10 @@ export interface Item {
   group: string;
   /** The groups of its project. */
   groups: string[];
+  /** The session it is under, "" for none. */
+  above: string;
+  /** The sessions it can be under. */
+  heads: Head[];
   /** `null` for a work of the factory: each agent has its own. */
   brain: Brain | null;
   phase: string;

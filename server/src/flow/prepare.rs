@@ -22,7 +22,7 @@ pub struct Beside {
     group: String,
 }
 
-/// Prepares a session beside `from`, and says there how it went.
+/// Prepares a session from `from`, and says there how it went.
 pub fn prepare(app: &Fennec, from: &str, prepared: Prepared) -> Result<()> {
     let said = match create(app, &app.store.get(from)?, prepared) {
         Ok(title) => format!("Prepared a session: {title}"),
@@ -31,9 +31,9 @@ pub fn prepare(app: &Fennec, from: &str, prepared: Prepared) -> Result<()> {
     app.store.update(from, |c| c.say(Role::System, said, now()))
 }
 
-/// Creates it on the same folder and in the same group. Gives its name.
+/// Creates it on the same folder, under it unless the user wants it apart. Gives its name.
 fn create(app: &Fennec, from: &Conversation, prepared: Prepared) -> Result<String> {
-    let title = prepared.title.clone();
+    let (title, apart) = (prepared.title.clone(), prepared.apart);
     let source = from.source.as_deref().map(Path::new);
     if source.is_some_and(|source| !source.is_dir()) {
         return Err(ApiError::missing("the folder is no longer there"));
@@ -43,7 +43,7 @@ fn create(app: &Fennec, from: &Conversation, prepared: Prepared) -> Result<Strin
         c.prepare(prepared);
     };
     let id = app.store.make(source, fill)?.id;
-    library::file_beside(app, &id, from)?;
+    library::follow(app, &id, from, apart)?;
     Ok(title)
 }
 
@@ -60,7 +60,7 @@ pub fn remove(app: &Fennec, id: &str) -> Result<()> {
         Some(prepared) => Ok(prepared.from.clone()),
         None => Err(ApiError::busy("this session has already started")),
     })?;
-    library::file(app, id, "", "")?;
+    library::forget(app, id)?;
     app.store.events.touched(&from);
     Ok(())
 }

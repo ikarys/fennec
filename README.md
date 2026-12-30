@@ -42,8 +42,8 @@ first start.
    files to stage, what changed in each, and a message to correct. Elsewhere, you accept the files.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
 
-Ask for another session at any time ("open another session for X"): it is prepared in the same group, with what this
-one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
+Ask for another session at any time ("open another session for X"): it is prepared under this one, or beside it if you say
+so, with what this one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
 
 ## Going back to a message
 
@@ -70,8 +70,9 @@ them. An agent of the factory has its own, on its page.
 ## Sessions
 
 Every session stands under its project, the folder it works in, and in a group when you make some. Drag a project to
-move it, a session to change its group; the menu on the title line does the same from the keyboard. A pinned project
-stays at the top.
+move it, a session to change its group or to put it under another one; the menu on the title line does the same from
+the keyboard. There is one level, inside one project, and it only sorts: a session under another one does not see what
+is said there. A pinned project stays at the top.
 
 ## The factory
 

@@ -156,6 +156,7 @@ export function App() {
             onArrange={(what, body) => attempt(() => api.arrange(what, body))}
             onName={api.arrange}
             onFile={(session, group) => attempt(() => api.act(session, "settings", { group }))}
+            onUnder={(session, under) => attempt(() => api.act(session, "settings", { under }))}
           />
         )}
       </Side>

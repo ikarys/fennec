@@ -8,8 +8,14 @@ use super::place::Place;
 fn drawn(tree: &Value) -> Vec<String> {
     let titles = |branch: &Value| {
         let sessions = branch["sessions"].as_array().unwrap().iter();
-        let ids: Vec<_> = sessions.map(|one| one["id"].as_str().unwrap()).collect();
-        ids.join(",")
+        let ids = sessions.map(|one| {
+            let under = one["under"].as_array().unwrap().iter();
+            let under: String = under
+                .map(|low| format!(">{}", low["id"].as_str().unwrap()))
+                .collect();
+            one["id"].as_str().unwrap().to_owned() + &under
+        });
+        ids.collect::<Vec<_>>().join(",")
     };
     let projects = tree["projects"].as_array().unwrap().iter();
     projects
@@ -98,6 +104,50 @@ fn a_new_session_starts_in_the_group_it_was_asked_in() {
     );
     assert_eq!(refused.status, 409);
     assert_eq!(tree(&place), [format!("project[{first}] UI[{id}]")]);
+}
+
+#[test]
+fn a_session_goes_under_another_one_and_back() {
+    let place = Place::new();
+    let (top, key) = (place.conversation("~/project"), key(&place));
+    let low = place.conversation("~/project");
+    let loose = place.conversation("");
+    let heads = |id: &str| {
+        let page = place.show(id);
+        let heads = page["heads"].as_array().unwrap().iter();
+        let ids: Vec<_> = heads
+            .map(|one| one["id"].as_str().unwrap().to_owned())
+            .collect();
+        ids
+    };
+    assert_eq!(
+        heads(&low),
+        std::slice::from_ref(&top),
+        "neither itself nor another project"
+    );
+    let page = place.act(&low, "settings", &json!({ "under": top }));
+    assert_eq!(page["above"], json!(top));
+    assert_eq!(heads(&top), Vec::<String>::new(), "it has one under it");
+    let none = format!("No folder[{loose}]");
+    assert_eq!(
+        tree(&place),
+        [format!("project[{top}>{low}]"), none.clone()]
+    );
+    for (id, above) in [(&top, &low), (&top, &top), (&loose, &top)] {
+        let path = format!("/api/conversations/{id}/settings");
+        assert_eq!(place.post(&path, &json!({ "under": above })).status, 409);
+    }
+
+    done(
+        &place,
+        "/api/groups",
+        &json!({ "project": key, "name": "UI" }),
+    );
+    place.act(&top, "settings", &json!({ "group": "UI" }));
+    let place = place.restart();
+    assert_eq!(tree(&place)[0], format!("project[] UI[{top}>{low}]"));
+    place.act(&low, "settings", &json!({ "group": "" }));
+    assert_eq!(tree(&place), [format!("project[{low}] UI[{top}]"), none]);
 }
 
 #[test]

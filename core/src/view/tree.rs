@@ -1,7 +1,7 @@
 //! The tree: every session under its project, in the groups the user made.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -45,7 +45,7 @@ pub struct Branch {
     /// Its groups, in the order they were made.
     pub groups: Vec<Group>,
     /// Its sessions that are in no group, the last to speak first.
-    pub sessions: Vec<Entry>,
+    pub sessions: Vec<Stem>,
 }
 
 /// A group of a project.
@@ -56,7 +56,19 @@ pub struct Group {
     /// What it holds.
     pub holds: Holds,
     /// Its sessions, the last to speak first.
-    pub sessions: Vec<Entry>,
+    pub sessions: Vec<Stem>,
+}
+
+/// A session, and the ones under it.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Stem {
+    /// The session itself.
+    #[serde(flatten)]
+    pub entry: Entry,
+    /// What is under it, without it.
+    pub holds: Holds,
+    /// The sessions under it, the last to speak first.
+    pub under: Vec<Entry>,
 }
 
 /// What is inside a branch, to say it when it is folded.
@@ -80,6 +92,39 @@ impl Holds {
             holds.working += usize::from(entry.standing.bucket == Bucket::Running);
         }
         holds
+    }
+}
+
+impl Stem {
+    /// Puts sessions under the one they go with, when it is there too. The order is kept: a session goes where the
+    /// first of the ones under it was, if that is higher.
+    fn all(sessions: Vec<Entry>, library: &Library) -> Vec<Self> {
+        let there: BTreeSet<String> = sessions.iter().map(|entry| entry.id.clone()).collect();
+        let (below, heads): (Vec<_>, Vec<_>) = sessions
+            .into_iter()
+            .enumerate()
+            .partition(|(_, entry)| there.contains(library.above(&entry.id)));
+        let mut stems: Vec<(usize, Self)> = heads
+            .into_iter()
+            .map(|(at, entry)| {
+                let own = below
+                    .iter()
+                    .filter(|(_, low)| library.above(&low.id) == entry.id);
+                let first = own.clone().next().map_or(at, |(low, _)| at.min(*low));
+                let under: Vec<Entry> = own.map(|(_, low)| low.clone()).collect();
+                let holds = Holds::of(&under);
+                (
+                    first,
+                    Self {
+                        entry,
+                        holds,
+                        under,
+                    },
+                )
+            })
+            .collect();
+        stems.sort_by_key(|(first, _)| *first);
+        stems.into_iter().map(|(_, stem)| stem).collect()
     }
 }
 
@@ -148,7 +193,7 @@ impl Branch {
                 groups.push(Group {
                     name: name.clone(),
                     holds: Holds::of(&own),
-                    sessions: own,
+                    sessions: Stem::all(own, library),
                 });
             }
         }
@@ -157,7 +202,7 @@ impl Branch {
             project,
             holds,
             groups,
-            sessions,
+            sessions: Stem::all(sessions, library),
         }
     }
 }
@@ -180,7 +225,7 @@ pub fn projects(conversations: &[Conversation], library: &Library) -> Vec<Projec
 }
 
 /// When something was last said in a session.
-fn spoke(c: &Conversation) -> f64 {
+pub fn spoke(c: &Conversation) -> f64 {
     c.messages.last().map_or(c.created, |message| message.at)
 }
 
@@ -217,8 +262,8 @@ mod tests {
         library
     }
 
-    fn ids(sessions: &[Entry]) -> Vec<&str> {
-        sessions.iter().map(|entry| entry.id.as_str()).collect()
+    fn ids(sessions: &[Stem]) -> Vec<&str> {
+        sessions.iter().map(|stem| stem.entry.id.as_str()).collect()
     }
 
     #[test]
@@ -250,6 +295,33 @@ mod tests {
         later.push(session("later", None, Phase::Blocked, 2.0));
         let tree = Tree::of(&later, &library(), &Search::default());
         assert_eq!(tree.next.as_deref(), Some("later"));
+    }
+
+    #[test]
+    fn a_session_is_under_another_one_and_counted_in_its_project() {
+        let mut library = library();
+        library.put_under("new", "old").unwrap();
+        library.put_under("plan", "old").unwrap();
+        let tree = Tree::of(&all(), &library, &Search::default());
+        let site = &tree.projects[1];
+        assert_eq!((ids(&site.sessions), site.holds.all), (vec!["old"], 3));
+        let old = &site.sessions[0];
+        let under: Vec<_> = old.under.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!((under, old.holds.you), (vec!["plan", "new"], 1));
+
+        let mut more = all();
+        more.push(session("mid", Some("/h/site"), Phase::Chat, 1.5));
+        let tree = Tree::of(&more, &library, &Search::default());
+        let order = ids(&tree.projects[1].sessions);
+        assert_eq!(order, ["old", "mid"], "what is under it was said last");
+
+        let search = Search {
+            find: "title plan".into(),
+            ..Search::default()
+        };
+        let tree = Tree::of(&all(), &library, &search);
+        let alone = ids(&tree.projects[0].sessions);
+        assert_eq!(alone, ["plan"], "found without the one it is under");
     }
 
     #[test]

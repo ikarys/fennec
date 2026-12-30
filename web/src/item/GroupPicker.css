@@ -1,5 +1,7 @@
 .group-picker {
-  max-width: 100%;
+  max-width: min(100%, 240px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0;
   color: inherit;
   background: var(--bg);

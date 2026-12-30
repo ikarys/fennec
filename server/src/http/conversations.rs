@@ -22,7 +22,7 @@ use crate::flow::{self, chat, framing, rewind};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::machine::At;
-use crate::library;
+use crate::library::{self, Head};
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::profile::timing;
@@ -44,6 +44,10 @@ struct Shown<'a> {
     group: &'a str,
     /// The groups of its project.
     groups: &'a [String],
+    /// The session it is under, "" for none.
+    above: &'a str,
+    /// The sessions it can be under.
+    heads: Vec<Head>,
     /// The models and the efforts there are. An agent of the factory has them on its own page.
     brain: Option<MindView>,
     /// What it made.
@@ -132,8 +136,10 @@ pub struct Revised {
 pub struct Settings {
     /// A proved work is accepted and committed without asking.
     auto_commit: Option<bool>,
-    /// The group it is in, "" for none.
+    /// The group it goes in, "" for none.
     group: Option<String>,
+    /// The session it goes under.
+    under: Option<String>,
     /// Another model, another effort, from the next message on.
     #[serde(flatten)]
     mind: MindChange,
@@ -418,6 +424,9 @@ pub async fn settle(
         if let Some(group) = &settings.group {
             library::file(app, id, key_of(&app.store.get(id)?), group)?;
         }
+        if let Some(above) = &settings.under {
+            library::put_under(app, id, above)?;
+        }
         if let Some(auto_commit) = settings.auto_commit {
             app.store.change(id, |c| {
                 if auto_commit && !c.commits_alone() {
@@ -468,6 +477,8 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
         group: library.group_of(id),
         groups: library.groups(key_of(&c)),
+        above: library.above(id),
+        heads: library::heads(app, &library, &c),
         brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
         app: pages
             .pages
