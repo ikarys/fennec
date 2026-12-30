@@ -3,6 +3,8 @@
 /* Steps are the only things with a body: links and dots stay quiet until they are used. */
 .canvas {
   position: relative;
+  /* It has its own zoom, and measures the hand on the screen: the size of the page is not for it. */
+  zoom: calc(1 / var(--zoom, 1));
   background: var(--bg);
 }
 
@@ -17,6 +19,7 @@
 }
 
 .canvas .react-flow {
+  color-scheme: inherit;
   background: none;
 }
 

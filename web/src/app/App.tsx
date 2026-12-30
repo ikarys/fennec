@@ -12,7 +12,7 @@ import { useKeys, write } from "../keys/useKeys";
 import { UsageScreen } from "../profile/UsageScreen";
 import { Home } from "../request/Home";
 import { NewRequestDialog } from "../request/NewRequestDialog";
-import { SettingsDialog } from "../settings/SettingsDialog";
+import { SettingsScreen } from "../settings/SettingsScreen";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
@@ -46,17 +46,17 @@ export function App() {
   const fennec = useFennec();
   const { tree, id, item, act, attempt } = fennec;
   const factoryAt = useFactoryAddress();
-  const [usage, setUsage] = useState(false);
+  /** A screen that has no address of its own, over the others. */
+  const [over, setOver] = useState<"usage" | "settings" | null>(null);
   // A work can be opened by its own address too, from a notification: it still belongs to the factory.
   const work = item !== null && item.id === id && item.job !== null ? item : null;
   const session = work === null && factoryAt === null ? id : null;
-  const screen: Screen = usage ? "usage" : work !== null || factoryAt !== null ? "factory" : "sessions";
+  const screen: Screen = over ?? (work !== null || factoryAt !== null ? "factory" : "sessions");
   /** The session to go back to. */
   const left = useRef<string | null>(null);
   if (screen === "sessions" && (id === null || item?.id === id)) left.current = id;
   const [folded, fold] = useFlag("sideFolded");
   const [linked, link] = useFlag("linkedPictures");
-  const [setting, setSetting] = useState(false);
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
   /** The message to open a session at: where the words looked for were found. */
@@ -69,7 +69,7 @@ export function App() {
   const start = (where: Place): void => {
     // The line must be there to be written in.
     flushSync(() => {
-      setUsage(false);
+      setOver(null);
       setPlace(where);
       open(null);
     });
@@ -97,7 +97,7 @@ export function App() {
 
   const show = (to: Screen): void => {
     if (to === "sessions" && screen === "sessions") fold();
-    setUsage(to === "usage");
+    setOver(to === "usage" || to === "settings" ? to : null);
     if (to === "sessions" && screen !== "sessions" && (factoryAt !== null || work !== null)) open(left.current);
     // From one of its pages too: the button leads to all the work.
     if (to === "factory") openFactory();
@@ -149,7 +149,7 @@ export function App() {
       <Hint />
     </footer>
   );
-  const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => setUsage(true)} />;
+  const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => setOver("usage")} />;
 
   const sessions = (
     <>
@@ -197,8 +197,9 @@ export function App() {
   return (
     <>
       <div className="app">
-        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} onSettings={() => setSetting(true)} />
+        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} />
         {screen === "usage" && <UsageScreen />}
+        {screen === "settings" && <SettingsScreen pictures={!linked} onPictures={link} />}
         {/* Hidden, not removed: what is being typed stays. */}
         <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
           {sessions}
@@ -218,7 +219,6 @@ export function App() {
           foot={model}
         />
       </div>
-      {setting && <SettingsDialog pictures={!linked} onPictures={link} onClose={() => setSetting(false)} />}
       {picking && (
         <NewRequestDialog
           initial={localStorage.getItem(LAST_FOLDER) ?? ""}

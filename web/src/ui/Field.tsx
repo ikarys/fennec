@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import "./Field.css";
 
@@ -10,6 +10,8 @@ export interface FieldProps {
   placeholder?: string;
   /** It may take several lines. */
   long?: boolean;
+  /** Values to propose. Any other can be typed. */
+  among?: string[];
   /** Ready to be typed over. */
   autoFocus?: boolean;
   /** Keeps what was typed. Resolves once it is kept, or refused. */
@@ -17,7 +19,7 @@ export interface FieldProps {
 }
 
 /** A text that reads as text, and is changed in place. Leaving it keeps what was typed, Escape does not. */
-export function Field({ label, value, placeholder, long = false, autoFocus = false, onSave }: FieldProps) {
+export function Field({ label, value, placeholder, long = false, among, autoFocus = false, onSave }: FieldProps) {
   // Only what is being typed: the rest comes from outside.
   const [typed, setTyped] = useState<string | null>(null);
   const dropped = useRef(false);
@@ -33,20 +35,30 @@ export function Field({ label, value, placeholder, long = false, autoFocus = fal
     dropped.current = !keeps;
     event.currentTarget.blur();
   };
+  const proposed = useId();
   const Tag = long ? "textarea" : "input";
   return (
-    <Tag
-      className="field"
-      {...(long ? { rows: 1 } : { type: "text" })}
-      autoComplete="off"
-      autoFocus={autoFocus}
-      aria-label={label}
-      placeholder={placeholder}
-      value={typed ?? value}
-      onFocus={({ target }: { target: { select: () => void } }) => autoFocus && target.select()}
-      onChange={({ target }: { target: { value: string } }) => setTyped(target.value)}
-      onKeyDown={press}
-      onBlur={() => void save()}
-    />
+    <>
+      <Tag
+        className="field"
+        {...(long ? { rows: 1 } : { type: "text", list: among && proposed })}
+        autoComplete="off"
+        autoFocus={autoFocus}
+        aria-label={label}
+        placeholder={placeholder}
+        value={typed ?? value}
+        onFocus={({ target }: { target: { select: () => void } }) => autoFocus && target.select()}
+        onChange={({ target }: { target: { value: string } }) => setTyped(target.value)}
+        onKeyDown={press}
+        onBlur={() => void save()}
+      />
+      {among && (
+        <datalist id={proposed}>
+          {among.map((one) => (
+            <option key={one} value={one} />
+          ))}
+        </datalist>
+      )}
+    </>
   );
 }

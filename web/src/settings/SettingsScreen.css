@@ -1,0 +1,23 @@
+.settings {
+  min-width: 0;
+  padding: 12px 16px 24px;
+  overflow-y: auto;
+}
+
+.settings > * {
+  max-width: 760px;
+}
+
+.settings h1 {
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+
+.settings h2 {
+  font-size: 14.5px;
+}
+
+.settings section > p {
+  color: var(--faint);
+  font-size: 13px;
+}

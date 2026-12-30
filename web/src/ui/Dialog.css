@@ -1,6 +1,6 @@
 .dialog {
   width: 100%;
-  max-width: min(34rem, 92vw);
+  max-width: min(34rem, 92vw / var(--zoom, 1));
   padding: 12px 16px 14px;
   background: var(--panel);
   color: var(--ink);
@@ -11,8 +11,8 @@
 
 /* Its tools are over its title. */
 .dialog--wide {
-  max-width: 96vw;
-  max-height: 96vh;
+  max-width: calc(96vw / var(--zoom, 1));
+  max-height: calc(96vh / var(--zoom, 1));
   overflow: hidden;
 }
 

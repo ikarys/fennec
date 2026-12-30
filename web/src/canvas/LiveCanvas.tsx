@@ -16,7 +16,6 @@ export function LiveCanvas({ canvas }: { canvas: Canvas }) {
         fitView
         fitViewOptions={FIT}
         minZoom={0.3}
-        forceColorMode="dark"
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}

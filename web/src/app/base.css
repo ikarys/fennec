@@ -17,26 +17,28 @@
   font-weight: 100 900;
 }
 
-/* The colours of the first Fennec. One meaning each: --you is the user's turn, --run what works by itself, --bad what fails, stops or removes. */
+/* Day, then night: the colours of the first Fennec. The theme only sets `color-scheme`. One meaning each: --you is the user's turn, --run what works by itself, --bad what fails, stops or removes. */
 :root {
   color-scheme: dark;
-  --bg: #0e1013;
-  --panel: #15181d;
-  --raised: #20252d;
-  --hover: #2a313b;
-  --line: #272c34;
-  --ink: #e7e9ec;
-  --soft: #9aa2ae;
-  --faint: #7d848f;
-  --you: #f08a4b;
+  --bg: light-dark(#e9edf6, #0e1013);
+  --panel: light-dark(#ffffff, #15181d);
+  --raised: light-dark(#dde3ef, #20252d);
+  --hover: light-dark(#d0d8e8, #2a313b);
+  --line: light-dark(#ccd4e3, #272c34);
+  --ink: light-dark(#171b2e, #e7e9ec);
+  --soft: light-dark(#4d5573, #9aa2ae);
+  --faint: light-dark(#5f6785, #7d848f);
+  --you: light-dark(#b83c06, #f08a4b);
   --you-soft: color-mix(in srgb, var(--you) 15%, transparent);
-  --act: #f08a4b;
-  --on-you: #16110d;
-  --run: #c5cad2;
-  --ok: #4cc38a;
-  --bad: #f2555a;
-  --talk: #6aa6f2;
-  --mono: "Geist Mono", ui-monospace, monospace;
+  --act: var(--you);
+  --on-you: light-dark(#ffffff, #16110d);
+  --run: light-dark(#3b4358, #c5cad2);
+  --ok: light-dark(#0b7d50, #4cc38a);
+  --bad: light-dark(#c22540, #f2555a);
+  --talk: light-dark(#1b5fc4, #6aa6f2);
+  --text: var(--text-font, Figtree), Figtree, system-ui, sans-serif;
+  --mono: var(--code-font, "Geist Mono"), "Geist Mono", ui-monospace, monospace;
+  zoom: var(--zoom, 1);
 }
 
 * {
@@ -54,7 +56,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 450 14.5px/1.5 Figtree, system-ui, sans-serif;
+  font: 450 14.5px/1.5 var(--text);
   overflow-wrap: anywhere;
 }
 
@@ -112,7 +114,7 @@ kbd {
   display: inline-block;
   min-width: 1.6em;
   padding: 0 0.35em;
-  font: 550 11px/1.6 Figtree, sans-serif;
+  font: 550 11px/1.6 var(--text);
   text-align: center;
   text-transform: uppercase;
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent);

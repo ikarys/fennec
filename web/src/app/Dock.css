@@ -34,7 +34,7 @@
   background: var(--hover);
 }
 
-.dock .dock__last {
+.dock button:last-child {
   margin-top: auto;
 }
 
@@ -47,6 +47,6 @@
   color: var(--on-you);
   background: var(--act);
   border-radius: 4px;
-  font: 700 11px/16px Figtree, system-ui, sans-serif;
+  font: 700 11px/16px var(--text);
   text-align: center;
 }

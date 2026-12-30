@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { quote } from "../composer/quote";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { zoom } from "../ui/zoom";
 import "./QuoteButton.css";
 
 /** A selected passage, and where it ends inside the log. */
@@ -25,7 +26,8 @@ function picked(within: HTMLElement): Picked | null {
   // Under the end of its last line, where the pointer stopped.
   const end = [...range.getClientRects()].at(-1) ?? range.getBoundingClientRect();
   const box = within.getBoundingClientRect();
-  return { text, top: end.bottom - box.top + 4, left: Math.max(0, Math.min(end.right - box.left, box.width - WIDE)) };
+  const scale = zoom();
+  return { text, top: (end.bottom - box.top) / scale + 4, left: Math.max(0, Math.min((end.right - box.left) / scale, box.width / scale - WIDE)) };
 }
 
 /** Props for {@link QuoteButton}. */

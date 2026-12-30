@@ -152,6 +152,14 @@ Rename a session, archive it or delete it from its line in the tree, or beside i
 - Deleting is final. The question says what goes with the session, files you did not accept included. Your folder is not
   touched.
 
+## Settings
+
+The last button of the bar on the left. Looks are kept on each browser: the theme (night, day, or the one of the
+computer), the size of everything, the font of the text and the font of the code (any font of the computer).
+
+Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.css`: a theme only sets
+`color-scheme`.
+
 ## The factory
 
 The second screen of the bar on the left: agents that work without a session. You set them up, leave, and come back

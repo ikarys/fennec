@@ -130,7 +130,6 @@ function Editor({ flow, onEdit }: CanvasEditorProps) {
           fitViewOptions={FIT}
           minZoom={0.3}
           maxZoom={1.6}
-          forceColorMode="dark"
           connectionRadius={12}
           deleteKeyCode={["Delete", "Backspace"]}
           selectionKeyCode={null}

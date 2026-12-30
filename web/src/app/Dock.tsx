@@ -4,13 +4,14 @@ import emblem from "./emblem.png";
 import "./Dock.css";
 
 /** A screen of Fennec. */
-export type Screen = "sessions" | "factory" | "usage";
+export type Screen = "sessions" | "factory" | "usage" | "settings";
 
 /** The screens, in the order of the bar. */
 const SCREENS: { screen: Screen; icon: IconName; name: string }[] = [
   { screen: "sessions", icon: "sessions", name: "Sessions" },
   { screen: "factory", icon: "factory", name: "Factory" },
   { screen: "usage", icon: "usage", name: "Usage" },
+  { screen: "settings", icon: "settings", name: "Settings" },
 ];
 
 /** Props for {@link Dock}. */
@@ -22,11 +23,10 @@ export interface DockProps {
   folded: boolean;
   /** A screen was picked. The sessions, picked again, fold or unfold their bar. */
   onPick: (screen: Screen) => void;
-  onSettings: () => void;
 }
 
 /** The bar on the left: what belongs to all of Fennec. What belongs to a session is in that session. */
-export function Dock({ screen: shown, waiting, folded, onPick, onSettings }: DockProps) {
+export function Dock({ screen: shown, waiting, folded, onPick }: DockProps) {
   return (
     <nav className="dock" aria-label="Fennec">
       <img className="dock__emblem" src={emblem} alt="" />
@@ -49,9 +49,6 @@ export function Dock({ screen: shown, waiting, folded, onPick, onSettings }: Doc
         </button>
         );
       })}
-      <button type="button" className="dock__last" title="Settings" onClick={onSettings}>
-        <Icon name="settings" />
-      </button>
     </nav>
   );
 }

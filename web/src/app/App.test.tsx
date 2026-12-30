@@ -262,6 +262,7 @@ test("pictures leave the conversation when the settings say so, and that is reme
   expect(screen.getByRole("img", { name: "Two plates" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("checkbox", { name: /Show pictures/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Sessions/ }));
   expect(screen.queryByRole("img", { name: "Two plates" })).toBeNull();
   expect(screen.getByRole("button", { name: "Two plates" })).toBeTruthy();
   expect(localStorage.getItem("linkedPictures")).toBe("yes");

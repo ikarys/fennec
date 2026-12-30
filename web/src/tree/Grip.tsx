@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
+import { zoom } from "../ui/zoom";
 import "./Grip.css";
 
 /** Name under which the width is remembered. */
@@ -18,7 +19,7 @@ export function Grip() {
   }, [width]);
   const drag = ({ currentTarget: edge, pointerId, clientX }: PointerEvent<HTMLDivElement>): void => {
     if (!edge.hasPointerCapture(pointerId)) return;
-    setWidth(within(clientX - (edge.parentElement?.getBoundingClientRect().left ?? 0)));
+    setWidth(within((clientX - (edge.parentElement?.getBoundingClientRect().left ?? 0)) / zoom()));
   };
   const press = (event: KeyboardEvent): void => {
     const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key];
