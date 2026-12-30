@@ -30,7 +30,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   live: null,
   questions: [],
   sheet: null,
-  tabs: [{ part: "log", label: "Log", count: null }],
+  tabs: [{ part: "log", label: "Chat", count: null }],
   front: "log",
   prepared: null,
   beside: null,

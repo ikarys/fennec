@@ -8,7 +8,7 @@ const KEYS = [
   ["j k", "Next and previous session (arrows too)"],
   ["/", "Write in the line below; Esc comes back to the keys"],
   ["n", "New request, in the folder of the open session"],
-  ["r p f t l", "Result, Preview, Files, Tasks and Log of the open session"],
+  ["l r p f t w", "Chat, Result, Preview, Files, Tasks and Workflow of the open session"],
   ["g a c s h", "Go, Accept, Commit, Stop, hand over: the key selects the button, Enter confirms"],
   ["1 2 3", "Pick a ready answer, Enter submits"],
   ["d", "Discard, after asking"],

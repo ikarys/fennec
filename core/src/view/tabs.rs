@@ -57,12 +57,12 @@ pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<T
         count: None,
     };
     [
+        started.then(|| plain(Part::Log, "Chat")),
         now(c, sheet).map(|label| plain(Part::Now, label)),
         counted(Part::Preview, "Preview", previews).filter(|_| started),
         counted(Part::Files, "Files", c.pending.len()),
         counted(Part::Tasks, "Tasks", tasks),
         follows.then(|| plain(Part::Workflow, "Workflow")),
-        started.then(|| plain(Part::Log, "Log")),
     ]
     .into_iter()
     .flatten()
@@ -146,15 +146,15 @@ mod tests {
     #[test]
     fn what_waits_for_the_user_opens_first() {
         for (phase, tabs) in [
-            (Phase::Chat, "[Log]"),
-            (Phase::Framing, "[Log]"),
-            (Phase::Questions, "[Questions] Log"),
-            (Phase::Ready, "[Plan] Log"),
-            (Phase::Queued, "[Work] Log"),
-            (Phase::Working, "[Work] Log"),
-            (Phase::Blocked, "[Question] Tasks1 Log"),
-            (Phase::OffTrack, "[Result] Tasks1 Log"),
-            (Phase::Done, "[Result] Tasks1 Log"),
+            (Phase::Chat, "[Chat]"),
+            (Phase::Framing, "[Chat]"),
+            (Phase::Questions, "Chat [Questions]"),
+            (Phase::Ready, "Chat [Plan]"),
+            (Phase::Queued, "Chat [Work]"),
+            (Phase::Working, "Chat [Work]"),
+            (Phase::Blocked, "Chat [Question] Tasks1"),
+            (Phase::OffTrack, "Chat [Result] Tasks1"),
+            (Phase::Done, "Chat [Result] Tasks1"),
         ] {
             assert_eq!(drawn(&conversation(phase), 0), tabs, "{phase:?}");
         }
@@ -171,27 +171,27 @@ mod tests {
     fn what_was_made_and_what_waits_have_their_tabs() {
         let mut c = conversation(Phase::Done);
         c.pending.push(Change::new("a", ChangeKind::Added));
-        assert_eq!(drawn(&c, 2), "[Result] Preview2 Files1 Tasks1 Log");
+        assert_eq!(drawn(&c, 2), "Chat [Result] Preview2 Files1 Tasks1");
     }
 
     #[test]
     fn a_report_talked_past_leaves_the_front_to_the_talk() {
         let mut c = conversation(Phase::Done);
         c.say(Role::User, "do it", 0.5);
-        assert_eq!(drawn(&c, 0), "[Result] Tasks1 Log");
+        assert_eq!(drawn(&c, 0), "Chat [Result] Tasks1");
         c.say(Role::User, "thanks", 6.0);
-        assert_eq!(drawn(&c, 0), "Result Tasks1 [Log]");
+        assert_eq!(drawn(&c, 0), "[Chat] Result Tasks1");
     }
 
     #[test]
     fn a_question_of_the_talk_is_read_with_what_was_said() {
         let mut c = conversation(Phase::Chat);
         c.asked.push(Question::default());
-        assert_eq!(drawn(&c, 0), "[Log]");
+        assert_eq!(drawn(&c, 0), "[Chat]");
         let corrected = Conversation {
             busy: true,
             ..conversation(Phase::Questions)
         };
-        assert_eq!(drawn(&corrected, 0), "[Log]");
+        assert_eq!(drawn(&corrected, 0), "[Chat]");
     }
 }

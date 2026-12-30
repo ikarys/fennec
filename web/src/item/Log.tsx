@@ -17,7 +17,7 @@ export interface LogProps {
 /** What was said, then what is being done, down to the line one writes in. */
 export function Log({ messages, live, goBack }: LogProps) {
   return (
-    <section className="log" aria-label="Log">
+    <section className="log" aria-label="Chat">
       {messages.map((message, place) => (
         // Two messages can share a time: the place tells them apart.
         <Said key={`${place} ${message.at}`} message={message} goBack={goBack} />

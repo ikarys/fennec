@@ -5,12 +5,12 @@ import "./Tabs.css";
 
 /** How each part is drawn, and the key that opens it. */
 const PARTS: Record<Part, { icon: IconName; key: string }> = {
+  log: { icon: "talk", key: "l" },
   now: { icon: "done", key: "r" },
   preview: { icon: "groups", key: "p" },
   files: { icon: "files", key: "f" },
   tasks: { icon: "tasks", key: "t" },
   workflow: { icon: "workflow", key: "w" },
-  log: { icon: "log", key: "l" },
 };
 
 /** Props for {@link Tabs}. */

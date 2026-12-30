@@ -14,7 +14,7 @@ const report: Report = {
 };
 const said = (role: Message["role"], text: string): Message => ({ role, text, work: null, time: "", speed: "", at: 1, failed: false, note: "", offers: [] });
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
-const LOG = tab("log", "Log");
+const LOG = tab("log", "Chat");
 /** The page of a conversation; with a sheet, that is what opens. */
 const show = (changes: Partial<Item>) => {
   const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(true);
@@ -126,7 +126,7 @@ test("a talk shows what was said in its order, and nothing to choose", () => {
 test("an answer is said away from the log, and leads to it", async () => {
   const messages = [said("agent", "It is blue.\n\nAnything else?")];
   const page = show({ messages, reply: "It is blue.", tabs: [tab("preview", "Preview", 1), LOG], pages: [makePage("a.html")] });
-  expect(screen.queryByTitle("Read it in the log")).toBeNull();
+  expect(screen.queryByTitle("Read it in the chat")).toBeNull();
   await press(/^Preview/);
   expect(page.text()).not.toContain("Anything else?");
   expect(page.text()).toContain("It is blue.");
@@ -206,7 +206,7 @@ test("the session that prepared another one offers to start it", async () => {
 test("answers stay while the user looks at another part", async () => {
   show({ phase: "questions", tabs: [tab("now", "Questions"), LOG], front: "now", questions: [{ tag: "", q: "Which name?", why: "", options: [], picture: "" }] });
   fireEvent.change(screen.getByRole("textbox", { name: "Which name?" }), { target: { value: "Fennec" } });
-  await press(/^Log/);
+  await press(/^Chat/);
   expect(screen.queryByRole("textbox", { name: "Which name?" })).toBeNull();
   await press(/^Questions/);
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Which name?" }).value).toBe("Fennec");

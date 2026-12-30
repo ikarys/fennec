@@ -82,7 +82,7 @@ to decide. "Start with a ready team" hires five of them and two workflows.
   without you. It starts when you give it work, at each commit, every 15 minutes, every night or every Monday.
 - **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to
   approve before it goes on. After two refusals the work calls you.
-- **A work** opens on the same page as a session: what stands now, the files, the log, and where it is on its workflow.
+- **A work** opens on the same page as a session: the chat, what stands now, the files, and where it is on its workflow.
 - Works go one at a time, after your sessions: there is one model.
 - Your files do not change until you accept. The one exception is a right you give: an agent alone, with a proof
   command that passes, may commit by itself. A workflow never does.

@@ -179,7 +179,7 @@ export function ItemPage({ item, model, pictures, act, fork, accept, begin }: It
         )}
         {item.reply !== null && part !== "log" && (
           <p className="item__said">
-            <button type="button" title="Read it in the log" onClick={() => go("log")}>
+            <button type="button" title="Read it in the chat" onClick={() => go("log")}>
               <Icon name="talk" />
               Read
             </button>
