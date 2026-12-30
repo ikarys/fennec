@@ -20,12 +20,14 @@ export interface TickProps {
   /** It is open for the first time, or again. */
   onOpen?: () => void;
   acts?: Act[];
+  /** Before them, what cannot be told by a drawing. */
+  aside?: ReactNode;
   /** What it opens on. */
   children?: ReactNode;
 }
 
 /** Something the agent has when it is ticked. It opens on the rest of what there is to know. */
-export function Tick({ name, what, on, label, onTick, onOpen, acts = [], children }: TickProps) {
+export function Tick({ name, what, on, label, onTick, onOpen, acts = [], aside, children }: TickProps) {
   return (
     <li>
       <input type="checkbox" checked={on} aria-label={label} onChange={onTick} />
@@ -35,6 +37,7 @@ export function Tick({ name, what, on, label, onTick, onOpen, acts = [], childre
         </summary>
         {children}
       </details>
+      {aside}
       <Acts acts={acts} />
     </li>
   );

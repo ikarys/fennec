@@ -9,6 +9,10 @@ use serde_json::Value;
 
 /// Between the name of a server and the one of its tool. No tool of Fennec has it in its name.
 const BETWEEN: &str = "__";
+/// The header that says who asks.
+pub const AUTHORIZATION: &str = "Authorization";
+/// What comes before an API key in it.
+pub const BEARER: &str = "Bearer ";
 /// Longest name of a server.
 const LONGEST: usize = 32;
 
@@ -27,6 +31,39 @@ pub struct Server {
     /// What the user said of a tool. The others are lent when they only read.
     #[serde(default)]
     pub ticks: BTreeMap<String, bool>,
+    /// It is opened by a login, and this is what Fennec says it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login: Option<Client>,
+    /// What the login of the user left. Only who speaks to the server reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pass: Option<Value>,
+}
+
+/// What Fennec is for the login page of a server. Empty, it registers there by itself.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Client {
+    /// The id the server knows it by.
+    pub id: String,
+    /// The secret that goes with this id.
+    pub secret: String,
+    /// What is asked for. Empty, the server says.
+    pub scopes: Vec<String>,
+}
+
+/// Why a server cannot be used.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Trouble {
+    /// In words for the user.
+    pub why: String,
+    /// It wants to know who asks.
+    pub login: bool,
+}
+
+impl From<String> for Trouble {
+    fn from(why: String) -> Self {
+        Self { why, login: false }
+    }
 }
 
 /// How a server is reached. It may hold secrets: only `place` is made to be shown.
@@ -100,6 +137,18 @@ impl Server {
             on: true,
             tools: Vec::new(),
             ticks: BTreeMap::new(),
+            login: None,
+            pass: None,
+        }
+    }
+
+    /// Whether the user can log in there: it has an address, and nothing says who asks already.
+    pub fn takes_login(&self) -> bool {
+        match &self.reach {
+            Reach::Http { headers, .. } => !headers
+                .keys()
+                .any(|name| name.eq_ignore_ascii_case(AUTHORIZATION)),
+            Reach::Command { .. } => false,
         }
     }
 

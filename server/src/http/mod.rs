@@ -103,6 +103,8 @@ fn router(app: Arc<Fennec>) -> Router {
             "/api/settings/mcp",
             get(settings::servers).post(settings::edit_mcp),
         )
+        .route("/api/settings/mcp/connect", post(settings::connect_mcp))
+        .route("/api/settings/mcp/finish", post(settings::finish_mcp))
         .route("/api/profile", get(machine::profile))
         .route("/api/wake", post(machine::wake))
         .route("/api/events", get(events::listen))

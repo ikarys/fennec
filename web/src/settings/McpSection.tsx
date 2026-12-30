@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
+import { leaveFor, spendLogin } from "../api/login";
 import * as api from "../api/settings";
-import type { McpEdit, McpServer } from "../api/settings-types";
+import type { McpEdit, McpServer, McpSettings } from "../api/settings-types";
 import { Button } from "../ui/Button";
-import { NewServer } from "./NewServer";
+import { ServerForm } from "./ServerForm";
 import { Tick, Ticks } from "./Ticks";
 import { useSettings } from "./useSettings";
 import "./McpSection.css";
@@ -9,6 +11,15 @@ import "./McpSection.css";
 /** The MCP servers: which ones there are, and which of their tools the agent has. */
 export function McpSection() {
   const { value, error, change } = useSettings(api.getMcp);
+  const [ending, setEnding] = useState(false);
+  useEffect(() => {
+    const address = spendLogin();
+    if (address === null) return;
+    setEnding(true);
+    void change(() => api.finishMcp(address)).finally(() => setEnding(false));
+    // Only when the page comes back from a login.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   if (value === null) return <p>{error || "Reading the servers"}</p>;
   const { servers, found } = value;
   const edit = (what: McpEdit): Promise<boolean> => change(() => api.editMcp(what));
@@ -23,9 +34,10 @@ export function McpSection() {
           {error}
         </p>
       )}
+      {ending && <p role="status">Ending the login</p>}
       <Ticks>
         {servers.map((server) => (
-          <Server key={server.name} server={server} onEdit={edit} />
+          <Server key={server.name} server={server} onEdit={edit} onConnect={() => change(() => connect(server.name))} />
         ))}
       </Ticks>
       {found.length > 0 && (
@@ -36,15 +48,41 @@ export function McpSection() {
           <span>{found.join(", ")}</span>
         </div>
       )}
-      <NewServer onAdd={(server) => edit({ do: "add", ...server })} />
+      <ServerForm label="Add a server" onSave={(typed) => edit({ do: "add", ...typed })} />
       <p>A program can take a minute to answer the first time: it may have to be downloaded.</p>
     </section>
   );
 }
 
+/** Leaves for the login page of a server. The page is still there meanwhile, with what it showed. */
+async function connect(name: string): Promise<McpSettings> {
+  leaveFor(await api.connectMcp(name));
+  return api.getMcp();
+}
+
+/** Props for {@link Server}. */
+interface ServerProps {
+  server: McpServer;
+  onEdit: (edit: McpEdit) => Promise<boolean>;
+  onConnect: () => Promise<unknown>;
+}
+
 /** One server, which opens on its tools. */
-function Server({ server, onEdit }: { server: McpServer; onEdit: (edit: McpEdit) => Promise<boolean> }) {
-  const { name, place, on, note, trouble, tools } = server;
+function Server({ server, onEdit, onConnect }: ServerProps) {
+  const { name, place, on, note, trouble, tools, login } = server;
+  const [editing, setEditing] = useState(false);
+  if (editing) {
+    return (
+      <li>
+        <ServerForm
+          label={`Edit ${name}`}
+          server={server}
+          onSave={({ name: to, ...typed }) => onEdit({ do: "change", name, to, ...typed })}
+          onClose={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
   return (
     <Tick
       name={name}
@@ -52,7 +90,25 @@ function Server({ server, onEdit }: { server: McpServer; onEdit: (edit: McpEdit)
       on={on}
       label={`Lend the tools of ${name}`}
       onTick={() => void onEdit({ do: "turn", name, on: !on })}
+      aside={
+        <>
+          {login === "needed" && (
+            <Button kind="primary" onPress={onConnect} title={`Log in to ${name}`}>
+              Connect
+            </Button>
+          )}
+          {login === "done" && (
+            <>
+              <span className="mcp__in">Connected</span>
+              <Button kind="quiet" onPress={() => onEdit({ do: "disconnect", name })} title={`Forget the login to ${name}`}>
+                Disconnect
+              </Button>
+            </>
+          )}
+        </>
+      }
       acts={[
+        { icon: "edit", label: `Edit ${name}`, onPress: () => setEditing(true) },
         { icon: "reload", label: `Ask ${name} again what it can do`, onPress: () => void onEdit({ do: "look", name }) },
         { icon: "drop", label: `Remove ${name}`, removes: true, onPress: () => void onEdit({ do: "remove", name }) },
       ]}

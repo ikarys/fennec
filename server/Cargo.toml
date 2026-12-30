@@ -18,8 +18,12 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 jiff = "0.2"
 mime_guess = "2"
 percent-encoding = "2"
+# Asked by the trait that keeps the logins of rmcp, which brings it anyway.
+async-trait = "0.1"
 # Speaks MCP, over HTTP and to a local command: sessions, streams and versions of the protocol are not worth redoing.
-rmcp = { version = "3.17", default-features = false, features = ["client", "reqwest", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+rmcp = { version = "3.17", default-features = false, features = ["auth", "client", "reqwest", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+# The client rmcp speaks with. It only makes one by itself for a server without a login.
+reqwest = { version = "0.13", default-features = false }
 rust-embed = "8"
 rustix = { version = "1", features = ["fs", "process"] }
 serde.workspace = true

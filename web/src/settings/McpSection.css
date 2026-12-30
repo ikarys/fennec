@@ -15,3 +15,8 @@
   font-style: normal;
   font-weight: 550;
 }
+
+.mcp__in {
+  color: var(--ok);
+  font-size: 13.5px;
+}

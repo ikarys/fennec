@@ -48,7 +48,18 @@ export interface McpServer {
   trouble: string;
   /** `acts`: it does not say that it changes nothing. */
   tools: { name: string; about: string; acts: boolean; on: boolean }[];
+  /** Where the login of the user is: `none` when there is none to do. */
+  login: "none" | "needed" | "done";
+  /** How it is set. It names what is kept, and never says its value. */
+  form: { at: string; by: McpWay["by"]; kept: string[]; client: string; has_secret: boolean; scopes: string };
 }
+
+/** What opens an MCP server. A value that is kept and left empty stays. */
+export type McpWay =
+  | { by: "nothing" }
+  | { by: "key"; key: string }
+  | { by: "headers"; headers: { name: string; value: string }[] }
+  | { by: "login"; client: string; secret: string; scopes: string };
 
 /** The settings of the MCP servers. */
 export interface McpSettings {
@@ -59,8 +70,9 @@ export interface McpSettings {
 
 /** One change about the MCP servers. */
 export type McpEdit =
-  | { do: "add"; name: string; at: string; header: string }
+  | { do: "add"; name: string; at: string; way: McpWay }
+  | { do: "change"; name: string; to: string; at: string; way: McpWay }
   | { do: "import" }
-  | { do: "remove" | "look"; name: string }
+  | { do: "remove" | "look" | "disconnect"; name: string }
   | { do: "turn"; name: string; on: boolean }
   | { do: "tick"; name: string; tool: string; on: boolean };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import * as api from "../api/client";
+import { isBack } from "../api/login";
 import type { ComposerState, Item } from "../api/types";
 import type { Keep } from "../care/SessionActs";
 import { Composer } from "../composer/Composer";
@@ -47,7 +48,7 @@ export function App() {
   const { tree, id, item, act, attempt } = fennec;
   const factoryAt = useFactoryAddress();
   /** A screen that has no address of its own, over the others. */
-  const [over, setOver] = useState<"usage" | "settings" | null>(null);
+  const [over, setOver] = useState<"usage" | "settings" | null>(isBack() ? "settings" : null);
   // A work can be opened by its own address too, from a notification: it still belongs to the factory.
   const work = item !== null && item.id === id && item.job !== null ? item : null;
   const session = work === null && factoryAt === null ? id : null;

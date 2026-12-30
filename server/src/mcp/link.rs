@@ -5,13 +5,15 @@ use std::error::Error;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use axum::http::{HeaderName, HeaderValue};
-use fennec_core::mcp::{Reach, Tool};
+use axum::http::{HeaderName, HeaderValue, StatusCode};
+use fennec_core::mcp::{Reach, Tool, Trouble};
 use fennec_core::step::Shot;
 use fennec_core::text::tail;
 use fennec_engine::protocol::Returned;
+use reqwest::redirect::{Attempt, Policy};
 use rmcp::model::{CallToolRequestParams, CallToolResult, ContentBlock, ResourceContents};
-use rmcp::service::{RoleClient, RunningService, ServiceError};
+use rmcp::service::{ClientInitializeError, RoleClient, RunningService, ServiceError};
+use rmcp::transport::auth::AuthClient;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use rmcp::transport::{StreamableHttpClientTransport, TokioChildProcess};
 use rmcp::{ServiceExt, model};
@@ -21,17 +23,20 @@ use tokio::process::{ChildStderr, Command};
 use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
 
+use crate::mcp::login::{Keeper, resume};
 use crate::stop::Stop;
 use crate::store::lock;
 
 /// Longest wait for a server at an address.
-const NEAR: Duration = Duration::from_secs(15);
+pub const NEAR: Duration = Duration::from_secs(15);
 /// Longest wait for a program to start: the first time, it may be downloaded.
 const FAR: Duration = Duration::from_secs(90);
 /// Longest call.
 const CALL: Duration = Duration::from_secs(300);
 /// How often a call looks whether it has to stop.
 const PULSE: Duration = Duration::from_millis(100);
+/// Most redirections followed for a request.
+const DETOURS: usize = 5;
 /// Characters worth keeping of what a program complains about.
 const COMPLAINTS: usize = 400;
 
@@ -44,18 +49,32 @@ pub struct Link {
 }
 
 impl Link {
-    /// Opens a link, and reads what the server can do. The error is for the user.
-    pub fn open(runtime: &Handle, reach: &Reach) -> Result<(Self, Vec<Tool>), String> {
+    /// Opens a link, and reads what the server can do. `keeper` has the login of the user to it, if any.
+    pub fn open(
+        runtime: &Handle,
+        reach: &Reach,
+        keeper: Option<Keeper>,
+    ) -> Result<(Self, Vec<Tool>), Trouble> {
         let complaints = Complaints::default();
         let opening = async {
             let service = match reach {
-                Reach::Http { url, headers } => ()
-                    .serve(StreamableHttpClientTransport::from_config(
-                        StreamableHttpClientTransportConfig::with_uri(url.as_str())
-                            .custom_headers(sent(headers.iter())?),
-                    ))
-                    .await
-                    .map_err(|error| told(&error))?,
+                Reach::Http { url, headers } => {
+                    let config = StreamableHttpClientTransportConfig::with_uri(url.as_str())
+                        .custom_headers(sent(headers.iter())?);
+                    let login = match keeper {
+                        Some(keeper) => resume(keeper).await.map_err(|error| told(&error))?,
+                        None => None,
+                    };
+                    let service = if let Some(login) = login {
+                        let client = AuthClient::new(client()?, login);
+                        let transport = StreamableHttpClientTransport::with_client(client, config);
+                        ().serve(transport).await
+                    } else {
+                        ().serve(StreamableHttpClientTransport::from_config(config))
+                            .await
+                    };
+                    service.map_err(|error| shut(&error))?
+                }
                 Reach::Command { command, args, env } => {
                     let mut program = Command::new(command);
                     program.args(args).envs(env);
@@ -71,7 +90,7 @@ impl Link {
                 }
             };
             let tools = service.list_all_tools().await;
-            let tools = tools.map_err(|error| told(&error))?;
+            let tools = tools.map_err(|error| refused(&error))?;
             Ok((service, tools.into_iter().map(tool).collect()))
         };
         let longest = match reach {
@@ -79,10 +98,13 @@ impl Link {
             Reach::Command { .. } => FAR,
         };
         let opened = runtime.block_on(async { timeout(longest, opening).await });
-        let late = || Err(format!("no answer after {} seconds", longest.as_secs()));
+        let late = || Err(format!("no answer after {} seconds", longest.as_secs()).into());
         let (service, tools) = opened
             .unwrap_or_else(|_| late())
-            .map_err(|why| complaints.after(why))?;
+            .map_err(|trouble: Trouble| Trouble {
+                why: complaints.after(trouble.why),
+                ..trouble
+            })?;
         let runtime = runtime.clone();
         Ok((Self { service, runtime }, tools))
     }
@@ -98,7 +120,7 @@ impl Link {
         tool: &str,
         args: Map<String, Value>,
         stop: &Stop,
-    ) -> Result<Returned, String> {
+    ) -> Result<Returned, Trouble> {
         let request = CallToolRequestParams::new(tool.to_owned()).with_arguments(args);
         let stopped = async {
             while !stop.is_set() {
@@ -115,7 +137,7 @@ impl Link {
                 done = self.service.call_tool(request) => match done {
                     Ok(result) => Ok(returned(result)),
                     Err(ServiceError::McpError(refusal)) => Ok(failed(refusal.message.into())),
-                    Err(error) => Err(told(&error)),
+                    Err(error) => Err(refused(&error)),
                 },
             }
         })
@@ -156,8 +178,46 @@ pub fn failed(why: String) -> Returned {
     }
 }
 
+/// Speaks for a login. As the client rmcp makes by itself, it only follows a server to another of its own addresses.
+fn client() -> Result<reqwest::Client, String> {
+    let follow = |attempt: Attempt| {
+        let kept = [
+            StatusCode::TEMPORARY_REDIRECT,
+            StatusCode::PERMANENT_REDIRECT,
+        ];
+        let before = attempt.previous().last().map(reqwest::Url::origin);
+        let own = before == Some(attempt.url().origin()) && kept.contains(&attempt.status());
+        if own && attempt.previous().len() <= DETOURS {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    };
+    let client = reqwest::Client::builder()
+        // A connection used again waits 40 ms for nothing when the last answer was not read to its end.
+        .pool_max_idle_per_host(0)
+        .redirect(Policy::custom(follow));
+    client.build().map_err(|error| told(&error))
+}
+
+/// Why a link does not open.
+fn shut(error: &ClientInitializeError) -> Trouble {
+    Trouble {
+        why: told(error),
+        login: error.is_authorization_required() || error.auth_challenge().is_some(),
+    }
+}
+
+/// Why a request has no answer.
+fn refused(error: &ServiceError) -> Trouble {
+    Trouble {
+        why: told(error),
+        login: error.is_authorization_required() || error.auth_challenge().is_some(),
+    }
+}
+
 /// An error with its causes, each one said once.
-fn told(error: &dyn Error) -> String {
+pub fn told(error: &dyn Error) -> String {
     let mut said = error.to_string();
     let mut cause = error.source();
     while let Some(error) = cause {

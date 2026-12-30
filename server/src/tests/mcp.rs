@@ -15,7 +15,7 @@ use tokio::runtime::Runtime;
 use super::models::start;
 use super::place::{Place, done, plan};
 
-const MCP: &str = "/api/settings/mcp";
+pub const MCP: &str = "/api/settings/mcp";
 /// How long looking at something slow takes.
 const SLOW: Duration = Duration::from_secs(30);
 
@@ -64,6 +64,11 @@ async fn answer(
     if given != Some(&format!("Bearer {token}")) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    speak(&asked).await
+}
+
+/// What a server says to who may speak to it.
+pub async fn speak(asked: &Value) -> Response {
     let result = match asked["method"].as_str().unwrap() {
         "initialize" => json!({
             "protocolVersion": "2025-06-18",
@@ -91,7 +96,7 @@ async fn answer(
 }
 
 /// Makes a change that is accepted, and gives the settings it leaves.
-fn set(place: &Place, edit: &Value) -> Value {
+pub fn set(place: &Place, edit: &Value) -> Value {
     let answer = place.post(MCP, edit);
     assert_eq!(answer.status, 200, "{}", answer.body);
     answer.body
@@ -99,7 +104,8 @@ fn set(place: &Place, edit: &Value) -> Value {
 
 /// Adds a server at an address.
 fn add(place: &Place, server: &Box, token: &str) -> Value {
-    let edit = json!({ "do": "add", "name": "box", "at": server.url, "header": token });
+    let way = json!({ "by": "key", "key": token });
+    let edit = json!({ "do": "add", "name": "box", "at": server.url, "way": way });
     set(place, &edit)
 }
 
@@ -113,7 +119,7 @@ fn uses(place: &Place, tool: &'static str) {
 }
 
 /// What a tool gave in a turn of a new session: its text, and whether it failed.
-fn got(place: &Place, tool: &'static str) -> (String, bool) {
+pub fn got(place: &Place, tool: &'static str) -> (String, bool) {
     uses(place, tool);
     let c = place.talk(&place.conversation(""), "use it");
     let said = c["messages"].as_array().unwrap().last().unwrap()["text"].as_str();
@@ -215,7 +221,8 @@ fn what_goes_wrong_is_told_to_the_user_and_not_to_the_agent() {
     assert!(failed && said.starts_with("box does not answer."), "{said}");
     assert_ne!(trouble(&place.get(MCP).body), "");
 
-    let edit = json!({ "do": "add", "name": "none", "at": "/no/such/program" });
+    let way = json!({ "by": "nothing" });
+    let edit = json!({ "do": "add", "name": "none", "at": "/no/such/program", "way": way });
     let view = set(&place, &edit);
     let why = view["servers"][1]["trouble"].as_str().unwrap();
     assert!(why.starts_with("/no/such/program cannot start"), "{why}");

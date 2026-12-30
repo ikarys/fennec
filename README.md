@@ -172,6 +172,10 @@ The rest is kept by Fennec, in its data folder:
   calls them itself, outside of the sandbox: the agent sees neither the address nor the token, but what a ticked tool
   does is real, and taking the files back does not undo it. A request that may not write and run commands only gets
   the ones that read; who judges a work gets none. The screen says what they cost in every request.
+  A server is opened by an API key, by headers of your choice, or by OAuth: Connect opens its login page, which comes
+  back to Fennec. There is nothing to give, Fennec registers there by itself and renews the login. A client ID, with or
+  without a secret, is only for a server that refuses this. What is kept is never shown again: left empty in Edit, it
+  stays. All of it is in clear in `mcp.json`, which the agent cannot read.
 
 Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.css`: a theme only sets
 `color-scheme`.

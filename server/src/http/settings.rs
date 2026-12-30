@@ -56,6 +56,43 @@ pub async fn edit_mcp(
     changed.await.map(Json)
 }
 
+/// A login to start.
+#[derive(Debug, Deserialize)]
+pub struct Connect {
+    /// The server.
+    name: String,
+    /// Where the page is: the browser comes back there.
+    origin: String,
+}
+
+/// Starts the login of the user to an MCP server. Gives the page to log in on.
+pub async fn connect_mcp(
+    State(app): State<Arc<Fennec>>,
+    Body(Connect { name, origin }): Body<Connect>,
+) -> Result<Json<Value>> {
+    let started = blocking(app, move |app| app.mcp.connect(&name, &origin));
+    started.await.map(|page| Json(json!({ "page": page })))
+}
+
+/// A login that ends.
+#[derive(Deserialize)]
+pub struct Came {
+    /// The address the browser came back to. It holds what the tokens are asked with.
+    address: String,
+}
+
+/// Ends the login of the user to an MCP server.
+pub async fn finish_mcp(
+    State(app): State<Arc<Fennec>>,
+    Body(Came { address }): Body<Came>,
+) -> Result<Json<McpView>> {
+    let ended = blocking(app, move |app| {
+        app.mcp.finish(&address)?;
+        Ok(app.mcp.view())
+    });
+    ended.await.map(Json)
+}
+
 /// The skills, by place.
 pub async fn skills(State(app): State<Arc<Fennec>>) -> Result<Json<Vec<SkillGroup>>> {
     blocking(app, |app| Ok(groups(app))).await.map(Json)

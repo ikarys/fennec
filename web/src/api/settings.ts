@@ -22,3 +22,10 @@ export const getMcp = (): Promise<McpSettings> => ask("settings/mcp");
 
 /** Changes something about them. Gives the settings it leaves, once the servers it is about have answered. */
 export const editMcp = (edit: McpEdit): Promise<McpSettings> => ask("settings/mcp", edit);
+
+/** Starts the login of the user to a server. Gives the page to log in on, which sends the browser back here. */
+export const connectMcp = async (name: string): Promise<string> =>
+  (await ask<{ page: string }>("settings/mcp/connect", { name, origin: window.location.origin })).page;
+
+/** Ends a login with the address the browser came back to. */
+export const finishMcp = (address: string): Promise<McpSettings> => ask("settings/mcp/finish", { address });

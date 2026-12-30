@@ -8,6 +8,7 @@ mod factory;
 mod library;
 mod live;
 mod mcp;
+mod mcp_login;
 mod mind;
 mod mission;
 mod models;
