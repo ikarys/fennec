@@ -57,11 +57,6 @@ impl Copies {
         self.root.join("history")
     }
 
-    /// Where accepted files go when the conversation has no folder.
-    pub fn result(&self) -> PathBuf {
-        self.root.join("result")
-    }
-
     /// The files the agent changed, with their counts.
     pub fn pending(&self) -> Vec<Change> {
         let (base, work) = (self.base(), self.work());

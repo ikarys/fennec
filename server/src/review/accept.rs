@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use fennec_core::changes::{Change, ChangeKind};
-use fennec_core::conversation::{Conversation, Phase, Role};
+use fennec_core::conversation::{Conversation, Phase, Refused, Role};
 use fennec_core::text::plural;
 use fennec_core::view::approval::Place;
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,9 @@ use crate::store::now;
 use crate::workspace::copies::Copies;
 use crate::workspace::folders;
 use crate::workspace::tree::{copy_entry, exists, remove, same};
+
+/// A session without a folder keeps its files.
+const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
 
 /// What the user decided.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -57,14 +60,7 @@ pub struct Accepted {
     pub said: String,
 }
 
-/// Where the accepted files of a conversation go.
-pub fn target(app: &Fennec, c: &Conversation) -> PathBuf {
-    c.source
-        .as_ref()
-        .map_or_else(|| app.store.copies(&c.id).result(), PathBuf::from)
-}
-
-/// The same place, for the card. Nothing is looked up while no file waits.
+/// Where the files that wait go, for the card: without a folder they stay where the agent made them. Nothing is looked up while no file waits.
 pub fn place(app: &Fennec, c: &Conversation) -> Place {
     if c.pending.is_empty() {
         return Place::default();
@@ -73,9 +69,12 @@ pub fn place(app: &Fennec, c: &Conversation) -> Place {
         .source
         .as_deref()
         .and_then(|source| Repository::of(Path::new(source)));
-    let folder = folders::shown(&target(app, c), &app.config.home);
+    let folder = c
+        .source
+        .as_ref()
+        .map_or_else(|| app.store.copies(&c.id).work(), PathBuf::from);
     Place {
-        folder,
+        folder: folders::shown(&folder, &app.config.home),
         git: repo.map(|repo| repo.state()),
     }
 }
@@ -84,7 +83,8 @@ pub fn place(app: &Fennec, c: &Conversation) -> Place {
 pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
     let _hold = app.store.hold(id, "Putting the files in place")?;
     let c = app.store.get(id)?;
-    let (folder, copies) = (target(app, &c), app.store.copies(id));
+    let folder = c.source.as_ref().map(PathBuf::from).ok_or(NO_FOLDER)?;
+    let copies = app.store.copies(id);
     let wanted = select(&c.pending, decision.paths.as_deref())?;
     let paths: Vec<String> = wanted.iter().map(|change| change.path.clone()).collect();
     let commit = match &decision.commit {

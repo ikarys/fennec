@@ -7,6 +7,26 @@ use serde_json::json;
 use super::place::{Place, log};
 
 #[test]
+fn without_a_folder_the_files_are_shown_and_nothing_is_asked() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.does(|work, _| {
+        fs::write(work.join("a.txt"), "a\n").unwrap();
+        Ok("ok".into())
+    });
+    let c = place.talk(&id, "go");
+    assert_eq!(
+        (&c["approval"]["count"], &c["approval"]["later"]),
+        (&json!(1), &json!(true))
+    );
+    assert_ne!(c["standing"]["bucket"], "needs");
+    let folder = c["approval"]["place"]["folder"].as_str().unwrap();
+    assert!(folder.ends_with(&format!("{id}/work")), "{folder}");
+    let refused = place.post(&format!("/api/conversations/{id}/accept"), &json!({}));
+    assert_eq!(refused.status, 409);
+}
+
+#[test]
 fn chosen_files_go_in_place_and_the_others_keep_waiting() {
     let place = Place::new();
     let id = place.conversation("~/project");

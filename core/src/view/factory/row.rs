@@ -225,12 +225,7 @@ fn waiting(c: &Conversation) -> Row {
         label: standing.label,
         at: c.updated,
         // Files are decided on its page.
-        can: c
-            .pending
-            .is_empty()
-            .then_some(Act::Aside)
-            .into_iter()
-            .collect(),
+        can: (!c.undecided()).then_some(Act::Aside).into_iter().collect(),
         ..row(c)
     }
 }

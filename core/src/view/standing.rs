@@ -109,7 +109,7 @@ impl Standing {
                 "Needs your answers",
             );
         }
-        let undecided = !c.pending.is_empty();
+        let undecided = c.undecided();
         match c.phase {
             Phase::Blocked if !c.verdict_hint().is_empty() => Self::new(
                 Bucket::Needs,
@@ -199,6 +199,7 @@ mod tests {
     }
 
     fn with_file(c: &mut Conversation) {
+        c.source = Some("/h/site".into());
         c.pending.push(Change::new("a", ChangeKind::Added));
     }
 

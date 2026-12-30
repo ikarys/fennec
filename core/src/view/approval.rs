@@ -36,7 +36,7 @@ pub struct Approval<'a> {
     pub count: usize,
     /// It can be decided now.
     pub open: bool,
-    /// Its turn comes after a plan or a work: until then the files are only shown.
+    /// The files are only shown: a plan or a work comes first, or there is no folder to put them in.
     pub later: bool,
     /// The work is not proved.
     pub unproved: bool,
@@ -70,12 +70,13 @@ pub struct Node<'a> {
 impl<'a> Approval<'a> {
     /// The card of a conversation, when files wait.
     pub fn of(c: &'a Conversation, place: Place) -> Option<Self> {
+        let decides = c.phase.reviewable() && c.undecided();
         (!c.pending.is_empty()).then(|| Self {
             place,
             tree: tree(&c.pending),
             count: c.pending.len(),
-            open: !c.busy && c.phase.reviewable(),
-            later: !c.phase.reviewable(),
+            open: !c.busy && decides,
+            later: !decides,
             unproved: matches!(c.phase, Phase::Blocked | Phase::OffTrack),
             analysis: c
                 .proposal
@@ -220,6 +221,7 @@ mod tests {
     fn the_card_is_there_only_when_files_wait() {
         let mut c = Conversation {
             phase: Phase::OffTrack,
+            source: Some("/h/site".into()),
             ..Conversation::default()
         };
         assert!(Approval::of(&c, Place::default()).is_none());
@@ -238,5 +240,8 @@ mod tests {
         assert!(!Approval::of(&c, Place::default()).unwrap().open);
         c.phase = Phase::Working;
         assert!(Approval::of(&c, Place::default()).unwrap().later);
+        (c.busy, c.phase, c.source) = (false, Phase::Chat, None);
+        let shown = Approval::of(&c, Place::default()).unwrap();
+        assert!(shown.later && !shown.open, "no folder: only shown");
     }
 }

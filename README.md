@@ -43,6 +43,7 @@ first start.
 4. It calls you when it is finished, blocked or off track.
 5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
    files to stage, what changed in each, and a message to correct. Elsewhere, you accept the files.
+   Without a folder nothing is asked: Preview and Files show them, and say where they are.
 
 Ask for another session at any time ("open another session for X"): it is prepared in the same group, with what this
 one knows. Read it, change it, start it or remove it. Nothing runs before you start it.

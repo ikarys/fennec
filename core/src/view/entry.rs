@@ -64,10 +64,10 @@ impl Entry {
             .as_ref()
             .map(|report| report.question.as_str())
             .unwrap_or_default();
-        let files = if c.pending.is_empty() {
-            String::new()
-        } else {
+        let files = if c.undecided() {
             plural(c.pending.len(), "file") + " to decide"
+        } else {
+            String::new()
         };
         let tasks = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty());
         let done = tasks.map(|frame| {
@@ -147,6 +147,12 @@ mod tests {
         assert_eq!(
             (line.hint.as_str(), line.count.as_str(), line.updated),
             ("2 files to decide", "1/2", 1)
+        );
+        c.source = None;
+        assert_eq!(
+            Entry::of(&c).hint,
+            "",
+            "no folder to put them in: nothing to decide"
         );
         assert_eq!(line.meta, "site · 1 of 2 tasks · 2 files to decide");
         c.phase = Phase::Blocked;

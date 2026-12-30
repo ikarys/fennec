@@ -574,6 +574,11 @@ impl Conversation {
         self.pending = pending;
     }
 
+    /// Files wait for the user's word. Without a folder to put them in there is nothing to decide: they stay where they are.
+    pub fn undecided(&self) -> bool {
+        self.source.is_some() && !self.pending.is_empty()
+    }
+
     /// Everything was accepted: back to talking, the result staying in the log.
     pub fn accepted(&mut self, now: f64) {
         self.phase = Phase::Chat;
