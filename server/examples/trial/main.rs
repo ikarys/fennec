@@ -1,7 +1,7 @@
 //! Tries the engine on known tasks, with a real model: `cargo run --example trial -- 3 bug page`.
 //!
-//! All arguments may be left out: one run, every task. The model is the one that answers at
-//! `FENNEC_MODEL_URL`, as for Fennec; nothing is loaded or stopped. Build Fennec first: `cargo build --release`.
+//! All arguments may be left out: one run, every task. The model is the one Fennec takes when
+//! none is chosen: the one that is loaded, on the servers of `FENNEC_MODEL_URL`. Build Fennec first: `cargo build --release`.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
@@ -53,7 +53,7 @@ impl Asked {
 fn main() -> Result<(), Box<dyn Error>> {
     let asked = Asked::from(std::env::args().skip(1))?;
     let door = Door::open()?;
-    let (fennec, mut score) = (Fennec::start(&door)?, Score::default());
+    let (fennec, mut score) = (Fennec::start()?, Score::default());
     for run in 1..=asked.runs {
         for task in TASKS.iter().filter(|task| asked.wants(task)) {
             door.forget();

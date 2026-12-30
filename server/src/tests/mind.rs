@@ -1,8 +1,8 @@
-//! The model that answers and its effort: chosen by the user, loaded and kept by Hominfer.
+//! The model that answers and its effort: chosen by the user, loaded by its server.
 
 use serde_json::{Value, json};
 
-use super::hominfer::Hominfer;
+use super::models::Swap;
 use super::place::{Place, done, log, plan};
 
 /// What is chosen in a menu, "" for nothing.
@@ -25,8 +25,8 @@ fn mind(model: &str, effort: &str) -> (String, String) {
 
 #[test]
 fn a_session_changes_its_model_and_its_effort() {
-    let hominfer = Hominfer::new("qwen");
-    let place = Place::with_models(&hominfer.url);
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
     let id = place.conversation("");
     let brain = place.show(&id)["brain"].take();
     assert_eq!(
@@ -38,25 +38,19 @@ fn a_session_changes_its_model_and_its_effort() {
     place.act(&id, "settings", &json!({ "effort": "low" }));
     place.says("hello");
     place.talk(&id, "hi");
-    assert_eq!(hominfer.asked(), ["reserve qwen", "release"]);
+    assert!(server.loaded().is_empty(), "it was already");
     let c = place.act(&id, "settings", &json!({ "model": "glimmer" }));
     let note = c["brain"]["note"].as_str().unwrap();
-    assert!(note.contains("stops FLUX and Qwen4"), "{note}");
-    assert!(
-        hominfer.asked().is_empty(),
-        "nothing loads before a message"
-    );
-    hominfer.slow(true);
+    assert_eq!(note, "Glimmer is not loaded: it loads first.");
+    assert!(server.loaded().is_empty(), "nothing before a message");
+    server.slow(true);
     place.says("hello again");
     place.act(&id, "messages", &json!({ "text": "hi" }));
     let loading = |c: &Value| c["activity"]["plain"] == "Loading Glimmer";
     place.until(&id, loading);
-    hominfer.slow(false);
+    server.slow(false);
     place.rest(&id);
-    assert_eq!(
-        hominfer.asked(),
-        ["reserve glimmer", "load glimmer", "release"]
-    );
+    assert_eq!(server.loaded(), ["glimmer"]);
     // Glimmer had never been seen: it told what it accepts once loaded.
     let brain = place.show(&id)["brain"].take();
     assert_eq!(all(&brain["efforts"]), ["low", "medium", "high", "xhigh"]);
@@ -66,8 +60,8 @@ fn a_session_changes_its_model_and_its_effort() {
 
 #[test]
 fn a_new_session_takes_the_last_choice() {
-    let hominfer = Hominfer::new("qwen");
-    let place = Place::with_models(&hominfer.url);
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
     let first = place.conversation("");
     place.act(&first, "settings", &json!({ "effort": "off" }));
     let second = place.conversation("");
@@ -83,8 +77,8 @@ fn a_new_session_takes_the_last_choice() {
 
 #[test]
 fn what_a_model_does_not_accept_is_refused() {
-    let hominfer = Hominfer::new("qwen");
-    let place = Place::with_models(&hominfer.url);
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
     let id = place.conversation("");
     for wrong in [json!({ "effort": "medium" }), json!({ "model": "flux" })] {
         for path in ["/api/mind", &format!("/api/conversations/{id}/settings")] {
@@ -95,11 +89,11 @@ fn what_a_model_does_not_accept_is_refused() {
 
 #[test]
 fn a_model_that_cannot_be_loaded_ends_the_turn() {
-    let hominfer = Hominfer::new("qwen");
-    let place = Place::with_models(&hominfer.url);
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
     let id = place.conversation("");
     place.act(&id, "settings", &json!({ "model": "glimmer" }));
-    hominfer.breaks("not enough memory");
+    server.breaks("not enough memory");
     let c = place.talk(&id, "hi");
     let last = log(&c).pop().unwrap().to_owned();
     assert_eq!(
@@ -107,27 +101,53 @@ fn a_model_that_cannot_be_loaded_ends_the_turn() {
         "Engine error: Glimmer could not be loaded: not enough memory"
     );
     assert!(place.minds().is_empty(), "no other model answers for it");
-    assert_eq!(hominfer.asked(), ["reserve glimmer", "release"]);
 }
 
 #[test]
 fn a_model_that_loads_can_be_given_up() {
-    let hominfer = Hominfer::new("qwen");
-    let place = Place::with_models(&hominfer.url);
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
     let id = place.conversation("");
     place.act(&id, "settings", &json!({ "model": "glimmer" }));
-    hominfer.slow(true);
+    server.slow(true);
     place.act(&id, "messages", &json!({ "text": "hi" }));
     place.until(&id, |c| c["activity"]["plain"] == "Loading Glimmer");
     place.act(&id, "stop", &json!({}));
     assert_eq!(log(&place.rest(&id)).pop(), Some("Stopped."));
-    assert_eq!(hominfer.asked().pop().as_deref(), Some("release"));
+    assert!(place.minds().is_empty());
+}
+
+#[test]
+fn a_chosen_model_that_leaves_is_waited_for() {
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
+    let id = place.conversation("");
+    place.act(&id, "settings", &json!({ "model": "glimmer" }));
+    server.leaves();
+    place.act(&id, "messages", &json!({ "text": "hi" }));
+    let c = place.until(&id, |c| {
+        let doing = c["activity"]["raw"].as_str();
+        doing.is_some_and(|text| text.starts_with("Model unreachable"))
+    });
+    assert_eq!(on(&c["brain"]["models"]), "glimmer");
+    assert!(place.minds().is_empty(), "no other model answers for it");
+}
+
+#[test]
+fn when_nothing_is_loaded_the_first_model_is() {
+    let server = Swap::new("");
+    let place = Place::with_models(&server.url);
+    let id = place.conversation("");
+    place.says("hello");
+    place.talk(&id, "hi");
+    assert_eq!(server.loaded(), ["glimmer"], "never the one of pictures");
+    assert_eq!(place.minds()[0].0, "glimmer");
 }
 
 #[test]
 fn a_work_is_judged_by_the_model_that_did_it() {
-    let hominfer = Hominfer::new("glimmer");
-    let place = Place::with_models(&hominfer.url);
+    let server = Swap::new("glimmer");
+    let place = Place::with_models(&server.url);
     let id = place.conversation("~/project");
     place.act(&id, "settings", &json!({ "effort": "medium" }));
     place.says(plan("", &json!([])));
@@ -144,8 +164,8 @@ fn a_work_is_judged_by_the_model_that_did_it() {
 
 #[test]
 fn an_agent_works_with_its_own_model() {
-    let hominfer = Hominfer::new("qwen");
-    let place = Place::with_models(&hominfer.url);
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
     let factory = |path: &str, body: Value| place.post(&format!("/api/factory/{path}"), &body);
     assert_eq!(factory("start-up", json!({})).status, 200);
     let sam = place.team(|team| team.agents[2].id.clone());

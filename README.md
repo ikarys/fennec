@@ -22,9 +22,30 @@ a model that reads images. Without them it works, but it cannot look at its page
 |---|---|
 | `FENNEC_PORT` | `4780` |
 | `FENNEC_DATA` | `~/.local/share/new-fennec` |
-| `FENNEC_MODEL_URL` | `http://127.0.0.1:8000/v1` |
-| `FENNEC_MODEL` | `glimmer` |
-| `FENNEC_HOMINFER` | `http://127.0.0.1:8090` |
+| `FENNEC_MODEL_URL` | the usual ports of this machine, see below |
+| `FENNEC_IMAGE_MODEL` | none: the model whose server says it makes pictures |
+| `FENNEC_CONTEXT` | none: the number of tokens the server gives |
+
+### The model servers
+
+Any server that speaks the OpenAI API will do: [llama-swap](https://github.com/mostlygeek/llama-swap),
+[llama.cpp](https://github.com/ggml-org/llama.cpp), vLLM, Ollama, LM Studio… On its usual port of this machine (8080,
+8000, 11434 or 1234), there is nothing to set. Otherwise give its address, or several between spaces:
+
+```
+FENNEC_MODEL_URL="http://127.0.0.1:9000/v1 http://192.168.1.20:8080/v1"
+```
+
+Fennec reads `/v1/models` on each and puts the lists together. A request names its model, and loading it is the business
+of its server: with one that swaps, like llama-swap or llama.cpp with several models, the agent can have a picture made
+by another model than its own, on a graphics card that only holds one.
+
+A server may say a lot of its models (`status`, `architecture`, `context_length`, `reasoning`) or only their names. What
+it does not say can be set:
+
+- `FENNEC_CONTEXT`: how many tokens a model holds. Without it Fennec counts on 200,000 until the server refuses, and
+  some servers, instead of refusing, drop the start of the conversation without a word.
+- `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`.
 
 The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
 first start.
@@ -66,11 +87,12 @@ A message from before this existed, or a work of the factory, can only be copied
 Pick them next to "Say": they hold for the session, from the next message on, and the next new session starts with
 them. An agent of the factory has its own, on its page.
 
-- The models are the ones of [Hominfer](https://github.com/ikarys/hominfer), which loads them. Without it, there is
-  only the model of `FENNEC_MODEL_URL`.
-- A model that is not loaded is loaded when its turn comes, not when you pick it. The page says before which ones that
-  stops. It is reserved while it works.
-- The efforts are the ones the model really tells apart. They are known once it has been loaded a first time.
+- The models are the ones of your [model servers](#the-model-servers). Without a choice, the one that is loaded answers,
+  else the first.
+- A model that is not loaded is loaded when its turn comes, not when you pick it. The page says so, when its server tells.
+- When the server of the model you chose stops, Fennec waits for it: no other model answers in its place.
+- The efforts are the ones its server tells, else the ones the model really tells apart, known once it has been loaded a
+  first time. A server that gives neither has no such menu.
 
 ## Sessions
 

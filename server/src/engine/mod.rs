@@ -14,7 +14,7 @@ use std::time::Duration;
 use fennec_core::conversation::Usage;
 use fennec_engine::protocol::Report;
 
-use crate::engine::model::{Model, Status};
+use crate::engine::model::Model;
 use crate::stop::Stop;
 
 /// Who hears what the engine does. The answer to `Between` is what the user said meanwhile; the rest has none.
@@ -95,10 +95,4 @@ pub trait Engine: Send + Sync {
 
     /// How long a session is, to come back to it as it is now. `None` when it is not known.
     fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64>;
-
-    /// The model answers.
-    fn reachable(&self, model: &Model) -> bool;
-
-    /// What answers at the address of a model.
-    fn status(&self, model: &Model) -> Status;
 }

@@ -16,8 +16,8 @@ pub struct Request {
     pub rules: String,
     /// The model that answers.
     pub model: Served,
-    /// Where a model that makes pictures answers, when one runs.
-    pub pictures: Option<String>,
+    /// The model that makes pictures, when there is one.
+    pub painter: Option<Painter>,
     /// The session to go on with. An unknown one starts a new one.
     pub session: Option<String>,
     /// How much of it still holds, in bytes, when the user went back. A new one then starts from that.
@@ -45,6 +45,15 @@ pub struct Served {
     pub sees: bool,
     /// Added to each request as it is: how long it thinks, for one.
     pub settings: Value,
+}
+
+/// A model that makes pictures.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Painter {
+    /// Address of its API, like `http://127.0.0.1:8000/v1`.
+    pub url: String,
+    /// Its name there.
+    pub id: String,
 }
 
 /// What the engine says while it works.

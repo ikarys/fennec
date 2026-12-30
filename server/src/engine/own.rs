@@ -5,16 +5,16 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use fennec_core::conversation::Usage;
-use fennec_engine::protocol::{Report, Request, Served, Work};
+use fennec_engine::protocol::{Painter, Report, Request, Served, Work};
 use fennec_engine::session::{self, tokens};
 
 use crate::config::Config;
-use crate::engine::model::{self, Model, Status};
+use crate::engine::model::{self, Model};
 use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, View, WORK};
 use crate::engine::{Ask, Checked, Engine, Hear, Reply, commands, rules};
 use crate::models::efforts;
-use crate::models::hominfer::Hominfer;
+use crate::models::servers::Servers;
 use crate::profile::timing;
 use crate::stop::Stop;
 
@@ -30,8 +30,8 @@ const REQUEST: &str = "request.json";
 pub struct Own {
     /// Where it runs.
     sandbox: Sandbox,
-    /// Knows which model makes pictures.
-    hominfer: Hominfer,
+    /// Knows how much a model holds, and which one makes pictures.
+    servers: Servers,
 }
 
 impl Own {
@@ -41,7 +41,7 @@ impl Own {
         sandbox.show(&keep_program(&config.data)?, PROGRAM);
         Ok(Self {
             sandbox,
-            hominfer: Hominfer(config.hominfer.clone()),
+            servers: Servers::new(config),
         })
     }
 
@@ -49,7 +49,12 @@ impl Own {
     fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
         let rules = rules::standing(ask.model, &self.sandbox, ask.guide);
-        let request = request(ask, rules, self.hominfer.pictures());
+        let request = request(
+            ask,
+            rules,
+            self.servers.status(ask.model).context,
+            self.servers.drawing(),
+        );
         let given = tempfile::tempdir()?;
         std::fs::write(given.path().join(REQUEST), serde_json::to_vec(&request)?)?;
         let view = View::open(ask.work, ask.throwaway)?;
@@ -132,29 +137,24 @@ impl Engine for Own {
     fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64> {
         session::length(memory, session)
     }
-
-    fn reachable(&self, model: &Model) -> bool {
-        model.reachable()
-    }
-
-    fn status(&self, model: &Model) -> Status {
-        model.status()
-    }
 }
 
 /// The request of a turn, as the engine sees things from the sandbox.
-fn request(ask: &Ask<'_>, rules: String, pictures: Option<String>) -> Request {
+fn request(ask: &Ask<'_>, rules: String, context: Option<u64>, painter: Option<Model>) -> Request {
     Request {
         prompt: ask.prompt.into(),
         rules,
         model: Served {
             url: ask.model.url.clone(),
             id: ask.model.id.clone(),
-            context: ask.model.status().context.unwrap_or(model::CONTEXT),
+            context: context.unwrap_or(model::CONTEXT),
             sees: ask.model.sees(),
             settings: efforts::in_request(ask.effort),
         },
-        pictures,
+        painter: painter.map(|model| Painter {
+            url: model.url,
+            id: model.id,
+        }),
         session: ask.session.map(Into::into),
         session_length: ask.session_length,
         past: ask.past.map(Into::into),
@@ -309,8 +309,9 @@ mod tests {
             shell: false,
             timeout: Duration::ZERO,
         };
-        let request = request(&ask, "rules".into(), Some("http://pictures".into()));
-        assert_eq!(request.pictures.as_deref(), Some("http://pictures"));
+        let request = request(&ask, "rules".into(), Some(9), Some(model.clone()));
+        assert_eq!(request.painter.unwrap().id, "qwen");
+        assert_eq!(request.model.context, 9);
         assert_eq!(request.past.as_deref(), Some("before"));
         assert_eq!(request.session_length, Some(7));
         assert_eq!((request.prompt.as_str(), request.shell), ("hi", false));
@@ -336,7 +337,7 @@ mod tests {
         };
         let engine = Own {
             sandbox: Sandbox::new(home.path()).unwrap(),
-            hominfer: Hominfer(String::new()),
+            servers: Servers::default(),
         };
         let ask = Ask {
             prompt: "hi",

@@ -38,7 +38,7 @@ pub async fn folders(
 
 /// What answers at the model address.
 pub async fn status(State(app): State<Arc<Fennec>>) -> Result<Json<Status>> {
-    let answers = blocking(app, |app| Ok(app.engine.status(&app.models.answering())));
+    let answers = blocking(app, |app| Ok(app.models.status()));
     answers.await.map(Json)
 }
 

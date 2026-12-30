@@ -174,7 +174,7 @@ mod tests {
         let on = |picks: &[Pick]| picks.iter().find(|pick| pick.on).unwrap().value.clone();
         assert_eq!(on(&sheet.brain.models), "glimmer");
         assert_eq!(on(&sheet.brain.efforts), "low");
-        assert!(sheet.brain.note.contains("stops Qwen4 and FLUX"));
+        assert!(sheet.brain.note.contains("Glimmer is not loaded"));
     }
 
     #[test]

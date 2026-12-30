@@ -71,11 +71,14 @@ pub fn wake(app: &Arc<Fennec>) {
             return;
         };
         let (work, memory) = (folder.path().join("work"), folder.path().join("engine"));
-        let model = app.models.answering();
-        if app.engine.reachable(&model) && std::fs::create_dir_all(&work).is_ok() {
+        // One that is not loaded is left so: the session may want another.
+        let model = app.models.answering().filter(|one| one.known.up);
+        if let Some(one) = model
+            && std::fs::create_dir_all(&work).is_ok()
+        {
             let ask = Ask {
                 prompt: "hello",
-                model: &model,
+                model: &one.model,
                 effort: "",
                 work: &work,
                 memory: &memory,

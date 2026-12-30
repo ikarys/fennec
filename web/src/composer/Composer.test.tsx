@@ -112,7 +112,7 @@ test("the line offers what can be done now", () => {
 
 test("the model and its effort are chosen beside the words, and what that stops is said", () => {
   const pick = (value: string, on: boolean) => ({ value, label: value.toUpperCase(), on, off_limits: false });
-  const note = "Glimmer is not loaded: loading it stops Qwen4.";
+  const note = "Glimmer is not loaded: it loads first.";
   const { onMind } = setup({}, true, { models: [pick("glimmer", true), pick("qwen", false)], efforts: [pick("low", false), pick("high", true)], note });
   const menu = (name: RegExp) => screen.getByRole<HTMLSelectElement>("combobox", { name });
   expect([menu(/Model/).value, menu(/Effort/).value]).toEqual(["glimmer", "high"]);

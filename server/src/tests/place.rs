@@ -17,13 +17,13 @@ use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
 use crate::config::Config;
-use crate::engine::model::{Model, Status};
 use crate::engine::sandbox::View;
 use crate::engine::{Ask, Checked, Engine, Hear, Reply, process};
 use crate::factory::waking;
 use crate::fennec::Fennec;
 use crate::stop::Stop;
 use crate::store::{lock, now};
+use crate::tests::models;
 
 /// Longest wait for something that must happen.
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -50,8 +50,6 @@ pub struct Script {
     minds: Mutex<Vec<(String, String)>>,
     /// Whether it was given a shell.
     shells: Mutex<Vec<bool>>,
-    /// The model does not answer.
-    away: AtomicBool,
 }
 
 impl Engine for Script {
@@ -133,20 +131,6 @@ impl Engine for Script {
         // As long as the turns it went through, for a script that is asked by one conversation.
         Some(session.map_or(0, |_| lock(&self.sessions).len() as u64))
     }
-
-    fn reachable(&self, _: &Model) -> bool {
-        !self.away.load(Ordering::Relaxed)
-    }
-
-    fn status(&self, model: &Model) -> Status {
-        Status {
-            model: "script".into(),
-            served: Vec::new(),
-            context: Some(1),
-            tight: Some(1),
-            reachable: self.reachable(model),
-        }
-    }
 }
 
 /// A running Fennec. Everything goes away with it.
@@ -159,6 +143,8 @@ pub struct Place {
     script: Arc<Script>,
     /// The server itself.
     app: Arc<Fennec>,
+    /// The server of its model does not answer.
+    away: Arc<AtomicBool>,
     /// Where it answers.
     pub port: u16,
 }
@@ -177,12 +163,12 @@ pub struct Answer {
 impl Place {
     /// Starts one, with `project/a.txt` in the home.
     pub fn new() -> Self {
-        Self::on(Self::home(), "")
+        Self::on(Self::home(), None)
     }
 
     /// Starts one that finds its models at this address.
-    pub fn with_models(hominfer: &str) -> Self {
-        Self::on(Self::home(), hominfer)
+    pub fn with_models(url: &str) -> Self {
+        Self::on(Self::home(), Some(url))
     }
 
     /// A home that holds a project.
@@ -196,26 +182,27 @@ impl Place {
 
     /// Stops this one and starts another on the same data.
     pub fn restart(self) -> Self {
-        Self::on(self.dir, "")
+        Self::on(self.dir, None)
     }
 
-    /// Starts one on a folder that holds a home, and maybe data.
-    fn on(dir: tempfile::TempDir, hominfer: &str) -> Self {
+    /// Starts one on a folder that holds a home, and maybe data. Without models it gets a server with one name.
+    fn on(dir: tempfile::TempDir, models: Option<&str>) -> Self {
         let home = dir.path().join("home");
         let (runtime, script) = (Runtime::new().unwrap(), Arc::new(Script::default()));
         let listener = runtime
             .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
             .unwrap();
         let port = listener.local_addr().unwrap().port();
+        let away = Arc::new(AtomicBool::new(false));
+        let models = models.map(Into::into);
+        let models = models.unwrap_or_else(|| models::plain(&runtime, Arc::clone(&away)));
         let config = Config {
             data: dir.path().join("data"),
             port,
             home,
-            model: Model {
-                url: String::new(),
-                id: String::new(),
-            },
-            hominfer: hominfer.into(),
+            servers: vec![models],
+            image_model: String::new(),
+            context: Some(1),
         };
         let app = Fennec::open(config, Arc::clone(&script) as Arc<dyn Engine>).unwrap();
         app.start();
@@ -225,6 +212,7 @@ impl Place {
             _runtime: runtime,
             script,
             app,
+            away,
             port,
         }
     }
@@ -270,7 +258,7 @@ impl Place {
 
     /// The model answers, or not.
     pub fn model_answers(&self, answers: bool) {
-        self.script.away.store(!answers, Ordering::Relaxed);
+        self.away.store(!answers, Ordering::Relaxed);
     }
 
     /// Everything the engine was asked.

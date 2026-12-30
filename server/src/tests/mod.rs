@@ -3,11 +3,11 @@
 mod chat;
 mod commit;
 mod factory;
-mod hominfer;
 mod library;
 mod live;
 mod mind;
 mod mission;
+mod models;
 mod place;
 mod prepared;
 mod preview;

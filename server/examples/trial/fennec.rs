@@ -55,7 +55,7 @@ pub struct Done {
 
 impl Fennec {
     /// Starts one, beside this program: `target/<profile>/fennec`.
-    pub fn start(door: &Door) -> Result<Self, Box<dyn Error>> {
+    pub fn start() -> Result<Self, Box<dyn Error>> {
         let here = std::env::current_exe()?;
         let program = here
             .ancestors()
@@ -72,8 +72,6 @@ impl Fennec {
         let process = Command::new(program)
             .env("FENNEC_DATA", &data)
             .env("FENNEC_PORT", port.to_string())
-            // The door refuses all: no model is ever loaded or stopped by a trial.
-            .env("FENNEC_HOMINFER", &door.url)
             .spawn()?;
         let started = Self {
             process,

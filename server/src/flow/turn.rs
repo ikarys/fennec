@@ -135,7 +135,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
         count(app, &memory, c);
     })?;
     Ok(Turn {
-        model_left: reply.text.is_err() && !app.engine.reachable(&taken.model),
+        model_left: reply.text.is_err() && !taken.model.reachable(),
         text: reply.text,
         did: Did {
             steps: live.steps,

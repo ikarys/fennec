@@ -1,6 +1,7 @@
 //! The models there are: which ones, how long each can think, and which one a turn gets.
 
 pub mod efforts;
-pub mod hominfer;
+mod listed;
+pub mod servers;
 pub mod shelf;
 pub mod take;

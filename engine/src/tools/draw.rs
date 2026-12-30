@@ -1,4 +1,4 @@
-//! Makes a picture with the image model of this machine.
+//! Makes a picture with the image model.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -9,6 +9,7 @@ use fennec_core::step::{Detail, Form};
 use serde_json::{Value, json};
 use ureq::Agent;
 
+use crate::protocol::Painter;
 use crate::tools::args::Args;
 use crate::tools::{Output, Tool, files, shot};
 
@@ -25,15 +26,15 @@ const LARGEST: u64 = 50_000_000;
 pub struct Draw {
     /// The folder of the work.
     pub work: PathBuf,
-    /// Where the image model answers, when one runs.
-    pub server: Option<String>,
+    /// The image model, when there is one.
+    pub painter: Option<Painter>,
     /// The model can look at pictures.
     pub sees: bool,
 }
 
 impl Draw {
     /// Asks the image model for a picture.
-    fn ask(&self, server: &str, prompt: &str, size: &str) -> Result<Vec<u8>, String> {
+    fn ask(painter: &Painter, prompt: &str, size: &str) -> Result<Vec<u8>, String> {
         let failed = |error: ureq::Error| format!("The image model did not answer: {error}.");
         let agent = Agent::config_builder()
             .timeout_global(Some(TIMEOUT))
@@ -42,11 +43,11 @@ impl Draw {
         let mut answer = Agent::from(agent)
             .post(format!(
                 "{}/images/generations",
-                server.trim_end_matches('/')
+                painter.url.trim_end_matches('/')
             ))
-            .send_json(
-                json!({ "prompt": prompt, "size": size, "n": 1, "response_format": "b64_json" }),
-            )
+            .send_json(json!({
+                "model": painter.id, "prompt": prompt, "size": size, "n": 1, "response_format": "b64_json",
+            }))
             .map_err(failed)?;
         let status = answer.status();
         let body = answer.body_mut().with_config().limit(LARGEST);
@@ -69,7 +70,7 @@ impl Tool for Draw {
     }
 
     fn about(&self) -> &'static str {
-        "Makes a picture with the image model of this machine, and shows it to you. Describe it at length, in English: \
+        "Makes a picture with the image model, and shows it to you. Describe it at length, in English: \
          subject, place, light, framing, style. It takes from half a minute to a few minutes."
     }
 
@@ -88,16 +89,17 @@ impl Tool for Draw {
 
     fn run(&self, args: &Args) -> Result<Output, String> {
         let (prompt, path) = (args.text("prompt")?, args.text("path")?);
-        let server = self.server.as_deref().ok_or(
-            "No image model runs on this machine. Tell the user: they can start one in Hominfer, then ask again. Do not \
-             look for another way.",
+        let painter = self.painter.as_ref().ok_or(
+            "No model that makes pictures is known. Tell the user: once a model server that has one is given to Fennec \
+             (FENNEC_MODEL_URL, and FENNEC_IMAGE_MODEL when it does not say what the model makes), they can ask again. \
+             Do not look for another way.",
         )?;
         let side = |name| {
             let (usual, least, most) = SIDE;
             args.count(name).unwrap_or(usual).clamp(least, most) / STEP * STEP
         };
         let size = format!("{}x{}", side("width"), side("height"));
-        let picture = self.ask(server, prompt, &size)?;
+        let picture = Self::ask(painter, prompt, &size)?;
         let path = files::locate(&self.work, path);
         files::write(&path, &picture)?;
         let text = format!("Made {} ({size}).", path.display());
@@ -121,9 +123,13 @@ mod tests {
     use crate::tools::testing::args;
 
     fn draw(server: Option<String>, work: &Path) -> Result<Output, String> {
+        let painter = server.map(|url| Painter {
+            url,
+            id: "flux".into(),
+        });
         let tool = Draw {
             work: work.into(),
-            server,
+            painter,
             sees: true,
         };
         tool.run(&args(
@@ -134,8 +140,10 @@ mod tests {
     #[test]
     fn a_picture_is_written_and_shown() {
         let work = tempfile::tempdir().unwrap();
-        let server = serve_once("200 OK", r#"{"data":[{"b64_json":"Zm94"}]}"#).0;
+        let (server, asked) = serve_once("200 OK", r#"{"data":[{"b64_json":"Zm94"}]}"#);
         let made = draw(Some(server), work.path()).unwrap();
+        let asked: Value = serde_json::from_slice(&asked.join().unwrap()).unwrap();
+        assert_eq!(asked["model"], "flux");
         assert!(made.text.ends_with("fox.png (992x1024)."));
         assert_eq!(made.picture, Some(("image/png", b"fox".to_vec())));
         assert_eq!(made.shown.unwrap().picture.unwrap().data, "Zm94");
@@ -151,7 +159,7 @@ mod tests {
         assert!(
             draw(None, work.path())
                 .unwrap_err()
-                .contains("No image model runs")
+                .contains("No model that makes pictures")
         );
         let refuses = serve_once("400 Bad Request", r#"{"error":"too large"}"#).0;
         assert!(

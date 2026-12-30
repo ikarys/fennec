@@ -47,7 +47,7 @@ impl Fennec {
             store: Store::open(config.data.clone())?,
             library: Kept::open(config.data.join("library.json"))?,
             factory: Kept::open(config.data.join("factory.json"))?,
-            models: Shelf::open(&config, Arc::clone(&engine))?,
+            models: Shelf::open(&config)?,
             config,
             engine,
             apps: Apps::default(),

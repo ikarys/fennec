@@ -12,7 +12,7 @@ pub struct MindView {
     pub models: Vec<Pick>,
     /// What the chosen model accepts. Empty when it has no such setting.
     pub efforts: Vec<Pick>,
-    /// What happens to the machine when it is used, "" for nothing.
+    /// What is waited for before it answers, "" for nothing.
     pub note: String,
 }
 
@@ -37,8 +37,6 @@ impl MindView {
             .collect();
         if !known.is_empty() && open {
             models.insert(0, Pick::new("", "The one already loaded", chosen.is_none()));
-        } else if !known.is_empty() && chosen.is_none() {
-            models.insert(0, Pick::new("", "No model loaded", true));
         }
         Self {
             models,
@@ -70,17 +68,12 @@ fn efforts(mind: &Mind, model: &Known, open: bool) -> Vec<Pick> {
     picks
 }
 
-/// What using a model does to the others.
+/// What is waited for before a model answers.
 fn note(model: &Known) -> String {
-    match model.stops.as_slice() {
-        _ if model.up => String::new(),
-        [] => format!("{} is not loaded: it loads first.", model.label),
-        [one] => format!("{} is not loaded: loading it stops {one}.", model.label),
-        [some @ .., last] => format!(
-            "{} is not loaded: loading it stops {} and {last}.",
-            model.label,
-            some.join(", ")
-        ),
+    if model.up {
+        String::new()
+    } else {
+        format!("{} is not loaded: it loads first.", model.label)
     }
 }
 
@@ -114,10 +107,7 @@ mod tests {
         let view = MindView::of_session(&mind("glimmer", "medium"), &two());
         assert_eq!(told(&view.models), "[glimmer] qwen");
         assert_eq!(told(&view.efforts), "low [medium] high xhigh");
-        assert_eq!(
-            view.note,
-            "Glimmer is not loaded: loading it stops Qwen4 and FLUX."
-        );
+        assert_eq!(view.note, "Glimmer is not loaded: it loads first.");
     }
 
     #[test]
@@ -136,9 +126,7 @@ mod tests {
         known[1].up = false;
         known[0].efforts.levels.clear();
         let view = MindView::of_session(&Mind::default(), &known);
-        assert_eq!(view.models[0].label, "No model loaded");
-        assert!(view.efforts.is_empty());
-        let view = MindView::of_session(&mind("glimmer", ""), &known);
+        assert_eq!(told(&view.models), "[glimmer] qwen", "the first one loads");
         assert_eq!(view.efforts[0].label, "known once loaded");
         known[1].up = true;
         known[1].efforts.usual.clear();

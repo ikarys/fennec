@@ -1,0 +1,100 @@
+//! What a server says of one of its models, in the list every OpenAI-compatible server gives. Only the name is sure to be
+//! there: the rest is the form llama.cpp, llama-swap and OpenRouter share, and what is absent is never made up.
+
+use fennec_core::mind::Known;
+use serde_json::Value;
+
+use crate::engine::model::Model;
+use crate::models::efforts;
+
+/// A model a server gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Served {
+    /// What the user reads of it.
+    pub known: Known,
+    /// How it is reached.
+    pub model: Model,
+    /// It answers in words. Taken for granted when its server does not tell.
+    pub talks: bool,
+    /// It makes pictures.
+    pub draws: bool,
+}
+
+/// Reads one line of the list of the server at `url`. `None` for a model that cannot be asked anything.
+pub fn read(url: &str, line: &Value) -> Option<Served> {
+    let id = line["id"].as_str().filter(|id| !id.is_empty())?;
+    let state = line["status"]["value"].as_str();
+    if matches!(state, Some("downloading" | "incomplete")) {
+        return None;
+    }
+    let gives = line["architecture"]["output_modalities"].as_array();
+    let gives = gives.filter(|gives| !gives.is_empty());
+    let makes = |what: &str| gives.map(|gives| gives.iter().any(|one| one == what));
+    let name = line["name"].as_str().filter(|name| !name.is_empty());
+    Some(Served {
+        known: Known {
+            id: id.into(),
+            label: name.unwrap_or(id).into(),
+            efforts: efforts::told(&line["reasoning"]),
+            // A server that says nothing of it does what it has to when the model is asked.
+            up: state.is_none_or(|state| state == "loaded"),
+        },
+        model: Model {
+            url: url.into(),
+            id: id.into(),
+        },
+        talks: makes("text").unwrap_or(true),
+        draws: makes("image").unwrap_or(false),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn of(line: &Value) -> Served {
+        read("http://here/v1", line).unwrap()
+    }
+
+    #[test]
+    fn a_server_that_says_everything_is_believed() {
+        let glimmer = of(&json!({
+            "id": "glimmer", "name": "Glimmer", "status": { "value": "unloaded" },
+            "architecture": { "input_modalities": ["text", "image"], "output_modalities": ["text"] },
+            "reasoning": { "supported_efforts": ["high", "low"], "default_effort": "high" },
+        }));
+        assert_eq!(glimmer.known.label, "Glimmer");
+        assert!(!glimmer.known.up && glimmer.talks && !glimmer.draws);
+        assert_eq!(glimmer.known.efforts.levels, ["low", "high"]);
+        let flux = of(&json!({
+            "id": "flux", "status": { "value": "loaded" },
+            "architecture": { "output_modalities": ["image"] },
+        }));
+        assert!(flux.known.up && !flux.talks && flux.draws);
+    }
+
+    #[test]
+    fn a_name_alone_is_enough() {
+        let one = of(&json!({ "id": "llama3:8b", "object": "model", "owned_by": "library" }));
+        assert_eq!(
+            (one.known.id.as_str(), one.known.label.as_str()),
+            ("llama3:8b", "llama3:8b")
+        );
+        assert!(one.known.up && one.talks && !one.draws);
+        assert!(one.known.efforts.levels.is_empty());
+    }
+
+    #[test]
+    fn what_cannot_be_asked_is_left_out() {
+        for line in [
+            json!("junk"),
+            json!({ "id": 3 }),
+            json!({ "id": "" }),
+            json!({ "id": "half", "status": { "value": "downloading" } }),
+            json!({ "id": "half", "status": { "value": "incomplete" } }),
+        ] {
+            assert_eq!(read("", &line), None, "{line}");
+        }
+    }
+}

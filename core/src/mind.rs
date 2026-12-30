@@ -33,10 +33,8 @@ pub struct Known {
     pub label: String,
     /// How long it can think.
     pub efforts: Efforts,
-    /// It is loaded, or being loaded.
+    /// It is loaded, as far as its server says.
     pub up: bool,
-    /// The names of what stops when it is loaded.
-    pub stops: Vec<String>,
 }
 
 /// What the user changes in it. What is absent stays as it is.
@@ -57,10 +55,12 @@ impl MindChange {
 }
 
 impl Mind {
-    /// The model it stands for: the one chosen, else the one loaded.
+    /// The model it stands for: the one chosen, else the one loaded, else the first. `None` when there is no model.
     pub fn of<'a>(&self, known: &'a [Known]) -> Option<&'a Known> {
         let chosen = known.iter().find(|model| model.id == self.model);
-        chosen.or_else(|| known.iter().find(|model| model.up))
+        chosen
+            .or_else(|| known.iter().find(|model| model.up))
+            .or(known.first())
     }
 
     /// The effort to ask of a model, "" for its usual one. One it does not accept is never asked.
@@ -99,7 +99,7 @@ impl Mind {
 pub(crate) mod tests {
     use super::*;
 
-    /// Two models: `qwen`, loaded, and `glimmer`, which stops it.
+    /// Two models: `glimmer`, and `qwen`, which is loaded.
     pub(crate) fn two() -> Vec<Known> {
         let efforts = |levels: &[&str], usual: &str| Efforts {
             levels: levels.iter().map(|&level| level.into()).collect(),
@@ -110,7 +110,6 @@ pub(crate) mod tests {
                 id: "glimmer".into(),
                 label: "Glimmer".into(),
                 efforts: efforts(&["low", "medium", "high", "xhigh"], "xhigh"),
-                stops: vec!["Qwen4".into(), "FLUX".into()],
                 ..Known::default()
             },
             Known {
@@ -118,7 +117,6 @@ pub(crate) mod tests {
                 label: "Qwen4".into(),
                 efforts: efforts(&["off", "low", "high", "xhigh"], "high"),
                 up: true,
-                ..Known::default()
             },
         ]
     }
@@ -146,6 +144,9 @@ pub(crate) mod tests {
             ("qwen", "glimmer", "qwen")
         );
         assert_eq!(mind("glimmer", "").of(&[]), None);
+        let mut idle = two();
+        idle[1].up = false;
+        assert_eq!(mind("", "").of(&idle), idle.first());
     }
 
     #[test]

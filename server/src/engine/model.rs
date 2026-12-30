@@ -1,13 +1,18 @@
 //! The model server: whether it answers, which models it runs, how much they hold.
 
-use serde::Serialize;
-use serde_json::Value;
+use std::time::Duration;
 
-use crate::http_json::get;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::http_json::{get, get_with, post_within};
 
 /// The most tokens the engine counts on, and what it tries when the server does not say how many the model holds: it
 /// sums the conversation up before that, or once the server refuses it.
 pub const CONTEXT: u64 = 200_000;
+
+/// Longest wait for a model to be loaded.
+const LOADING: Duration = Duration::from_secs(1800);
 
 /// The model the engine asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,7 +24,7 @@ pub struct Model {
 }
 
 /// What answers at the model address.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Status {
     /// The name asked for. A server with one model answers whatever the name.
     pub model: String,
@@ -31,6 +36,18 @@ pub struct Status {
     pub tight: Option<u64>,
     /// Something answers.
     pub reachable: bool,
+}
+
+impl Status {
+    /// The same, for a model that holds this many tokens.
+    pub fn holding(self, context: Option<u64>) -> Self {
+        let context = context.map(|window| window.min(CONTEXT));
+        Self {
+            context,
+            tight: context.map(fennec_engine::turn::tight),
+            ..self
+        }
+    }
 }
 
 impl Model {
@@ -47,35 +64,74 @@ impl Model {
             .filter_map(|answer| answer["data"].as_array())
             .flatten();
         let models: Vec<&Value> = listed.filter(|model| model.is_object()).collect();
-        let mine = models
-            .iter()
-            .find(|model| model["id"] == self.id.as_str())
-            .or(models.first());
+        let mine = self.mine(&models);
         let window = mine
             .and_then(|model| {
                 let told = ["max_model_len", "context_length"].map(|name| model[name].as_u64());
                 told.into_iter().flatten().find(|window| *window > 0)
             })
-            .or_else(|| get(&self.props_url())?["default_generation_settings"]["n_ctx"].as_u64()) // llama.cpp
+            .or_else(|| self.props(mine)?["default_generation_settings"]["n_ctx"].as_u64())
             .filter(|window| answer.is_some() && *window > 0);
-        let context = window.map(|window| window.min(CONTEXT));
         Status {
             model: self.id.clone(),
             served: models
                 .iter()
                 .map(|model| model["id"].as_str().unwrap_or_default().to_owned())
                 .collect(),
-            context,
-            tight: context.map(fennec_engine::turn::tight),
             reachable: answer.is_some(),
+            ..Status::default()
         }
+        .holding(window)
+    }
+
+    /// Has it loaded: a request is what does it, on every server. `None` when nobody answers, else why it cannot be.
+    pub fn load(&self) -> Option<Result<(), String>> {
+        let hello = json!({
+            "model": self.id,
+            "messages": [{ "role": "user", "content": "hello" }],
+            "max_tokens": 1,
+        });
+        let url = format!("{}/chat/completions", self.url.trim_end_matches('/'));
+        let (status, answer) = post_within(&url, &hello, LOADING)?;
+        if (200..300).contains(&status) {
+            return Some(Ok(()));
+        }
+        let error = &answer["error"];
+        let why = error["message"].as_str().or(error.as_str());
+        Some(Err(why.map_or_else(
+            || format!("its server answers HTTP {status}"),
+            Into::into,
+        )))
+    }
+
+    /// Its line in the list of its server. A server with one model answers whatever the name.
+    fn mine<'a>(&self, models: &[&'a Value]) -> Option<&'a Value> {
+        let named = models.iter().find(|model| model["id"] == self.id.as_str());
+        named.or(models.first()).copied()
+    }
+
+    /// How llama.cpp was started. Not asked of a model that is not loaded: some servers would load it for that.
+    fn props(&self, mine: Option<&Value>) -> Option<Value> {
+        let state = mine.and_then(|model| model["status"]["value"].as_str());
+        let asked = [("model", self.id.as_str()), ("autoload", "false")];
+        state
+            .is_none_or(|state| state == "loaded")
+            .then(|| get_with(&self.props_url(), &asked))?
     }
 
     /// Whether it can look at pictures. Taken for granted when its server does not tell.
     pub fn sees(&self) -> bool {
-        get(&self.props_url())
-            .and_then(|props| props["modalities"]["vision"].as_bool())
-            .unwrap_or(true)
+        let answer = get(&self.models_url()).unwrap_or_default();
+        let models: Vec<&Value> = answer["data"].as_array().into_iter().flatten().collect();
+        let mine = self.mine(&models);
+        let takes = mine.and_then(|model| model["architecture"]["input_modalities"].as_array());
+        match takes.filter(|takes| !takes.is_empty()) {
+            Some(takes) => takes.iter().any(|one| one == "image"),
+            None => self
+                .props(mine)
+                .and_then(|props| props["modalities"]["vision"].as_bool())
+                .unwrap_or(true),
+        }
     }
 
     /// Where llama.cpp tells how it was started.
@@ -157,7 +213,8 @@ mod tests {
         }
         let text = String::from_utf8_lossy(&buf);
         let first = text.lines().next()?;
-        first.split_whitespace().nth(1).map(str::to_owned)
+        let path = first.split_whitespace().nth(1)?.split('?').next()?;
+        Some(path.to_owned())
     }
 
     /// Writes a JSON HTTP response and closes.
@@ -500,6 +557,38 @@ mod tests {
         assert!(sees(None) && sees(Some("{}")));
         assert!(sees(Some(r#"{"modalities":{"vision":true}}"#)));
         assert!(!sees(Some(r#"{"modalities":{"vision":false}}"#)));
+    }
+
+    /// The list of the server comes first.
+    #[test]
+    fn what_the_list_says_of_pictures_is_believed() {
+        let sees = |takes: &str| {
+            let list = format!(
+                r#"{{"data":[{{"id":"asked","architecture":{{"input_modalities":{takes}}}}}]}}"#
+            );
+            let model = Model {
+                url: serve(&list, Some(r#"{"modalities":{"vision":false}}"#), 200),
+                id: "asked".to_owned(),
+            };
+            model.sees()
+        };
+        assert!(sees(r#"["text","image"]"#));
+        assert!(!sees(r#"["text"]"#) && !sees("[]"));
+    }
+
+    /// Looking at a model never loads it.
+    #[test]
+    fn a_model_that_is_not_loaded_is_not_disturbed() {
+        let status = |state: &str| {
+            let list = format!(r#"{{"data":[{{"id":"asked","status":{{"value":"{state}"}}}}]}}"#);
+            let props = r#"{"default_generation_settings":{"n_ctx":4096}}"#;
+            let model = Model {
+                url: serve(&list, Some(props), 200),
+                id: "asked".to_owned(),
+            };
+            model.status().context
+        };
+        assert_eq!((status("unloaded"), status("loaded")), (None, Some(4096)));
     }
 
     /// `props_url` strips `/v1` and trailing slashes.

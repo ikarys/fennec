@@ -121,7 +121,7 @@ impl Toolbox {
             Box::new(Fetch::new(outputs)),
             Box::new(Draw {
                 work: work(),
-                server: request.pictures.clone(),
+                painter: request.painter.clone(),
                 sees: request.model.sees,
             }),
         ];

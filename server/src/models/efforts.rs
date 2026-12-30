@@ -8,6 +8,8 @@ use crate::http_json;
 
 /// The efforts models have, the shortest first.
 const LEVELS: [&str; 5] = [OFF, "low", "medium", "high", "xhigh"];
+/// Every name servers give them, the shortest first.
+const ORDER: [&str; 7] = [OFF, "minimal", "low", "medium", "high", "xhigh", "max"];
 /// It does not think.
 const OFF: &str = "off";
 
@@ -29,19 +31,43 @@ pub fn in_request(effort: &str) -> Value {
     }
 }
 
+/// Reads what a server tells of them in its list. Empty when it does not.
+pub fn told(reasoning: &Value) -> Efforts {
+    let ours = |name: &str| if name == "none" { OFF } else { name }.to_owned();
+    let levels = reasoning["supported_efforts"].as_array();
+    let levels = levels.into_iter().flatten().filter_map(Value::as_str);
+    let mut levels: Vec<String> = levels.map(ours).collect();
+    levels.sort_by_key(|level| {
+        ORDER
+            .iter()
+            .position(|one| one == level)
+            .unwrap_or(ORDER.len())
+    });
+    Efforts {
+        usual: reasoning["default_effort"]
+            .as_str()
+            .map_or_else(String::new, ours),
+        levels,
+    }
+}
+
 /// Asks a loaded model. `None` when it does not answer; no level when its server cannot tell.
 pub fn read(model: &Model) -> Option<Efforts> {
     let url = model.template_url();
     let prompt = |effort: &str| {
         let body = json!({
+            "model": model.id,
             "messages": [{ "role": "user", "content": "hello" }],
             "chat_template_kwargs": asked(effort),
         });
         let (_, answer) = http_json::post(&url, &body)?;
         Some(answer["prompt"].as_str().map(str::to_owned))
     };
+    let Some(plain) = prompt("")? else {
+        return Some(Efforts::default());
+    };
     Some(sort(
-        prompt("")?.as_deref(),
+        Some(&plain),
         prompt("no such effort")?.as_deref(),
         |level| prompt(level).flatten(),
     ))
@@ -83,6 +109,18 @@ mod tests {
         let qwen = strict(&["off", "low", "high", "xhigh"], "high");
         assert_eq!(qwen.levels, ["off", "low", "high", "xhigh"]);
         assert_eq!(qwen.usual, "high");
+    }
+
+    #[test]
+    fn what_a_server_tells_is_put_in_order() {
+        let told = |reasoning| told(&reasoning);
+        let glimmer = told(
+            json!({ "supported_efforts": ["xhigh", "low", "none"], "default_effort": "xhigh" }),
+        );
+        assert_eq!(glimmer.levels, ["off", "low", "xhigh"]);
+        assert_eq!(glimmer.usual, "xhigh");
+        assert_eq!(told(json!({ "mandatory": false })), Efforts::default());
+        assert_eq!(told(Value::Null), Efforts::default());
     }
 
     #[test]
