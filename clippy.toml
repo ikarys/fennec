@@ -1,0 +1,5 @@
+# Tests may unwrap: a panic there is the failure report.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+# The ceiling VIBECODING.md declares; it only goes down.
+cognitive-complexity-threshold = 25

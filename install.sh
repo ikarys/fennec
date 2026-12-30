@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the fennec binary (Linux, macOS) from GitHub Releases, or a local build.
+# Installs the fennec binary (Linux) from GitHub Releases, or a local build.
 #
 # One-liner:
 #   curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
@@ -8,7 +8,7 @@
 #   FENNEC_VERSION       release tag to install (default: latest)
 #   FENNEC_INSTALL_DIR   install directory (default: $HOME/.local/bin)
 #   FENNEC_REPO_URL      repository URL for releases (default: https://github.com/ikarys/fennec)
-#   FENNEC_SERVICE       none: do not manage a systemd user service or launchd agent; keep: do not restart an existing service
+#   FENNEC_SERVICE       none: do not manage a systemd user service; keep: do not restart an existing service
 #   FENNEC_LOCAL_BINARY  install this local binary instead of downloading a release (just install)
 
 set -eu
@@ -45,17 +45,7 @@ detect_platform() {
             esac
             ;;
         Darwin)
-            case "$(uname -m)" in
-                arm64)
-                    TARGET="aarch64-apple-darwin"
-                    ;;
-                x86_64)
-                    TARGET="x86_64-apple-darwin"
-                    ;;
-                *)
-                    fail "unsupported architecture: $(uname -m)"
-                    ;;
-            esac
+            fail "no macOS version yet: the sandbox needs bubblewrap. The last one was v0.11.0: $REPO_URL/releases/tag/v0.11.0"
             ;;
         *)
             fail "unsupported system: $OS_NAME (on Windows, run fennec inside WSL2)"
@@ -144,13 +134,15 @@ install_systemd_service() {
     if [ ! -f "$unit" ]; then
         mkdir -p "$unit_dir" || fail "could not create systemd unit directory: $unit_dir"
         # A unit owned by the user is never overwritten: if one exists we only
-        # manage its state below.
+        # manage its state below. The PATH is the installer's: the agent runs the
+        # tools of the user, which a bare session does not find.
         {
             printf '[Unit]\n'
             printf 'Description=fennec\n'
             printf '\n'
             printf '[Service]\n'
-            printf 'ExecStart=%s/fennec serve\n' "$dir"
+            printf 'ExecStart="%s/fennec" serve\n' "$dir"
+            printf 'Environment="PATH=%s"\n' "${PATH:-/usr/bin:/bin}"
             printf 'Restart=on-failure\n'
             printf '\n'
             printf '[Install]\n'
@@ -158,7 +150,7 @@ install_systemd_service() {
         } > "$unit" || fail "could not write systemd unit: $unit"
         systemctl --user daemon-reload || fail "systemd daemon-reload failed"
         systemctl --user enable --now fennec || fail "could not enable fennec service"
-        printf 'fennec runs as a systemd user service: journalctl --user -u fennec -f\n'
+        printf 'fennec runs as a systemd user service\n'
     else
         if [ "${FENNEC_SERVICE:-}" = "keep" ]; then
             return 0
@@ -169,95 +161,10 @@ install_systemd_service() {
     fi
 }
 
-install_launchd_service() {
-    dir="$1"
-
-    if ! command -v launchctl >/dev/null 2>&1; then
-        warn "no launchctl: start fennec by hand (fennec serve)"
-        return 0
-    fi
-
-    case "$dir" in
-        /*)
-            ;;
-        *)
-            dir="$(pwd)/$dir"
-            ;;
-    esac
-
-    agent_dir="${HOME:-}/Library/LaunchAgents"
-    agent="$agent_dir/dev.fennec.plist"
-    log_dir="${HOME:-}/Library/Logs"
-    log="$log_dir/fennec.log"
-
-    if [ ! -f "$agent" ]; then
-        mkdir -p "$agent_dir" || fail "could not create LaunchAgents directory: $agent_dir"
-        mkdir -p "$log_dir" || fail "could not create log directory: $log_dir"
-        # A plist owned by the user is never overwritten: if one exists we only
-        # manage its state below.
-        {
-            printf '<?xml version="1.0" encoding="UTF-8"?>\n'
-            printf '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-            printf '<plist version="1.0">\n'
-            printf '<dict>\n'
-            printf '    <key>Label</key>\n'
-            printf '    <string>dev.fennec</string>\n'
-            printf '    <key>ProgramArguments</key>\n'
-            printf '    <array>\n'
-            printf '        <string>%s/fennec</string>\n' "$dir"
-            printf '        <string>serve</string>\n'
-            printf '    </array>\n'
-            # launchd starts agents with a bare PATH: keep the installer's, so commands find
-            # Homebrew's tools (git, cargo, node) as in the human's shell.
-            printf '    <key>EnvironmentVariables</key>\n'
-            printf '    <dict>\n'
-            printf '        <key>PATH</key>\n'
-            printf '        <string>%s</string>\n' "${PATH:-/usr/bin:/bin}"
-            printf '    </dict>\n'
-            printf '    <key>RunAtLoad</key>\n'
-            printf '    <true/>\n'
-            printf '    <key>KeepAlive</key>\n'
-            printf '    <dict>\n'
-            printf '        <key>SuccessfulExit</key>\n'
-            printf '        <false/>\n'
-            printf '    </dict>\n'
-            printf '    <key>StandardOutPath</key>\n'
-            printf '    <string>%s</string>\n' "$log"
-            printf '    <key>StandardErrorPath</key>\n'
-            printf '    <string>%s</string>\n' "$log"
-            printf '</dict>\n'
-            printf '</plist>\n'
-        } > "$agent" || fail "could not write launchd agent: $agent"
-        launchctl bootstrap "gui/$(id -u)" "$agent" || fail "could not bootstrap fennec launchd agent"
-        printf 'fennec runs as a launchd user agent: tail -f ~/Library/Logs/fennec.log\n'
-    else
-        if [ "${FENNEC_SERVICE:-}" = "keep" ]; then
-            return 0
-        fi
-        if ! launchctl kickstart -k "gui/$(id -u)/dev.fennec" 2>/dev/null; then
-            warn "fennec launchd agent is not loaded: launchctl bootstrap gui/$(id -u) $agent"
-        fi
-    fi
-}
-
 install_service() {
-    dir="$1"
-    if [ "${FENNEC_SERVICE:-}" = "none" ]; then
-        return 0
+    if [ "${FENNEC_SERVICE:-}" != "none" ]; then
+        install_systemd_service "$1"
     fi
-
-    OS_NAME="${OS_NAME:-$(uname -s)}"
-    case "$OS_NAME" in
-        Linux)
-            install_systemd_service "$dir"
-            ;;
-        Darwin)
-            install_launchd_service "$dir"
-            ;;
-        *)
-            fail "unsupported system: $OS_NAME (on Windows, run fennec inside WSL2)"
-            ;;
-    esac
 }
 
 path_contains_dir() {
@@ -269,6 +176,12 @@ path_contains_dir() {
             return 1
             ;;
     esac
+}
+
+tell_address() {
+    # The address holds the key of the page: the user reads it, this script does not print it.
+    printf 'its address, with the key that each browser needs once:\n'
+    printf '  journalctl --user -u fennec -o cat | grep "#key=" | tail -n 1\n'
 }
 
 warn_glibc() {
@@ -297,6 +210,7 @@ main() {
         install_binary "$FENNEC_LOCAL_BINARY" "$INSTALL_DIR"
         install_service "$INSTALL_DIR"
         printf 'fennec %s installed to %s\n' "$("$INSTALL_DIR/fennec" --version | sed 's/^fennec //')" "$INSTALL_DIR/fennec"
+        tell_address
         return 0
     fi
 
@@ -334,14 +248,10 @@ main() {
     install_binary "$SOURCE" "$INSTALL_DIR"
     install_service "$INSTALL_DIR"
 
-    case "$OS_NAME" in
-        Linux)
-            warn_glibc
-            if ! command -v bwrap >/dev/null 2>&1; then
-                warn "the command sandbox needs bubblewrap: install the bubblewrap package"
-            fi
-            ;;
-    esac
+    warn_glibc
+    if ! command -v bwrap >/dev/null 2>&1; then
+        warn "the sandbox of the agent needs bubblewrap: install the bubblewrap package"
+    fi
 
     if ! path_contains_dir "$INSTALL_DIR"; then
         printf 'fennec-install: warning: %s is not in PATH; add it with:\n' "$INSTALL_DIR" >&2
@@ -350,7 +260,7 @@ main() {
 
     printf 'fennec %s installed to %s\n' "$VERSION" "$INSTALL_DIR/fennec"
     "$INSTALL_DIR/fennec" --version
-    printf 'on a machine without a screen (a NAS, a server): fennec remote enable\n'
+    tell_address
 }
 
 main "$@"

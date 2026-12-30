@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["core", "engine", "server"]
+
+[workspace.package]
+version = "0.11.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+authors = ["Ikarys <bikarys@proton.me>"]
+
+[workspace.dependencies]
+fennec-core = { path = "core" }
+fennec-engine = { path = "engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# One optimised, stripped binary. Panics still unwind: a bug in one request must not take the running turns with it.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+# The ceiling VIBECODING.md declares (threshold in clippy.toml).
+cognitive_complexity = "warn"

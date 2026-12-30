@@ -41,16 +41,26 @@ use crate::engine::Engine;
 use crate::engine::own::{self, Own};
 use crate::fennec::Fennec;
 
+/// What it can be asked for on the command line. The rest is set in the page or in the environment.
+const USAGE: &str = "usage: fennec [serve | --version]";
+
 /// Starts Fennec or, in the sandbox, its engine for one turn: `fennec engine <request file>`.
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut args = std::env::args_os().skip(1);
-    match (args.next(), args.next()) {
-        (Some(word), Some(request)) if word == own::COMMAND => Ok(fennec_engine::run::main(
-            Path::new(&request),
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let words: Vec<_> = args.iter().map(|arg| arg.to_str().unwrap_or("")).collect();
+    match words[..] {
+        // `serve` is the word of the services that install.sh wrote for the first Fennec.
+        [] | ["serve"] => serve(),
+        ["--version" | "-V"] => {
+            println!("fennec {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        [own::COMMAND, _] => Ok(fennec_engine::run::main(
+            Path::new(&args[1]),
             &mut std::io::stdin().lock(),
             &mut std::io::stdout().lock(),
         )?),
-        _ => serve(),
+        _ => Err(USAGE.into()),
     }
 }
 

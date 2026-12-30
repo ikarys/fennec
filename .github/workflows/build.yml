@@ -6,7 +6,7 @@ on:
       label:
         required: true
         type: string
-  # By hand, to try a branch's binaries (the macOS ones cannot be built anywhere else).
+  # By hand, to try the binaries of a branch.
   workflow_dispatch:
     inputs:
       label:
@@ -21,12 +21,10 @@ jobs:
     strategy:
       matrix:
         # Ubuntu 22.04 links against glibc 2.35, so the binary runs on older hosts too.
-        # Both macOS targets build on the Apple Silicon runner: its SDK cross-compiles to Intel.
+        # Linux only: the sandbox of the agent is bubblewrap.
         include:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          - { target: aarch64-apple-darwin, os: macos-15 }
-          - { target: x86_64-apple-darwin, os: macos-15 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
