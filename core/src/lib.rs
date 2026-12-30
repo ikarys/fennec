@@ -11,6 +11,7 @@ pub mod filing;
 pub mod handed;
 pub mod library;
 pub mod live;
+pub mod machine;
 pub mod mcp;
 pub mod mind;
 pub mod past;

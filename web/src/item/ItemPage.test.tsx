@@ -20,13 +20,15 @@ const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(true);
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const accept = vi.fn<ItemPageProps["accept"]>().mockResolvedValue(undefined);
+  const terminal = { open: false, show: vi.fn<() => void>(), hide: vi.fn<() => void>() };
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} terminal={terminal} />;
   };
   const shown = render(page(changes));
   return {
     act: doing,
+    terminal,
     accept,
     begin,
     text: () => shown.container.textContent ?? "",
@@ -54,7 +56,7 @@ test("what was done is under each task, and what is being done under the current
   const work = { summary: [{ text: "2 steps", tone: "plain" as const }], rows: [makeLine({ on: "make a" })] };
   const tasks = [task("a", "done", work), task("b", "doing")];
   const now = { title: "Task b", gives: "", step: "Running the tests" };
-  const live = { rows: [makeLine({ on: "make b" })], line: "Running" };
+  const live = { rows: [makeLine({ on: "make b" })], line: "Running", asks: null };
   const page = show({ sheet: { kind: "work", progress: { ...progress, tasks }, now, started: 1 }, live });
   expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("make b");
   expect(page.text()).not.toContain("make a");
@@ -256,7 +258,7 @@ const scroll = (view: HTMLElement, to: number): void => {
   view.scrollTop = to;
   fireEvent.scroll(view);
 };
-const live = { rows: [{ row: "words", text: "I look at it" } as const], line: "Writing" };
+const live = { rows: [{ row: "words", text: "I look at it" } as const], line: "Writing", asks: null };
 
 test("the log follows what is being done until the user goes up, and again when asked", async () => {
   const page = show({ messages: [said("user", "Do it")], live });
@@ -314,7 +316,7 @@ test("a message that was looked for is opened once, whatever is in front", async
 });
 
 test("opening a step stops following: what comes next does not push it away", () => {
-  const page = show({ messages: [said("user", "Do it")], live: { rows: [makeLine({ id: null, printed: "one" })], line: "Running" } });
+  const page = show({ messages: [said("user", "Do it")], live: { rows: [makeLine({ id: null, printed: "one" })], line: "Running", asks: null } });
   const view = measure(500);
   scroll(view, 400);
   fireEvent.click(screen.getByRole("button", { name: /Ran make/ }));
@@ -337,4 +339,32 @@ test("the instructions of the project are one click away", async () => {
   const page = show({ guide: { path: "AGENTS.md", note: "The agent follows this file" } });
   await press(/AGENTS\.md/);
   expect(page.text()).toContain("Preview");
+});
+
+const errand = { number: 7, command: "nvidia-smi\nfree -h", why: "to see the memory", by_hand: false, repeats: true };
+const asking = (changes = {}): Partial<Item> => ({ live: { rows: [], line: "Waiting for your word", asks: { ...errand, ...changes } } });
+
+test("a command of the agent waits, whole, until the user says what to do with it", async () => {
+  const page = show(asking());
+  expect(document.querySelector(".errand pre")?.textContent).toBe(errand.command);
+  await press(/^Run/);
+  fireEvent.click(screen.getByRole("checkbox"));
+  await press(/^Run/);
+  await press(/Refuse/);
+  expect(page.act.mock.calls).toEqual(["run", "session", "refuse"].map((word) => ["errand", { number: 7, word }]));
+  expect(page.terminal.show).not.toHaveBeenCalled();
+  page.change({ live: null });
+  expect(screen.queryByRole("region", { name: "Command to allow" })).toBeNull();
+});
+
+test("a command that wants a password only goes to the terminal, which opens once it went", async () => {
+  const page = show(asking({ by_hand: true, repeats: false }));
+  expect(screen.queryByRole("button", { name: /^Run a/ })).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  page.act.mockResolvedValueOnce(false);
+  await press(/Run in the terminal/);
+  expect(page.terminal.show).not.toHaveBeenCalled();
+  await press(/Run in the terminal/);
+  expect(page.act).toHaveBeenLastCalledWith("errand", { number: 7, word: "terminal" });
+  expect(page.terminal.show).toHaveBeenCalledOnce();
 });

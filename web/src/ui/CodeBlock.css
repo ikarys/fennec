@@ -1,0 +1,15 @@
+.codeblock {
+  position: relative;
+}
+
+/* The button never covers the end of a line. */
+.codeblock pre {
+  padding-right: 40px;
+}
+
+.codeblock .button {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  color: var(--you);
+}

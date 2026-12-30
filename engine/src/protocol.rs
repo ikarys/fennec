@@ -144,6 +144,8 @@ pub struct Returned {
     pub text: String,
     /// What it shows.
     pub picture: Option<Shot>,
+    /// The exit code, for a command that ran.
+    pub exit: Option<i32>,
     /// It could not be done: the text says why.
     pub failed: bool,
 }

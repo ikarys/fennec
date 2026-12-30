@@ -72,6 +72,7 @@ pub fn remove(app: &Fennec, session: &str) -> Result<()> {
         Ok(c.prepared.as_ref().map(|prepared| prepared.from.clone()))
     })?;
     app.apps.stop(session);
+    app.machine.terminals.end(session);
     // The ones it prepared no longer lead to it.
     let prepared = |c: &Conversation| c.prepared.as_ref().is_some_and(|by| by.from == session);
     for id in app.store.pick(|c| prepared(c).then(|| c.id.clone())) {

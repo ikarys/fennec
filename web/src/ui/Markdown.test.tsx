@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { RunContext } from "./CodeBlock";
 import { FilesContext, Markdown } from "./Markdown";
 
 const show = vi.fn<(path: string) => void>();
@@ -51,4 +52,14 @@ test("a picture is enlarged in the page, and its link still opens a tab", () => 
   expect(large.getByRole("button", { name: "Fit to the window" })).toBeTruthy();
   fireEvent.click(large.getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a block of commands is run whole, and only where there is a terminal", () => {
+  const text = "```sh\nls\npwd\n```\n```\nnot a command\n```\n`ls`";
+  view(text);
+  expect(screen.queryByRole("button")).toBeNull();
+  const run = vi.fn<(text: string) => Promise<unknown>>().mockResolvedValue(true);
+  render(<RunContext value={run}><Markdown text={text} /></RunContext>);
+  fireEvent.click(screen.getByRole("button", { name: "Run in the terminal" }));
+  expect(run).toHaveBeenCalledWith("ls\npwd\n");
 });

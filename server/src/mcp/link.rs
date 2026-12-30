@@ -287,6 +287,7 @@ fn returned(result: CallToolResult) -> Returned {
     Returned {
         text: texts.join("\n"),
         picture,
+        exit: None,
         failed: result.is_error == Some(true),
     }
 }

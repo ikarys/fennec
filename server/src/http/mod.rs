@@ -13,6 +13,7 @@ mod machine;
 mod own;
 pub mod relay;
 mod settings;
+mod terminal;
 
 use std::io;
 use std::sync::Arc;
@@ -60,6 +61,8 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/discard", post(conversations::discard))
         .route("/proposal", post(conversations::propose))
         .route("/app", get(conversations::app).post(conversations::run_app))
+        .route("/terminal", get(terminal::show).post(terminal::run))
+        .route("/errand", post(terminal::decide))
         .route("/settings", post(conversations::settle));
     let factory = Router::new()
         .route("/", get(factory::show))

@@ -1,6 +1,6 @@
 //! A conversation: what was said, the work it led to, and the moves from one phase to the next.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -244,6 +244,9 @@ pub struct Conversation {
     pub auto_commit: bool,
     /// Its files go in its folder without asking.
     pub auto_file: bool,
+    /// Commands the user allowed on their machine, for this session.
+    #[serde(rename = "_allowed", skip_serializing_if = "BTreeSet::is_empty")]
+    pub allowed: BTreeSet<String>,
     /// The model the user chose for it, and its effort. An agent of the factory has its own.
     pub mind: Mind,
     /// What the user will probably say next, in the agent's opinion. Until they speak.

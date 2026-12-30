@@ -498,7 +498,7 @@ fn named(app: &Fennec, id: &str, words: &str, files: &[String]) -> Result<String
 }
 
 /// Does something in a conversation, then answers with what it became.
-async fn act(
+pub async fn act(
     app: Arc<Fennec>,
     id: String,
     action: impl FnOnce(&Arc<Fennec>, &str) -> Result<()> + Send + 'static,

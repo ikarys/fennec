@@ -41,12 +41,31 @@ export interface Work {
   rows: WorkRow[];
 }
 
+/** A command the agent asks to run on the machine of the user. */
+export interface Errand {
+  /** Names it. */
+  number: number;
+  /** Exactly as it will run. */
+  command: string;
+  /** Why the agent wants it, "" when it does not say. */
+  why: string;
+  /** It asks for a password: only the terminal can run it. */
+  by_hand: boolean;
+  /** It can be allowed for the whole session. */
+  repeats: boolean;
+}
+
+/** What the user says of it. */
+export type Word = "run" | "session" | "terminal" | "refuse";
+
 /** What is being done now. */
 export interface Doings {
   /** Oldest first. The last one is what happens now. */
   rows: WorkRow[];
   /** What happens now, for a line that stands alone. */
   line: string;
+  /** The command that waits for the word of the user. */
+  asks: Errand | null;
 }
 
 /** What a step shows once it is opened. */

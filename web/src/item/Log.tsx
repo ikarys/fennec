@@ -3,6 +3,7 @@ import type { Doings } from "../api/step-types";
 import type { Message } from "../api/types";
 import type { Keeping } from "../commands/KeepDialog";
 import { StepRows } from "../steps/StepRows";
+import { RunContext } from "../ui/CodeBlock";
 import { QuoteButton } from "./QuoteButton";
 import { Said } from "./Said";
 import type { GoBack } from "./Said";
@@ -31,9 +32,12 @@ export function Log({ messages, live, goBack, keeping, found }: LogProps) {
         <Said key={`${place} ${message.at}`} message={message} goBack={goBack} keeping={keeping} found={message.at === found} />
       ))}
       {live !== null && (
-        <div className="said" aria-busy="true">
-          <StepRows rows={live.rows} live />
-        </div>
+        // A block that is being written is not whole: nothing runs it yet.
+        <RunContext value={null}>
+          <div className="said" aria-busy="true">
+            <StepRows rows={live.rows} live />
+          </div>
+        </RunContext>
       )}
     </section>
   );

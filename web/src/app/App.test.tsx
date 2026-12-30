@@ -8,8 +8,15 @@ import { App } from "./App";
 
 vi.mock("../api/client");
 vi.mock("../api/events");
+vi.mock("../terminal/screen", () => ({ showTerminal }));
 
 const shop = makeTree([makeBranch("shop", [makeEntry("c_1"), makeEntry("c_2")])]);
+
+/** Stands for the terminal itself: what it links to, and what it was told. */
+const { showTerminal, focus, leave } = vi.hoisted(() => {
+  const [focus, leave] = [vi.fn<() => void>(), vi.fn<() => void>()];
+  return { focus, leave, showTerminal: vi.fn<(box: HTMLElement, session: string, onEnd: () => void) => object>(() => ({ focus, leave })) };
+});
 
 let server: Listener;
 beforeEach(() => {
@@ -82,10 +89,10 @@ test("what the agent does now is shown as it comes, without reading anything aga
   window.location.hash = "c_1";
   await start();
   const read = vi.mocked(api.getItem).mock.calls.length;
-  const live = { rows: [{ row: "words", text: "I look at it" } as const], line: "Writing" };
+  const live = { rows: [{ row: "words", text: "I look at it" } as const], line: "Writing", asks: null };
   await act(async () => server.onChange({ id: "c_1", live }));
   expect(screen.getByText("I look at it")).toBeTruthy();
-  await act(async () => server.onChange({ id: "c_2", live: { rows: [], line: "Other" } }));
+  await act(async () => server.onChange({ id: "c_2", live: { rows: [], line: "Other", asks: null } }));
   expect(screen.getByText("I look at it")).toBeTruthy();
   expect(vi.mocked(api.getItem).mock.calls).toHaveLength(read);
 });
@@ -266,4 +273,31 @@ test("pictures leave the conversation when the settings say so, and that is reme
   expect(screen.queryByRole("img", { name: "Two plates" })).toBeNull();
   expect(screen.getByRole("button", { name: "Two plates" })).toBeTruthy();
   expect(localStorage.getItem("linkedPictures")).toBe("yes");
+});
+
+const answered = "```bash\nbash /work/install.sh\n```\n```json\n{}\n```";
+
+test("a block of commands runs in the terminal, which opens beside and stays until it ends or is hidden", async () => {
+  window.location.hash = "c_1";
+  const said = { role: "agent", text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, note: "", offers: [] } as const;
+  const item = makeItem({ id: "c_1", messages: [{ ...said, files: [], prompt: [], offers: [] }] });
+  vi.mocked(api.getItem).mockResolvedValue(item);
+  vi.mocked(api.act).mockResolvedValue(item);
+  await start();
+  // Only commands have the button.
+  const button = screen.getByRole("button", { name: "Run in the terminal" });
+  await act(async () => fireEvent.click(button));
+  expect(api.act).toHaveBeenCalledWith("c_1", "terminal", { text: "bash /work/install.sh\n" });
+  await screen.findByRole("complementary", { name: "Terminal" });
+  expect(showTerminal.mock.lastCall?.[1]).toBe("c_1");
+  focus.mockClear();
+  await act(async () => fireEvent.click(button));
+  expect(focus).toHaveBeenCalled();
+  expect(showTerminal).toHaveBeenCalledOnce();
+  act(() => showTerminal.mock.lastCall?.[2]());
+  expect(screen.queryByRole("complementary", { name: "Terminal" })).toBeNull();
+  expect(leave).toHaveBeenCalledOnce();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open a terminal" })));
+  fireEvent.click(screen.getByRole("button", { name: "Hide the terminal" }));
+  expect(screen.queryByRole("complementary", { name: "Terminal" })).toBeNull();
 });

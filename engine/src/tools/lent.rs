@@ -4,6 +4,7 @@ use std::path::Path;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use fennec_core::step::{Detail, Form, Gave};
 use serde_json::Value;
 
 use crate::protocol::Returned;
@@ -41,6 +42,10 @@ pub fn received(
         text.push_str("\n[It gave a picture, which you cannot see. The user can.]");
     }
     let mut output = Output::from(text.trim_start().to_owned());
+    if let Some(code) = returned.exit {
+        output.gave = Gave::Exit { code: Some(code) };
+        output.shown = Some(Detail::new(Form::Output, &output.text));
+    }
     output.picture = picture;
     if !sees {
         // The user still sees it.
@@ -80,6 +85,17 @@ mod tests {
         };
         let read = received(failed, "a", Path::new("/nope"), true);
         assert_eq!(read, Err("no such metric".into()));
+    }
+
+    #[test]
+    fn a_command_tells_how_it_ended() {
+        let ran = Returned {
+            exit: Some(3),
+            ..returned("no such file\n[exit code 3]")
+        };
+        let mut read = received(ran, "a", Path::new("/nope"), true).unwrap();
+        assert_eq!(read.gave, Gave::Exit { code: Some(3) });
+        assert_eq!(read.detail("a").form, Form::Output);
     }
 
     #[test]

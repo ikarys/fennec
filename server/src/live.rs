@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use fennec_core::conversation::Phase;
 use fennec_core::live::Live;
+use fennec_core::machine::Errand;
 use fennec_core::view::steps::Doings;
 use fennec_engine::protocol::Report;
 use serde_json::Value;
@@ -42,6 +43,11 @@ impl Lives {
     /// What a page shows of it.
     pub fn view(&self, id: &str) -> Option<Doings> {
         lock(&self.0).get(id).map(Doings::of)
+    }
+
+    /// The command of a turn that waits for the user, `None` once it does not.
+    pub fn asks(&self, id: &str, errand: Option<Errand>) {
+        self.change(id, |live| live.asks = errand);
     }
 
     /// Something happened in a turn.
@@ -86,7 +92,7 @@ impl Drop for End<'_> {
 }
 
 /// Tells the open pages what a turn does now.
-fn tell(app: &Fennec, id: &str) {
+pub fn tell(app: &Fennec, id: &str) {
     if app.store.events.heard()
         && let Some(doings) = app.lives.view(id)
     {

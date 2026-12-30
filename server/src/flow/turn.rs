@@ -6,6 +6,7 @@ use std::time::Duration;
 use fennec_core::conversation::{Conversation, Phase};
 use fennec_core::factory::agent::Rights;
 use fennec_core::live::Live;
+use fennec_core::machine as errand;
 use fennec_core::mcp::Lent;
 use fennec_core::past;
 use fennec_core::step::{Step, Took};
@@ -16,6 +17,7 @@ use crate::engine::Ask;
 use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::live;
+use crate::machine;
 use crate::models::take::take;
 use crate::store::now;
 use crate::workspace::skills;
@@ -100,7 +102,12 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
     } else {
         app.mcp.lend(acts)
     };
-    let lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
+    let mut lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
+    // The user is there in a talk. A work goes on without them, and nobody would answer it.
+    let asks = on == On::Work && c.job.is_none() && !c.phase.under_way();
+    if asks {
+        lent.push(errand::lent());
+    }
     let model = app.models.relay.lend(taken.model)?;
     let painter = app.models.drawing();
     let painter = painter.map(|one| app.models.relay.lend(one)).transpose()?;
@@ -139,6 +146,10 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
         let _use = app.idle.hold();
         live::follow(app, id, &mut on_step, |hear| {
             let mut hear = |report| match report {
+                Report::Call { tool, args } if asks && tool == errand::TOOL => {
+                    let mut printed = |text| drop(hear(Report::Printed { text }));
+                    Some(json!(machine::call(app, id, &args, &stop, &mut printed)))
+                }
                 Report::Call { tool, args } => {
                     Some(json!(app.mcp.call(&loans, &tool, args, &stop)))
                 }

@@ -11,6 +11,7 @@ use std::io;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use fennec_core::mcp;
 use fennec_core::step::Gave;
 use fennec_core::text::shorten;
 use serde_json::{Value, json};
@@ -223,7 +224,8 @@ impl Turn<'_> {
     fn step(&mut self, tool: &str, args: &Args) -> Output {
         // What goes out of the sandbox is told whole.
         let borrowed = self.tools.borrows(tool);
-        let whole = borrowed && !args.all().is_empty();
+        // What another program is given says nothing by itself: it is told whole.
+        let whole = mcp::parts(tool).is_some() && !args.all().is_empty();
         let whole = whole.then(|| json!(args.all()).to_string());
         let title = whole.as_deref().unwrap_or_else(|| args.subject());
         (self.report)(Report::Step {

@@ -14,6 +14,7 @@ use crate::http;
 use crate::kept::Kept;
 use crate::key::Key;
 use crate::live::Lives;
+use crate::machine::Machine;
 use crate::mcp::Hub;
 use crate::models::shelf::Shelf;
 use crate::preview::app::Apps;
@@ -48,6 +49,8 @@ pub struct Fennec {
     pub apps: Apps,
     /// What the agents do now.
     pub lives: Lives,
+    /// What the agents ask to run on the machine, and the terminals of the user.
+    pub machine: Machine,
     /// How long the model has not been used.
     pub idle: Idle,
     /// What it costs.
@@ -71,6 +74,7 @@ impl Fennec {
             engine,
             apps: Apps::default(),
             lives: Lives::default(),
+            machine: Machine::default(),
             idle: Idle::default(),
             profile: Sampler::default(),
         }))

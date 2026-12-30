@@ -69,6 +69,16 @@
   }
 }
 
+@media (min-width: 1001px) {
+  .app__sessions--terminal {
+    grid-template-columns: var(--tree, 18rem) minmax(0, 1fr) minmax(22rem, 42%);
+  }
+
+  .app__sessions--terminal.app__sessions--folded {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 45%);
+  }
+}
+
 /* Not enough room for both: the tree, or the session that is open with a way back. */
 @media (max-width: 720px) {
   .app__sessions {

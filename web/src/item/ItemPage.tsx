@@ -16,6 +16,7 @@ import { ApprovalLine } from "../review/ApprovalLine";
 import { DiscardDialog } from "../review/DiscardDialog";
 import { useDraft } from "../review/useDraft";
 import { SessionContext } from "../steps/session";
+import { ErrandCard } from "../terminal/ErrandCard";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
@@ -50,13 +51,15 @@ export interface ItemPageProps {
   begin: (id: string) => Promise<unknown>;
   /** What keeps the sessions in order. */
   keep: Keep;
+  /** The terminal of the user, beside the session. `null` where there is none. */
+  terminal: { open: boolean; show: () => void; hide: () => void } | null;
 }
 
 /** For a file the agent speaks of when nothing else can be looked at. */
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, aim = null, model, pictures, act, fork, accept, begin, keep }: ItemPageProps) {
+export function ItemPage({ item, aim = null, model, pictures, act, fork, accept, begin, keep, terminal }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   const [naming, setNaming] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
@@ -157,6 +160,13 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
             {item.care !== null && !naming && (
               <SessionActs id={item.id} title={item.title} care={item.care} keep={keep} onRename={() => setNaming(true)} />
             )}
+            {terminal !== null && (
+              <span className="item__terminal">
+                <Button kind="icon" title={terminal.open ? "Hide the terminal" : "Open a terminal"} onPress={terminal.open ? terminal.hide : terminal.show}>
+                  <Icon name="terminal" />
+                </Button>
+              </span>
+            )}
           </div>
           <div className="item__meta">
             {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
@@ -232,6 +242,15 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
         )}
         {approval?.asks && approval.brief && part === front && (
           <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onDiscard={() => setDiscarding(true)} onSee={() => go("files")} />
+        )}
+        {live?.asks && (
+          <ErrandCard
+            key={live.asks.number}
+            errand={live.asks}
+            onWord={async (word) => {
+              if ((await act("errand", { number: live.asks?.number, word })) && word === "terminal") terminal?.show();
+            }}
+          />
         )}
         {item.beside !== null && <Beside session={item.beside} onStart={begin} />}
         {discarding && <DiscardDialog onDiscard={() => act("discard")} onClose={() => setDiscarding(false)} />}

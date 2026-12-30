@@ -14,6 +14,10 @@
   max-width: 60ch;
 }
 
+.item__terminal {
+  margin-left: auto;
+}
+
 .item__title {
   margin-right: 6px;
   font-size: 16px;

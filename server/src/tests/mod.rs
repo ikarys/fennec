@@ -7,6 +7,7 @@ mod commit;
 mod factory;
 mod library;
 mod live;
+mod machine;
 mod mcp;
 mod mcp_login;
 mod mind;

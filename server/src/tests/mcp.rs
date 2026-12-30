@@ -153,7 +153,10 @@ fn a_server_lends_what_only_reads_and_what_is_ticked() {
         &json!({ "do": "tick", "name": "box", "tool": "drop", "on": true }),
     );
     assert_eq!(got(&place, "box__drop"), ("stuck".into(), true));
-    assert_eq!(place.lent().last().unwrap(), &["box__look", "box__drop"]);
+    assert_eq!(
+        place.lent().last().unwrap(),
+        &["box__look", "box__drop", "run_on_machine"]
+    );
 
     set(&place, &json!({ "do": "turn", "name": "box", "on": false }));
     assert!(got(&place, "box__look").1);
@@ -177,7 +180,8 @@ fn who_judges_a_work_is_lent_nothing() {
     place.act(&id, "start", &json!({}));
     place.until(&id, |c| c["phase"] == "done");
     let lent: Vec<usize> = place.lent().iter().map(Vec::len).collect();
-    assert_eq!(lent, [1, 1, 0]);
+    // To plan, it can also ask for commands on the machine.
+    assert_eq!(lent, [2, 1, 0]);
 }
 
 #[test]

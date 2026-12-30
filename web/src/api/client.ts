@@ -39,11 +39,14 @@ export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`)
 export const createItem = (source: string, group: string, text = ""): Promise<Item> => ask("conversations", { source, group, text });
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app";
+export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app" | "terminal" | "errand";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
   ask(`conversations/${id}/${action}`, body);
+
+/** Where the terminal of a conversation is. A browser cannot send a header there. */
+export const terminalAddress = (id: string): string => `ws://${window.location.host}/api/conversations/${id}/terminal?key=${key()}`;
 
 /** Hands a file to the agent of a conversation; resolves to what the message that goes with it names. */
 export const hand = async (id: string, file: File): Promise<Handed> => {

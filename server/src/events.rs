@@ -70,6 +70,18 @@ impl Events {
         });
     }
 
+    /// Calls the user: the agent of a conversation waits for their word to go on.
+    pub fn wants(&self, id: &str, title: &str) {
+        let _ = self.0.send(Event {
+            id: Some(id.into()),
+            call: Some(Call {
+                title: format!("Needs you: {title}"),
+                body: "It asks to run a command on your machine.",
+            }),
+            live: None,
+        });
+    }
+
     /// Tells that something around a conversation changed, not the conversation itself.
     pub fn touched(&self, id: &str) {
         let _ = self.0.send(Event {

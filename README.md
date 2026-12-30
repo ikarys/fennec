@@ -92,6 +92,19 @@ first start.
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
 title line says so. What the agent writes in it counts once you accept it.
 
+### On your machine
+
+The agent works in a sandbox. For what only your machine can do, there are two ways out, and both need you:
+
+- **It asks.** The exact command shows above the line. Run lets it go, in your folder and with your rights, and the
+  agent reads the result. Refuse tells the agent no. You can allow the same command, to the letter, until the session
+  ends; not when it uses a file the agent can change.
+- **▶ on a block of commands** opens a terminal on the right and runs it there. The agent does not see this terminal.
+  A command with `sudo` only goes there: you type your password in it, and Fennec keeps nothing of what is typed.
+
+The terminal is bash, one by session, in your folder. Hidden, it goes on; it ends with `exit`, with the session or with
+Fennec. `/work`, the name of the private copy in the sandbox, is replaced by its real place.
+
 ### Commands
 
 Type `/` to call a prompt you use often. A command is a Markdown file, at the place and in the form Claude Code gives
@@ -240,6 +253,8 @@ When you are not writing. A key that changes something only selects its button: 
 
 - Web searches go through Exa, which receives the search terms. The agent is told to keep your files, names
   and secrets out of them, but nothing enforces it.
+- A command you allow has all your rights, and nothing takes back what it did: read it first. The agent waits
+  15 minutes for your word, and a command stops after 10 minutes.
 - The network is open inside the sandbox, including the services on this machine. Fennec itself asks for its key.
 - Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
   such as `node_modules`, are not copied: the agent does not see them.

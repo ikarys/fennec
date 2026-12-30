@@ -8,7 +8,7 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 fennec-core.workspace = true
 fennec-engine.workspace = true
 futures-util = "0.3"
@@ -18,6 +18,8 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 jiff = "0.2"
 mime_guess = "2"
 percent-encoding = "2"
+# Opens the terminal of the user: the standard library cannot, and asking the system for one takes unsafe code.
+portable-pty = "0.9"
 # Asked by the trait that keeps the logins of rmcp, which brings it anyway.
 async-trait = "0.1"
 # Speaks MCP, over HTTP and to a local command: sessions, streams and versions of the protocol are not worth redoing.
@@ -34,6 +36,10 @@ tempfile = "3"
 thiserror.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
 ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+# Speaks to the terminal as a page does. axum brings it anyway.
+tungstenite = "0.29"
 
 # Tries the engine on known tasks, with a real model. Its checks are tested like the rest.
 [[example]]

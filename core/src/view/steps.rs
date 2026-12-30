@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::live::{Live, Pending};
+use crate::machine::Errand;
 use crate::reply::showable;
 use crate::step::{Gave, Step, Took, Used};
 use crate::text::{kilo, lasted, plural};
@@ -30,6 +31,8 @@ pub struct Doings {
     pub rows: Vec<Row>,
     /// What happens now, for a line that stands alone.
     pub line: String,
+    /// The command that waits for the word of the user.
+    pub asks: Option<Errand>,
 }
 
 /// One line.
@@ -145,7 +148,10 @@ impl Doings {
             rows.push(Row::Words { text: words.into() });
         }
         let line = if let Some(now) = &live.now {
-            let doing = Doing::of(&now.what);
+            let mut doing = Doing::of(&now.what);
+            if live.asks.is_some() {
+                doing = doing.waiting();
+            }
             rows.push(Row::Step(Line {
                 since: now.since,
                 open: !now.printed.is_empty(),
@@ -173,7 +179,11 @@ impl Doings {
         } else {
             "Writing".into()
         };
-        Self { rows, line }
+        Self {
+            rows,
+            line,
+            asks: live.asks.clone(),
+        }
     }
 }
 

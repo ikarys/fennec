@@ -2,9 +2,9 @@
 
 use serde::Serialize;
 
-use crate::mcp;
 use crate::step::{COMPACT, THINK};
 use crate::text::shorten;
+use crate::{machine, mcp};
 
 /// Programs whose `test` command runs tests.
 const RUNNERS: [&str; 5] = ["npm", "cargo", "go", "just", "make"];
@@ -95,6 +95,12 @@ impl<'a> Doing<'a> {
                     .brief(format!("Asking {server}"))
             }
             "shell" | "bash" => command(what),
+            machine::TOOL => Self::on(
+                Kind::Run,
+                "Running on your machine",
+                "On your machine",
+                shorten(what, COMMAND_WIDTH),
+            ),
             "read" if skill_of(path).is_some() => {
                 let skill = skill_of(path).unwrap_or_default();
                 Self::on(
@@ -142,6 +148,15 @@ impl<'a> Doing<'a> {
         }
     }
 
+    /// The same step, while it waits for the word of the user.
+    pub fn waiting(self) -> Self {
+        Self {
+            during: "Waiting for your word to run",
+            ..self
+        }
+        .brief("Waiting for your word")
+    }
+
     /// All of it in one short sentence, while it runs.
     pub fn alone(self) -> String {
         self.brief.unwrap_or_else(|| self.during.to_owned())
@@ -156,7 +171,7 @@ pub fn plain(step: &str) -> String {
 /// What the model is about to do, while it writes what a tool will be given.
 pub fn preparing(tool: &str) -> &'static str {
     match tool {
-        "shell" => "Writing a command",
+        "shell" | machine::TOOL => "Writing a command",
         "write" => "Writing a file",
         "edit" => "Writing a change",
         "draw" => "Describing a picture",
@@ -233,6 +248,7 @@ mod tests {
             ("shell ls look", "Running a command"),
             ("bash ls", "Running a command"),
             ("webbox__look {}", "Asking webbox"),
+            ("run_on_machine nvidia-smi", "Running on your machine"),
             ("read /work/a/shot.PNG", "Looking at a picture"),
             ("read /opt/skills/adr/SKILL.md", "Using the skill adr"),
             ("read /opt/skills/adr/notes/SKILL.md", "Reading SKILL.md"),

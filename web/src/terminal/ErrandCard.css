@@ -1,0 +1,42 @@
+.errand {
+  flex: none;
+  padding: 7px 16px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.errand__why {
+  color: var(--soft);
+}
+
+.errand__why .icon {
+  margin-right: 8px;
+  color: var(--you);
+  vertical-align: -3px;
+}
+
+.errand__why b {
+  margin-right: 8px;
+  color: var(--ink);
+}
+
+/* All of it can be read before it is allowed. */
+.errand pre {
+  max-height: 30vh;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.errand__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.errand__acts label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

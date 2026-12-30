@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import * as api from "../api/client";
 import { isBack } from "../api/login";
@@ -7,6 +7,7 @@ import type { Keep } from "../care/SessionActs";
 import { Composer } from "../composer/Composer";
 import { FactoryScreen } from "../factory/FactoryScreen";
 import { ItemPage } from "../item/ItemPage";
+import type { ItemPageProps } from "../item/ItemPage";
 import { Hint } from "../keys/Hint";
 import { ModelLine } from "../keys/ModelLine";
 import { useKeys, write } from "../keys/useKeys";
@@ -17,6 +18,7 @@ import { SettingsScreen } from "../settings/SettingsScreen";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
+import { RunContext } from "../ui/CodeBlock";
 import { useFlag } from "../ui/useFlag";
 import { Icon } from "../ui/Icon";
 import { Dock } from "./Dock";
@@ -24,6 +26,9 @@ import type { Screen } from "./Dock";
 import { open, openFactory, useFactoryAddress } from "./useAddress";
 import { useFennec } from "./useFennec";
 import "./App.css";
+
+/** Read once it is wanted: it weighs as much as the rest of the page. */
+const TerminalPane = lazy(() => import("../terminal/TerminalPane").then((all) => ({ default: all.TerminalPane })));
 
 /** Name under which the last picked folder is remembered. */
 const LAST_FOLDER = "lastFolder";
@@ -63,6 +68,8 @@ export function App() {
   const [place, setPlace] = useState(NOWHERE);
   /** The message to open a session at: where the words looked for were found. */
   const [aim, setAim] = useState<{ id: string; at: number } | null>(null);
+  /** The session whose terminal is shown, and how many times it was asked for. */
+  const [shell, setShell] = useState<{ of: string | null; asked: number }>({ of: null, asked: 0 });
   const openAt = (id: string, at?: number): void => {
     setAim(at === undefined ? null : { id, at });
     open(id);
@@ -114,22 +121,39 @@ export function App() {
         if (one === id) open(null);
       }),
   };
-  const page = (of: Item) => (
-    <main className="app__main">
-      <ItemPage
-        key={of.id}
-        item={of}
-        aim={aim?.id === of.id ? aim : null}
-        model={fennec.model}
-        pictures={!linked}
-        act={act}
-        fork={fennec.fork}
-        accept={fennec.accept}
-        begin={(other) => attempt(() => api.act(other, "start"))}
-        keep={keep}
-      />
-    </main>
-  );
+  const page = (of: Item) => {
+    const terminal: ItemPageProps["terminal"] = {
+      open: shell.of === of.id,
+      show: () => setShell(({ asked }) => ({ of: of.id, asked: asked + 1 })),
+      hide: () => setShell({ of: null, asked: 0 }),
+    };
+    // Shown first: it says by itself why a command cannot run there now.
+    const run = (text: string): Promise<boolean> => {
+      terminal.show();
+      return act("terminal", { text });
+    };
+    // Nobody types in a work of the factory.
+    const mine = of.job === null;
+    return (
+      <main className="app__main">
+        <RunContext value={mine ? run : null}>
+          <ItemPage
+            key={of.id}
+            item={of}
+            aim={aim?.id === of.id ? aim : null}
+            model={fennec.model}
+            pictures={!linked}
+            act={act}
+            fork={fennec.fork}
+            accept={fennec.accept}
+            begin={(other) => attempt(() => api.act(other, "start"))}
+            keep={keep}
+            terminal={mine ? terminal : null}
+          />
+        </RunContext>
+      </main>
+    );
+  };
   const line = (of: Item | null) => (
     <footer className="app__foot">
       <Composer
@@ -197,6 +221,11 @@ export function App() {
         )}
         {line(session === null ? null : item)}
       </section>
+      {session !== null && shell.of === session && (
+        <Suspense>
+          <TerminalPane session={session} asked={shell.asked} onClose={() => setShell({ of: null, asked: 0 })} />
+        </Suspense>
+      )}
     </>
   );
   return (
@@ -206,7 +235,7 @@ export function App() {
         {screen === "usage" && <UsageScreen />}
         {screen === "settings" && <SettingsScreen pictures={!linked} onPictures={link} onChange={fennec.look} />}
         {/* Hidden, not removed: what is being typed stays. */}
-        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
+        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded", session !== null && shell.of === session && "app__sessions--terminal"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
           {sessions}
         </div>
         <FactoryScreen

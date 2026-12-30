@@ -1,5 +1,6 @@
 //! What a turn of the agent did so far, kept while it runs: nothing of it is in the conversation yet.
 
+use crate::machine::Errand;
 use crate::reply::showable;
 use crate::step::{Detail, Form, Gave, Step, Took, Used};
 
@@ -14,6 +15,8 @@ pub struct Live {
     pub pending: Option<(Pending, f64)>,
     /// The step that runs.
     pub now: Option<Now>,
+    /// The command that waits for the user, while the step that runs waits for it.
+    pub asks: Option<Errand>,
     /// Its words are for Fennec alone.
     pub silent: bool,
     /// Since when it runs, in Unix seconds.

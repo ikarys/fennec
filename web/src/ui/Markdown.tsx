@@ -2,6 +2,7 @@ import { createContext, memo, useContext } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { CodeBlock } from "./CodeBlock";
 import { Icon } from "./Icon";
 import { Picture } from "./Picture";
 import "./Markdown.css";
@@ -60,6 +61,7 @@ function Image({ src = "", alt = "" }: { src?: string; alt?: string }) {
 const COMPONENTS: Components = {
   a: ({ href, children }) => <Link href={href}>{children}</Link>,
   img: ({ src, alt }) => <Image src={typeof src === "string" ? src : ""} alt={alt} />,
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   table: ({ children }) => (
     <div className="markdown__table">
       <table>{children}</table>

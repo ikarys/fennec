@@ -34,6 +34,9 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `GET …/ID/text?path=P` | A Markdown file in passages: same, new, gone |
 | `GET …/ID/app` | `{"state": "off" or "running" or "stopped", "port", "output"}`: the server of its app, with the last lines it wrote |
 | `POST …/ID/app {"do": "stop" or "restart"}` | Ends that server, or starts it again |
+| `POST …/ID/errand {"number", "word"}` | What the user says of the command that waits in `live.asks`: `run` it, run it and allow the same one for the `session`, `refuse` it, or run it in the `terminal`. 409 when it no longer waits, 400 for a word that is not offered |
+| `POST …/ID/terminal {"text"}` | Runs a block of the chat in the terminal of the session, opened when there is none. 409 while something else runs there |
+| `GET …/ID/terminal?key=` | A WebSocket on that terminal. Binary messages are what it shows and what is typed; the first one is what it shows already. The page sends its size as text, `{"cols", "rows"}`. It closes when the shell ends; the shell goes on when the page leaves |
 | `POST /api/projects/place {"key", "beside", "after": bool}` | Puts a project before or after another one, whose pin it takes, or lack of one |
 | `POST /api/projects/pin {"key", "on": bool}` | Keeps a project at the top, or no longer |
 | `POST /api/groups {"project", "name"}` | New group in a project. A name is unique there |
@@ -61,8 +64,10 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 
 What the agent did for an answer is in its message: `work` (`null` when it only spoke) is `{"summary", "rows"}`, with how
 long the answer took (`time`) and how fast the model wrote on average (`speed`), both "" when unknown. While it works,
-the conversation has the same rows in `live`, as `{"rows", "line"}`: `line` says what happens now in a few words, and
-`live` is `null` once the answer is in the log. A row is what it said (`words`) or a `step`, whose `id` asks for what
+the conversation has the same rows in `live`, as `{"rows", "line", "asks"}`: `line` says what happens now in a few words,
+and `live` is `null` once the answer is in the log. `asks` is a command that waits for the user, else `null`: `number`,
+`command`, `why`, `by_hand` when it wants a password and only goes to the terminal, `repeats` when it can be allowed for
+the session. A row is what it said (`words`) or a `step`, whose `id` asks for what
 there is to see of it, `null` when nothing was kept.
 
 ## The factory

@@ -1,0 +1,248 @@
+//! What runs on the machine of the user: the commands the agent asks for, and the terminal of a session.
+
+use std::fs;
+use std::net::TcpStream;
+use std::time::Duration;
+
+use fennec_engine::protocol::Report;
+use serde_json::{Value, json};
+use tungstenite::client::IntoClientRequest;
+use tungstenite::{Message, WebSocket};
+
+use super::place::Place;
+use crate::engine::Hear;
+
+/// Asks for a command, as the agent does. Gives what it reads.
+fn asks(hear: &mut Hear, command: &str) -> Value {
+    hear(Report::Step {
+        text: format!("run_on_machine {command}"),
+    });
+    let args = json!({ "command": command, "why": "to see" });
+    hear(Report::Call {
+        tool: "run_on_machine".into(),
+        args: args.as_object().unwrap().clone(),
+    })
+    .unwrap()
+}
+
+/// The next turn asks for these commands, and answers what it read of them.
+fn will_ask(place: &Place, commands: &'static [&'static str]) {
+    place.tells(move |_, hear, _| {
+        let read: Vec<Value> = commands.iter().map(|one| asks(hear, one)).collect();
+        Ok(json!({ "read": read }).to_string())
+    });
+}
+
+/// Waits for a command to be asked. Gives it as the page gets it.
+fn asked(place: &Place, id: &str) -> Value {
+    let c = place.until(id, |c| c["live"]["asks"].is_object());
+    c["live"]["asks"].clone()
+}
+
+/// Gives a word for a command.
+fn say(place: &Place, id: &str, errand: &Value, word: &str) -> (u16, Value) {
+    let path = format!("/api/conversations/{id}/errand");
+    let answer = place.post(&path, &json!({ "number": errand["number"], "word": word }));
+    (answer.status, answer.body)
+}
+
+/// What the agent read, once its turn is over.
+fn read(place: &Place, id: &str) -> Vec<Value> {
+    let c = place.rest(id);
+    let last = c["messages"].as_array().unwrap().last().unwrap().clone();
+    let read: Value = serde_json::from_str(last["text"].as_str().unwrap()).unwrap();
+    read["read"].as_array().unwrap().clone()
+}
+
+/// Sends a message without waiting for its answer.
+fn talk(place: &Place, id: &str) {
+    place.act(id, "messages", &json!({ "text": "go" }));
+}
+
+#[test]
+fn a_command_runs_in_the_folder_once_allowed_and_the_agent_reads_it() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.tells(|work, hear, _| {
+        let read = asks(hear, "cat a.txt; echo two > a.txt; ls /work; exit 3");
+        // What it changed in the folder is in the copy already.
+        let now = fs::read_to_string(work.join("a.txt")).unwrap();
+        Ok(json!({ "read": [read, now] }).to_string())
+    });
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    let work = place.copy(&id, "work").display().to_string();
+    let command = format!("cat a.txt; echo two > a.txt; ls {work}; exit 3");
+    assert_eq!(
+        (&errand["command"], &errand["why"]),
+        (&json!(command), &json!("to see"))
+    );
+    assert_eq!(place.show(&id)["live"]["line"], "Waiting for your word");
+    assert_eq!(
+        fs::read_to_string(place.project().join("a.txt")).unwrap(),
+        "one\n"
+    );
+    let other = json!({ "number": 99 });
+    assert_eq!(
+        say(&place, &id, &other, "run").0,
+        409,
+        "not the one that is shown"
+    );
+    assert_eq!(say(&place, &id, &errand, "run").0, 200);
+    let read = read(&place, &id);
+    assert_eq!(read[0]["text"], "one\na.txt\n[exit code 3]");
+    assert_eq!((&read[0]["exit"], &read[1]), (&json!(3), &json!("two\n")));
+    assert_eq!(say(&place, &id, &errand, "run").0, 409, "once is once");
+}
+
+#[test]
+fn a_refusal_a_stop_and_a_command_that_hides_something_run_nothing() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    will_ask(&place, &["touch no", "touch no\u{1b}[8m", " "]);
+    talk(&place, &id);
+    assert_eq!(say(&place, &id, &asked(&place, &id), "refuse").0, 200);
+    let read = read(&place, &id);
+    assert!(read.iter().all(|one| one["failed"] == true));
+    assert!(read[0]["text"].as_str().unwrap().contains("refused"));
+
+    will_ask(&place, &["touch no"]);
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    place.act(&id, "stop", &json!({}));
+    place.rest(&id);
+    assert_eq!(say(&place, &id, &errand, "run").0, 409);
+    assert!(!place.project().join("no").exists());
+}
+
+#[test]
+fn the_same_command_is_allowed_for_the_session_only_when_the_agent_cannot_change_it() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    will_ask(&place, &["echo a >> log", "echo a >> log", "echo b >> log"]);
+    talk(&place, &id);
+    assert_eq!(say(&place, &id, &asked(&place, &id), "session").0, 200);
+    let next = place.until(&id, |c| c["live"]["asks"]["command"] == "echo b >> log");
+    let next = &next["live"]["asks"];
+    assert_eq!(next["repeats"], true);
+    assert_eq!(say(&place, &id, next, "refuse").0, 200);
+    place.rest(&id);
+    let log = fs::read_to_string(place.project().join("log")).unwrap();
+    assert_eq!(log, "a\na\n");
+
+    // A file of the agent: what it does can change after the word was given.
+    will_ask(&place, &["bash /work/x.sh"]);
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(errand["repeats"], false);
+    assert_eq!(say(&place, &id, &errand, "session").0, 400);
+    assert_eq!(say(&place, &id, &errand, "refuse").0, 200);
+    place.rest(&id);
+
+    // The files of the agent go in the folder by themselves: what was allowed is asked again.
+    place.act(&id, "settings", &json!({ "filing": "session" }));
+    will_ask(&place, &["echo a >> log"]);
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(errand["repeats"], false);
+    assert_eq!(say(&place, &id, &errand, "refuse").0, 200);
+    place.rest(&id);
+}
+
+#[test]
+fn a_command_that_wants_a_password_goes_to_the_terminal_and_the_agent_does_not_see_it() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    // No password is asked: the program does not exist there.
+    will_ask(&place, &["echo secret; ./none/sudo ls"]);
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(errand["by_hand"], true);
+    assert_eq!(say(&place, &id, &errand, "run").0, 400);
+    assert_eq!(say(&place, &id, &errand, "terminal").0, 200);
+    let read = read(&place, &id);
+    assert!(!read[0].to_string().contains("secret"));
+    assert!(shows(&mut open(&place, &id, true).unwrap(), "\rsecret").contains("none/sudo"));
+}
+
+#[test]
+fn the_tool_is_only_lent_where_the_user_is() {
+    let place = Place::new();
+    place.says("hi");
+    place.talk(&place.conversation(""), "hello");
+    assert_eq!(place.lent().last().unwrap(), &["run_on_machine"]);
+}
+
+/// A page on a terminal.
+type Page = WebSocket<TcpStream>;
+
+/// Opens the terminal of a session, with the key or without. Else gives the status of the refusal.
+fn open(place: &Place, id: &str, known: bool) -> Result<Page, u16> {
+    let key = if known { place.key() } else { "none" };
+    let port = place.port;
+    let url = format!("ws://127.0.0.1:{port}/api/conversations/{id}/terminal?key={key}");
+    let request = url.into_client_request().unwrap();
+    let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    // A test that waits for what never shows fails.
+    let patience = Some(Duration::from_secs(10));
+    stream.set_read_timeout(patience).unwrap();
+    match tungstenite::client(request, stream) {
+        Ok((page, _)) => Ok(page),
+        Err(tungstenite::HandshakeError::Failure(tungstenite::Error::Http(answer))) => {
+            Err(answer.status().as_u16())
+        }
+        Err(other) => panic!("{other}"),
+    }
+}
+
+/// Reads a terminal until it shows something.
+fn shows(page: &mut Page, wanted: &str) -> String {
+    let mut text = String::new();
+    while !text.contains(wanted) {
+        match page.read() {
+            Ok(Message::Binary(piece)) => text += &String::from_utf8_lossy(&piece),
+            other => panic!("{other:?} instead of {wanted:?} after {text:?}"),
+        }
+    }
+    text
+}
+
+#[test]
+fn a_block_runs_in_the_terminal_that_a_page_shows_types_in_and_finds_again() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    fs::write(place.copy(&id, "work").join("x.sh"), "echo from the copy").unwrap();
+    place.act(
+        &id,
+        "terminal",
+        &json!({ "text": "$ cat a.txt\none\n$ bash /work/x.sh" }),
+    );
+    let mut page = open(&place, &id, true).unwrap();
+    assert!(shows(&mut page, "\nfrom the copy").contains("\rone"));
+    page.send(Message::text(r#"{"cols":57,"rows":9}"#)).unwrap();
+    page.send(Message::binary(&b"stty size\r"[..])).unwrap();
+    shows(&mut page, "9 57");
+    drop(page);
+    let mut page = open(&place, &id, true).unwrap();
+    shows(&mut page, "9 57");
+    page.send(Message::binary(&b"exit\r"[..])).unwrap();
+    while !matches!(page.read(), Ok(Message::Close(_)) | Err(_)) {}
+    // The next one is new.
+    let mut page = open(&place, &id, true).unwrap();
+    page.send(Message::binary(&b"echo $((40+2))\r"[..]))
+        .unwrap();
+    assert!(!shows(&mut page, "42").contains("9 57"));
+}
+
+#[test]
+fn a_terminal_is_for_the_page_alone() {
+    let place = Place::new();
+    let id = place.conversation("");
+    assert_eq!(open(&place, &id, false).unwrap_err(), 401);
+    let path = format!("/api/conversations/{id}/terminal");
+    let foreign = [("Origin", "http://evil.example")];
+    assert_eq!(place.request("GET", &path, &foreign, None).status, 403);
+    assert_eq!(open(&place, "c_none", true).unwrap_err(), 404);
+    let hides = json!({ "text": "ls\u{1b}[201~" });
+    assert_eq!(place.post(&path, &hides).status, 400);
+}
