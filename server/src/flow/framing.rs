@@ -9,8 +9,8 @@ use fennec_core::{prompts, reply};
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
-use crate::flow::spawn;
 use crate::flow::turn::{self, Did, On};
+use crate::flow::{chat, spawn};
 use crate::store::now;
 
 /// Times a plan is asked for, when it cannot be read.
@@ -117,14 +117,24 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     }
     let pending = copies.pending();
     app.lives.end(id);
-    app.store.update(id, |c| {
+    let late = app.store.update(id, |c| {
         if !did.steps.is_empty() {
             c.say(Role::Agent, "", now());
             c.attach(did.steps, did.took);
         }
         c.set_pending(pending);
         c.propose(frame, now());
-    })
+        // What was said while it was written corrects it.
+        if stop.is_set() {
+            None
+        } else {
+            c.hear_late(now())
+        }
+    })?;
+    if let Some(late) = late {
+        chat::go_on(app, id, late);
+    }
+    Ok(())
 }
 
 /// The plan or why there is none, and what was done to write it.

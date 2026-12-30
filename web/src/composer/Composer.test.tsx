@@ -4,12 +4,13 @@ import type { Brain, ComposerState, MindChange } from "../api/types";
 import { Composer } from "./Composer";
 
 const state: ComposerState = {
-  target: "Say", placeholder: "Say what you want", next: "", leave: "", can_send: true, can_stop: false, can_hand_over: true,
+  target: "Say", placeholder: "Say what you want", next: "", leave: "", waiting: [], can_stop: false, can_hand_over: true,
 };
 const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain | null = null) => {
   const onMind = vi.fn<(change: MindChange) => Promise<unknown>>().mockResolvedValue(undefined);
   const onSend = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onMove = vi.fn<(step: 1 | -1) => void>();
+  const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
   const onHandOver = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   render(
     <Composer
@@ -22,10 +23,11 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       onSend={onSend}
       onMove={onMove}
       onStop={async () => undefined}
+      onUnsay={onUnsay}
       onHandOver={onHandOver}
     />,
   );
-  return { onMind, onSend, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onMind, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
@@ -53,11 +55,22 @@ test("what is written goes with the work handed over", async () => {
   expect(field.value).toBe("");
 });
 
-test("nothing is sent while the agent answers", () => {
-  const { onSend, field } = setup({ can_send: false });
-  fireEvent.change(field, { target: { value: "hello" } });
-  fireEvent.keyDown(field, { key: "Enter" });
-  expect(onSend).not.toHaveBeenCalled();
+test("what waits can be changed in the line, or removed, unless it was read", async () => {
+  const waiting = [
+    { text: "in red", at: 2, when: "read after this step" },
+    { text: "and big", at: 3, when: "read after this step" },
+  ];
+  const { onUnsay, field } = setup({ waiting });
+  expect(screen.getAllByText("read after this step")).toHaveLength(2);
+  const press = (name: RegExp, at: number) => act(async () => fireEvent.click(screen.getAllByRole("button", { name })[at]!));
+  fireEvent.change(field, { target: { value: "please" } });
+  await press(/change it/, 0);
+  expect(field.value).toBe("in red\nplease");
+  await press(/Remove/, 1);
+  expect(onUnsay.mock.calls).toEqual([[2], [3]]);
+  onUnsay.mockResolvedValue(false);
+  await press(/change it/, 1);
+  expect(field.value).toBe("in red\nplease");
 });
 
 test("the arrows move in the queue from an empty line only", () => {
@@ -126,6 +139,7 @@ test("what is typed stays in its session, through a reload too", async () => {
       onMind={async () => undefined}
       onSend={() => new Promise((done) => (arrive = done))}
       onStop={async () => undefined}
+      onUnsay={async () => true}
       onHandOver={async () => true}
       onMove={() => undefined}
     />

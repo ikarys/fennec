@@ -182,6 +182,8 @@ export interface Message {
   at: number;
   /** It says what went wrong. */
   failed: boolean;
+  /** What to know of it, "" for nothing. */
+  note: string;
   offers: Offer[];
 }
 
@@ -210,13 +212,23 @@ export interface Approval {
   auto_commit: boolean | null;
 }
 
+/** A message that waits to be read. */
+export interface Waiting {
+  text: string;
+  /** When it was said. It names the message in what is asked. */
+  at: number;
+  /** When it will be read. */
+  when: string;
+}
+
 /** The line one writes in. */
 export interface ComposerState {
   target: string;
   placeholder: string;
   next: string;
   leave: string;
-  can_send: boolean;
+  /** What was said while it works, and not read yet. */
+  waiting: Waiting[];
   can_stop: boolean;
   can_hand_over: boolean;
 }

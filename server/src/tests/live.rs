@@ -8,7 +8,8 @@ use fennec_core::step::{Detail, Form, Gave};
 use fennec_engine::protocol::Report;
 use serde_json::{Value, json};
 
-use super::place::{Hear, Place, log};
+use super::place::{Place, log};
+use crate::engine::Hear;
 
 /// Says something, whole.
 fn say(hear: &mut Hear, text: &str) {

@@ -29,6 +29,18 @@
   white-space: pre-wrap;
 }
 
+/* Beside the first line of a long request. */
+.said__line .acts {
+  align-self: flex-start;
+}
+
+.said__note {
+  flex: none;
+  color: var(--you);
+  font-size: 12.5px;
+  font-weight: 450;
+}
+
 .said__at {
   flex: none;
   min-width: 4.5rem;

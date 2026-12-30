@@ -9,6 +9,7 @@ use fennec_core::live::Live;
 use fennec_core::view::steps::Doings;
 use fennec_engine::protocol::Report;
 
+use crate::engine::Hear;
 use crate::fennec::Fennec;
 use crate::stop::Stop;
 use crate::store::{lock, now};
@@ -52,7 +53,7 @@ pub fn follow<T>(
     app: &Fennec,
     id: &str,
     on_step: &mut dyn FnMut(&str),
-    turn: impl FnOnce(&mut dyn FnMut(Report)) -> T,
+    turn: impl FnOnce(&mut Hear) -> T,
 ) -> T {
     let (ended, news) = (Stop::default(), AtomicBool::new(true));
     std::thread::scope(|scope| {
@@ -66,8 +67,9 @@ pub fn follow<T>(
             }
         });
         turn(&mut |report| {
-            hear(app, id, report, on_step);
+            let said = hear(app, id, report, on_step);
             news.store(true, Ordering::Relaxed);
+            said
         })
     })
 }
@@ -90,8 +92,31 @@ fn tell(app: &Fennec, id: &str) {
     }
 }
 
-/// Takes what the engine reports.
-fn hear(app: &Fennec, id: &str, report: Report, on_step: &mut dyn FnMut(&str)) {
+/// Gives the agent what the user said meanwhile. What it did so far leaves the turn that runs for the log, above these
+/// words. Nobody speaks to a turn asked apart, nor to one that writes for Fennec alone.
+fn between(app: &Fennec, id: &str) -> Option<String> {
+    let listens = app.lives.change(id, |live| !live.silent)?;
+    if !listens || app.store.get(id).ok()?.waiting.is_empty() {
+        return None;
+    }
+    let stop = app.store.stop(id).ok()?;
+    let read = app.store.update(id, |c| {
+        // Taken back or stopped meanwhile: it is not read.
+        if c.waiting.is_empty() || stop.is_set() {
+            return None;
+        }
+        let did = app.lives.change(id, |live| {
+            // Their details are kept under these numbers, whatever happens to the rest of the turn.
+            c.next_step = live.next_step;
+            std::mem::take(&mut live.steps)
+        });
+        c.read_midway(did?, now())
+    });
+    read.ok()?
+}
+
+/// Takes what the engine reports. Gives what to answer it.
+fn hear(app: &Fennec, id: &str, report: Report, on_step: &mut dyn FnMut(&str)) -> Option<String> {
     let lives = &app.lives;
     match report {
         Report::Said { text } => lives.change(id, |live| live.say(&text)),
@@ -109,10 +134,12 @@ fn hear(app: &Fennec, id: &str, report: Report, on_step: &mut dyn FnMut(&str)) {
             None
         }
         Report::Wrote { tokens, ms } => lives.change(id, |live| live.count(tokens, ms)),
+        Report::Between => return between(app, id),
         // The rest is for who runs the engine.
         Report::Session { .. }
         | Report::Spent { .. }
         | Report::Answer { .. }
         | Report::Failed { .. } => None,
     };
+    None
 }

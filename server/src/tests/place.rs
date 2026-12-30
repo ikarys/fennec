@@ -19,7 +19,7 @@ use tokio::runtime::Runtime;
 use crate::config::Config;
 use crate::engine::model::{Model, Status};
 use crate::engine::sandbox::View;
-use crate::engine::{Ask, Checked, Engine, Reply, process};
+use crate::engine::{Ask, Checked, Engine, Hear, Reply, process};
 use crate::factory::waking;
 use crate::fennec::Fennec;
 use crate::stop::Stop;
@@ -30,9 +30,6 @@ const PATIENCE: Duration = Duration::from_secs(15);
 
 /// What the engine does for one turn, in the folder it is given.
 type Turn = Box<dyn FnOnce(&Path, &mut Hear, &Stop) -> Result<String, String> + Send>;
-
-/// Who hears what the engine does.
-pub type Hear<'a> = dyn FnMut(Report) + 'a;
 
 /// An engine that plays a script, and remembers what it was asked.
 #[derive(Default)]

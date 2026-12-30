@@ -1,6 +1,6 @@
 //! Our own engine: this very program, started in the sandbox for one turn.
 
-use std::io;
+use std::io::{self, PipeWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -12,7 +12,7 @@ use crate::config::Config;
 use crate::engine::model::{Model, Status};
 use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, View, WORK};
-use crate::engine::{Ask, Checked, Engine, Reply, commands, rules};
+use crate::engine::{Ask, Checked, Engine, Hear, Reply, commands, rules};
 use crate::models::efforts;
 use crate::models::hominfer::Hominfer;
 use crate::profile::timing;
@@ -46,7 +46,7 @@ impl Own {
     }
 
     /// Runs one turn, for what can fail before it starts.
-    fn turn(&self, ask: &Ask<'_>, hear: &mut dyn FnMut(Report), stop: &Stop) -> io::Result<Reply> {
+    fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
         let rules = rules::standing(ask.model, &self.sandbox);
         let request = request(ask, rules, self.hominfer.pictures());
@@ -65,14 +65,25 @@ impl Own {
             session: ask.session.map(Into::into),
             end: None,
         };
-        let ended = process::run(
+        let (input, mut words) = io::pipe()?;
+        let ended = process::run_with(
             &mut command,
-            &mut |line| heard.line(&line, hear),
+            input.into(),
+            &mut |line| {
+                if let Some(answer) = heard.line(&line, hear) {
+                    tell(&mut words, answer);
+                }
+            },
             stop,
             ask.timeout,
         )?;
         Ok(heard.reply(&ended))
     }
+}
+
+/// Answers the engine, on a line of its input. One that left is about to be seen as ended.
+fn tell(words: &mut PipeWriter, answer: Option<String>) {
+    let _ = writeln!(words, "{}", serde_json::json!(answer));
 }
 
 /// Puts this program aside, so that the engine stays the one of this server when it is built again meanwhile.
@@ -86,7 +97,7 @@ fn keep_program(data: &Path) -> io::Result<PathBuf> {
 }
 
 impl Engine for Own {
-    fn ask(&self, ask: &Ask<'_>, hear: &mut dyn FnMut(Report), stop: &Stop) -> Reply {
+    fn ask(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> Reply {
         let _span = timing::span("engine turn");
         self.turn(ask, hear, stop).unwrap_or_else(|error| Reply {
             text: Err(error.to_string()),
@@ -163,16 +174,18 @@ struct Heard {
 }
 
 impl Heard {
-    /// Reads one report. A line that is not one is ignored.
-    fn line(&mut self, line: &str, hear: &mut dyn FnMut(Report)) {
+    /// Reads one report. A line that is not one is ignored. Gives what to answer, for the one that waits for it.
+    fn line(&mut self, line: &str, hear: &mut Hear) -> Option<Option<String>> {
         match serde_json::from_str(line) {
             Ok(Report::Session { id }) => self.session = Some(id),
             Ok(Report::Spent { on, ms }) => timing::record(kind(on), Duration::from_millis(ms)),
             Ok(Report::Answer { text }) => self.end = Some(Ok(text)),
             Ok(Report::Failed { why }) => self.end = Some(Err(why)),
-            Ok(report) => hear(report),
+            Ok(Report::Between) => return Some(hear(Report::Between)),
+            Ok(report) => drop(hear(report)),
             Err(_) => {}
         }
+        None
     }
 
     /// The answer, once the engine ended.
@@ -208,10 +221,15 @@ mod tests {
 
     fn heard(reports: &[Report], code: Option<i32>, errors: &str) -> (Reply, Vec<Report>) {
         let (mut heard, mut told) = (Heard::default(), Vec::new());
-        heard.line("not a report", &mut |_| ());
+        assert_eq!(heard.line("not a report", &mut |_| None), None);
         for report in reports {
             let line = serde_json::to_string(report).unwrap();
-            heard.line(&line, &mut |report| told.push(report));
+            let answer = heard.line(&line, &mut |report| {
+                told.push(report);
+                Some("in blue".into())
+            });
+            let waits = *report == Report::Between;
+            assert_eq!(answer, waits.then(|| Some("in blue".into())));
         }
         let ended = Ended {
             code,
@@ -241,10 +259,15 @@ mod tests {
                 on: Work::Compaction,
                 ms: 3,
             },
+            Report::Between,
             Report::Answer { text: "ok".into() },
         ];
         let (reply, told) = heard(&reports, Some(0), "");
-        assert_eq!(told, reports[1..2], "the rest is not for the page");
+        assert_eq!(
+            told,
+            [reports[1].clone(), Report::Between],
+            "the rest is not for the page"
+        );
         assert_eq!(
             (reply.text, reply.session.as_deref()),
             (Ok("ok".into()), Some("s-1"))
@@ -330,7 +353,7 @@ mod tests {
         // There is no model and no answer, but the turn did start.
         assert!(
             engine
-                .ask(&ask, &mut |_| (), &Stop::default())
+                .ask(&ask, &mut |_| None, &Stop::default())
                 .text
                 .is_err()
         );

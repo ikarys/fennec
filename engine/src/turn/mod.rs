@@ -89,6 +89,8 @@ pub struct Turn<'a> {
     pub session: &'a mut Session,
     /// Hears how it goes.
     pub report: &'a mut dyn FnMut(Report),
+    /// Gives what the user said since the last time, once `Between` is reported.
+    pub said: &'a mut dyn FnMut() -> Option<String>,
 }
 
 impl Turn<'_> {
@@ -107,8 +109,19 @@ impl Turn<'_> {
             for call in &calls {
                 self.call(call, &mut repeats)?;
             }
+            self.listen()?;
         }
         Err(Failed::Endless)
+    }
+
+    /// Hears what the user said while the model and its tools worked. It goes at the end of the session: the model server
+    /// keeps what it already read.
+    fn listen(&mut self) -> Result<(), Failed> {
+        (self.report)(Report::Between);
+        if let Some(text) = (self.said)() {
+            self.session.append(Entry::Asked { text })?;
+        }
+        Ok(())
     }
 
     /// One answer, taken to its end however many times it is cut: all it says, and the tools it calls.

@@ -194,12 +194,18 @@ export function useFennec(): Fennec {
     say: async (text, folder, group) => {
       if (item !== null) return act("messages", { text });
       const sent = await attempt(async () => {
+        // Open, but not read yet: the words are for it, not for a new one.
+        if (id !== null) {
+          keep(await api.act(id, "messages", { text }));
+          return true;
+        }
         const made = await api.createItem(folder, group);
         wanted.current.id = made.id;
         keep(await api.act(made.id, "messages", { text }));
         open(made.id);
+        return true;
       });
-      return sent !== undefined || wanted.current.id !== null;
+      return sent === true;
     },
   };
 }

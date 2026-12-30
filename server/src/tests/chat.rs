@@ -54,27 +54,6 @@ fn an_engine_that_fails_says_why_and_leaves_the_conversation_free() {
 }
 
 #[test]
-fn a_busy_conversation_refuses_more_until_it_is_stopped() {
-    let place = Place::new();
-    let id = place.conversation("");
-    place.does(|_, stop| {
-        stop.wait(std::time::Duration::from_secs(20));
-        Err("cut".into())
-    });
-    place.act(&id, "messages", &json!({ "text": "long" }));
-    let refused = place.post(
-        &format!("/api/conversations/{id}/messages"),
-        &json!({ "text": "more" }),
-    );
-    assert_eq!(
-        (refused.status, &refused.body["error"]),
-        (409, &json!("conversation is busy"))
-    );
-    place.act(&id, "stop", &json!({}));
-    assert_eq!(log(&place.rest(&id))[1], "Stopped.");
-}
-
-#[test]
 fn a_handoff_becomes_a_plan_whose_questions_come_once() {
     let place = Place::new();
     let id = place.conversation("~/project");

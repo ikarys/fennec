@@ -5,6 +5,7 @@ use std::sync::Arc;
 use fennec_core::conversation::{Conversation, Heard, Role};
 use fennec_core::plan::{self, Frame, Question};
 use fennec_core::prepared::Prepared;
+use fennec_core::waiting::Late;
 use fennec_core::{prompts, reply};
 
 use crate::error::Result;
@@ -41,6 +42,11 @@ pub fn hear_after(
         spawn(app, id, move |app, id| answer(app, id, &text, planned));
     }
     Ok(())
+}
+
+/// Answers what came too late to be read by the turn before.
+pub fn go_on(app: &Arc<Fennec>, id: &str, Late { text, planned }: Late) {
+    spawn(app, id, move |app, id| answer(app, id, &text, planned));
 }
 
 /// Starts a session that another one prepared.
@@ -88,15 +94,15 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     } else {
         turn::ask(app, id, text, On::Work, false)?
     };
-    let (pending, stopped) = (copies.pending(), app.store.stop(id)?.is_set());
+    let (pending, stop) = (copies.pending(), app.store.stop(id)?);
     let after = rewind::mark(app, &app.store.get(id)?, &pending);
-    let (mut brief, mut session) = (None, None);
+    let (mut brief, mut session, mut late) = (None, None, None);
     app.lives.end(id);
     app.store.update(id, |c| {
         c.rest();
         c.set_pending(pending);
         match turn.text {
-            _ if stopped => {
+            _ if stop.is_set() => {
                 c.say(Role::System, "Stopped.", now());
                 c.attach(turn.did.steps, turn.did.took);
             }
@@ -119,11 +125,16 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                 // A work of the factory has its own steps: more to do goes to its team, not to a plan.
                 brief = read.plan.filter(|_| !c.take_more(text, now()));
                 session = read.session;
+                // A plan is written first: they may correct it.
+                late = brief.is_none().then(|| c.hear_late(now())).flatten();
             }
         }
     })?;
     if let Some(session) = session {
         prepare(app, id, session)?;
+    }
+    if let Some(late) = late {
+        go_on(app, id, late);
     }
     let Some(brief) = brief else { return Ok(()) };
     let correction = if planned {

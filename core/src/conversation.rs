@@ -13,6 +13,7 @@ use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::rewind::Mark;
 use crate::step::{Step, Took};
 use crate::text::{complaint, shorten};
+use crate::waiting::Waiting;
 
 /// Longest title taken from a first message.
 const TITLE_WIDTH: usize = 90;
@@ -91,6 +92,25 @@ pub struct Message {
     /// It says what went wrong, not something that was done.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub failed: bool,
+    /// The user said it while the agent worked, which read it between two steps: it is not a request of its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub midway: bool,
+}
+
+impl Message {
+    /// Words alone.
+    pub fn new(role: Role, text: impl Into<String>, at: f64) -> Self {
+        Self {
+            role,
+            text: text.into(),
+            steps: Vec::new(),
+            took: None,
+            at,
+            mark: None,
+            failed: false,
+            midway: false,
+        }
+    }
 }
 
 /// Tokens, as the engine counted them.
@@ -125,7 +145,7 @@ const STARTED: Refused = Refused("this session has already started");
 /// What to do with a message the user just sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Heard {
-    /// Kept for the work that runs, or that goes on because of it.
+    /// Kept for what runs, or for the work that goes on because of it.
     Noted,
     /// To be answered. `planned`: a plan waits for approval, so nothing may be built.
     Answer {
@@ -219,6 +239,9 @@ pub struct Conversation {
     /// What the user said that the agent has not read yet.
     #[serde(rename = "_notes")]
     pub notes: Vec<String>,
+    /// What the user said while it answers, not read yet. Once all stops it is offered again in the line.
+    #[serde(rename = "_waiting", skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<Waiting>,
     /// Since when it is in line.
     #[serde(rename = "_queued_at")]
     pub queued_at: f64,
@@ -284,15 +307,7 @@ impl Conversation {
 
     /// Adds a message to the log.
     pub fn say(&mut self, role: Role, text: impl Into<String>, now: f64) {
-        self.messages.push(Message {
-            role,
-            text: text.into(),
-            steps: Vec::new(),
-            took: None,
-            at: now,
-            mark: None,
-            failed: false,
-        });
+        self.messages.push(Message::new(role, text, now));
     }
 
     /// Says what went wrong, in words made to be read.
@@ -363,10 +378,13 @@ impl Conversation {
             }
             phase => {
                 if self.busy || phase == Phase::Framing {
-                    return Err(Refused("conversation is busy"));
+                    let text = text.to_owned();
+                    self.waiting.push(Waiting { text, at: now });
+                    return Ok(Heard::Noted);
                 }
                 self.say(Role::User, text, now);
                 self.asked.clear();
+                self.waiting.clear();
                 self.next.clear();
                 self.prepared = None;
                 if self.messages.len() == 1 {
@@ -464,6 +482,7 @@ impl Conversation {
         if self.busy || self.phase != Phase::Ready {
             return Err(Refused("frame is not ready"));
         }
+        self.waiting.clear();
         self.enqueue(now);
         Ok(())
     }
@@ -774,7 +793,8 @@ mod tests {
             Ok(Heard::Answer { planned: false })
         );
         assert_eq!((c.title.as_str(), c.busy), ("do it", true));
-        assert!(c.hear("again", 3.0).is_err());
+        assert_eq!(c.hear("again", 3.0), Ok(Heard::Noted));
+        assert_eq!((c.messages.len(), c.waiting.len()), (1, 1));
         c.rest();
         c.hear("more", 3.0).unwrap();
         assert_eq!(c.title, "do it");
@@ -812,7 +832,9 @@ mod tests {
                 Ok(Heard::Answer { planned: true })
             );
         }
-        assert!(conversation(Phase::Framing).hear("x", 1.0).is_err());
+        let mut framing = conversation(Phase::Framing);
+        assert_eq!(framing.hear("x", 1.0), Ok(Heard::Noted));
+        assert_eq!(framing.waiting.len(), 1);
     }
 
     #[test]

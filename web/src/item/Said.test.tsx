@@ -13,7 +13,7 @@ const show = (warning = "") => {
     { kind: "edit", warning },
     { kind: "replay", warning },
   ];
-  const message: Message = { role: "user", text: "Do it", work: null, time: "", speed: "", at: 7, failed: false, offers };
+  const message: Message = { role: "user", text: "Do it", work: null, time: "", speed: "", at: 7, failed: false, note: "", offers };
   const goBack = {
     replay: vi.fn<GoBack["replay"]>().mockResolvedValue(true),
     fork: vi.fn<GoBack["fork"]>().mockResolvedValue(undefined),
@@ -75,7 +75,7 @@ test("an edit that is refused keeps its words, and Escape leaves the request as 
 
 test("a failure shows how to ask again, without pointing at it", async () => {
   const replay = vi.fn<GoBack["replay"]>().mockResolvedValue(true);
-  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", work: null, time: "", speed: "", at: 8, failed: true, offers });
+  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", work: null, time: "", speed: "", at: 8, failed: true, note: "", offers });
   const goBack: GoBack = { replay, fork: async () => undefined };
   const { rerender } = render(<Said message={failure([{ kind: "replay", warning: "" }])} goBack={goBack} />);
   expect(screen.getByRole("alert").textContent).toContain("no memory");
@@ -88,7 +88,7 @@ test("a failure shows how to ask again, without pointing at it", async () => {
 
 test("an answer says what was done, how long it took and how fast it was written", () => {
   const work = { summary: [{ text: "1 step", tone: "plain" } as const], rows: [makeLine()] };
-  const answer: Message = { role: "agent", text: "Done.", work, time: "12 s", speed: "80 tokens/s", at: 9, failed: false, offers: [] };
+  const answer: Message = { role: "agent", text: "Done.", work, time: "12 s", speed: "80 tokens/s", at: 9, failed: false, note: "", offers: [] };
   const goBack: GoBack = { replay: async () => true, fork: async () => undefined };
   const { container, rerender } = render(<Said message={answer} goBack={goBack} />);
   expect(container.textContent).toBe("1 stepDone.12 s80 tokens/s");
@@ -97,4 +97,10 @@ test("an answer says what was done, how long it took and how fast it was written
   // It only led to a plan: nothing was said.
   rerender(<Said message={{ ...answer, text: "" }} goBack={goBack} />);
   expect(container.textContent).not.toContain("tokens/s");
+});
+
+test("what was read on the way says so", () => {
+  const message: Message = { role: "user", text: "in blue", work: null, time: "", speed: "", at: 9, failed: false, note: "read while it worked", offers: [] };
+  render(<Said message={message} goBack={{ replay: async () => true, fork: async () => undefined }} />);
+  expect(screen.getByText("read while it worked")).toBeTruthy();
 });

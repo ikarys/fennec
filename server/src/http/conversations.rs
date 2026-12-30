@@ -93,6 +93,13 @@ pub struct Said {
     text: String,
 }
 
+/// A message that waits.
+#[derive(Debug, Deserialize)]
+pub struct Unread {
+    /// When it was said: it names it.
+    at: f64,
+}
+
 /// A message to go back to.
 #[derive(Debug, Deserialize)]
 pub struct Back {
@@ -214,6 +221,18 @@ pub async fn say(
         return Err(ApiError::invalid("Write something first"));
     }
     act(app, id, move |app, id| chat::hear(app, id, &said.text)).await
+}
+
+/// Takes back a message the agent has not read.
+pub async fn unsay(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(unread): Body<Unread>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        app.store.change(id, |c| Ok(c.take_back(unread.at)?))
+    })
+    .await
 }
 
 /// Asks a request again, or something else in its place: what is below it is dropped.

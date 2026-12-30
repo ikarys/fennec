@@ -13,3 +13,4 @@ mod prepared;
 mod preview;
 mod review;
 mod rewind;
+mod waiting;

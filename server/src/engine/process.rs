@@ -27,7 +27,7 @@ pub struct Ended {
     pub errors: String,
 }
 
-/// Runs a program. `on_line` hears each line it prints, with its line break.
+/// Runs a program that has nothing to read. `on_line` hears each line it prints, with its line break.
 ///
 /// The caller waits here to the end: a sandbox dies with the thread that started it.
 pub fn run(
@@ -36,8 +36,19 @@ pub fn run(
     stop: &Stop,
     timeout: Duration,
 ) -> io::Result<Ended> {
+    run_with(command, Stdio::null(), on_line, stop, timeout)
+}
+
+/// Same as `run`, for a program that reads its input.
+pub fn run_with(
+    command: &mut Command,
+    input: Stdio,
+    on_line: &mut dyn FnMut(String),
+    stop: &Stop,
+    timeout: Duration,
+) -> io::Result<Ended> {
     let mut child = command
-        .stdin(Stdio::null())
+        .stdin(input)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .process_group(0)

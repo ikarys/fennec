@@ -65,7 +65,8 @@ export function ItemPage({ item, model, pictures, act, fork, accept, begin }: It
   const { view, following, onScroll, onClick, follow, goTo } = useFollow<HTMLDivElement>(part === "log" && awaits);
   const answer = (): void => goTo(view.current?.querySelector<HTMLElement>(".said:last-child")?.offsetTop ?? 0);
   // What puts the view elsewhere: another part, another request in the log, another phase in the rest.
-  const place = part === "log" ? `log ${messages.findLast(({ role }) => role === "user")?.at}` : `${part} ${item.phase}`;
+  const request = messages.findLast(({ role, note }) => role === "user" && note === "");
+  const place = part === "log" ? `log ${request?.at}` : `${part} ${item.phase}`;
   useLayoutEffect(() => {
     if (part !== "log") goTo(0);
     else if (awaits) follow();

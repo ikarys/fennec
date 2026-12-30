@@ -58,6 +58,8 @@ struct Stage {
     memory: TempDir,
     script: Script,
     context: u64,
+    /// What the user says between two steps, in order.
+    said: VecDeque<Option<String>>,
     reports: Vec<Report>,
 }
 
@@ -70,6 +72,7 @@ impl Stage {
                 ..Script::default()
             },
             context: 100_000,
+            said: VecDeque::new(),
             reports: Vec::new(),
         }
     }
@@ -84,6 +87,7 @@ impl Stage {
             context: self.context,
             session: &mut session,
             report: &mut |report| self.reports.push(report),
+            said: &mut || self.said.pop_front().flatten(),
         }
         .run("do it");
         let kept = Session::open(self.memory.path(), Some(session.id()), None).unwrap();
@@ -165,6 +169,39 @@ fn a_tool_runs_then_the_model_answers() {
         stage.reports.iter().filter(of_kind).count()
     };
     assert_eq!((spent(Work::Model), spent(Work::Tool)), (2, 1));
+}
+
+#[test]
+fn what_the_user_says_meanwhile_is_read_after_the_tools_of_a_round() {
+    let mut stage = Stage::new([
+        calls(r#"{"path":"a.rs"}"#),
+        calls(r#"{"path":"b.rs"}"#),
+        says("done"),
+    ]);
+    stage.said = [None, Some("in blue".into())].into();
+    let (ended, session) = stage.run(None);
+    assert_eq!(ended.unwrap(), "done");
+    assert_eq!(stage.read_last(1), "a.rs", "nothing was said");
+    assert_eq!(stage.read_last(2), "in blue");
+    let asked = stage.script.asked.borrow();
+    let before = asked[1].len();
+    assert_eq!(
+        asked[1][..],
+        asked[2][..before],
+        "what was read stays as it was"
+    );
+    let [
+        ..,
+        Entry::Returned { .. },
+        Entry::Asked { text },
+        Entry::Answered { .. },
+    ] = session.entries()
+    else {
+        panic!("after the result: {:?}", session.entries());
+    };
+    assert_eq!(text, "in blue");
+    let between = |report: &&Report| **report == Report::Between;
+    assert_eq!(stage.reports.iter().filter(between).count(), 2);
 }
 
 #[test]

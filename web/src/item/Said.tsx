@@ -80,12 +80,13 @@ interface WordsProps {
 }
 
 /** What a message says. */
-function Words({ message: { role, text, time, speed, at }, actions }: WordsProps) {
+function Words({ message: { role, text, time, speed, at, note }, actions }: WordsProps) {
   if (role !== "agent") {
     return (
       <div className="said__line">
         <p>{text}</p>
         {actions}
+        {note !== "" && <span className="said__note">{note}</span>}
         {role === "user" && <time className="said__at">{ago(at)}</time>}
       </div>
     );

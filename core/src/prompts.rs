@@ -18,6 +18,8 @@ pub const LOSS: &str = include_str!("../prompts/loss.md");
 pub const COMMIT: &str = include_str!("../prompts/commit.md");
 /// Hands what was said to an engine that does not know the conversation.
 pub const PAST: &str = include_str!("../prompts/past.md");
+/// Tells the agent what the user says while it works.
+pub const MIDWAY: &str = include_str!("../prompts/midway.md");
 /// The engine's standing rules.
 pub const RULES: &str = include_str!("../prompts/rules.md");
 /// More rules, when a browser is there to look at pages.

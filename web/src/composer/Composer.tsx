@@ -1,10 +1,11 @@
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import type { Brain, ComposerState, MindChange } from "../api/types";
+import type { Brain, ComposerState, MindChange, Waiting } from "../api/types";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Line } from "./Line";
+import { WaitingRow } from "./WaitingRow";
 import { useKept } from "./useKept";
 import "./Composer.css";
 
@@ -24,6 +25,8 @@ export interface ComposerProps {
   /** Sends; resolves to whether it went. */
   onSend: (text: string) => Promise<boolean>;
   onStop: () => Promise<unknown>;
+  /** Takes back a message that waits, named by its time; resolves to whether it was still time. */
+  onUnsay: (at: number) => Promise<boolean>;
   /** Hands the work over, with what is written; resolves to whether it went. */
   onHandOver: (text: string) => Promise<boolean>;
   /** Moves in the tree, from an empty line. */
@@ -32,7 +35,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, state, brain, closed, error, onMind, onSend, onStop, onHandOver, onMove } = props;
+  const { place, state, brain, closed, error, onMind, onSend, onStop, onUnsay, onHandOver, onMove } = props;
   const [text, setText] = useKept(place);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -48,10 +51,16 @@ export function Composer(props: ComposerProps) {
     if (sent) setText((now) => (now.trim() === said ? "" : now));
   };
   const send = async (): Promise<void> => {
-    if (text.trim() !== "" && state.can_send) await give(onSend);
+    if (text.trim() !== "") await give(onSend);
   };
   const takeNext = (): void => {
     setText(() => state.next);
+    field.current?.focus();
+  };
+  /** Puts a message that waits back in the line, before what is being typed. */
+  const change = async ({ text: said, at }: Waiting): Promise<void> => {
+    if (!(await onUnsay(at))) return;
+    setText((now) => (now.trim() === "" ? said : `${said}\n${now}`));
     field.current?.focus();
   };
   const offers = text === "" && state.next !== "";
@@ -81,6 +90,9 @@ export function Composer(props: ComposerProps) {
           {brain.note}
         </p>
       )}
+      {state.waiting.map((message) => (
+        <WaitingRow key={message.at} message={message} onChange={() => change(message)} onRemove={() => onUnsay(message.at)} />
+      ))}
       <div className="composer__box" hidden={closed}>
         <Line
           id={id}
@@ -97,26 +109,28 @@ export function Composer(props: ComposerProps) {
             {state.target}
           </label>
           {brain !== null && <MindMenus brain={brain} onChange={onMind} />}
-          {offers && (
-            <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>
-              Use <kbd>Tab</kbd>
+          <div className="composer__acts">
+            {offers && (
+              <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>
+                Use <kbd>Tab</kbd>
+              </Button>
+            )}
+            {state.can_stop && (
+              <Button kind="danger" hot="s" arm onPress={onStop}>
+                <Icon name="stop" />
+                Stop
+              </Button>
+            )}
+            {state.can_hand_over && (
+              <Button kind="quiet" hot="h" arm onPress={() => give(onHandOver)}>
+                I leave you to it
+              </Button>
+            )}
+            <Button kind="primary" title="Enter sends, Shift+Enter starts a line" onPress={send}>
+              <Icon name="send" />
+              Send
             </Button>
-          )}
-          {state.can_stop && (
-            <Button kind="danger" hot="s" arm onPress={onStop}>
-              <Icon name="stop" />
-              Stop
-            </Button>
-          )}
-          {state.can_hand_over && (
-            <Button kind="quiet" hot="h" arm onPress={() => give(onHandOver)}>
-              I leave you to it
-            </Button>
-          )}
-          <Button kind="primary" title="Enter sends, Shift+Enter starts a line" disabled={!state.can_send} onPress={send}>
-            <Icon name="send" />
-            Send
-          </Button>
+          </div>
         </div>
       </div>
     </div>

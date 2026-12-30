@@ -19,3 +19,4 @@ pub mod rewind;
 pub mod step;
 pub mod text;
 pub mod view;
+pub mod waiting;

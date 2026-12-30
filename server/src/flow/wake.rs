@@ -86,7 +86,7 @@ pub fn wake(app: &Arc<Fennec>) {
                 shell: true,
                 timeout: Duration::from_secs(60),
             };
-            app.engine.ask(&ask, &mut |_| (), &Stop::default());
+            app.engine.ask(&ask, &mut |_| None, &Stop::default());
         }
     });
 }

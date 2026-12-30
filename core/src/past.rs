@@ -45,13 +45,8 @@ mod tests {
 
     fn message(role: Role, text: &str) -> Message {
         Message {
-            role,
-            text: text.into(),
             steps: vec![Step::Name("read a".into())],
-            took: None,
-            at: 1.0,
-            mark: None,
-            failed: false,
+            ..Message::new(role, text, 1.0)
         }
     }
 

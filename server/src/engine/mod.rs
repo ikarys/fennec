@@ -17,6 +17,9 @@ use fennec_engine::protocol::Report;
 use crate::engine::model::{Model, Status};
 use crate::stop::Stop;
 
+/// Who hears what the engine does. The answer to `Between` is what the user said meanwhile; the rest has none.
+pub type Hear<'a> = dyn FnMut(Report) -> Option<String> + 'a;
+
 /// One turn to ask of the engine.
 #[derive(Debug, Clone, Copy)]
 pub struct Ask<'a> {
@@ -65,7 +68,7 @@ pub struct Checked {
 /// Everything Fennec asks of the outside to get work done. Tests put a script in its place.
 pub trait Engine: Send + Sync {
     /// Runs one turn. `hear` hears what it does, as it happens.
-    fn ask(&self, ask: &Ask<'_>, hear: &mut dyn FnMut(Report), stop: &Stop) -> Reply;
+    fn ask(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> Reply;
 
     /// Runs a proof command on a copy of `work`.
     fn check(

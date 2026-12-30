@@ -42,6 +42,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     match (args.next(), args.next()) {
         (Some(word), Some(request)) if word == own::COMMAND => Ok(fennec_engine::run::main(
             Path::new(&request),
+            &mut std::io::stdin().lock(),
             &mut std::io::stdout().lock(),
         )?),
         _ => serve(),

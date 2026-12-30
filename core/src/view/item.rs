@@ -57,7 +57,7 @@ pub struct Item<'a> {
     /// Who has it, and what each one did, for a work of the factory.
     pub job: Option<JobView<'a>>,
     /// The line one writes in.
-    pub composer: Composer,
+    pub composer: Composer<'a>,
     /// Tokens.
     pub usage: Option<Usage>,
 }

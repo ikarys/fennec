@@ -35,7 +35,7 @@ export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`)
 export const createItem = (source: string, group: string): Promise<Item> => ask("conversations", { source, group });
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app";
+export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>

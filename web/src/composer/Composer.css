@@ -33,6 +33,14 @@
   margin-top: 5px;
 }
 
+/* What can be done stays together when the line is narrow. */
+.composer__acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 6px;
+}
+
 .composer__target {
   flex: 0 1 auto;
   margin-right: auto;

@@ -35,7 +35,7 @@ const fresh = ({ label, group }: Place): ComposerState => ({
   placeholder: "Say what you want",
   next: "",
   leave: "",
-  can_send: true,
+  waiting: [],
   can_stop: false,
   can_hand_over: false,
 });
@@ -121,6 +121,7 @@ export function App() {
         onMind={fennec.think}
         onSend={(text) => fennec.say(text, place.folder, place.group)}
         onStop={() => act("stop")}
+        onUnsay={(at) => act("unsay", { at })}
         onHandOver={(text) => act("handoff", { text })}
         onMove={move}
       />

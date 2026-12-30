@@ -37,11 +37,11 @@ impl Conversation {
             .ok_or(Refused("one cannot go back to this message"))
     }
 
-    /// The request to ask again to replay a message: itself, or the one it answers.
+    /// The request to ask again to replay a message: itself, or the one it answers, not what was read on the way.
     pub fn request_of(&self, at: usize) -> Option<usize> {
         let request = self.messages[..=at]
             .iter()
-            .rposition(|message| message.role == Role::User)?;
+            .rposition(|message| message.role == Role::User && !message.midway)?;
         self.messages[request].mark.as_ref().map(|_| request)
     }
 
@@ -54,7 +54,7 @@ impl Conversation {
         self.messages.truncate(at + usize::from(!is_request));
         self.phase = Phase::Chat;
         (self.frame, self.report, self.last_item) = (None, None, None);
-        (self.asked, self.notes) = (Vec::new(), Vec::new());
+        (self.asked, self.notes, self.waiting) = (Vec::new(), Vec::new(), Vec::new());
         self.next.clear();
         self.proposal = None;
         self.additions = 0;
@@ -135,6 +135,8 @@ mod tests {
         );
         c.messages[3].mark = None;
         assert_eq!(c.request_of(4), None);
+        c.messages[3].midway = true;
+        assert_eq!(c.request_of(4), Some(0), "it was read on the way");
     }
 
     #[test]

@@ -23,6 +23,8 @@ pub struct Said<'a> {
     pub at: f64,
     /// It says what went wrong.
     pub failed: bool,
+    /// What to know of it, "" for nothing.
+    pub note: &'static str,
     /// What can be done with it.
     pub offers: Vec<Offer>,
 }
@@ -67,6 +69,11 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
                 speed,
                 at: message.at,
                 failed: message.failed,
+                note: if message.midway {
+                    "read while it worked"
+                } else {
+                    ""
+                },
                 offers,
             }
         })
@@ -92,8 +99,9 @@ impl Offer {
         } else {
             vec![free(Kind::Copy)]
         };
-        // A work of the factory belongs to its team, and nothing moves under an agent that works.
-        if c.job.is_some() || c.at_rest().is_err() {
+        // A work of the factory belongs to its team, nothing moves under an agent that works, and what was read on the
+        // way is no request.
+        if message.midway || c.job.is_some() || c.at_rest().is_err() {
             return offers;
         }
         if c.messages[at].mark.is_some() {
@@ -179,6 +187,15 @@ mod tests {
         assert_eq!((&found[5], &found[7]), (&vec![], &vec![Kind::Replay]));
         assert_eq!(c.request_of(c.marked(7.0).unwrap()), Some(6));
         assert!(all(&c)[7].failed && !all(&c)[6].failed);
+    }
+
+    #[test]
+    fn what_was_read_on_the_way_says_so_and_is_only_copied() {
+        let mut c = talked();
+        c.messages[2].midway = true;
+        assert_eq!(kinds(&c)[2], [Kind::Copy]);
+        let notes: Vec<_> = all(&c).iter().map(|said| said.note).collect();
+        assert_eq!(notes[1..3], ["", "read while it worked"]);
     }
 
     #[test]

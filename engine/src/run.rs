@@ -1,7 +1,7 @@
-//! Runs the engine as a process: a request in a file, reports on its output.
+//! Runs the engine as a process: a request in a file, reports on its output, what the user says meanwhile on its input.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, BufRead, Write};
 use std::path::Path;
 
 use crate::model::local::Local;
@@ -14,7 +14,7 @@ use crate::turn::{Failed, Turn};
 pub(crate) const OUTPUTS: &str = "outputs";
 
 /// Runs the turn asked in this file. Fails only when the request cannot be read: all the rest is reported.
-pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
+pub fn main(request: &Path, input: &mut dyn BufRead, out: &mut dyn Write) -> io::Result<()> {
     let request: Request = serde_json::from_slice(&fs::read(request)?)?;
     let mut report = |report: Report| {
         // Nobody listens any more: the turn is about to be ended from outside.
@@ -23,7 +23,7 @@ pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
             .and_then(|line| writeln!(out, "{line}"))
             .and_then(|()| out.flush());
     };
-    let ended = turn(&request, &mut report);
+    let ended = turn(&request, &mut report, &mut || said(input));
     report(match ended {
         Ok(text) => Report::Answer { text },
         Err(failed) => Report::Failed {
@@ -33,8 +33,19 @@ pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
     Ok(())
 }
 
+/// What the user said meanwhile, from the next line. A closed or broken input says nothing.
+fn said(input: &mut dyn BufRead) -> Option<String> {
+    let mut line = String::new();
+    input.read_line(&mut line).ok()?;
+    serde_json::from_str(&line).ok()?
+}
+
 /// Runs a turn with the real model and the real tools.
-fn turn(request: &Request, report: &mut dyn FnMut(Report)) -> Result<String, Failed> {
+fn turn(
+    request: &Request,
+    report: &mut dyn FnMut(Report),
+    said: &mut dyn FnMut() -> Option<String>,
+) -> Result<String, Failed> {
     let mut session = Session::open(
         &request.memory,
         request.session.as_deref(),
@@ -54,6 +65,7 @@ fn turn(request: &Request, report: &mut dyn FnMut(Report)) -> Result<String, Fai
         context: served.context,
         session: &mut session,
         report,
+        said,
     }
     .run(&request.prompt)
 }
@@ -85,7 +97,7 @@ mod tests {
         let file = memory.join("request.json");
         fs::write(&file, serde_json::to_vec(&request).unwrap()).unwrap();
         let mut out = Vec::new();
-        main(&file, &mut out).unwrap();
+        main(&file, &mut io::empty(), &mut out).unwrap();
         let lines = std::str::from_utf8(&out).unwrap().lines();
         lines
             .map(|line| serde_json::from_str(line).unwrap())
@@ -122,6 +134,13 @@ mod tests {
             panic!("the past, then the question: {:?}", session.entries());
         };
         assert_eq!(text, "before");
+    }
+
+    #[test]
+    fn a_line_holds_what_the_user_said_or_nothing() {
+        let mut input = "\"in blue\\nand big\"\nnull\nnoise\n".as_bytes();
+        let heard = [0; 4].map(|_| said(&mut input));
+        assert_eq!(heard, [Some("in blue\nand big".into()), None, None, None]);
     }
 
     #[test]

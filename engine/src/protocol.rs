@@ -1,4 +1,5 @@
-//! What goes in and out of the engine: one request in a file, then reports in JSON, one a line.
+//! What goes in and out of the engine: one request in a file, then reports in JSON, one a line. One of them, `Between`,
+//! has an answer: one line on its input, a JSON string or `null`.
 
 use std::path::PathBuf;
 
@@ -84,6 +85,8 @@ pub enum Report {
         /// What there is to see of it.
         detail: Detail,
     },
+    /// Its tools are done and the model is about to go on: it waits to be told what the user said meanwhile.
+    Between,
     /// The model ended an answer.
     Wrote {
         /// Tokens it wrote, thoughts and calls included.
