@@ -40,10 +40,11 @@ pub fn ended(app: &Fennec, id: &str) -> Result<()> {
     };
     for old in app.store.works().into_iter().filter(same) {
         let checks = old.job.map_or(0, |job| job.checks);
-        works::remove(app, &old.id)?;
+        // Counted before it goes: cut in between, it is counted twice rather than lost.
         app.store.update(id, |c| {
             c.job.iter_mut().for_each(|job| job.checks += checks + 1);
         })?;
+        works::remove(app, &old.id)?;
     }
     Ok(())
 }
