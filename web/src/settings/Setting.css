@@ -18,10 +18,6 @@
   font-size: 13px;
 }
 
-.setting :is(select, .field):disabled {
-  opacity: 0.6;
-}
-
 .setting :is(select, .field) {
   width: 240px;
   max-width: 100%;

@@ -55,7 +55,8 @@ A model that holds less than 8,192 tokens is not offered: it could not even read
 A server may say a lot of its models (`status`, `architecture`, `context_length`, `reasoning`) or only their names. What
 it does not say can be set:
 
-What follows can be set from the page too, see [Settings](#settings).
+What follows can be set from the page too, see [Settings](#settings). What is picked there wins, and the variable counts
+until then.
 
 - `FENNEC_CONTEXT`: how many tokens a model holds. Without it Fennec counts on 200,000 until the server refuses, and
   some servers, instead of refusing, drop the start of the conversation without a word.
@@ -173,8 +174,8 @@ computer), the size of everything, the font of the text and the font of the code
 The rest is kept by Fennec, in its data folder:
 
 - **Models** (`models.json`): the providers to ask, with their keys, which models the menus offer, the name of each and
-  how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with. A
-  `FENNEC_*` variable wins, and the screen says which one does.
+  how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with.
+  What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
   others cost in every request.
 - **MCP** (`mcp.json`): programs that lend their tools to the agent, at an address or started by a command. The ones

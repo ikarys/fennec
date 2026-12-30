@@ -1,8 +1,8 @@
-//! What the user set about the models, and what the environment decides in its place.
+//! What the user set about the models, and what the environment says when they did not.
 
 use std::collections::BTreeSet;
 
-use fennec_core::view::models::Fixed;
+use fennec_core::view::models::fixed;
 use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
@@ -25,7 +25,7 @@ pub struct Chosen {
     pub apart: bool,
 }
 
-/// What counts, once the environment had its say.
+/// What counts, from the user and from the environment.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Given {
     /// The servers to ask.
@@ -37,8 +37,8 @@ pub struct Given {
 }
 
 impl Given {
-    /// The environment first, then the user, then what is usual. The servers of the environment do not take the place of
-    /// the user's: they come before.
+    /// The user first, then the environment, then what is usual. The servers of the environment stay: they come before
+    /// the user's.
     pub fn of(config: &Config, chosen: &Chosen) -> Self {
         let mine = &chosen.servers;
         let first = match (config.servers.is_empty(), mine.is_empty()) {
@@ -52,27 +52,19 @@ impl Given {
             .map(|url| known(url).unwrap_or_else(|| Provider::at(url)))
             .collect();
         servers.extend(mine.iter().filter(|one| !first.contains(&one.url)).cloned());
-        let image_model = [&config.image_model, &chosen.image_model];
+        let image_model = [&chosen.image_model, &config.image_model];
         let image_model = image_model.into_iter().find(|name| !name.is_empty());
         Self {
             servers,
             image_model: image_model.cloned().unwrap_or_default(),
-            context: config.context.or(chosen.context),
+            context: chosen.context.or(config.context),
         }
-    }
-}
-
-/// What the environment decides.
-pub fn fixed(config: &Config) -> Fixed {
-    Fixed {
-        pictures: Fixed::by("FENNEC_IMAGE_MODEL", !config.image_model.is_empty()),
-        context: Fixed::by("FENNEC_CONTEXT", config.context.is_some()),
     }
 }
 
 /// Why a server cannot be moved or removed, "" when it can.
 pub fn held(config: &Config, url: &str) -> String {
-    Fixed::by(
+    fixed(
         "FENNEC_MODEL_URL",
         config.servers.iter().any(|one| one == url),
     )

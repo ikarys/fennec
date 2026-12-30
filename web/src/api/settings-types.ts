@@ -13,8 +13,8 @@ export interface ModelSettings {
   pictures: Pick[];
   /** How many tokens a model holds, when its server does not say. */
   context: number | null;
-  /** Why each one cannot be changed here, "" when it can. */
-  fixed: { pictures: string; context: string };
+  /** What counts when the user does not say, in words. */
+  usual_context: string;
 }
 
 /** A server that gives models. */

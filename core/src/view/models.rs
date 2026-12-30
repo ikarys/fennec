@@ -29,10 +29,10 @@ pub struct ModelsView {
     pub public: Vec<Pick>,
     /// The one that makes pictures.
     pub pictures: Vec<Pick>,
-    /// How many tokens a model holds, when its server does not say.
+    /// How many tokens a model holds when its server does not say, as the user says.
     pub context: Option<u64>,
-    /// What the environment decides, so that it cannot be changed here.
-    pub fixed: Fixed,
+    /// What counts when the user does not say, in words.
+    pub usual_context: String,
 }
 
 /// The well-known servers that are not among these addresses.
@@ -49,26 +49,31 @@ pub fn name_of(url: &str) -> Option<&'static str> {
     found.map(|(name, _)| *name)
 }
 
-/// Why each setting cannot be changed here, "" when it can.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct Fixed {
-    /// The model of the pictures.
-    pub pictures: String,
-    /// The number of tokens.
-    pub context: String,
+/// Why something cannot be changed here, "" when it can: `variable` decides of it when it is `given`.
+pub fn fixed(variable: &str, given: bool) -> String {
+    if given {
+        format!(
+            "Set by {variable} where Fennec is started. Take it out from there to change it here."
+        )
+    } else {
+        String::new()
+    }
 }
 
-impl Fixed {
-    /// The word for a setting the environment gives.
-    pub fn by(variable: &str, given: bool) -> String {
-        if given {
-            format!(
-                "Set by {variable} where Fennec is started. Take it out from there to change it here."
-            )
-        } else {
-            String::new()
-        }
+/// Which model makes pictures when the user picks none: the one of the environment, by its name when it is known.
+pub fn usual_pictures(given: &str, name: Option<&str>) -> String {
+    match given {
+        "" => "The one its server names".into(),
+        id => format!("{}, from FENNEC_IMAGE_MODEL", name.unwrap_or(id)),
     }
+}
+
+/// How many tokens a model holds when neither its server nor the user says.
+pub fn usual_context(given: Option<u64>) -> String {
+    given.map_or_else(
+        || "Told by the server".into(),
+        |tokens| format!("{tokens}, from FENNEC_CONTEXT"),
+    )
 }
 
 /// Why a server gives no list.
@@ -233,7 +238,22 @@ mod tests {
 
     #[test]
     fn what_the_environment_decides_names_its_variable() {
-        assert!(Fixed::by("FENNEC_CONTEXT", true).contains("FENNEC_CONTEXT"));
-        assert_eq!(Fixed::by("FENNEC_CONTEXT", false), "");
+        assert!(fixed("FENNEC_MODEL_URL", true).contains("FENNEC_MODEL_URL"));
+        assert_eq!(fixed("FENNEC_MODEL_URL", false), "");
+    }
+
+    #[test]
+    fn what_counts_without_a_choice_names_where_it_comes_from() {
+        assert_eq!(usual_pictures("", None), "The one its server names");
+        assert_eq!(
+            usual_pictures("flux", Some("FLUX")),
+            "FLUX, from FENNEC_IMAGE_MODEL"
+        );
+        assert_eq!(
+            usual_pictures("flux", None),
+            "flux, from FENNEC_IMAGE_MODEL"
+        );
+        assert_eq!(usual_context(None), "Told by the server");
+        assert_eq!(usual_context(Some(9000)), "9000, from FENNEC_CONTEXT");
     }
 }

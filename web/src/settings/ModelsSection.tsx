@@ -19,7 +19,7 @@ export interface ModelsSectionProps {
 export function ModelsSection({ onChange }: ModelsSectionProps) {
   const { value, error, change } = useSettings(api.getModels, onChange);
   if (value === null) return <p>{error || "Asking the model servers"}</p>;
-  const { start, apart, servers, public: known, pictures, context, fixed } = value;
+  const { start, apart, servers, public: known, pictures, context, usual_context } = value;
   const edit = (what: ModelEdit): Promise<boolean> => change(() => api.editModels(what));
   return (
     <section aria-label="Models">
@@ -36,15 +36,14 @@ export function ModelsSection({ onChange }: ModelsSectionProps) {
           Follow the last model picked in a session
         </label>
       </Setting>
-      <Setting label="Pictures" note={fixed.pictures || "The model that draws when the agent needs a picture."}>
-        <Choice label="Model of the pictures" picks={pictures} disabled={fixed.pictures !== ""} onPick={(id) => edit({ do: "pictures", id })} />
+      <Setting label="Pictures" note="The model that draws when the agent needs a picture.">
+        <Choice label="Model of the pictures" picks={pictures} onPick={(id) => edit({ do: "pictures", id })} />
       </Setting>
-      <Setting label="Tokens a model holds" note={fixed.context || "Only used when its server does not say. Empty to count on the servers."}>
+      <Setting label="Tokens a model holds" note="Only used when its server does not say.">
         <Field
           label="Tokens a model holds"
           value={context === null ? "" : String(context)}
-          placeholder="Told by the server"
-          disabled={fixed.context !== ""}
+          placeholder={usual_context}
           onSave={(typed) => edit({ do: "context", tokens: tokensOf(typed) })}
         />
       </Setting>

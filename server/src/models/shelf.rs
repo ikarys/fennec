@@ -142,11 +142,15 @@ impl Shelf {
             .collect();
         all.retain(|one| !one.known.away || !one.known.hidden);
         let picture = |one: &Served| {
-            let on = one.known.id == given.image_model;
+            let on = one.known.id == chosen.image_model;
             Pick::new(&one.known.id, one.known.title(), on)
         };
         let addresses: Vec<_> = given.servers.iter().map(|one| one.url.as_str()).collect();
-        let usual = Pick::new("", "The one its server names", given.image_model.is_empty());
+        let started = self.config.image_model.as_str();
+        let name = all.iter().find(|one| one.known.id == started);
+        let name = name.map(|one| one.known.title());
+        let usual = models::usual_pictures(started, name.as_deref());
+        let usual = Pick::new("", usual, chosen.image_model.is_empty());
         ModelsView {
             start: MindView::of_session(&self.last.read(), &known),
             apart: chosen.apart,
@@ -155,8 +159,8 @@ impl Shelf {
             pictures: std::iter::once(usual)
                 .chain(all.iter().map(picture))
                 .collect(),
-            context: given.context,
-            fixed: chosen::fixed(&self.config),
+            context: chosen.context,
+            usual_context: models::usual_context(self.config.context),
         }
     }
 

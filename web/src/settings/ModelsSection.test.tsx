@@ -36,7 +36,7 @@ const settings = (over: Partial<ModelSettings> = {}): ModelSettings => ({
   public: [{ value: "https://router/v1", label: "Router", on: false, off_limits: false }],
   pictures: [{ value: "", label: "The one its server names", on: true, off_limits: false }],
   context: null,
-  fixed: { pictures: "", context: "" },
+  usual_context: "Told by the server",
   ...over,
 });
 
@@ -86,16 +86,12 @@ test("a provider is set again without its key", async () => {
 });
 
 test("what the environment decides is said and cannot be touched", async () => {
-  await show({
-    servers: [server("http://a/v1", { fixed: "Set by FENNEC_MODEL_URL" })],
-    fixed: { pictures: "Set by FENNEC_IMAGE_MODEL", context: "" },
-  });
+  await show({ servers: [server("http://a/v1", { fixed: "Set by FENNEC_MODEL_URL" })] });
   expect(screen.getByText("Set by FENNEC_MODEL_URL")).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Remove http://a/v1" }).disabled).toBe(true);
   press("Edit http://a/v1");
   const form = within(screen.getByRole("form", { name: "Edit http://a/v1" }));
   expect(form.getByLabelText<HTMLInputElement>("Address").readOnly).toBe(true);
-  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Model of the pictures" }).disabled).toBe(true);
 });
 
 test("a model is named, told what it holds, added by hand and removed", async () => {

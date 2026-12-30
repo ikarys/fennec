@@ -86,12 +86,12 @@ pub enum Edit {
     },
     /// Says which model makes pictures.
     Pictures {
-        /// Its id, "" to let the servers say.
+        /// Its id, "" to let the environment say, else the servers.
         id: String,
     },
     /// Says how many tokens a model holds.
     Context {
-        /// `None` to count on the servers.
+        /// `None` to count on the environment, else on the servers.
         tokens: Option<u64>,
     },
     /// Keeps what new sessions start with apart from what is picked in a session.
@@ -117,7 +117,6 @@ pub enum Way {
 impl Edit {
     /// Makes the change, unless the environment decides of it.
     pub fn make(self, chosen: &mut Chosen, config: &Config) -> Result<()> {
-        let fixed = chosen::fixed(config);
         match self {
             Self::Add { name, at, way } => {
                 let mut server = set(&name, &at, way, None)?;
@@ -182,14 +181,8 @@ impl Edit {
                 });
             }
             Self::Offer { url, id, on } => offer(chosen, &url, &id, on, config)?,
-            Self::Pictures { id } => {
-                allowed(fixed.pictures)?;
-                chosen.image_model = id;
-            }
-            Self::Context { tokens } => {
-                allowed(fixed.context)?;
-                chosen.context = counted(tokens)?;
-            }
+            Self::Pictures { id } => chosen.image_model = id,
+            Self::Context { tokens } => chosen.context = counted(tokens)?,
             Self::Apart { apart } => chosen.apart = apart,
         }
         Ok(())
@@ -460,34 +453,28 @@ mod tests {
     }
 
     #[test]
-    fn what_the_environment_decides_is_not_changed_here() {
+    fn the_user_wins_over_the_environment_and_gives_it_back() {
         let config = Config {
+            image_model: "flux".into(),
             context: Some(9),
             ..config()
         };
-        let mut chosen = Chosen {
-            image_model: "flux".into(),
-            context: Some(3),
-            ..Chosen::default()
+        let mut chosen = Chosen::default();
+        let given = |chosen: &Chosen| {
+            let given = Given::of(&config, chosen);
+            (given.image_model, given.context)
         };
-        let given = Given::of(&config, &chosen);
-        assert_eq!(
-            (given.context, given.image_model.as_str()),
-            (Some(9), "flux")
-        );
-        let refused = make(
-            &mut chosen,
-            &config,
-            json!({ "do": "context", "tokens": 5 }),
-        );
-        assert!(refused.unwrap_err().message.contains("FENNEC_CONTEXT"));
-        make(
-            &mut chosen,
-            &config,
-            json!({ "do": "pictures", "id": "krea" }),
-        )
-        .unwrap();
-        assert_eq!(chosen.image_model, "krea");
+        assert_eq!(given(&chosen), ("flux".into(), Some(9)));
+        for (id, tokens, left) in [
+            ("krea", Some(5), ("krea".into(), Some(5))),
+            ("", None, ("flux".into(), Some(9))),
+        ] {
+            let pictures = json!({ "do": "pictures", "id": id });
+            make(&mut chosen, &config, pictures).unwrap();
+            let context = json!({ "do": "context", "tokens": tokens });
+            make(&mut chosen, &config, context).unwrap();
+            assert_eq!(given(&chosen), left);
+        }
     }
 
     #[test]
