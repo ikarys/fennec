@@ -98,7 +98,7 @@
   font-size: 12.5px;
 }
 
-.shelf__list--pictures {
+.shelf__list--icons {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
@@ -106,7 +106,7 @@
   padding: 6px;
 }
 
-.shelf__list--pictures .shelf__item {
+.shelf__list--icons .shelf__item {
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
@@ -115,17 +115,37 @@
   border-radius: 4px;
 }
 
-.shelf__list--pictures .shelf__item img {
+/* The whole picture, whatever its shape: this is how it is recognised. */
+.shelf__list--icons .shelf__item :is(.icon, img) {
   width: 100%;
   height: 76px;
+  object-fit: contain;
+  object-position: center;
 }
 
-.shelf__list--pictures span {
+.shelf__list--icons .shelf__item .icon {
+  padding: 20px 0;
+}
+
+.shelf__list--large .shelf__item :is(.icon, img) {
+  height: 150px;
+}
+
+.shelf__list--large .shelf__item .icon {
+  padding: 45px 0;
+}
+
+.shelf__list--icons span {
   flex: none;
   font-size: 12.5px;
+  text-align: center;
 }
 
-.shelf__list--pictures small {
+.shelf__list--icons small {
+  text-align: center;
+}
+
+.shelf__list--icons small:not(.is-live) {
   display: none;
 }
 
@@ -133,16 +153,8 @@
   display: none;
 }
 
-.shelf--slim .shelf__list {
-  display: block;
-  padding: 4px 0;
-}
-
 .shelf--slim .shelf__item {
-  flex-direction: row;
   justify-content: center;
-  padding: 6px 0;
-  border-radius: 0;
 }
 
 .shelf--slim .shelf__item img {

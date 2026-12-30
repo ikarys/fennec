@@ -43,6 +43,20 @@ test("everything there is stands in the list, one kind at a time on demand", asy
   expect(screen.getByRole("button", { name: /^logo.png/ })).toBeTruthy();
 });
 
+test("the list is laid out as icons on demand, and stays so", async () => {
+  const { container, unmount } = show(picture);
+  const large = () => container.ownerDocument.querySelector(".shelf__list--large");
+  expect(large()).toBeNull();
+  await press("Large icons");
+  expect(large()).not.toBeNull();
+  unmount();
+  show(picture);
+  expect(large()).not.toBeNull();
+  await press("Narrow list");
+  expect(large()).toBeNull();
+  expect(screen.queryByRole("group", { name: "Show the files as" })).toBeNull();
+});
+
 test("a server that runs says where, shows its output, and is stopped or restarted", async () => {
   show(server, { state: "running", port: 41000, output: "" });
   expect(screen.getByText("Running on :41000")).toBeTruthy();

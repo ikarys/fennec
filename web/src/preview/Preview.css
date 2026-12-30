@@ -8,6 +8,10 @@
   grid-template-columns: minmax(0, 1fr) 3rem;
 }
 
+.preview--large {
+  grid-template-columns: minmax(0, 1fr) clamp(15rem, 40%, 24rem);
+}
+
 .preview__bar {
   display: flex;
   grid-column: 1 / -1;
