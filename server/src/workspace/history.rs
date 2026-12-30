@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use fennec_core::changes::{Change, ChangeKind};
@@ -36,6 +36,20 @@ impl Copies {
             }
         }
         Ok(Kept { name, gone })
+    }
+
+    /// Where a file that waits is, as it was then: the user's when the agent had not changed it. `None` when it was gone.
+    pub fn at(&self, kept: &Kept, path: &str) -> Option<PathBuf> {
+        if kept.gone.iter().any(|gone| gone == path) {
+            return None;
+        }
+        let then = self.history().join(&kept.name).join(path);
+        let changed = !kept.name.is_empty() && tree::exists(&then);
+        Some(if changed {
+            then
+        } else {
+            self.base().join(path)
+        })
     }
 
     /// Puts the agent's files back as they were: the user's, as they are now, with what it had changed then.
@@ -125,6 +139,24 @@ mod tests {
         }
         copies.put_back(&start).unwrap();
         assert!(copies.pending().is_empty());
+    }
+
+    #[test]
+    fn a_file_is_found_as_it_was() {
+        let (_dir, copies) = made();
+        write(&copies, "c", "1");
+        fs::remove_file(copies.work().join("a")).unwrap();
+        let then = copies.keep(&copies.pending()).unwrap();
+        write(&copies, "c", "2");
+        let read = |path: &str| fs::read_to_string(copies.at(&then, path)?).ok();
+        assert_eq!(
+            ["a", "b", "c", "d"].map(read),
+            [None, Some("mine".into()), Some("1".into()), None]
+        );
+        assert_eq!(
+            copies.at(&Kept::default(), "b"),
+            Some(copies.base().join("b"))
+        );
     }
 
     #[test]

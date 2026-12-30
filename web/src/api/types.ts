@@ -220,8 +220,17 @@ export interface TreeNode {
   kind: "added" | "modified" | "deleted" | null;
   added: number;
   removed: number;
+  /** Where the user stands with a file: `null` when they never opened it. */
+  seen: "read" | "changed" | null;
   files: number;
   children: TreeNode[];
+}
+
+/** What changed in a file that waits. */
+export interface OpenedFile {
+  diff: string;
+  /** From when on it can be shown. Empty when there is no choice. */
+  since: Pick[];
 }
 
 /** The files that wait for the user, and the commit they would make. */

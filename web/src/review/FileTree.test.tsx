@@ -10,6 +10,7 @@ const fileA: TreeNode = {
   kind: "added",
   added: 3,
   removed: 0,
+  seen: null,
   files: 1,
   children: [],
 };
@@ -20,6 +21,7 @@ const fileB: TreeNode = {
   kind: "modified",
   added: 1,
   removed: 1,
+  seen: null,
   files: 1,
   children: [],
 };
@@ -30,6 +32,7 @@ const fileC: TreeNode = {
   kind: "deleted",
   added: 0,
   removed: 2,
+  seen: null,
   files: 1,
   children: [],
 };
@@ -40,6 +43,7 @@ const folder: TreeNode = {
   kind: null,
   added: 4,
   removed: 3,
+  seen: null,
   files: 3,
   children: [fileA, fileB, fileC],
 };
@@ -154,4 +158,9 @@ test("disabled disables checkboxes but opening still works", () => {
   expect((screen.getByLabelText("src") as HTMLInputElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "a.ts" }));
   expect(screen.getByText("Detail for src/a.ts")).toBeTruthy();
+});
+
+test("a file that changed since it was read says so", () => {
+  render(<FileTree nodes={[{ ...fileA, seen: "read" }, { ...fileB, seen: "changed" }, fileC]} out={new Set()} onChange={() => undefined} renderFile={() => null} />);
+  expect(screen.getAllByText("New changes")).toHaveLength(1);
 });

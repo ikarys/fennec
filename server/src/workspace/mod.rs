@@ -6,4 +6,5 @@ pub mod folders;
 pub mod guide;
 mod history;
 pub mod names;
+mod readings;
 pub mod tree;

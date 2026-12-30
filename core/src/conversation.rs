@@ -9,6 +9,7 @@ use crate::factory::job::Job;
 use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::prepared::Prepared;
+use crate::reading::Reading;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::rewind::Mark;
 use crate::step::{Step, Took};
@@ -236,6 +237,9 @@ pub struct Conversation {
     /// When files were last accepted, 0 before.
     #[serde(rename = "_accepted_at")]
     pub accepted_at: f64,
+    /// What the user read of the files that wait, by their path.
+    #[serde(rename = "_readings", skip_serializing_if = "BTreeMap::is_empty")]
+    pub readings: BTreeMap<String, Reading>,
     /// What the user said that the agent has not read yet.
     #[serde(rename = "_notes")]
     pub notes: Vec<String>,
@@ -632,6 +636,8 @@ impl Conversation {
         if self.pending != pending {
             self.proposal = None;
         }
+        self.readings
+            .retain(|path, _| pending.iter().any(|change| change.path == *path));
         self.pending = pending;
     }
 

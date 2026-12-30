@@ -13,6 +13,7 @@ pub mod past;
 pub mod plan;
 pub mod prepared;
 pub mod prompts;
+pub mod reading;
 pub mod reply;
 pub mod report;
 pub mod rewind;

@@ -7,6 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
 use fennec_core::mind::MindChange;
+use fennec_core::reading::Since;
 use fennec_core::step::Detail;
 use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::item::Item;
@@ -27,7 +28,8 @@ use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::profile::timing;
 use crate::review::accept::{self, Accepted, Decision};
-use crate::review::{diff, proposal};
+use crate::review::proposal;
+use crate::review::reading::{self, Opened};
 use crate::store::now;
 use crate::workspace::folders;
 use crate::workspace::guide::Guide;
@@ -90,6 +92,15 @@ pub struct New {
     source: String,
     /// A group of this folder's project, "" for none.
     group: String,
+}
+
+/// The changes of a file.
+#[derive(Debug, Deserialize)]
+pub struct Wanted {
+    /// The file.
+    path: String,
+    /// From when on, what is new to the user when absent.
+    since: Option<Since>,
 }
 
 /// Something the user says.
@@ -175,26 +186,17 @@ pub async fn show(State(app): App, Path(id): Path<String>) -> Result<Json<Value>
     act(app, id, |_, _| Ok(())).await
 }
 
-/// What changed in one file.
+/// What changed in one file, which counts as read from then on.
 pub async fn diff(
     State(app): App,
     Path(id): Path<String>,
-    Query(at): Query<At>,
-) -> Result<Json<Value>> {
-    let found = blocking(app, move |app| {
-        if !app
-            .store
-            .get(&id)?
-            .pending
-            .iter()
-            .any(|change| change.path == at.path)
-        {
-            return Err(ApiError::missing("This file is no longer waiting"));
-        }
-        let copies = app.store.copies(&id);
-        Ok(json!({ "diff": diff::unified(&copies.base(), &copies.work(), &at.path) }))
-    });
-    found.await.map(Json)
+    Query(wanted): Query<Wanted>,
+) -> Result<Json<Opened>> {
+    blocking(app, move |app| {
+        reading::open(app, &id, &wanted.path, wanted.since)
+    })
+    .await
+    .map(Json)
 }
 
 /// A Markdown file, with what changed in it.

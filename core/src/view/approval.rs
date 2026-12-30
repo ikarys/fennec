@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use crate::changes::{Change, ChangeKind};
 use crate::conversation::{Conversation, Phase};
+use crate::reading::Seen;
 
 /// Where accepted files go.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -61,6 +62,8 @@ pub struct Node<'a> {
     pub added: usize,
     /// Lines taken away.
     pub removed: usize,
+    /// Where the user stands with a file, `None` when they never opened it.
+    pub seen: Option<Seen>,
     /// How many files it holds, itself included.
     pub files: usize,
     /// What a folder holds.
@@ -73,7 +76,7 @@ impl<'a> Approval<'a> {
         let decides = c.phase.reviewable() && c.undecided();
         (!c.pending.is_empty()).then(|| Self {
             place,
-            tree: tree(&c.pending),
+            tree: tree(&c.pending, &|change| c.seen(change)),
             count: c.pending.len(),
             open: !c.busy && decides,
             later: !decides,
@@ -88,34 +91,37 @@ impl<'a> Approval<'a> {
     }
 }
 
+/// Tells where the user stands with a file.
+type Reads<'r> = &'r dyn Fn(&Change) -> Option<Seen>;
+
 /// The changes as a tree.
-fn tree(changes: &[Change]) -> Vec<Node<'_>> {
+fn tree<'a>(changes: &'a [Change], seen: Reads<'_>) -> Vec<Node<'a>> {
     let all: Vec<(&str, &Change)> = changes
         .iter()
         .map(|change| (change.path.as_str(), change))
         .collect();
-    level(&all)
+    level(&all, seen)
 }
 
 /// One level of the tree: `entries` go with what is left of their path.
-fn level<'a>(entries: &[(&'a str, &'a Change)]) -> Vec<Node<'a>> {
+fn level<'a>(entries: &[(&'a str, &'a Change)], seen: Reads<'_>) -> Vec<Node<'a>> {
     let (mut folders, mut files) = (BTreeMap::<&str, Vec<(&str, &Change)>>::new(), Vec::new());
     for (rest, change) in entries {
         match rest.split_once('/') {
             Some((folder, rest)) => folders.entry(folder).or_default().push((rest, change)),
-            None => files.push(file(rest, change)),
+            None => files.push(file(rest, change, seen(change))),
         }
     }
     files.sort_by(|a, b| a.name.cmp(&b.name));
     folders
         .into_iter()
-        .map(|(name, inside)| folder(name, &inside))
+        .map(|(name, inside)| folder(name, &inside, seen))
         .chain(files)
         .collect()
 }
 
 /// A file of the tree.
-fn file<'a>(name: &str, change: &'a Change) -> Node<'a> {
+fn file<'a>(name: &str, change: &'a Change, seen: Option<Seen>) -> Node<'a> {
     let Change {
         path,
         kind,
@@ -129,14 +135,15 @@ fn file<'a>(name: &str, change: &'a Change) -> Node<'a> {
         kind: Some(*kind),
         added: *added,
         removed: *removed,
+        seen,
         files: 1,
         children: Vec::new(),
     }
 }
 
 /// A folder of the tree, merged with the folder it holds when it holds nothing else.
-fn folder<'a>(name: &str, inside: &[(&'a str, &'a Change)]) -> Node<'a> {
-    let mut children = level(inside);
+fn folder<'a>(name: &str, inside: &[(&'a str, &'a Change)], seen: Reads<'_>) -> Node<'a> {
+    let mut children = level(inside, seen);
     if let [only] = children.as_mut_slice()
         && only.kind.is_none()
     {
@@ -156,6 +163,7 @@ fn folder<'a>(name: &str, inside: &[(&'a str, &'a Change)]) -> Node<'a> {
         kind: None,
         added,
         removed,
+        seen: None,
         files,
         children,
     }
@@ -203,7 +211,7 @@ mod tests {
         .map(change)
         .into();
         assert_eq!(
-            drawn(&tree(&changes), 0),
+            drawn(&tree(&changes, &|_| None), 0),
             [
                 "a/b [a/b] 3 +6",
                 " c [a/b/c] 2 +4",
@@ -232,10 +240,14 @@ mod tests {
         });
         let card = Approval::of(&c, Place::default()).unwrap();
         assert!(card.open && card.unproved && !card.later);
+        assert_eq!(card.tree[0].seen, None);
         assert_eq!(
             (card.count, card.analysis, card.message),
             (1, "why", "fix: a")
         );
+        c.read("a", 0);
+        let card = Approval::of(&c, Place::default()).unwrap();
+        assert_eq!(card.tree[0].seen, Some(Seen::Read));
         c.busy = true;
         assert!(!Approval::of(&c, Place::default()).unwrap().open);
         c.phase = Phase::Working;

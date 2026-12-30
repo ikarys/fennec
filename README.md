@@ -40,6 +40,8 @@ first start.
 4. It calls you when it is finished, blocked or off track.
 5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
    files to stage, what changed in each, and a message to correct. Elsewhere, you accept the files.
+   A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
+   all its changes, or those since your last request, are one choice away.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
 
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the

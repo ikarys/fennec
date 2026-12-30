@@ -27,7 +27,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `POST …/ID/accept {"paths"?, "commit"?: {"message", "branch"}}` | Puts the files in the folder, all of them without `paths`, and commits them when asked. Returns `{applied, conflicts, commit, commit_error, left_out, said}`. When git refuses the commit, `commit_error` says why and nothing moves: the files still wait, with what the checks of the user wrote in them. `branch` is the one the user saw: the commit is refused when it changed. Refused in a session without a folder: its files are only shown |
 | `POST …/ID/discard {}` | Drops the changes |
 | `GET …/ID/steps/N` | What there is to see of a step: `{"title", "form": "plain" or "diff" or "output" or "thought", "text", "picture"?: {"mime", "data"}}`, the picture in base64. 64 KB of text at most: the middle of a longer one is hidden. A 404 once its message is gone |
-| `GET …/ID/diff?path=P` | `{"diff"}`: what changed in a file |
+| `GET …/ID/diff?path=P[&since=S]` | `{"diff", "since": [pick]}`: what changed in a file that waits, which counts as read from then on. `S` is `start` (all of it), `reading` (since what the user had read before) or `request` (since their last request); without it, or when it is not offered, `reading` if there is one, else `start`. `since` holds what is offered, nothing when there is no choice |
 | `GET …/ID/text?path=P` | A Markdown file in passages: same, new, gone |
 | `GET …/ID/app` | `{"state": "off" or "running" or "stopped", "port", "output"}`: the server of its app, with the last lines it wrote |
 | `POST …/ID/app {"do": "stop" or "restart"}` | Ends that server, or starts it again |

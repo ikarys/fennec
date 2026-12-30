@@ -10,6 +10,7 @@ function makeFile(path: string): TreeNode {
     kind: "modified",
     added: 1,
     removed: 1,
+    seen: null,
     files: 1,
     children: [],
   };
@@ -22,6 +23,7 @@ function makeFolder(path: string, children: TreeNode[]): TreeNode {
     kind: null,
     added: 0,
     removed: 0,
+    seen: null,
     files: children.reduce(
       (total, child) => total + (child.kind === null ? child.files : 1),
       0,

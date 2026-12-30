@@ -58,6 +58,11 @@ impl Copies {
         self.root.join("history")
     }
 
+    /// What the user read of the files that wait.
+    pub fn readings(&self) -> PathBuf {
+        self.root.join("readings")
+    }
+
     /// What there is to see of each step.
     pub fn details(&self) -> Details {
         Details(self.root.join("steps"))

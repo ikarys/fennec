@@ -260,11 +260,23 @@ impl Store {
         id: &str,
         change: impl FnOnce(&mut Conversation) -> Result<T>,
     ) -> Result<T> {
+        self.note(id, |c| {
+            let result = change(c)?;
+            c.updated = now();
+            Ok(result)
+        })
+    }
+
+    /// Same as `change`, for what is no news of the conversation: it does not come back on top of the others.
+    pub fn note<T>(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut Conversation) -> Result<T>,
+    ) -> Result<T> {
         let slot = self.slot(id)?;
         let mut current = lock(&slot.conversation);
         let mut next = current.clone();
         let result = change(&mut next)?;
-        next.updated = now();
         self.save(&next)?;
         self.events.publish(current.phase, &next);
         *current = next;

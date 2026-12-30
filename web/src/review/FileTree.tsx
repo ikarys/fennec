@@ -166,8 +166,9 @@ function FileItem({
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          <span className="file-tree__name">{node.name}</span>
+          <span className={node.seen === "read" ? "file-tree__name file-tree__name--read" : "file-tree__name"}>{node.name}</span>
         </button>
+        {node.seen === "changed" && <span className="file-tree__changed" title="Changed since you read it">New changes</span>}
         {info !== undefined && (
           <span className={`file-tree__kind ${info.className}`} title={info.word}>
             {info.letter}

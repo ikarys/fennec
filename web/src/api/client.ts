@@ -1,6 +1,6 @@
 import type { Factory } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, Folders, Item, MindChange, ModelStatus, Passage, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, Folders, Item, MindChange, ModelStatus, OpenedFile, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -60,9 +60,9 @@ export const accept = (id: string, decision: Decision): Promise<Accepted> =>
 /** What a step of the agent showed. */
 export const getStep = (id: string, step: number): Promise<Detail> => ask(`conversations/${id}/steps/${step}`);
 
-/** What changed in a file. */
-export const getDiff = async (id: string, path: string): Promise<string> =>
-  (await ask<{ diff: string }>(`conversations/${id}/diff${at(path)}`)).diff;
+/** What changed in a file, since the moment that was picked. Without one, the backend picks it. */
+export const getDiff = (id: string, path: string, since?: string): Promise<OpenedFile> =>
+  ask(`conversations/${id}/diff${at(path)}${since === undefined ? "" : `&since=${since}`}`);
 
 /** A Markdown file, with what changed in it. */
 export const getText = (id: string, path: string): Promise<Passage[]> => ask(`conversations/${id}/text${at(path)}`);

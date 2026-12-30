@@ -83,7 +83,7 @@ test("questions come first, and are answered together", async () => {
 
 const approval: Approval = {
   place: { folder: "~/shop", git: { branch: "main", refusal: "" } },
-  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, files: 1, children: [] }],
+  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, files: 1, children: [] }],
   count: 1, open: true, later: false, unproved: false, analysis: "", message: "feat: a", auto_commit: false,
 };
 const result = { kind: "report", progress, report, started: 1, ended: 2 } as const;

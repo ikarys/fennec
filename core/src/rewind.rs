@@ -74,6 +74,8 @@ impl Conversation {
         // In front: the list of sessions cuts long titles.
         fork.title = format!("Fork: {}", self.title);
         (fork.usage, fork.auto_commit) = (None, false);
+        // Its files are another copy, which nobody read.
+        fork.readings.clear();
         Some((fork, mark))
     }
 }

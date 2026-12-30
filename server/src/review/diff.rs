@@ -1,4 +1,4 @@
-//! The changes of one file, between what the agent started from and what it made.
+//! One file, as lines to compare: what the agent started from, and what it made.
 
 use std::fs::{self, File};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -10,55 +10,47 @@ use fennec_core::changes::{self, Change};
 /// Files above this size are not compared line by line.
 const MAX_TEXT: u64 = 2 * 1024 * 1024;
 
-/// What one version of a file is.
-enum Content {
-    /// Lines to compare; "" for a missing file.
-    Text(String),
-    /// Not lines, or too many of them.
-    Opaque,
-}
+/// What `unified` says of a file without lines.
+pub const BINARY: &str = "Binary file";
 
-/// The unified diff of a file, "Binary file" when it has no lines to show.
+/// The unified diff of a file, `BINARY` when it has no lines to show.
 pub fn unified(base: &Path, work: &Path, path: &str) -> String {
-    match (read(&base.join(path)), read(&work.join(path))) {
-        (Content::Text(before), Content::Text(after)) => changes::unified(path, &before, &after),
-        _ => "Binary file".into(),
+    match (text(&base.join(path)), text(&work.join(path))) {
+        (Some(before), Some(after)) => changes::unified(path, &before, &after),
+        _ => BINARY.into(),
     }
 }
 
 /// Fills in the counts and the stamp of a change.
 pub fn measure(base: &Path, work: &Path, change: &mut Change) {
-    if let (Content::Text(before), Content::Text(after)) = (
-        read(&base.join(&change.path)),
-        read(&work.join(&change.path)),
+    if let (Some(before), Some(after)) = (
+        text(&base.join(&change.path)),
+        text(&work.join(&change.path)),
     ) {
         (change.added, change.removed) = changes::count(&before, &after);
     }
     change.stamp = stamp(&work.join(&change.path));
 }
 
-/// Reads a file, or the target of a link.
-fn read(path: &Path) -> Content {
+/// The lines of a file, or the target of a link. "" for a missing file, `None` when it has no lines, or too many.
+pub fn text(path: &Path) -> Option<String> {
     let Ok(meta) = fs::symlink_metadata(path) else {
-        return Content::Text(String::new());
+        return Some(String::new());
     };
     if meta.is_symlink() {
         let target = fs::read_link(path).unwrap_or_default();
-        return Content::Text(format!("{}\n", target.display()));
+        return Some(format!("{}\n", target.display()));
     }
     if !meta.is_file() || meta.len() > MAX_TEXT {
-        return Content::Opaque;
+        return None;
     }
-    match fs::read(path) {
-        Ok(bytes) if !bytes.iter().take(8192).any(|byte| *byte == 0) => {
-            Content::Text(String::from_utf8_lossy(&bytes).into_owned())
-        }
-        _ => Content::Opaque,
-    }
+    let bytes = fs::read(path).ok()?;
+    let lines = !bytes.iter().take(8192).any(|byte| *byte == 0);
+    lines.then(|| String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// A number that changes with the content of a file. Kept under 2^53: a JSON reader may hold it in a float.
-fn stamp(path: &Path) -> u64 {
+pub fn stamp(path: &Path) -> u64 {
     let mut hasher = DefaultHasher::new();
     fs::read_link(path).ok().hash(&mut hasher);
     if let Ok(file) = File::open(path) {
@@ -76,18 +68,18 @@ mod tests {
     use fennec_core::changes::ChangeKind;
 
     #[test]
-    fn links_and_binaries_are_shown_for_what_they_are() {
+    fn links_and_binaries_are_read_for_what_they_are() {
         let dir = tempfile::tempdir().unwrap();
-        let (base, work) = (dir.path().join("base"), dir.path().join("work"));
-        fs::create_dir_all(&base).unwrap();
-        fs::create_dir_all(&work).unwrap();
-        std::os::unix::fs::symlink("old", base.join("link")).unwrap();
-        std::os::unix::fs::symlink("new", work.join("link")).unwrap();
-        assert!(unified(&base, &work, "link").ends_with("-old\n+new\n"));
-        fs::write(work.join("bin"), b"a\0b").unwrap();
-        assert_eq!(unified(&base, &work, "bin"), "Binary file");
-        fs::write(work.join("odd"), b"caf\xe9\n").unwrap();
-        assert!(unified(&base, &work, "odd").contains("+caf"));
+        let at = |name: &str| dir.path().join(name);
+        std::os::unix::fs::symlink("nowhere", at("link")).unwrap();
+        fs::write(at("bin"), b"a\0b").unwrap();
+        fs::write(at("odd"), b"caf\xe9\n").unwrap();
+        let read = |name: &str| text(&at(name));
+        assert_eq!(read("link").as_deref(), Some("nowhere\n"));
+        assert_eq!(read("missing").as_deref(), Some(""));
+        assert_eq!(read("bin"), None);
+        assert!(read("odd").unwrap().starts_with("caf"));
+        assert_eq!(unified(dir.path(), dir.path(), "bin"), BINARY);
     }
 
     #[test]

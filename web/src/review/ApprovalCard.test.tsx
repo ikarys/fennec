@@ -15,6 +15,7 @@ const file = (path: string): TreeNode => ({
   kind: "modified",
   added: 1,
   removed: 0,
+  seen: null,
   files: 1,
   children: [],
 });
@@ -138,10 +139,10 @@ test("the user can have the next commits made by themselves", () => {
 });
 
 test("a file opens on what changed in it", async () => {
-  vi.mocked(getDiff).mockResolvedValue("--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n");
+  vi.mocked(getDiff).mockResolvedValue({ diff: "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n", since: [] });
   const { container } = render(card());
   await act(async () => fireEvent.click(button(/^a.py$/)));
-  expect(getDiff).toHaveBeenCalledWith("c_0a", "a.py");
+  expect(getDiff).toHaveBeenCalledWith("c_0a", "a.py", undefined);
   expect([...container.querySelectorAll(".diff__line")].map((line) => line.textContent)).toEqual([
     "@@ -1 +1 @@", "-old", "+new",
   ]);

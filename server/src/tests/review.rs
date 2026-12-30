@@ -124,6 +124,68 @@ fn a_file_shows_its_changes_only_while_it_waits() {
     );
 }
 
+/// Opens `a.txt`: the lines that changed, and from when on they are shown.
+fn opened(place: &Place, id: &str, since: &str) -> (String, Option<String>) {
+    let read = place.get(&format!("/api/conversations/{id}/diff?path=a.txt{since}"));
+    let lines = read.body["diff"].as_str().unwrap().lines().skip(3);
+    let picks = read.body["since"].as_array().unwrap();
+    let on = picks.iter().find(|pick| pick["on"] == true);
+    (
+        lines.collect::<Vec<_>>().join(" "),
+        on.map(|pick| pick["value"].as_str().unwrap().into()),
+    )
+}
+
+/// Where the user stands with the first file that waits.
+fn seen(place: &Place, id: &str) -> serde_json::Value {
+    place.show(id)["approval"]["tree"][0]["seen"].clone()
+}
+
+#[test]
+fn only_what_is_new_is_to_be_read_again() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.writes("a.txt", "one\n2\n", "ok");
+    let before = place.talk(&id, "go")["updated"].clone();
+    assert_eq!(seen(&place, &id), json!(null));
+    assert_eq!(opened(&place, &id, ""), (" one +2".into(), None));
+    assert_eq!(seen(&place, &id), "read");
+    assert_eq!(place.show(&id)["updated"], before, "reading is no news");
+    place.writes("a.txt", "one\n2\n3\n", "ok");
+    place.talk(&id, "more");
+    assert_eq!(seen(&place, &id), "changed");
+    for _ in 0..2 {
+        let new = (" one  2 +3".into(), Some("reading".into()));
+        assert_eq!(opened(&place, &id, ""), new, "read twice, it says the same");
+    }
+    assert_eq!(seen(&place, &id), "read");
+    let all = (" one +2 +3".into(), Some("start".into()));
+    assert_eq!(opened(&place, &id, "&since=start"), all);
+    place.act(&id, "discard", &json!({}));
+    place.writes("a.txt", "one\n4\n", "ok");
+    place.talk(&id, "again");
+    assert_eq!(seen(&place, &id), json!(null));
+    assert_eq!(opened(&place, &id, ""), (" one +4".into(), None));
+}
+
+#[test]
+fn the_last_request_is_shown_alone() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    for text in ["one\n2\n", "one\n2\n3\n"] {
+        place.writes("a.txt", text, "ok");
+        place.talk(&id, "go");
+    }
+    let all = (" one +2 +3".into(), Some("start".into()));
+    assert_eq!(opened(&place, &id, ""), all, "never read: all of it");
+    let last = (" one  2 +3".into(), Some("request".into()));
+    assert_eq!(opened(&place, &id, "&since=request"), last);
+    let wrong = place.get(&format!(
+        "/api/conversations/{id}/diff?path=a.txt&since=ever"
+    ));
+    assert_eq!(wrong.status, 400);
+}
+
 #[test]
 fn other_sites_and_bad_requests_are_refused() {
     let place = Place::new();

@@ -70,6 +70,17 @@
   white-space: nowrap;
 }
 
+.file-tree__name--read {
+  color: var(--soft);
+  font-weight: 450;
+}
+
+.file-tree__changed {
+  flex: none;
+  color: var(--you);
+  font-size: 13px;
+}
+
 .file-tree__name-button {
   display: flex;
   flex: 1;
