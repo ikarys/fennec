@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Item, Prepared } from "../api/types";
 import { open } from "../app/useAddress";
 import { Button } from "../ui/Button";
+import { Card, CardPart } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import type { ItemPageProps } from "./ItemPage";
@@ -38,59 +39,71 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
     return keep(left);
   };
   return (
-    <section className="prepared">
-      <div className="prepared__bar">
-        <Button
-          kind="primary"
-          hot="g"
-          onPress={async () => {
-            await saving.current;
-            if (!isSaved()) await keep(knows);
-            if (isSaved()) await act("start");
-          }}
-        >
-          <Icon name="play" />
-          Start
-        </Button>
-        <Button
-          kind="danger"
-          onPress={async () => {
-            if ((await act("remove")) !== true) return;
-            saved.current = { request, knows };
-            open(prepared.from);
-          }}
-        >
-          <Icon name="drop" />
-          Remove
-        </Button>
-      </div>
-      <textarea
-        id="request"
-        aria-label="Request"
-        placeholder="Say what you want done"
-        value={request}
-        onChange={(event) => setRequest(event.target.value)}
-        onBlur={() => !isSaved() && void keep(knows)}
-      />
-      <h3>It already knows</h3>
-      <ul>
-        <li>
-          <Icon name="talk" />
-          <button type="button" title="Open the session that prepared this one" onClick={() => open(prepared.from)}>
-            {prepared.from_title || "Untitled"}
-          </button>
-        </li>
-        {knows.map((fact, at) => (
-          <li key={`${at} ${fact}`}>
-            <Icon name="check" />
-            <Markdown text={fact} inline />
-            <Button kind="icon" title={`Leave out: ${fact}`} onPress={() => drop(at)}>
-              <Icon name="close" />
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Card
+      icon="play"
+      title="New session, ready to start"
+      calls
+      footer={
+        <>
+          <Button
+            kind="primary"
+            hot="g"
+            onPress={async () => {
+              await saving.current;
+              if (!isSaved()) await keep(knows);
+              if (isSaved()) await act("start");
+            }}
+          >
+            <Icon name="play" />
+            Start
+          </Button>
+          <Button
+            kind="danger"
+            onPress={async () => {
+              if ((await act("remove")) !== true) return;
+              saved.current = { request, knows };
+              open(prepared.from);
+            }}
+          >
+            <Icon name="drop" />
+            Remove
+          </Button>
+        </>
+      }
+    >
+      <p className="prepared__from">
+        Prepared from{" "}
+        <button type="button" title="Open the session that prepared this one" onClick={() => open(prepared.from)}>
+          {prepared.from_title || "Untitled"}
+        </button>
+        . Nothing runs until you start it.
+      </p>
+      <CardPart title="Your request" note="you can change it">
+        <textarea
+          id="request"
+          className="prepared__request"
+          aria-label="Request"
+          placeholder="Say what you want done"
+          value={request}
+          onChange={(event) => setRequest(event.target.value)}
+          onBlur={() => !isSaved() && void keep(knows)}
+        />
+      </CardPart>
+      {knows.length > 0 && (
+        <CardPart title="Told with it" note="it sees nothing else of the other session">
+          <ul className="prepared__facts">
+            {knows.map((fact, at) => (
+              <li key={`${at} ${fact}`}>
+                <Markdown text={fact} inline />
+                <Button kind="icon" title={`Leave out: ${fact}`} onPress={() => drop(at)}>
+                  <Icon name="close" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </CardPart>
+      )}
+    </Card>
   );
 }
 

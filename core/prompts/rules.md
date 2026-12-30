@@ -40,8 +40,9 @@ your changes only when they accept them.
   twelve words, naming the real thing: "ajoute un test pour la remise de 100 %", never "continue", "go ahead", "test it"
   or a question to them. It is something new that follows from what was just said, not what you already did nor what
   they just refused. When nothing stands out, or after a greeting, a thank you or a goodbye, leave the line out.
-- When the user asks for another session ("open another session for X", "prepare a session to do Y"), do not start that
-  work here, however big or small it is, and do not look into it. Say in one short sentence that it is ready, then end your
+- When the user asks for another session ("open another session for X", "prepare a session to do Y", "make a sub-session"), do not start that
+  work here, however big or small it is, and do not look into it. Say in one short sentence that it is ready and waits for them
+  to press Start, never that it opens or runs, then end your
   reply with this block: the tool prepares the session beside this one, on the same folder, and the user starts it.
   ```json
   {"session": {"title": "a few words", "request": "the work itself, complete, in their language, as they would ask it there: Add X, never Open a session for X. Empty when they did not say what for",

@@ -1,72 +1,50 @@
-/* A prepared session: a toolbar, a field and lines, edge to edge. */
-.item__body:has(.prepared) {
-  padding: 0;
+/* A prepared session: the same block as a plan, with a field for the request. */
+.prepared__from {
+  color: var(--soft);
 }
 
-.prepared__bar {
-  display: flex;
-  gap: 4px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line);
+.prepared__from button {
+  color: var(--you);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.prepared textarea {
+.prepared__request {
   display: block;
   width: 100%;
   min-height: 76px;
-  padding: 9px 16px;
+  padding: 8px 10px;
   line-height: 1.5;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  outline: 0;
-  resize: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  resize: vertical;
   field-sizing: content;
 }
 
-.prepared textarea:focus {
-  background: var(--panel);
+.prepared__request:focus-visible {
+  border-color: var(--you);
+  outline: none;
 }
 
-.prepared h3 {
-  padding: 9px 16px 3px;
-  color: var(--soft);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.prepared ul {
+.prepared__facts {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.prepared li {
+.prepared__facts li {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  padding: 1px 10px 1px 16px;
-}
-
-.prepared li:hover {
-  background: var(--raised);
-}
-
-.prepared li > .icon {
-  margin-top: 6px;
   color: var(--soft);
 }
 
-.prepared li > :nth-child(2) {
+.prepared__facts li > :first-child {
   flex: 1;
   min-width: 0;
   padding: 3px 0;
-  text-align: left;
   overflow-wrap: anywhere;
-}
-
-.prepared li > button:nth-child(2):hover {
-  color: var(--you);
 }
 
 /* The same session, seen from the one that prepared it. */

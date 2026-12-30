@@ -81,7 +81,7 @@ fn not_there_yet(from: &Conversation) -> Option<String> {
     let more = if count > NAMED { ", …" } else { "" };
     (count > 0).then(|| {
         format!(
-            "{} not accepted yet, so not in this folder: {}{more}",
+            "The changes to {} are not accepted yet, so they are not in this folder: {}{more}",
             plural(count, "file"),
             names.join(", ")
         )
@@ -146,7 +146,7 @@ mod tests {
         let request = r#"{"session": {"request": "x"}}"#;
         assert_eq!(
             read(request, &from).unwrap().knows,
-            ["1 file not accepted yet, so not in this folder: a"]
+            ["The changes to 1 file are not accepted yet, so they are not in this folder: a"]
         );
         from.pending = ["a", "b", "c", "d"].map(file).into();
         assert!(read(request, &from).unwrap().knows[0].ends_with("a, b, c, …"));
