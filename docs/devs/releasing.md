@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
 
 `install.sh` resolves the latest release (or `FENNEC_VERSION`, a tag), checks the
 `.sha256`, and installs `fennec` into `FENNEC_INSTALL_DIR` (default `~/.local/bin`). It only needs
-`curl`, `tar` and `sha256sum`, and warns when glibc is too old, `bwrap` is missing or the directory
+`curl`, `tar` and `sha256sum`, and warns when glibc is too old, `bwrap`, `rg` or `git` is missing or the directory
 is not in `PATH`.
 
 With [mise](https://mise.jdx.dev): `mise use -g github:ikarys/fennec`. Its GitHub backend picks the
@@ -75,7 +75,7 @@ asset from the target in its name, so the release names must keep `<arch>-unknow
 By hand: download the tarball and its `.sha256` from the release, run
 `sha256sum -c fennec-<label>-<target>.tar.gz.sha256`, extract, run `./fennec --version`.
 
-It needs glibc 2.35 or later (built on Ubuntu 22.04) and `bwrap` for the command sandbox.
+It needs glibc 2.35 or later (built on Ubuntu 22.04) `bwrap` for the command sandbox and `rg` for the searches.
 Binaries are built from main only, when release-please cuts a release: never from develop.
 
 On Ubuntu 23.10 and later, AppArmor forbids unprivileged user namespaces, so every

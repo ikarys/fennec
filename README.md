@@ -14,7 +14,8 @@ openly: [VIBECODING.md](VIBECODING.md) says which ones and [VERIFICATION.md](VER
 
 ## Install
 
-Needed: Linux, `bwrap`, `git` and a model server that speaks the OpenAI API.
+Needed: Linux, `bwrap`, `git`, `rg` ([ripgrep](https://github.com/BurntSushi/ripgrep)) and a model
+server that speaks the OpenAI API.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
