@@ -76,6 +76,9 @@ pub struct Choice {
     pub label: String,
     /// What it gives or costs, "" when it says enough.
     pub why: String,
+    /// A picture of what this answer would give, as a path in the folder; "" without one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub picture: String,
 }
 
 /// The ways a ready answer is written: models, and older states, often give a bare text.
@@ -91,16 +94,27 @@ enum Written {
         /// The reason.
         #[serde(default)]
         why: String,
+        /// Its picture.
+        #[serde(default)]
+        picture: String,
     },
 }
 
 impl From<Written> for Choice {
     fn from(written: Written) -> Self {
-        let (label, why) = match written {
-            Written::Bare(label) => (label, String::new()),
-            Written::Full { label, why } => (label, why),
+        let (label, why, picture) = match written {
+            Written::Bare(label) => (label, String::new(), String::new()),
+            Written::Full {
+                label,
+                why,
+                picture,
+            } => (label, why, in_folder(&picture)),
         };
-        Self { label, why }
+        Self {
+            label,
+            why,
+            picture,
+        }
     }
 }
 
@@ -335,8 +349,13 @@ pub fn read_options(raw: &Map<String, Value>) -> Vec<Choice> {
 
 /// The picture that goes with a question, as a path in the folder.
 pub fn read_picture(raw: &Map<String, Value>) -> String {
-    let path = reply::text(raw, "picture");
-    path.strip_prefix("/work/").unwrap_or(&path).to_owned()
+    in_folder(&reply::text(raw, "picture"))
+}
+
+/// A path as the user's folder knows it: the agent often writes it from the root of its own.
+fn in_folder(path: &str) -> String {
+    let path = path.trim();
+    path.strip_prefix("/work/").unwrap_or(path).to_owned()
 }
 
 /// One task as the model wrote it, without its id.
@@ -518,6 +537,17 @@ mod tests {
             .collect();
         assert_eq!(read, [("one", ""), ("two", "cheap")]);
         assert_eq!(options(json!(["1", "2", "3", "4", "5"])).len(), 4);
+    }
+
+    #[test]
+    fn an_option_keeps_its_sketch() {
+        let raw = json!({ "options": ["bare", { "label": "all of it", "picture": " /work/.fennec/all.png " }] });
+        let found = read_options(raw.as_object().unwrap());
+        let sketches: Vec<_> = found.iter().map(|option| option.picture.as_str()).collect();
+        assert_eq!(sketches, ["", ".fennec/all.png"]);
+        let saved = serde_json::to_value(&found).unwrap();
+        assert_eq!(saved[0], json!({ "label": "bare", "why": "" }));
+        assert_eq!(serde_json::from_value::<Vec<Choice>>(saved).unwrap(), found);
     }
 
     #[test]

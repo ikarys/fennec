@@ -63,6 +63,7 @@ export function QuestionsCard({ questions, filesUrl, onSubmit, onCancel }: Quest
             onAnswer={(text) => answer(at, text)}
             // One question: its answers are one key away.
             keys={questions.length === 1}
+            filesUrl={filesUrl}
           />
         ))}
       </Card>

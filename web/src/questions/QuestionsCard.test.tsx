@@ -48,3 +48,33 @@ test("another answer is written in one's own words", () => {
   fireEvent.submit(own);
   expect(onSubmit).toHaveBeenCalledWith(["Both"]);
 });
+
+const sketch: Question = {
+  tag: "",
+  q: "Which sketch?",
+  why: "",
+  options: [
+    { label: "Red plate", why: "", picture: ".fennec/red.png" },
+    { label: "Ember plate", why: "", picture: ".fennec/ember.png" },
+  ],
+  picture: "",
+};
+
+test("options with pictures show a sketch each, and clicking one picks it", () => {
+  const onSubmit = ask([sketch]);
+  const images = [...document.querySelectorAll("img.option__sketch")];
+  expect(images).toHaveLength(2);
+  expect(images[0]?.getAttribute("src")).toBe("http://0a.localhost/.fennec/red.png");
+  expect(images[1]?.getAttribute("src")).toBe("http://0a.localhost/.fennec/ember.png");
+  fireEvent.click(images[1] as Element);
+  expect(submit().disabled).toBe(false);
+  fireEvent.click(submit());
+  expect(onSubmit).toHaveBeenCalledWith(["Ember plate"]);
+});
+
+test("Enlarge opens the sketch and does not pick the answer", () => {
+  ask([sketch]);
+  fireEvent.click(screen.getByRole("button", { name: "Enlarge Red plate" }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  expect(submit().disabled).toBe(true);
+});

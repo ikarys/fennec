@@ -479,7 +479,7 @@ fn undo(frame: &mut Frame, graph: Option<&Graph>, step: &str) {
 fn choices(labels: &[&str]) -> Vec<Choice> {
     let choice = |label: &&str| Choice {
         label: (*label).into(),
-        why: String::new(),
+        ..Choice::default()
     };
     labels.iter().map(choice).collect()
 }

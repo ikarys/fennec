@@ -55,7 +55,9 @@ first start.
 ## The flow
 
 1. Talk normally. A greeting gets an answer, nothing else. When it needs you to pick, it asks on a card, with ready
-   answers and a picture when seeing helps to choose.
+   answers and a picture when seeing helps to choose. A request that can be read in several ways that would look
+   different is made in each of them, three at most: click the picture of the version you want, it takes the place
+   of your files and the others are removed.
 2. Ask for something big, or press "I leave you to it": it does not start yet. It asks what it is missing, all at
    once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as you like: nothing is built before you approve.
 3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs

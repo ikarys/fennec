@@ -106,6 +106,8 @@ export interface Search {
 export interface Choice {
   label: string;
   why: string;
+  /** A sketch of what this answer gives, as a path in the folder. */
+  picture?: string;
 }
 
 /** Something only the user can settle. */
