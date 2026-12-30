@@ -47,7 +47,9 @@ it does not say can be set:
 
 - `FENNEC_CONTEXT`: how many tokens a model holds. Without it Fennec counts on 200,000 until the server refuses, and
   some servers, instead of refusing, drop the start of the conversation without a word.
-- `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`.
+- `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`. To change a picture
+  and keep the rest of it ("the same, but as a photo"), the agent starts from the picture itself, on `/v1/images/edits`:
+  a server without that call only makes new ones, and the agent says so.
 
 The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
 first start.
