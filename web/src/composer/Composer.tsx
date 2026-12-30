@@ -5,10 +5,13 @@ import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Line } from "./Line";
+import { useKept } from "./useKept";
 import "./Composer.css";
 
 /** Props for {@link Composer}. */
 export interface ComposerProps {
+  /** Where the words go: what is typed and not sent stays there. */
+  place: string;
   state: ComposerState;
   /** Who answers, `null` when that is not chosen here. */
   brain: Brain | null;
@@ -29,8 +32,8 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { state, brain, closed, error, onMind, onSend, onStop, onHandOver, onMove } = props;
-  const [text, setText] = useState("");
+  const { place, state, brain, closed, error, onMind, onSend, onStop, onHandOver, onMove } = props;
+  const [text, setText] = useKept(place);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -48,7 +51,7 @@ export function Composer(props: ComposerProps) {
     if (text.trim() !== "" && state.can_send) await give(onSend);
   };
   const takeNext = (): void => {
-    setText(state.next);
+    setText(() => state.next);
     field.current?.focus();
   };
   const offers = text === "" && state.next !== "";
@@ -85,7 +88,7 @@ export function Composer(props: ComposerProps) {
           label="Message"
           placeholder={state.next || state.placeholder}
           text={text}
-          onText={setText}
+          onText={(typed) => setText(() => typed)}
           onSend={() => void send()}
           onKey={press}
         />

@@ -13,6 +13,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onHandOver = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   render(
     <Composer
+      place="c_0a"
       state={{ ...state, ...changes }}
       brain={brain}
       onMind={onMind}
@@ -111,4 +112,39 @@ test("the model and its effort are chosen beside the words, and what that stops 
 test("a model without efforts has one menu", () => {
   setup({}, true, { models: [{ value: "m", label: "M", on: true, off_limits: false }], efforts: [], note: "" });
   expect(screen.getAllByRole("combobox")).toHaveLength(1);
+});
+
+test("what is typed stays in its session, through a reload too", async () => {
+  let arrive = (_: boolean): void => undefined;
+  const line = (place: string) => (
+    <Composer
+      place={place}
+      state={state}
+      brain={null}
+      closed={false}
+      error=""
+      onMind={async () => undefined}
+      onSend={() => new Promise((done) => (arrive = done))}
+      onStop={async () => undefined}
+      onHandOver={async () => true}
+      onMove={() => undefined}
+    />
+  );
+  const field = () => screen.getByRole<HTMLTextAreaElement>("textbox");
+  const type = (value: string) => fireEvent.change(field(), { target: { value } });
+  const { rerender, unmount } = render(line("new"));
+  type("hello");
+  rerender(line("c_0a"));
+  expect(field().value).toBe("");
+  type("other");
+  unmount();
+  const again = render(line("new"));
+  expect(field().value).toBe("hello");
+  // The session it makes is shown before the answer comes: only the line it left is emptied.
+  await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
+  again.rerender(line("c_0a"));
+  await act(async () => arrive(true));
+  expect(field().value).toBe("other");
+  again.rerender(line("new"));
+  expect(field().value).toBe("");
 });
