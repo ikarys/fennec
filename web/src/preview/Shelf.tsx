@@ -3,6 +3,7 @@ import type { AppView, Page } from "../api/types";
 import { Icon } from "../ui/Icon";
 import { age } from "../ui/text";
 import { KINDS, nameOf } from "./kinds";
+import type { Layout } from "./layouts";
 import "./Shelf.css";
 
 /** Props for {@link Shelf}. */
@@ -14,11 +15,13 @@ export interface ShelfProps {
   app: AppView | null;
   /** Only the drawings: the view takes the room. */
   slim: boolean;
+  /** Slim leaves no room for it. */
+  layout: Layout;
   onPick: (path: string) => void;
 }
 
 /** The list of all that can be looked at: it holds two things or two hundred. */
-export function Shelf({ pages, current, app, slim, onPick }: ShelfProps) {
+export function Shelf({ pages, current, app, slim, layout, onPick }: ShelfProps) {
   const [picked, setOnly] = useState<Page["kind"] | null>(null);
   const kinds = [...new Set(pages.map((page) => page.kind))];
   const only = picked !== null && kinds.includes(picked) ? picked : null;
@@ -44,7 +47,7 @@ export function Shelf({ pages, current, app, slim, onPick }: ShelfProps) {
           ))}
         </div>
       )}
-      <div className={only === "picture" ? "shelf__list shelf__list--pictures" : "shelf__list"}>
+      <div className={slim || layout === "list" ? "shelf__list" : `shelf__list shelf__list--icons shelf__list--${layout}`}>
         {shown.map((page) => (
           <button
             key={page.path}

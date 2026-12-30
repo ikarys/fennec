@@ -7,6 +7,8 @@ import { ago } from "../ui/text";
 import { useFlag } from "../ui/useFlag";
 import { AppOutput } from "./AppOutput";
 import { KINDS, nameOf } from "./kinds";
+import { LayoutPicker } from "./LayoutPicker";
+import { useLayout } from "./layouts";
 import { Shelf } from "./Shelf";
 import { TextPage } from "./TextPage";
 import type { View } from "./usePreview";
@@ -31,6 +33,7 @@ export interface PreviewProps {
 /** What the agent made, one thing at a time, and beside it the list of all there is. */
 export function Preview({ id, view, pages, app, onPick, onReload, onRun }: PreviewProps) {
   const [slim, thin] = useFlag(SLIM);
+  const [layout, lay] = useLayout();
   const [output, setOutput] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const known = pages.find((page) => page.path === view.path);
@@ -38,7 +41,7 @@ export function Preview({ id, view, pages, app, onPick, onReload, onRun }: Previ
   const stopped = server?.state === "stopped";
   const restart = (): Promise<unknown> => onRun("restart").then(onReload);
   return (
-    <section className={slim ? "preview preview--slim" : "preview"} aria-label="Preview">
+    <section className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview">
       <header className="preview__bar">
         <Icon name={known === undefined ? "file" : KINDS[known.kind].icon} />
         <b title={view.path}>{known === undefined ? view.path : nameOf(known)}</b>
@@ -64,7 +67,8 @@ export function Preview({ id, view, pages, app, onPick, onReload, onRun }: Previ
               <Icon name="full" />
             </Button>
           )}
-          <Button kind="icon" title={slim ? "Show the names" : "Icons only"} onPress={thin}>
+          {!slim && <LayoutPicker layout={layout} onPick={lay} />}
+          <Button kind="icon" title={slim ? "Show the names" : "Narrow list"} onPress={thin}>
             <Icon name="panel" />
           </Button>
           {server?.state === "running" && (
@@ -89,7 +93,7 @@ export function Preview({ id, view, pages, app, onPick, onReload, onRun }: Previ
         )}
       </div>
       {server !== null && (output || stopped) && <AppOutput key={`${server.state} ${server.port}`} id={id} known={server.output} />}
-      <Shelf pages={pages} current={view.path} app={app} slim={slim} onPick={onPick} />
+      <Shelf pages={pages} current={view.path} app={app} slim={slim} layout={layout} onPick={onPick} />
     </section>
   );
 }
