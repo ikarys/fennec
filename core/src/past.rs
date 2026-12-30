@@ -17,7 +17,7 @@ pub fn told(messages: &[Message]) -> Option<String> {
         .iter()
         // An answer that only led to a plan says nothing.
         .filter(|message| !message.text.trim().is_empty())
-        .map(|message| format!("{}: {}", speaker(message.role), message.text.trim()))
+        .map(|message| format!("{}: {}", speaker(message.role), message.received().trim()))
         .collect();
     let log = said.join("\n\n");
     let kept = tail(&log, LONGEST);

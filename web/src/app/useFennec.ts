@@ -199,7 +199,7 @@ export function useFennec(): Fennec {
           keep(await api.act(id, "messages", { text }));
           return true;
         }
-        const made = await api.createItem(folder, group);
+        const made = await api.createItem(folder, group, text);
         wanted.current.id = made.id;
         keep(await api.act(made.id, "messages", { text }));
         open(made.id);

@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::command::{Piece, Words};
 use crate::conversation::{Conversation, Heard, Message, Phase, Refused, Role};
 use crate::prompts::{self, fill};
 use crate::step::Step;
@@ -12,6 +13,9 @@ use crate::step::Step;
 pub struct Waiting {
     /// What it says.
     pub text: String,
+    /// What the model gets in its place, when it calls a command. Empty when it gets the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prompt: Vec<Piece>,
     /// When it was said, in Unix seconds. It names it.
     pub at: f64,
 }
@@ -19,7 +23,7 @@ pub struct Waiting {
 /// A message that came too late to be read by the turn that ran: it is the next request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Late {
-    /// What it says.
+    /// What it says, as the model gets it.
     pub text: String,
     /// A plan waits for approval, so nothing may be built.
     pub planned: bool,
@@ -40,17 +44,17 @@ impl Conversation {
     /// what it is told, `None` when nothing waits.
     pub fn read_midway(&mut self, did: Vec<Step>, now: f64) -> Option<String> {
         let waiting = std::mem::take(&mut self.waiting);
-        let told = joined(&waiting)?;
+        let told = joined(&waiting)?.received();
         if !did.is_empty() {
             self.say(Role::Agent, "", now);
             if let Some(message) = self.messages.last_mut() {
                 message.steps = did;
             }
         }
-        for Waiting { text, at } in waiting {
+        for Waiting { text, prompt, at } in waiting {
             self.messages.push(Message {
                 midway: true,
-                ..Message::new(Role::User, text, at)
+                ..Message::heard(Words { text, prompt }, at)
             });
         }
         Some(fill(prompts::MIDWAY, &[("text", &told)]))
@@ -73,8 +77,8 @@ impl Conversation {
         for note in &unread {
             let mut said = self.messages.iter_mut().rev();
             // A note is in the log since it was said.
-            let said =
-                said.find(|said| said.role == Role::User && !said.midway && said.text == *note);
+            let said = said
+                .find(|said| said.role == Role::User && !said.midway && said.received() == *note);
             said.into_iter().for_each(|said| said.midway = true);
         }
         self.told = self.notes.len();
@@ -89,8 +93,9 @@ impl Conversation {
 
     /// What still waits once a turn is over becomes a request, or a note when the work goes on.
     pub fn hear_late(&mut self, now: f64) -> Option<Late> {
-        let text = joined(&std::mem::take(&mut self.waiting))?;
-        match self.hear(&text, now) {
+        let words = joined(&std::mem::take(&mut self.waiting))?;
+        let text = words.received();
+        match self.hear(words, now) {
             Ok(Heard::Answer { planned }) => Some(Late { text, planned }),
             _ => None,
         }
@@ -99,14 +104,32 @@ impl Conversation {
     /// What nobody read when all stopped. It is offered again in the line, "" when there is nothing.
     pub fn unread(&self) -> String {
         let runs = self.busy || self.phase.under_way() || self.phase == Phase::Framing;
-        joined(&self.waiting).filter(|_| !runs).unwrap_or_default()
+        let waiting = joined(&self.waiting).filter(|_| !runs);
+        waiting.unwrap_or_default().text
     }
 }
 
 /// Several messages as one.
-fn joined(waiting: &[Waiting]) -> Option<String> {
+fn joined(waiting: &[Waiting]) -> Option<Words> {
     let texts: Vec<&str> = waiting.iter().map(|said| said.text.as_str()).collect();
-    (!texts.is_empty()).then(|| texts.join("\n\n"))
+    let mut prompt = Vec::new();
+    if waiting.iter().any(|said| !said.prompt.is_empty()) {
+        let piece = |text: &str, typed| Piece {
+            text: text.into(),
+            typed,
+        };
+        for said in waiting {
+            if !prompt.is_empty() {
+                prompt.push(piece("\n\n", false));
+            }
+            if said.prompt.is_empty() {
+                prompt.push(piece(&said.text, true));
+            }
+            prompt.extend(said.prompt.iter().cloned());
+        }
+    }
+    let text = texts.join("\n\n");
+    (!texts.is_empty()).then_some(Words { text, prompt })
 }
 
 #[cfg(test)]

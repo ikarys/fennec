@@ -31,6 +31,7 @@ use crate::review::accept::{self, Accepted, Decision};
 use crate::review::proposal;
 use crate::review::reading::{self, Opened};
 use crate::store::now;
+use crate::workspace::commands;
 use crate::workspace::folders;
 use crate::workspace::guide::Guide;
 
@@ -92,6 +93,8 @@ pub struct New {
     source: String,
     /// A group of this folder's project, "" for none.
     group: String,
+    /// The first message, "" when it is not known yet. It is said after: here, only one that cannot be said is refused.
+    text: String,
 }
 
 /// The changes of a file.
@@ -167,10 +170,11 @@ pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode
             "" => None,
             text => Some(folders::open(&app.config.home, text)?),
         };
+        // Before the copy: a refusal leaves nothing behind.
+        commands::words(&app.config.home, source.as_deref(), &new.text)?;
         let project = source.as_ref().map(|path| path.display().to_string());
         let project = project.as_deref().unwrap_or(NO_FOLDER);
         if !new.group.is_empty() {
-            // Before the copy: a refusal leaves nothing behind.
             app.library.read().known(project, &new.group)?;
         }
         let last = app.models.last.read();

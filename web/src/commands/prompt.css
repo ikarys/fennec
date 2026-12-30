@@ -1,0 +1,19 @@
+/* Under the request, out of its way. */
+.said__line + .fold > summary {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 450;
+}
+
+/* The text of a command, as the model gets it. */
+.prompt {
+  max-height: 300px;
+  overflow: auto;
+  font-weight: 450;
+  white-space: pre-wrap;
+}
+
+.prompt mark {
+  color: var(--you);
+  background: none;
+}

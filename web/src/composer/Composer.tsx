@@ -1,6 +1,10 @@
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import type { Here } from "../api/client";
 import type { Brain, ComposerState, MindChange, Waiting } from "../api/types";
+import { CommandList, optionOf } from "../commands/CommandList";
+import { Expects } from "../commands/Expects";
+import { useCommands } from "../commands/useCommands";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -13,6 +17,8 @@ import "./Composer.css";
 export interface ComposerProps {
   /** Where the words go: what is typed and not sent stays there. */
   place: string;
+  /** Which commands can be called there. */
+  here: Here;
   state: ComposerState;
   /** Who answers, `null` when that is not chosen here. */
   brain: Brain | null;
@@ -29,13 +35,15 @@ export interface ComposerProps {
   onUnsay: (at: number) => Promise<boolean>;
   /** Hands the work over, with what is written; resolves to whether it went. */
   onHandOver: (text: string) => Promise<boolean>;
+  /** Starts another session. */
+  onNew: () => void;
   /** Moves in the tree, from an empty line. */
   onMove: (step: 1 | -1) => void;
 }
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, state, brain, closed, error, onMind, onSend, onStop, onUnsay, onHandOver, onMove } = props;
+  const { place, here, state, brain, closed, error, onMind, onSend, onStop, onUnsay, onHandOver, onNew, onMove } = props;
   const [text, setText] = useKept(place);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -63,8 +71,16 @@ export function Composer(props: ComposerProps) {
     setText((now) => (now.trim() === "" ? said : `${said}\n${now}`));
     field.current?.focus();
   };
+  const commands = useCommands(text, here, (picked) => {
+    setText(() => (picked.do === "write" ? picked.text : ""));
+    field.current?.focus();
+    if (picked.do === "model") void onMind({ model: picked.model });
+    if (picked.do === "new") onNew();
+  });
+  const list = `${id}-commands`;
   const offers = text === "" && state.next !== "";
   const press = (event: KeyboardEvent): void => {
+    if (commands.press(event)) return;
     if (offers && event.key === "Tab" && !event.shiftKey) {
       event.preventDefault();
       takeNext();
@@ -93,6 +109,8 @@ export function Composer(props: ComposerProps) {
       {state.waiting.map((message) => (
         <WaitingRow key={message.at} message={message} onChange={() => change(message)} onRemove={() => onUnsay(message.at)} />
       ))}
+      {!closed && <CommandList id={list} picks={commands.picks} chosen={commands.chosen} onPoint={commands.point} onPick={commands.pick} />}
+      {!closed && commands.picks.length === 0 && commands.command !== null && <Expects command={commands.command} />}
       <div className="composer__box" hidden={closed}>
         <Line
           id={id}
@@ -103,6 +121,7 @@ export function Composer(props: ComposerProps) {
           onText={(typed) => setText(() => typed)}
           onSend={() => void send()}
           onKey={press}
+          list={commands.picks.length > 0 ? { id: list, chosen: optionOf(list, commands.chosen) } : undefined}
         />
         <div className="composer__bar">
           <label className="composer__target" htmlFor={id}>

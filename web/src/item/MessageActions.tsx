@@ -7,6 +7,7 @@ import "./MessageActions.css";
 
 const LOOKS: Record<Offer["kind"], { icon: IconName; name: string }> = {
   copy: { icon: "copy", name: "Copy" },
+  keep: { icon: "command", name: "Make it a command" },
   fork: { icon: "fork", name: "Fork into a new session" },
   edit: { icon: "edit", name: "Edit and ask again" },
   replay: { icon: "reload", name: "Ask again" },

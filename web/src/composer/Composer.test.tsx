@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { Brain, ComposerState, MindChange } from "../api/types";
+import * as api from "../api/client";
+import type { Brain, CommandChoice, CommandMenu, ComposerState, MindChange } from "../api/types";
 import { Composer } from "./Composer";
 
+vi.mock("../api/client");
+
+const here = { id: "c_0a", folder: "" };
 const state: ComposerState = {
   target: "Say", placeholder: "Say what you want", next: "", leave: "", waiting: [], can_stop: false, can_hand_over: true,
 };
@@ -12,22 +16,25 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onMove = vi.fn<(step: 1 | -1) => void>();
   const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
   const onHandOver = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
+  const onNew = vi.fn<() => void>();
   render(
     <Composer
       place="c_0a"
+      here={here}
       state={{ ...state, ...changes }}
       brain={brain}
       onMind={onMind}
       closed={false}
       error=""
       onSend={onSend}
+      onNew={onNew}
       onMove={onMove}
       onStop={async () => undefined}
       onUnsay={onUnsay}
       onHandOver={onHandOver}
     />,
   );
-  return { onMind, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onMind, onNew, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
@@ -132,6 +139,7 @@ test("what is typed stays in its session, through a reload too", async () => {
   const line = (place: string) => (
     <Composer
       place={place}
+      here={here}
       state={state}
       brain={null}
       closed={false}
@@ -141,6 +149,7 @@ test("what is typed stays in its session, through a reload too", async () => {
       onStop={async () => undefined}
       onUnsay={async () => true}
       onHandOver={async () => true}
+      onNew={() => undefined}
       onMove={() => undefined}
     />
   );
@@ -161,4 +170,87 @@ test("what is typed stays in its session, through a reload too", async () => {
   expect(field().value).toBe("other");
   again.rerender(line("new"));
   expect(field().value).toBe("");
+});
+
+const choice = (name: string, act: CommandChoice["act"] = { do: "write", text: `/${name} ` }): CommandChoice => ({
+  before: `/${name}`, word: "", after: "", what: `Does ${name}`, from: "yours", act,
+});
+const menu: CommandMenu = {
+  picks: [choice("fix"), choice("model", { do: "model", model: "glimmer" }), choice("new", { do: "new" })],
+  command: null,
+};
+const expected = { usage: "/fix <what>", what: "Fix a bug", path: "~/.claude/commands/fix.md", text: "Find the cause." };
+/** Types a line for which the server knows this. */
+const call = async (typed: string, known: CommandMenu, changes: Partial<ComposerState> = {}) => {
+  vi.mocked(api.getCommands).mockResolvedValue(known);
+  const shown = setup(changes);
+  await act(async () => fireEvent.change(shown.field, { target: { value: typed } }));
+  return shown;
+};
+const key = (field: HTMLElement, name: string) => act(async () => fireEvent.keyDown(field, { key: name }));
+const chosen = () => screen.queryByRole("option", { selected: true })?.textContent;
+
+test("a slash opens the commands of the session, words do not", async () => {
+  vi.mocked(api.getCommands).mockClear();
+  const { field } = await call("fix", menu);
+  expect(api.getCommands).not.toHaveBeenCalled();
+  await act(async () => fireEvent.change(field, { target: { value: "/" } }));
+  expect(api.getCommands).toHaveBeenCalledWith("/", here);
+  expect(screen.getAllByRole("option")).toHaveLength(3);
+  expect(field.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { selected: true }).id);
+});
+
+test("the arrows choose a command, Enter takes it", async () => {
+  const { field, onMind, onMove, onSend } = await call("/", menu);
+  await key(field, "ArrowUp");
+  expect(chosen()).toContain("/new");
+  await key(field, "ArrowDown");
+  expect(chosen()).toContain("/fix");
+  await key(field, "Enter");
+  expect(field.value).toBe("/fix ");
+  await act(async () => fireEvent.change(field, { target: { value: "/m" } }));
+  await key(field, "ArrowDown");
+  await key(field, "Tab");
+  expect(onMind).toHaveBeenCalledWith({ model: "glimmer" });
+  expect([field.value, onMove.mock.calls.length, onSend.mock.calls.length]).toEqual(["", 0, 0]);
+});
+
+test("a command is picked with the pointer too", async () => {
+  const { field, onNew } = await call("/", menu);
+  await act(async () => fireEvent.mouseDown(screen.getByRole("option", { name: /new/ })));
+  expect([onNew.mock.calls.length, field.value]).toEqual([1, ""]);
+});
+
+test("Escape closes the list until something else is typed", async () => {
+  const { field } = await call("/", menu);
+  const leave = vi.fn<(event: KeyboardEvent) => void>();
+  document.addEventListener("keydown", leave);
+  await key(field, "Escape");
+  document.removeEventListener("keydown", leave);
+  expect([screen.queryByRole("listbox"), leave.mock.calls.length]).toEqual([null, 0]);
+  await act(async () => fireEvent.change(field, { target: { value: "/f" } }));
+  expect(screen.getByRole("listbox")).toBeTruthy();
+});
+
+test("a command written in full is sent by Enter, unless another one was chosen", async () => {
+  const { field, onSend } = await call("/fix", { ...menu, command: expected });
+  await key(field, "ArrowDown");
+  await key(field, "ArrowUp");
+  await key(field, "Enter");
+  expect(onSend).toHaveBeenCalledWith("/fix");
+});
+
+test("words that were not looked at yet are sent as they are", async () => {
+  const { field, onSend } = await call("/", menu);
+  vi.mocked(api.getCommands).mockReturnValue(new Promise(() => undefined));
+  await act(async () => fireEvent.change(field, { target: { value: "/fi" } }));
+  await key(field, "Enter");
+  expect(onSend).toHaveBeenCalledWith("/fi");
+});
+
+test("it says what the command being written expects, and what it says", async () => {
+  await call("/fix the", { picks: [], command: expected });
+  expect(screen.getByText("/fix <what>")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "See what it says" }));
+  expect(screen.getByRole("dialog").textContent).toContain("Find the cause.");
 });

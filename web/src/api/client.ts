@@ -1,6 +1,6 @@
 import type { Factory } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, Folders, Item, MindChange, ModelStatus, OpenedFile, Passage, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Item, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -31,8 +31,8 @@ export const arrange = (what: Arrangement, body: object): Promise<unknown> => as
 /** One conversation. */
 export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`);
 
-/** Starts a conversation in a folder and in a group of its project, "" for none. */
-export const createItem = (source: string, group: string): Promise<Item> => ask("conversations", { source, group });
+/** Starts a conversation in a folder and in a group of its project, "" for none. Refused when `text` cannot be said there. */
+export const createItem = (source: string, group: string, text = ""): Promise<Item> => ask("conversations", { source, group, text });
 
 /** What the user can do in a conversation, beside accepting files. */
 export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app";
@@ -79,6 +79,20 @@ export const getFactory = (look: Look): Promise<Factory> => ask(`factory?${new U
 /** Does something in the factory. Gives the id of what was added, "" for nothing. */
 export const manage = async (what: string, body: object = {}): Promise<string> =>
   (await ask<{ id?: string }>(`factory/${what}`, body)).id ?? "";
+
+/** Where one writes: in a session, else in the folder a new one starts in. "" for none. */
+export interface Here {
+  id: string;
+  folder: string;
+}
+
+/** What can be called for what is typed. */
+export const getCommands = (typed: string, here: Here): Promise<CommandMenu> =>
+  ask(`commands?${new URLSearchParams({ typed, ...here })}`);
+
+/** Keeps a command. Gives how to call it. */
+export const keepCommand = async (here: Here, command: NewCommand): Promise<string> =>
+  (await ask<{ call: string }>("commands", { ...here, ...command })).call;
 
 /** Folders to pick from. */
 export const listFolders = (path: string): Promise<Folders> => ask(`folders${at(path)}`);

@@ -1,24 +1,28 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Message, Offer } from "../api/types";
+import type { Keeping } from "../commands/KeepDialog";
 import { makeLine } from "../testing-items";
 import { Said } from "./Said";
 import type { GoBack } from "./Said";
+
+const keeping = { project: true, save: vi.fn<Keeping["save"]>().mockResolvedValue("/page") };
 
 /** A request with everything one can do with it. */
 const show = (warning = "") => {
   const offers: Offer[] = [
     { kind: "copy", warning: "" },
+    { kind: "keep", warning: "" },
     { kind: "fork", warning: "" },
     { kind: "edit", warning },
     { kind: "replay", warning },
   ];
-  const message: Message = { role: "user", text: "Do it", work: null, time: "", speed: "", at: 7, failed: false, note: "", offers };
+  const message: Message = { role: "user", text: "Do it", command: "", prompt: [], work: null, time: "", speed: "", at: 7, failed: false, note: "", offers };
   const goBack = {
     replay: vi.fn<GoBack["replay"]>().mockResolvedValue(true),
     fork: vi.fn<GoBack["fork"]>().mockResolvedValue(undefined),
   };
-  render(<Said message={message} goBack={goBack} />);
+  render(<Said message={message} goBack={goBack} keeping={keeping} />);
   return goBack;
 };
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
@@ -75,32 +79,52 @@ test("an edit that is refused keeps its words, and Escape leaves the request as 
 
 test("a failure shows how to ask again, without pointing at it", async () => {
   const replay = vi.fn<GoBack["replay"]>().mockResolvedValue(true);
-  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", work: null, time: "", speed: "", at: 8, failed: true, note: "", offers });
+  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", command: "", prompt: [], work: null, time: "", speed: "", at: 8, failed: true, note: "", offers });
   const goBack: GoBack = { replay, fork: async () => undefined };
-  const { rerender } = render(<Said message={failure([{ kind: "replay", warning: "" }])} goBack={goBack} />);
+  const { rerender } = render(<Said message={failure([{ kind: "replay", warning: "" }])} goBack={goBack} keeping={keeping} />);
   expect(screen.getByRole("alert").textContent).toContain("no memory");
   expect(screen.queryByRole("group")).toBeNull();
   await press("Ask again");
   expect(replay).toHaveBeenCalledWith(8);
-  rerender(<Said message={failure([])} goBack={goBack} />);
+  rerender(<Said message={failure([])} goBack={goBack} keeping={keeping} />);
   expect(screen.queryByRole("button")).toBeNull();
 });
 
 test("an answer says what was done, how long it took and how fast it was written", () => {
   const work = { summary: [{ text: "1 step", tone: "plain" } as const], rows: [makeLine()] };
-  const answer: Message = { role: "agent", text: "Done.", work, time: "12 s", speed: "80 tokens/s", at: 9, failed: false, note: "", offers: [] };
+  const answer: Message = { role: "agent", text: "Done.", command: "", prompt: [], work, time: "12 s", speed: "80 tokens/s", at: 9, failed: false, note: "", offers: [] };
   const goBack: GoBack = { replay: async () => true, fork: async () => undefined };
-  const { container, rerender } = render(<Said message={answer} goBack={goBack} />);
+  const { container, rerender } = render(<Said message={answer} goBack={goBack} keeping={keeping} />);
   expect(container.textContent).toBe("1 stepDone.12 s80 tokens/s");
   fireEvent.click(screen.getByRole("button", { name: "1 step" }));
   expect(screen.getByRole("button", { name: /Ran make/ })).toBeTruthy();
   // It only led to a plan: nothing was said.
-  rerender(<Said message={{ ...answer, text: "" }} goBack={goBack} />);
+  rerender(<Said message={{ ...answer, text: "" }} goBack={goBack} keeping={keeping} />);
   expect(container.textContent).not.toContain("tokens/s");
 });
 
 test("what was read on the way says so", () => {
-  const message: Message = { role: "user", text: "in blue", work: null, time: "", speed: "", at: 9, failed: false, note: "read while it worked", offers: [] };
-  render(<Said message={message} goBack={{ replay: async () => true, fork: async () => undefined }} />);
+  const message: Message = { role: "user", text: "in blue", command: "", prompt: [], work: null, time: "", speed: "", at: 9, failed: false, note: "read while it worked", offers: [] };
+  render(<Said message={message} goBack={{ replay: async () => true, fork: async () => undefined }} keeping={keeping} />);
   expect(screen.getByText("read while it worked")).toBeTruthy();
+});
+
+test("a request becomes a command", async () => {
+  show();
+  await press("Make it a command");
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Prompt" }).value).toBe("Do it\n\n$ARGUMENTS");
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "page" } });
+  await press("Save");
+  expect(keeping.save).toHaveBeenCalledWith({ name: "page", what: "", text: "Do it\n\n$ARGUMENTS", scope: "project" });
+  expect(screen.getByRole("dialog").textContent).toContain("Type /page to use it");
+});
+
+test("a command shows its name, and what the model received", () => {
+  const prompt = [{ text: "Find the cause of: ", typed: false }, { text: "the total", typed: true }];
+  const message: Message = { role: "user", text: "/fix the total", command: "/fix", prompt, work: null, time: "", speed: "", at: 7, failed: false, note: "", offers: [] };
+  const { container } = render(<Said message={message} goBack={{ replay: async () => true, fork: async () => undefined }} keeping={keeping} />);
+  expect(container.querySelector(".said__line p")?.textContent).toBe("/fix the total");
+  expect(container.querySelector(".said__command")?.textContent).toBe("/fix");
+  expect(container.querySelector("details")?.textContent).toContain("Find the cause of: the total");
+  expect(container.querySelector("mark")?.textContent).toBe("the total");
 });

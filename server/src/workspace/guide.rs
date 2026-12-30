@@ -2,6 +2,7 @@
 
 use std::fs::File;
 use std::io::Read;
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -11,7 +12,7 @@ use crate::workspace::copies::Copies;
 /// The file, at the root of the folder.
 pub const PATH: &str = "AGENTS.md";
 /// The most that is given to the agent, in bytes: it takes room in each of its requests.
-const MOST: usize = 32 * 1024;
+pub(super) const MOST: usize = 32 * 1024;
 
 /// The instructions of a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -25,16 +26,21 @@ pub struct Guide {
     pub text: String,
 }
 
+/// The start of a text, as much as is given to the agent, and whether it was cut.
+pub(super) fn start_of(path: &Path) -> Option<(String, bool)> {
+    let mut bytes = Vec::new();
+    let file = File::open(path).ok()?;
+    file.take(MOST as u64 + 1).read_to_end(&mut bytes).ok()?;
+    let cut = bytes.len() > MOST;
+    bytes.truncate(MOST);
+    Some((String::from_utf8_lossy(&bytes).trim().to_owned(), cut))
+}
+
 impl Copies {
     /// The instructions of the project, in the user's version: what the agent writes there counts once accepted. A file
     /// that leads outside of the folder is not read.
     pub fn guide(&self) -> Option<Guide> {
-        let file = File::open(pages::find(&self.base(), PATH).ok()?).ok()?;
-        let mut bytes = Vec::new();
-        file.take(MOST as u64 + 1).read_to_end(&mut bytes).ok()?;
-        let cut = bytes.len() > MOST;
-        bytes.truncate(MOST);
-        let mut text = String::from_utf8_lossy(&bytes).trim().to_owned();
+        let (mut text, cut) = start_of(&pages::find(&self.base(), PATH).ok()?)?;
         if text.is_empty() {
             return None;
         }

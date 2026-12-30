@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::command::{self, Piece};
 use crate::conversation::{Conversation, Message, Role};
 use crate::text::plural;
 use crate::view::steps::{self, Work};
@@ -13,6 +14,10 @@ pub struct Said<'a> {
     pub role: Role,
     /// What is said, in Markdown for the agent.
     pub text: &'a str,
+    /// How it starts when it calls a command, like `/fix`. "" when it does not.
+    pub command: &'a str,
+    /// What the model got in its place. Empty when it got the same.
+    pub prompt: &'a [Piece],
     /// What the agent did before it answered.
     pub work: Option<Work>,
     /// How long the answer took, "" when it is not known.
@@ -44,6 +49,8 @@ pub struct Offer {
 pub enum Kind {
     /// Take its text.
     Copy,
+    /// Make a command of it, to ask it elsewhere.
+    Keep,
     /// Go on another way in a new session.
     Fork,
     /// Ask something else in its place.
@@ -64,6 +71,8 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
             Said {
                 role: message.role,
                 text: &message.text,
+                command: call(message),
+                prompt: &message.prompt,
                 work: Work::of(&message.steps),
                 time,
                 speed,
@@ -78,6 +87,12 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
             }
         })
         .collect()
+}
+
+/// The command a message starts with, "" when it calls none.
+fn call(message: &Message) -> &str {
+    let name = command::called(&message.text).filter(|_| !message.prompt.is_empty());
+    name.map_or("", |name| &message.text[..=name.len()])
 }
 
 impl Offer {
@@ -99,6 +114,9 @@ impl Offer {
         } else {
             vec![free(Kind::Copy)]
         };
+        if role == Role::User && !message.midway && c.job.is_none() && message.prompt.is_empty() {
+            offers.push(free(Kind::Keep));
+        }
         // A work of the factory belongs to its team, nothing moves under an agent that works, and what was read on the
         // way is no request.
         if message.midway || c.job.is_some() || c.at_rest().is_err() {
@@ -172,7 +190,7 @@ mod tests {
 
     #[test]
     fn a_request_can_be_changed_or_asked_again_and_not_its_answer() {
-        let request = vec![Kind::Copy, Kind::Fork, Kind::Edit, Kind::Replay];
+        let request = vec![Kind::Copy, Kind::Keep, Kind::Fork, Kind::Edit, Kind::Replay];
         let answer = vec![Kind::Copy, Kind::Fork];
         assert_eq!(
             kinds(&talked()),
@@ -203,8 +221,24 @@ mod tests {
     }
 
     #[test]
-    fn only_a_copy_is_offered_when_one_cannot_go_back() {
-        let only_copy = |c: &Conversation| kinds(c)[..4].iter().all(|kinds| *kinds == [Kind::Copy]);
+    fn a_message_that_calls_a_command_says_which_and_what_the_model_got() {
+        let mut c = talked();
+        c.messages[0].text = "/fix the total".into();
+        assert_eq!(all(&c)[0].command, "", "a path starts the same way");
+        let text = "Fix it.".into();
+        c.messages[0].prompt = vec![Piece { text, typed: false }];
+        let said = &all(&c)[0];
+        assert_eq!((said.command, said.prompt.len()), ("/fix", 1));
+        assert!(!kinds(&c)[0].contains(&Kind::Keep), "it is one already");
+        // Several messages read at once: the command is not at the start.
+        c.messages[0].text = "in blue\n\n/fix".into();
+        assert_eq!(all(&c)[0].command, "");
+    }
+
+    #[test]
+    fn nothing_is_asked_again_when_one_cannot_go_back() {
+        let stays = |kind: &Kind| matches!(kind, Kind::Copy | Kind::Keep);
+        let only_copy = |c: &Conversation| kinds(c).iter().flatten().all(stays);
         let mut old = talked();
         old.messages
             .iter_mut()
@@ -213,6 +247,12 @@ mod tests {
         busy.busy = true;
         work.job = Some(Job::default());
         assert!(only_copy(&old) && only_copy(&busy) && only_copy(&work));
+        assert!(
+            kinds(&work)
+                .iter()
+                .flatten()
+                .all(|kind| *kind == Kind::Copy)
+        );
     }
 
     #[test]

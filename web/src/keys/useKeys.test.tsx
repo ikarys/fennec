@@ -37,7 +37,7 @@ test("letters act out of a field, and are text inside", () => {
   render(<Page />);
   press("p");
   expect(show).toHaveBeenCalledOnce();
-  press("/");
+  press("i");
   expect(document.activeElement?.className).toBe("composer__input");
   press("n");
   expect(actions.start).not.toHaveBeenCalled();
@@ -66,4 +66,16 @@ test("nothing acts behind an open window", () => {
   expect(actions.start).not.toHaveBeenCalled();
   dialog.remove();
   expect(screen.getByText("Accept")).toBeTruthy();
+});
+
+test("a slash goes to the line, and is typed there when it is empty", () => {
+  render(<Page />);
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox");
+  // `false` when the browser is kept from typing it.
+  expect(press("/")).toBe(true);
+  expect(document.activeElement).toBe(line);
+  line.value = "a page";
+  press("Escape");
+  expect(press("/")).toBe(false);
+  expect(document.activeElement).toBe(line);
 });

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fennec_core::conversation::{Phase, Role};
+use fennec_core::conversation::{Message, Phase, Role};
 use fennec_core::plan::{CheckBefore, Frame};
 use fennec_core::{prompts, reply};
 
@@ -12,6 +12,7 @@ use crate::fennec::Fennec;
 use crate::flow::turn::{self, Did, On};
 use crate::flow::{chat, spawn};
 use crate::store::now;
+use crate::workspace::commands;
 
 /// Times a plan is asked for, when it cannot be read.
 const ATTEMPTS: usize = 2;
@@ -46,12 +47,15 @@ pub fn hand_over(app: &Arc<Fennec>, id: &str, last: &str) -> Result<()> {
     if last.is_empty() {
         return begin(app, id, Brief::default());
     }
+    let source = app.store.get(id)?.source;
+    let words = commands::words(&app.config.home, source.as_deref(), last)?;
     let brief = Brief {
-        extra: format!("The user just said: {last}"),
+        extra: format!("The user just said: {}", words.received()),
         ..Brief::default()
     };
     begin(app, id, brief)?;
-    app.store.update(id, |c| c.say(Role::User, last, now()))
+    app.store
+        .update(id, |c| c.messages.push(Message::heard(words, now())))
 }
 
 /// Writes the plan again, with the user's answers.

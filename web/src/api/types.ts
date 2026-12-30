@@ -190,15 +190,25 @@ export type Sheet =
 
 /** Something to do with a message. */
 export interface Offer {
-  kind: "copy" | "fork" | "edit" | "replay";
+  kind: "copy" | "keep" | "fork" | "edit" | "replay";
   /** What it costs, to read before. "" when nothing is lost. */
   warning: string;
+}
+
+/** A part of what the model got: words of the user, or of the file of a command. */
+export interface Piece {
+  text: string;
+  typed: boolean;
 }
 
 /** One entry of the log. */
 export interface Message {
   role: "user" | "agent" | "system";
   text: string;
+  /** How it starts when it calls a command, like `/fix`. "" when it does not. */
+  command: string;
+  /** What the model got in its place. Empty when it got the same. */
+  prompt: Piece[];
   /** What was done before saying it, `null` when it only spoke. */
   work: Work | null;
   /** How long it took, and how fast the model wrote on average. "" when it is not known. */
@@ -327,6 +337,48 @@ export interface Brain {
 export interface MindChange {
   model?: string;
   effort?: string;
+}
+
+/** What picking a line of the commands does. */
+export type CommandAct = { do: "write"; text: string } | { do: "model"; model: string } | { do: "new" };
+
+/** A line of the commands. Its name comes in three parts, to show the one that was typed. */
+export interface CommandChoice {
+  before: string;
+  word: string;
+  after: string;
+  /** What it does. */
+  what: string;
+  /** Where it comes from. */
+  from: string;
+  act: CommandAct;
+}
+
+/** What a command expects after its name. */
+export interface ExpectedCommand {
+  usage: string;
+  what: string;
+  /** Where its file is. */
+  path: string;
+  /** What the file says. */
+  text: string;
+}
+
+/** What can be called for what is typed. */
+export interface CommandMenu {
+  /** The best first. */
+  picks: CommandChoice[];
+  /** The command whose name is written in full. */
+  command: ExpectedCommand | null;
+}
+
+/** A command to keep. */
+export interface NewCommand {
+  name: string;
+  what: string;
+  text: string;
+  /** Where it can be called. */
+  scope: "project" | "user";
 }
 
 /** A session another one can be under. */

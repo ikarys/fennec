@@ -17,6 +17,13 @@ export const write = (): void => {
   lines.find((line) => line.closest("[hidden]") === null)?.focus();
 };
 
+/** Goes to the line. Whether `/` belongs there: it starts a command, where nothing is written. */
+const command = (): boolean => {
+  write();
+  const line = document.activeElement;
+  return line instanceof HTMLTextAreaElement && line.matches(".composer__input") && line.value === "";
+};
+
 /** Whether letters typed here are text. */
 const isField = (target: Element): boolean => target.matches('input:not([type="radio"], [type="checkbox"]), textarea, select');
 
@@ -60,6 +67,11 @@ export function useKeys(actions: KeyActions): void {
         if (key.length === 1) stray = Date.now();
         return;
       }
+      if (key === "/") {
+        // Typed in the line by the browser itself.
+        if (!command()) event.preventDefault();
+        return;
+      }
       if (letter(key, latest.current)) event.preventDefault();
       else stray = Date.now();
     };
@@ -72,7 +84,7 @@ export function useKeys(actions: KeyActions): void {
 function letter(key: string, { move, start }: KeyActions): boolean {
   if (key === "j") move(1);
   else if (key === "k") move(-1);
-  else if (key === "/" || key === "i") write();
+  else if (key === "i") write();
   else if (key === "n") start();
   else return hot(key) || (key === "e" && answer());
   return true;

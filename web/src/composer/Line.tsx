@@ -14,13 +14,15 @@ export interface LineProps {
   onText: (text: string) => void;
   /** Enter was pressed, without Shift. */
   onSend: () => void;
-  /** Any other key. */
+  /** Any key, before Enter sends: one it prevents goes no further. */
   onKey?: (event: KeyboardEvent) => void;
+  /** The list these words open, and its chosen line. */
+  list?: { id: string; chosen: string };
   ref?: Ref<HTMLTextAreaElement>;
 }
 
 /** Where one writes: it grows with its words, Enter sends, Shift+Enter starts a line. */
-export function Line({ id, label, placeholder, text, onText, onSend, onKey, ref }: LineProps) {
+export function Line({ id, label, placeholder, text, onText, onSend, onKey, list, ref }: LineProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => field.current as HTMLTextAreaElement, []);
   useLayoutEffect(() => {
@@ -36,14 +38,19 @@ export function Line({ id, label, placeholder, text, onText, onSend, onKey, ref 
       className="composer__input"
       rows={1}
       aria-label={label}
+      aria-autocomplete={list && "list"}
+      aria-controls={list?.id}
+      aria-activedescendant={list?.chosen}
       placeholder={placeholder}
       value={text}
       onChange={(event) => onText(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          onSend();
-        } else onKey?.(event);
+        // A word being composed takes its own keys.
+        if (event.nativeEvent.isComposing) return;
+        onKey?.(event);
+        if (event.isDefaultPrevented() || event.key !== "Enter" || event.shiftKey) return;
+        event.preventDefault();
+        onSend();
       }}
     />
   );

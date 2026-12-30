@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { Message, Offer } from "../api/types";
+import { KeepDialog } from "../commands/KeepDialog";
+import type { Keeping } from "../commands/KeepDialog";
+import { Received } from "../commands/Received";
 import { WorkFold } from "../steps/WorkFold";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -23,12 +26,13 @@ export interface GoBack {
 export interface SaidProps {
   message: Message;
   goBack: GoBack;
+  keeping: Keeping;
   /** It is the one that was looked for. */
   found?: boolean;
 }
 
 /** One message, with what can be done with it. */
-export function Said({ message, goBack, found = false }: SaidProps) {
+export function Said({ message, goBack, keeping, found = false }: SaidProps) {
   const { role, text, work, at, failed, offers } = message;
   /** What was picked and waits for a word of the user. */
   const [open, setOpen] = useState<Offer | null>(null);
@@ -66,6 +70,8 @@ export function Said({ message, goBack, found = false }: SaidProps) {
       ) : (
         <Words message={message} actions={actions} />
       )}
+      {!editing && message.prompt.length > 0 && <Received prompt={message.prompt} />}
+      {open?.kind === "keep" && <KeepDialog text={text} project={keeping.project} onSave={keeping.save} onClose={close} />}
       {open?.kind === "replay" && (
         <ConfirmDialog title="Ask this again?" yes="Drop and ask again" no="Cancel" onConfirm={() => goBack.replay(at)} onClose={close}>
           {open.warning}
@@ -83,11 +89,14 @@ interface WordsProps {
 }
 
 /** What a message says. */
-function Words({ message: { role, text, time, speed, at, note }, actions }: WordsProps) {
+function Words({ message: { role, text, command, time, speed, at, note }, actions }: WordsProps) {
   if (role !== "agent") {
     return (
       <div className="said__line">
-        <p>{text}</p>
+        <p>
+          {command !== "" && <span className="said__command">{command}</span>}
+          {text.slice(command.length)}
+        </p>
         {actions}
         {note !== "" && <span className="said__note">{note}</span>}
         {role === "user" && <time className="said__at">{ago(at)}</time>}

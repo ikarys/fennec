@@ -1,6 +1,7 @@
 //! The API as a page uses it, with a script in place of the engine.
 
 mod chat;
+mod commands;
 mod commit;
 mod factory;
 mod library;

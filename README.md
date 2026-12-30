@@ -70,6 +70,21 @@ first start.
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
 title line says so. What the agent writes in it counts once you accept it.
 
+### Commands
+
+Type `/` to call a prompt you use often. A command is a Markdown file, at the place and in the form Claude Code gives
+them, so the same files serve both:
+
+- `.claude/commands/NAME.md` in the folder of the session, for this project. It wins when both have the name;
+- `~/.claude/commands/NAME.md`, for all your projects.
+
+`/NAME what follows` sends the text of the file, with what follows in the place of `$ARGUMENTS`, or at the end when the
+file does not have it. The message keeps what you typed, and shows what the model received. `description` and
+`argument-hint` are read at the top of the file. Not handled: `$1`, `` !`command` ``, `@file` and folders of commands: the
+text is sent as it is, nothing in it is run. A command that counts on the tools of Claude Code will not find them here.
+
+"Make it a command", on any of your requests, writes such a file. Fennec has two of its own: `/model` and `/new`.
+
 Ask for another session at any time ("open another session for X"): it is prepared under this one, or beside it if you say
 so, with what this one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
 

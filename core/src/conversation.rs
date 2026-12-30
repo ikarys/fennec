@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::changes::Change;
+use crate::command::{self, Piece, Words};
 use crate::factory::job::Job;
 use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, TaskStatus};
@@ -78,6 +79,9 @@ pub struct Message {
     pub role: Role,
     /// What is said, in Markdown for the agent.
     pub text: String,
+    /// What the model got in its place, when the user called a command. Empty when it got the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prompt: Vec<Piece>,
     /// What the agent did before it answered, or before it was stopped.
     #[serde(default)]
     pub steps: Vec<Step>,
@@ -104,6 +108,7 @@ impl Message {
         Self {
             role,
             text: text.into(),
+            prompt: Vec::new(),
             steps: Vec::new(),
             took: None,
             at,
@@ -111,6 +116,19 @@ impl Message {
             failed: false,
             midway: false,
         }
+    }
+
+    /// Words of the user.
+    pub fn heard(Words { text, prompt }: Words, at: f64) -> Self {
+        Self {
+            prompt,
+            ..Self::new(Role::User, text, at)
+        }
+    }
+
+    /// What the model got.
+    pub fn received(&self) -> String {
+        command::received(&self.text, &self.prompt)
     }
 }
 
@@ -311,7 +329,7 @@ impl Conversation {
             return Err(Refused("say what you want first"));
         }
         let text = prepared.opening();
-        self.hear(&text, now)?;
+        self.hear(text.as_str(), now)?;
         self.title = prepared.title;
         Ok(text)
     }
@@ -379,33 +397,37 @@ impl Conversation {
     }
 
     /// Takes a message from the user: a note for the work, or something to answer.
-    pub fn hear(&mut self, text: &str, now: f64) -> Result<Heard, Refused> {
+    pub fn hear(&mut self, words: impl Into<Words>, now: f64) -> Result<Heard, Refused> {
+        let words = words.into();
+        let received = words.received();
         match self.phase {
             Phase::Queued | Phase::Working => {
-                self.say(Role::User, text, now);
-                self.notes.push(text.to_owned());
+                self.messages.push(Message::heard(words, now));
+                self.notes.push(received);
                 Ok(Heard::Noted)
             }
             Phase::Blocked | Phase::OffTrack => {
-                self.say(Role::User, text, now);
-                if !self.decide(text, now) {
-                    self.resume(text, now);
+                self.messages.push(Message::heard(words, now));
+                if !self.decide(&received, now) {
+                    self.resume(&received, now);
                 }
                 Ok(Heard::Noted)
             }
             phase => {
                 if self.busy || phase == Phase::Framing {
-                    let text = text.to_owned();
-                    self.waiting.push(Waiting { text, at: now });
+                    let Words { text, prompt } = words;
+                    let at = now;
+                    self.waiting.push(Waiting { text, prompt, at });
                     return Ok(Heard::Noted);
                 }
-                self.say(Role::User, text, now);
+                let title = shorten(&words.text, TITLE_WIDTH);
+                self.messages.push(Message::heard(words, now));
                 self.asked.clear();
                 self.waiting.clear();
                 self.next.clear();
                 self.prepared = None;
                 if self.messages.len() == 1 {
-                    self.title = shorten(text, TITLE_WIDTH);
+                    self.title = title;
                 }
                 self.seat_answerer(now);
                 self.busy = true;

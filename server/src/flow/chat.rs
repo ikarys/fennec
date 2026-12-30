@@ -15,13 +15,14 @@ use crate::flow::prepare::prepare;
 use crate::flow::turn::{self, On};
 use crate::flow::{rewind, spawn};
 use crate::store::now;
+use crate::workspace::commands;
 
 /// Takes a message: a note for the work, or something to answer.
 pub fn hear(app: &Arc<Fennec>, id: &str, text: &str) -> Result<()> {
     hear_after(app, id, text, |_| Ok(()))
 }
 
-/// Takes a message once the conversation is made ready for it. A refusal of either changes nothing.
+/// Takes a message, a command replaced by its prompt, once the conversation is made ready for it. A refusal of either changes nothing.
 pub fn hear_after(
     app: &Arc<Fennec>,
     id: &str,
@@ -29,17 +30,19 @@ pub fn hear_after(
     ready: impl FnOnce(&mut Conversation) -> Result<()>,
 ) -> Result<()> {
     let stop = app.store.stop(id)?;
+    let source = app.store.get(id)?.source;
+    let words = commands::words(&app.config.home, source.as_deref(), text)?;
+    let received = words.received();
     let heard = app.store.change(id, |c| {
         ready(c)?;
-        let heard = c.hear(text, now())?;
+        let heard = c.hear(words, now())?;
         if matches!(heard, Heard::Answer { .. }) {
             stop.clear();
         }
         Ok(heard)
     })?;
     if let Heard::Answer { planned } = heard {
-        let text = text.to_owned();
-        spawn(app, id, move |app, id| answer(app, id, &text, planned));
+        spawn(app, id, move |app, id| answer(app, id, &received, planned));
     }
     Ok(())
 }

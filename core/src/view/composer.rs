@@ -94,7 +94,7 @@ impl<'a> Composer<'a> {
             },
             leave,
             waiting: waiting
-                .map(|Waiting { text, at }| Wait {
+                .map(|Waiting { text, at, .. }| Wait {
                     text,
                     at: *at,
                     when,
@@ -221,6 +221,7 @@ mod tests {
     fn what_waits_says_when_it_is_read_and_goes_back_to_the_line_once_all_stops() {
         let more = |c: &mut Conversation| {
             c.waiting = vec![Waiting {
+                prompt: Vec::new(),
                 text: "in blue".into(),
                 at: 2.0,
             }];

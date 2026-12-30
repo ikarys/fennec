@@ -4,6 +4,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
 pub mod changes;
+pub mod command;
 pub mod conversation;
 pub mod factory;
 pub mod library;

@@ -47,6 +47,11 @@
   align-self: flex-start;
 }
 
+.said__command {
+  color: var(--you);
+  font: 600 13.5px/1.5 var(--mono);
+}
+
 .said__note {
   flex: none;
   color: var(--you);

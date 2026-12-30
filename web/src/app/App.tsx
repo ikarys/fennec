@@ -121,6 +121,7 @@ export function App() {
     <footer className="app__foot">
       <Composer
         place={of?.id ?? "new"}
+        here={{ id: of?.id ?? "", folder: of === null ? place.folder : "" }}
         state={of?.composer ?? fresh(place)}
         brain={of === null ? fennec.brain : of.brain}
         closed={of?.prepared != null}
@@ -130,6 +131,7 @@ export function App() {
         onStop={() => act("stop")}
         onUnsay={(at) => act("unsay", { at })}
         onHandOver={(text) => act("handoff", { text })}
+        onNew={startHere}
         onMove={move}
       />
       <Hint />

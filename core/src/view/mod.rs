@@ -3,6 +3,7 @@
 pub mod activity;
 pub mod approval;
 pub mod canvas;
+pub mod commands;
 pub mod composer;
 pub mod entry;
 pub mod factory;

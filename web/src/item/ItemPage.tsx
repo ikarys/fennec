@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { arrange } from "../api/client";
+import { arrange, keepCommand } from "../api/client";
 import type { Action, Decision } from "../api/client";
 import type { Accepted, Item, ModelStatus, Part, Tab } from "../api/types";
+import type { Keeping } from "../commands/KeepDialog";
 import { WorkflowPart } from "../factory/WorkflowPart";
 import { Portrait } from "../factory/Portrait";
 import { Preview } from "../preview/Preview";
@@ -104,6 +105,10 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
       onFiles={part === "files" ? undefined : () => go("files")}
     />
   );
+  const keeping: Keeping = {
+    project: item.project.folder !== "",
+    save: (command) => keepCommand({ id: item.id, folder: "" }, command),
+  };
   const views: Record<Part, () => ReactNode> = {
     now: () => <Now item={item} act={act} />,
     preview: () =>
@@ -126,7 +131,7 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
         </Card>
       ),
     workflow: () => item.job && <WorkflowPart job={item.job} />,
-    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text) => act("replay", { at, text }) }} />,
+    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text) => act("replay", { at, text }) }} keeping={keeping} />,
   };
   const show = (path: string): void => {
     preview.show(path);

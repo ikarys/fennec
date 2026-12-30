@@ -45,7 +45,7 @@ test("the first words of a new request make its conversation", async () => {
   const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
-  expect(api.createItem).toHaveBeenCalledWith("", "");
+  expect(api.createItem).toHaveBeenCalledWith("", "", "Hello");
   expect(api.act).toHaveBeenCalledWith("c_9", "messages", { text: "Hello" });
   expect([heading(), line.value, window.location.hash]).toEqual(["Hello", "", "#c_9"]);
 });
@@ -177,7 +177,7 @@ test("a new request starts in the project and the group it is asked in", async (
   expect(document.activeElement).toBe(line);
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
-  expect(api.createItem).toHaveBeenCalledWith("/home/me/shop", "UI");
+  expect(api.createItem).toHaveBeenCalledWith("/home/me/shop", "UI", "Hello");
 });
 
 test("the figures take the place of the sessions, and what waits is still said", async () => {
@@ -255,7 +255,7 @@ test("the model is chosen before the first words, then for the open session", as
 });
 
 test("pictures leave the conversation when the settings say so, and that is remembered", async () => {
-  const messages = [{ role: "agent" as const, text: "![Two plates](plates.png)", work: null, time: "", speed: "", at: 1, failed: false, note: "", offers: [] }];
+  const messages = [{ role: "agent" as const, text: "![Two plates](plates.png)", command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, note: "", offers: [] }];
   vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", messages }));
   window.location.hash = "c_1";
   await start();

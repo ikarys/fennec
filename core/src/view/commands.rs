@@ -1,0 +1,326 @@
+//! What can be called while a message that starts with `/` is being typed.
+
+use serde::Serialize;
+
+use crate::command::{self, Command, Scope};
+use crate::view::pick::Pick;
+
+/// Chooses who answers.
+const MODEL: &str = "model";
+/// Starts another session.
+const NEW: &str = "new";
+/// What Fennec does itself, with what each does.
+const OWN: [(&str, &str); 2] = [
+    (MODEL, "Choose who answers"),
+    (NEW, "Start another session"),
+];
+/// Shorter words are only looked for in the names: they are in every description.
+const TELLING: usize = 3;
+
+/// The list over the line, and the command that is being written.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Menu {
+    /// What can be picked, the best first.
+    pub picks: Vec<Choice>,
+    /// The command whose name is written in full.
+    pub command: Option<Expected>,
+}
+
+/// A line of the list. Its name comes in three parts, to show the one that was typed.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Choice {
+    /// The name before what was typed.
+    pub before: String,
+    /// What was typed.
+    pub word: String,
+    /// The name after it.
+    pub after: String,
+    /// What it does.
+    pub what: String,
+    /// Where it comes from.
+    pub from: &'static str,
+    /// What picking it does.
+    pub act: Act,
+}
+
+/// What picking a line does.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum Act {
+    /// Puts this in the line, to go on writing.
+    Write {
+        /// The line.
+        text: String,
+    },
+    /// Has this model answer.
+    Model {
+        /// Its name.
+        model: String,
+    },
+    /// Starts another session.
+    New,
+}
+
+/// What a command expects after its name.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Expected {
+    /// How to write it.
+    pub usage: String,
+    /// What it does.
+    pub what: String,
+    /// Where its file is.
+    pub path: String,
+    /// What the file says.
+    pub text: String,
+}
+
+/// Where a message is being typed.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Around<'a> {
+    /// The commands of the user, the ones that win first.
+    pub commands: &'a [Command],
+    /// Who can answer. Empty where it is not chosen.
+    pub models: &'a [Pick],
+    /// Another session can be started from here.
+    pub session: bool,
+}
+
+/// Fennec does this itself.
+pub fn is_own(name: &str) -> bool {
+    OWN.iter().any(|(own, _)| *own == name)
+}
+
+impl Menu {
+    /// What there is for this line. Nothing for a path or for words.
+    pub fn of(typed: &str, around: Around<'_>) -> Self {
+        let Some(rest) = typed.strip_prefix('/') else {
+            return Self::default();
+        };
+        let named = command::called(typed);
+        let find = |name| around.commands.iter().find(|one| one.name == name);
+        let command = named.and_then(find);
+        let picks = match rest.split_once(char::is_whitespace) {
+            None => names(&rest.to_lowercase(), around),
+            Some((MODEL, asked)) if command.is_none() => models(asked, around.models),
+            Some(_) => Vec::new(),
+        };
+        Self {
+            picks,
+            command: command.map(Expected::of),
+        }
+    }
+}
+
+impl Expected {
+    /// What this command expects.
+    fn of(command: &Command) -> Self {
+        let Command { name, hint, .. } = command;
+        Self {
+            usage: format!("/{name} {hint}").trim_end().to_owned(),
+            what: command.what.clone(),
+            path: command.path.clone(),
+            text: command.text.clone(),
+        }
+    }
+}
+
+/// The commands that match, the ones named like it first.
+fn names(wanted: &str, around: Around<'_>) -> Vec<Choice> {
+    let kept = around.commands.iter().map(|command| {
+        let from = match command.scope {
+            Scope::Project => "this project",
+            Scope::User => "yours",
+        };
+        (command.name.as_str(), command.what.as_str(), from)
+    });
+    let own = OWN.into_iter().filter(|(name, _)| {
+        let useful = match *name {
+            MODEL => !around.models.is_empty(),
+            _ => around.session,
+        };
+        useful && !around.commands.iter().any(|command| command.name == *name)
+    });
+    let own = own.map(|(name, what)| (name, what, "Fennec"));
+    let mut found: Vec<(u8, Choice)> = kept
+        .chain(own)
+        .filter_map(|(name, what, from)| {
+            let rank = rank(wanted, name, what)?;
+            Some((rank, choice(wanted, name, what, from)))
+        })
+        .collect();
+    // Stable: the same ranks stay in their order.
+    found.sort_by_key(|(rank, _)| *rank);
+    found.into_iter().map(|(_, choice)| choice).collect()
+}
+
+/// How well a command matches, 0 for the best. `None` when it does not.
+fn rank(wanted: &str, name: &str, what: &str) -> Option<u8> {
+    let name = name.to_lowercase();
+    if name == wanted {
+        Some(0)
+    } else if name.starts_with(wanted) {
+        Some(1)
+    } else if name.contains(wanted) {
+        Some(2)
+    } else {
+        let telling = wanted.chars().count() >= TELLING;
+        (telling && what.to_lowercase().contains(wanted)).then_some(3)
+    }
+}
+
+/// The line of a command.
+fn choice(wanted: &str, name: &str, what: &str, from: &'static str) -> Choice {
+    // Names are ASCII: a place in the lowercase name is a place in the name.
+    let start = name.to_ascii_lowercase().find(wanted);
+    let (start, end) = start.map_or((0, 0), |start| (start, start + wanted.len()));
+    Choice {
+        before: format!("/{}", &name[..start]),
+        word: name[start..end].to_owned(),
+        after: name[end..].to_owned(),
+        what: what.to_owned(),
+        from,
+        act: if from == "Fennec" && name == NEW {
+            Act::New
+        } else {
+            Act::Write {
+                text: format!("/{name} "),
+            }
+        },
+    }
+}
+
+/// The models that hold these words.
+fn models(asked: &str, models: &[Pick]) -> Vec<Choice> {
+    let asked = asked.trim().to_lowercase();
+    let matching = models
+        .iter()
+        .filter(|pick| !pick.off_limits && pick.label.to_lowercase().contains(&asked));
+    matching
+        .map(|pick| Choice {
+            before: pick.label.clone(),
+            word: String::new(),
+            after: String::new(),
+            what: String::new(),
+            from: if pick.on { "answers now" } else { "" },
+            act: Act::Model {
+                model: pick.value.clone(),
+            },
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A command, with what it does.
+    fn made(name: &str, what: &str, scope: Scope) -> Command {
+        let file = format!("---\ndescription: {what}\nargument-hint: <what>\n---\nDo it.");
+        Command::read(name, &file, scope, format!("{name}.md")).unwrap()
+    }
+
+    /// The names offered for a line, in a session with a few commands and two models.
+    fn offered(typed: &str) -> Vec<String> {
+        let menu = menu(typed);
+        let name = |one: &Choice| format!("{}[{}]{}", one.before, one.word, one.after);
+        menu.picks.iter().map(name).collect()
+    }
+
+    /// The menu of a line there.
+    fn menu(typed: &str) -> Menu {
+        let commands = [
+            made("prefix", "Rename things", Scope::Project),
+            made("fix", "Fix a bug", Scope::User),
+            made("spike", "Explore one question", Scope::User),
+        ];
+        let models = [
+            Pick::new("a", "Glimmer", true),
+            Pick::new("b", "Qwen", false),
+        ];
+        let around = Around {
+            commands: &commands,
+            models: &models,
+            session: true,
+        };
+        Menu::of(typed, around)
+    }
+
+    #[test]
+    fn a_slash_lists_everything_in_order() {
+        let all = ["/[]prefix", "/[]fix", "/[]spike", "/[]model", "/[]new"];
+        assert_eq!(offered("/"), all);
+        let from: Vec<&str> = menu("/").picks.iter().map(|one| one.from).collect();
+        assert_eq!(from, ["this project", "yours", "yours", "Fennec", "Fennec"]);
+    }
+
+    #[test]
+    fn the_name_itself_comes_before_the_ones_that_hold_it() {
+        assert_eq!(offered("/fix"), ["/[fix]", "/pre[fix]"]);
+        assert_eq!(offered("/FI"), ["/[fi]x", "/pre[fi]x"]);
+    }
+
+    #[test]
+    fn a_description_is_looked_in_for_a_telling_word_only() {
+        assert_eq!(offered("/question"), ["/[]spike"]);
+        assert_eq!(offered("/ex"), [""; 0]);
+    }
+
+    #[test]
+    fn words_and_paths_offer_nothing() {
+        for typed in ["", "fix", " /fix", "/etc/hosts is wrong", "/unknown it"] {
+            assert_eq!(menu(typed), Menu::default(), "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_command_written_in_full_says_what_it_expects() {
+        assert_eq!(menu("/fi").command, None);
+        for typed in ["/fix", "/fix ", "/fix the total\nand more"] {
+            let command = menu(typed).command.unwrap();
+            assert_eq!(
+                (command.usage.as_str(), command.text.as_str()),
+                ("/fix <what>", "Do it.")
+            );
+        }
+        assert_eq!(menu("/fix the total").picks, []);
+    }
+
+    #[test]
+    fn a_model_is_picked_by_a_part_of_its_name() {
+        assert_eq!(offered("/model "), ["Glimmer[]", "Qwen[]"]);
+        let picks = menu("/model qw").picks;
+        let model = "b".into();
+        assert_eq!((picks.len(), &picks[0].act), (1, &Act::Model { model }));
+    }
+
+    #[test]
+    fn picking_writes_the_name_or_starts_a_session() {
+        let text = "/fix ".into();
+        assert_eq!(menu("/fix").picks[0].act, Act::Write { text });
+        assert_eq!(menu("/new").picks[0].act, Act::New);
+    }
+
+    #[test]
+    fn what_makes_no_sense_here_is_not_offered() {
+        assert_eq!(Menu::of("/", Around::default()), Menu::default());
+    }
+
+    #[test]
+    fn a_command_of_the_user_wins_over_the_one_of_fennec() {
+        let commands = [
+            made(NEW, "Mine", Scope::User),
+            made(MODEL, "Mine too", Scope::User),
+        ];
+        let models = [Pick::new("a", "Glimmer", true)];
+        let around = Around {
+            commands: &commands,
+            models: &models,
+            session: true,
+        };
+        let menu = Menu::of("/", around);
+        assert_eq!(menu.picks.len(), 2);
+        let text = "/new ".into();
+        assert_eq!(menu.picks[0].act, Act::Write { text });
+        assert_eq!(Menu::of("/model g", around).picks, []);
+    }
+}

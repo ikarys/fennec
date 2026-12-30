@@ -6,7 +6,8 @@ import "./Home.css";
 
 const KEYS = [
   ["j k", "Next and previous session (arrows too)"],
-  ["/", "Write in the line below; Esc comes back to the keys"],
+  ["i", "Write in the line below; Esc comes back to the keys"],
+  ["/", "Commands: yours, the ones of the project, and a few of Fennec"],
   ["n", "New request, in the folder of the open session"],
   ["l r p f t w", "Chat, Result, Preview, Files, Tasks and Workflow of the open session"],
   ["g a c s h", "Go, Accept, Commit, Stop, hand over: the key selects the button, Enter confirms"],

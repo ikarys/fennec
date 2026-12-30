@@ -2,6 +2,7 @@
 
 mod body;
 mod client;
+mod commands;
 mod conversations;
 mod events;
 mod factory;
@@ -79,6 +80,7 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/api/groups", post(library::add))
         .route("/api/groups/rename", post(library::rename))
         .route("/api/groups/remove", post(library::remove))
+        .route("/api/commands", get(commands::menu).post(commands::keep))
         .route("/api/folders", get(machine::folders))
         .route("/api/status", get(machine::status))
         .route("/api/mind", get(machine::mind).post(machine::think))

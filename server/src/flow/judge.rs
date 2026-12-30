@@ -4,7 +4,7 @@ use std::fmt::Write;
 use std::time::Duration;
 
 use fennec_core::changes::ChangeKind;
-use fennec_core::conversation::{Conversation, Role};
+use fennec_core::conversation::{Conversation, Message, Role};
 use fennec_core::report::Closing;
 use fennec_core::text::{head, tail};
 use fennec_core::{prompts, reply};
@@ -198,14 +198,14 @@ pub fn cut_diff<'a>(
 }
 
 /// The last messages of the user, oldest first.
-pub fn last_said(c: &Conversation, count: usize) -> Vec<&str> {
-    let said: Vec<&str> = c
+pub fn last_said(c: &Conversation, count: usize) -> Vec<String> {
+    let mut said: Vec<String> = c
         .messages
         .iter()
         .filter(|message| message.role == Role::User)
-        .map(|message| message.text.as_str())
+        .map(Message::received)
         .collect();
-    said[said.len().saturating_sub(count)..].to_vec()
+    said.split_off(said.len().saturating_sub(count))
 }
 
 /// Texts with their number, one per line.
