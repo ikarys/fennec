@@ -10,16 +10,7 @@ const WORTH: u64 = 12_000;
 impl Conversation {
     /// Its model sums it up: the user asked for it, or it was about to be too long.
     pub fn sums_up(&self) -> bool {
-        self.busy && self.activity == COMPACT
-    }
-
-    /// It is summed up because the user asked for it, and not in the middle of an answer.
-    pub(crate) fn sums_up_alone(&self) -> bool {
-        self.sums_up()
-            && self
-                .messages
-                .last()
-                .is_none_or(|last| last.role != Role::User)
+        self.summing || self.busy && self.activity == COMPACT
     }
 
     /// Why it cannot be summed up now, `None` when it can.
@@ -48,7 +39,7 @@ impl Conversation {
         if let Some(why) = self.cannot_sum_up() {
             return Err(Refused(why));
         }
-        self.busy = true;
+        (self.busy, self.summing) = (true, true);
         self.activity = COMPACT.into();
         Ok(self.usage.unwrap_or_default().context)
     }
@@ -90,8 +81,11 @@ mod tests {
         let mut c = holding(159_258);
         let before = c.begin_summary().unwrap();
         assert!(c.sums_up() && c.busy);
+        // Its model is loaded first, and that is what it says meanwhile.
+        c.activity = "Loading Glimmer".into();
         assert_eq!(c.begin_summary(), Err(Refused("It is summing up")));
         c.rest();
+        assert!(!c.sums_up());
         c.usage = Some(Usage {
             context: 9_300,
             ..Usage::default()

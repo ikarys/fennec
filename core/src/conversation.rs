@@ -229,6 +229,9 @@ pub struct Conversation {
     pub busy: bool,
     /// What the engine is doing now, as it says it.
     pub activity: String,
+    /// It is busy with a summary the user asked for, whatever its activity says: its model may have to be loaded first.
+    #[serde(rename = "_summing", skip_serializing_if = "std::ops::Not::not")]
+    pub summing: bool,
     /// The log, oldest first.
     pub messages: Vec<Message>,
     /// The plan.
@@ -421,6 +424,7 @@ impl Conversation {
     /// The engine is no longer running for it.
     pub fn rest(&mut self) {
         self.busy = false;
+        self.summing = false;
         self.activity.clear();
     }
 
@@ -666,7 +670,7 @@ impl Conversation {
     /// Puts it back on its feet after a restart. True when something changed.
     pub fn recover(&mut self, now: f64) -> bool {
         let (was_busy, phase) = (self.busy, self.phase);
-        let summed_up = self.sums_up_alone();
+        let summed_up = self.summing;
         if was_busy {
             self.rest();
         }
