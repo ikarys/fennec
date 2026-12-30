@@ -10,7 +10,7 @@ export interface PictureProps {
   caption: string;
 }
 
-/** A framed picture of the conversation. One that cannot be read leaves its caption alone. */
+/** A framed picture of the conversation. One that cannot be read says so. */
 export function Picture({ url, caption }: PictureProps) {
   const [lost, setLost] = useState(false);
   const [large, setLarge] = useState(false);
@@ -23,7 +23,9 @@ export function Picture({ url, caption }: PictureProps) {
   // Spans: Markdown puts pictures inside paragraphs, which hold no block.
   return (
     <span className="picture" role="figure" aria-label={caption}>
-      {!lost && (
+      {lost ? (
+        <span className="picture__lost">This picture cannot be shown: its file is missing or cannot be read.</span>
+      ) : (
         <a href={url} target="_blank" rel="noopener noreferrer" title="Enlarge" onClick={enlarge}>
           <img src={url} alt={caption} onError={() => setLost(true)} />
         </a>

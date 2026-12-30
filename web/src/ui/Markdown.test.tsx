@@ -24,6 +24,7 @@ test("a picture of the conversation is framed with its caption", () => {
   fireEvent.error(screen.getByRole("img"));
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.getByText("Two plates")).toBeTruthy();
+  expect(screen.getByText(/cannot be shown/)).toBeTruthy();
 });
 
 test("a picture of the web is never loaded, and a script address leads nowhere", () => {
