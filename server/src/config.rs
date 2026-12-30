@@ -66,7 +66,7 @@ impl Config {
                 id: text("FENNEC_MODEL", "glimmer"),
             },
             hominfer: text("FENNEC_HOMINFER", "http://127.0.0.1:8090"),
-            engine: text("FENNEC_ENGINE", "opencode").parse()?,
+            engine: text("FENNEC_ENGINE", "own").parse()?,
             opencode: path("FENNEC_OPENCODE", home.join(".opencode/bin/opencode")),
             home,
         })
