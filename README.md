@@ -37,6 +37,15 @@ Any server that speaks the OpenAI API will do: [llama-swap](https://github.com/m
 FENNEC_MODEL_URL="http://127.0.0.1:9000/v1 http://192.168.1.20:8080/v1"
 ```
 
+Servers can also be added from the page, in Settings > Models, with an API key when they want one (OpenRouter, OpenAI,
+Mistral…). The ones of `FENNEC_MODEL_URL` come first and the ones of the page after. When two servers have a model of the
+same name, the first one answers.
+
+A server of the Internet, or one with a key, starts with no model in the menus: tick the ones you want. Its models carry
+its name there, and Fennec never takes one by itself. What you ask, and the files the agent reads, then go to that
+server. The key does not: the agent works in a sandbox whose shell could read it, so it is given an address of Fennec
+that lasts one turn, and Fennec passes its requests on with the key.
+
 Fennec reads `/v1/models` on each and puts the lists together. A request names its model, and loading it is the business
 of its server: with one that swaps, like llama-swap or llama.cpp with several models, the agent can have a picture made
 by another model than its own, on a graphics card that only holds one.
@@ -163,9 +172,9 @@ computer), the size of everything, the font of the text and the font of the code
 
 The rest is kept by Fennec, in its data folder:
 
-- **Models** (`models.json`): the servers to ask, which models the menus offer, the one that makes pictures, how many
-  tokens a model holds when its server does not say, and what new sessions start with. A `FENNEC_*` variable wins, and
-  the screen says which one does.
+- **Models** (`models.json`): the providers to ask, with their keys, which models the menus offer, the name of each and
+  how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with. A
+  `FENNEC_*` variable wins, and the screen says which one does.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
   others cost in every request.
 - **MCP** (`mcp.json`): programs that lend their tools to the agent, at an address or started by a command. The ones

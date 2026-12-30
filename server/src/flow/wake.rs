@@ -78,11 +78,12 @@ pub fn wake(app: &Arc<Fennec>) {
             .answering(&Mind::default())
             .filter(|one| one.known.up);
         if let Some(one) = model
+            && let Ok(model) = app.models.relay.lend(one.model)
             && std::fs::create_dir_all(&work).is_ok()
         {
             let ask = Ask {
                 prompt: "hello",
-                model: &one.model,
+                model: &model,
                 effort: "",
                 context: None,
                 painter: None,

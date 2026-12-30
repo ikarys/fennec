@@ -34,10 +34,13 @@ impl MindView {
         let mut models: Vec<Pick> = known
             .iter()
             .filter(|one| !one.hidden || chosen == Some(one))
-            .map(|one| Pick::new(&one.id, &one.label, chosen == Some(one)))
+            .map(|one| Pick::new(&one.id, one.title(), chosen == Some(one)))
             .collect();
         if !known.is_empty() && open {
             models.insert(0, Pick::new("", "The one already loaded", chosen.is_none()));
+        } else if !models.is_empty() && chosen.is_none() {
+            // Only models of the Internet are left: none of them is taken without being asked for.
+            models.insert(0, Pick::new("", "Pick a model", true));
         }
         Self {
             models,
@@ -119,6 +122,20 @@ mod tests {
         let view = MindView::of_agent(&mind("qwen", "xhigh"), &two());
         assert_eq!(told(&view.models), " glimmer [qwen]");
         assert_eq!(told(&view.efforts), " off low high [xhigh]");
+    }
+
+    #[test]
+    fn a_model_of_the_internet_waits_to_be_picked() {
+        let mut known = two();
+        known.remove(0);
+        (known[0].away, known[0].from) = (true, "OpenRouter".into());
+        let view = MindView::of_session(&Mind::default(), &known);
+        assert_eq!(told(&view.models), "[] qwen");
+        assert_eq!(view.models[0].label, "Pick a model");
+        assert_eq!(view.models[1].label, "Qwen4 · OpenRouter");
+        assert!(view.efforts.is_empty());
+        let view = MindView::of_session(&mind("qwen", ""), &known);
+        assert_eq!(told(&view.models), "[qwen]");
     }
 
     #[test]

@@ -4,7 +4,6 @@ use fennec_core::mind::Efforts;
 use serde_json::{Value, json};
 
 use crate::engine::model::Model;
-use crate::http_json;
 
 /// The efforts models have, the shortest first.
 const LEVELS: [&str; 5] = [OFF, "low", "medium", "high", "xhigh"];
@@ -23,10 +22,13 @@ pub fn asked(effort: &str) -> Value {
     }
 }
 
-/// The same, as it is put in a request to the model server.
-pub fn in_request(effort: &str) -> Value {
+/// The same, as it is put in a request to the server of a model. `away`: on the Internet, where templates are not shown
+/// and what is not known is refused.
+pub fn in_request(effort: &str, away: bool) -> Value {
     match effort {
         "" => json!({}),
+        OFF if away => json!({ "reasoning_effort": "none" }),
+        effort if away => json!({ "reasoning_effort": effort }),
         effort => json!({ "chat_template_kwargs": asked(effort) }),
     }
 }
@@ -60,7 +62,7 @@ pub fn read(model: &Model) -> Option<Efforts> {
             "messages": [{ "role": "user", "content": "hello" }],
             "chat_template_kwargs": asked(effort),
         });
-        let (_, answer) = http_json::post(&url, &body)?;
+        let (_, answer) = model.caller().post(&url, &body, None)?;
         Some(answer["prompt"].as_str().map(str::to_owned))
     };
     let Some(plain) = prompt("")? else {
@@ -121,6 +123,21 @@ mod tests {
         assert_eq!(glimmer.usual, "xhigh");
         assert_eq!(told(json!({ "mandatory": false })), Efforts::default());
         assert_eq!(told(Value::Null), Efforts::default());
+    }
+
+    #[test]
+    fn a_server_of_the_internet_is_asked_in_its_own_words() {
+        assert_eq!(in_request("", true), json!({}));
+        assert_eq!(
+            in_request("off", true),
+            json!({ "reasoning_effort": "none" })
+        );
+        assert_eq!(
+            in_request("low", true),
+            json!({ "reasoning_effort": "low" })
+        );
+        let near = json!({ "chat_template_kwargs": { "enable_thinking": false } });
+        assert_eq!(in_request("off", false), near);
     }
 
     #[test]

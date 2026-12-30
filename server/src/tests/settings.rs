@@ -7,20 +7,25 @@ use serde_json::{Value, json};
 use super::models::Swap;
 use super::place::Place;
 
-const MODELS: &str = "/api/settings/models";
+pub const MODELS: &str = "/api/settings/models";
 const SKILLS: &str = "/api/settings/skills";
 
 /// Makes a change that is accepted, and gives the settings it leaves.
-fn set(place: &Place, path: &str, edit: &Value) -> Value {
+pub fn set(place: &Place, path: &str, edit: &Value) -> Value {
     let answer = place.post(path, edit);
     assert_eq!(answer.status, 200, "{}", answer.body);
     answer.body
 }
 
 /// The values of a menu.
-fn all(picks: &Value) -> Vec<&str> {
+pub fn all(picks: &Value) -> Vec<&str> {
     let picks = picks.as_array().unwrap().iter();
     picks.map(|pick| pick["value"].as_str().unwrap()).collect()
+}
+
+/// The change that adds a server that asks for nothing.
+fn add(at: &str) -> Value {
+    json!({ "do": "add", "name": "", "at": at, "way": { "by": "nothing" } })
 }
 
 /// Writes a skill.
@@ -37,9 +42,9 @@ fn a_hidden_model_leaves_the_menus_but_not_the_session_that_has_it() {
     let place = Place::with_models(&server.url);
     let kept = place.conversation("");
     place.act(&kept, "settings", &json!({ "model": "qwen" }));
-    let hide = json!({ "do": "offer", "id": "qwen", "on": false });
+    let hide = json!({ "do": "offer", "url": server.url, "id": "qwen", "on": false });
     let view = set(&place, MODELS, &hide);
-    let lines = view["models"].as_array().unwrap();
+    let lines = view["servers"][0]["models"].as_array().unwrap();
     let qwen = lines.iter().find(|line| line["id"] == "qwen").unwrap();
     assert_eq!(qwen["offered"], false);
     assert_eq!(
@@ -55,7 +60,7 @@ fn a_hidden_model_leaves_the_menus_but_not_the_session_that_has_it() {
     assert_eq!(all(&fresh["brain"]["models"]), ["glimmer"]);
     let last = place.post(
         MODELS,
-        &json!({ "do": "offer", "id": "glimmer", "on": false }),
+        &json!({ "do": "offer", "url": server.url, "id": "glimmer", "on": false }),
     );
     assert_eq!(
         (last.status, &last.body["error"]),
@@ -67,28 +72,21 @@ fn a_hidden_model_leaves_the_menus_but_not_the_session_that_has_it() {
 fn a_server_is_added_and_says_how_it_is() {
     let (server, other) = (Swap::new("qwen"), Swap::new("glimmer"));
     let place = Place::with_models(&server.url);
-    let view = set(
-        &place,
-        MODELS,
-        &json!({ "do": "add", "url": "http://127.0.0.1:9" }),
-    );
+    let view = set(&place, MODELS, &add("http://127.0.0.1:9"));
     let standing = |view: &Value| -> Vec<Value> {
         let lines = view["servers"].as_array().unwrap().iter();
         lines.map(|line| line["standing"].clone()).collect()
     };
-    assert_eq!(standing(&view), ["3 models", "Does not answer"]);
+    assert_eq!(standing(&view), ["2 models", "Does not answer"]);
     set(
         &place,
         MODELS,
         &json!({ "do": "remove", "url": "http://127.0.0.1:9/v1" }),
     );
-    let view = set(&place, MODELS, &json!({ "do": "add", "url": other.url }));
-    assert_eq!(standing(&view), ["3 models", "3 models"]);
-    assert_eq!(
-        view["models"].as_array().unwrap().len(),
-        2,
-        "a name is given once"
-    );
+    let view = set(&place, MODELS, &add(&other.url));
+    assert_eq!(standing(&view), ["2 models", "2 models"]);
+    let menu = &place.get("/api/mind").body["models"];
+    assert_eq!(all(menu), ["glimmer", "qwen"], "a name is given once");
     let place = place.restart();
     assert_eq!(standing(&place.get(MODELS).body).len(), 2, "it is kept");
 }

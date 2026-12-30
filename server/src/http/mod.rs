@@ -11,6 +11,7 @@ mod handed;
 mod library;
 mod machine;
 mod own;
+pub mod relay;
 mod settings;
 
 use std::io;
@@ -23,6 +24,7 @@ use tokio::net::TcpListener;
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
+use crate::models::relay::PATH;
 
 /// Largest request.
 const LARGEST: usize = 1024 * 1024;
@@ -105,6 +107,10 @@ fn router(app: Arc<Fennec>) -> Router {
         )
         .route("/api/settings/mcp/connect", post(settings::connect_mcp))
         .route("/api/settings/mcp/finish", post(settings::finish_mcp))
+        .route(
+            &format!("{PATH}/{{ticket}}/v1/{{*call}}"),
+            post(relay::pass).layer(DefaultBodyLimit::max(relay::LARGEST)),
+        )
         .route("/api/profile", get(machine::profile))
         .route("/api/wake", post(machine::wake))
         .route("/api/events", get(events::listen))

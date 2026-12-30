@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { SubmitEvent } from "react";
-import type { McpServer, McpWay } from "../api/settings-types";
+import type { ServerWay } from "../api/settings-types";
+import type { Pick } from "../api/types";
 import { Icon } from "../ui/Icon";
 import "./ServerForm.css";
 
 /** What the user reads for each way to open a server. */
-const WAYS: Record<McpWay["by"], string> = {
+const WAYS: Record<ServerWay["by"], string> = {
   nothing: "No key",
   key: "API key",
   headers: "Headers",
@@ -19,24 +20,52 @@ const KEPT = "Kept. Type to replace it";
 export interface TypedServer {
   name: string;
   at: string;
-  way: McpWay;
+  way: ServerWay;
+}
+
+/** What a kind of server is set with. */
+export interface ServerKind {
+  /** What can open one. */
+  ways: ServerWay["by"][];
+  /** What says where it is. */
+  place: string;
+  hint: string;
+  /** It has to have a name. */
+  named?: boolean;
+  /** The address and the name of the ones to propose. */
+  known?: Pick[];
+}
+
+/** How a server is set. It names what is kept, and never says its value. */
+export interface ServerSet {
+  name: string;
+  at: string;
+  by: ServerWay["by"];
+  kept: string[];
+  client?: string;
+  has_secret?: boolean;
+  scopes?: string;
 }
 
 /** Props for {@link ServerForm}. */
 export interface ServerFormProps {
   /** What it does, for who does not see it. */
   label: string;
+  kind: ServerKind;
   /** The server to change. Without one, it adds one. */
-  server?: McpServer;
+  server?: ServerSet;
+  /** It stays where it is. */
+  fixed?: boolean;
   /** Gives whether it was accepted. */
   onSave: (typed: TypedServer) => Promise<boolean>;
   onClose?: () => void;
 }
 
-/** Sets an MCP server: its address or its command, and what opens it. */
-export function ServerForm({ label, server, onSave, onClose }: ServerFormProps) {
-  const form = server?.form;
-  const [by, setBy] = useState<McpWay["by"]>(form?.by ?? "nothing");
+/** Sets a server: where it is, and what opens it. */
+export function ServerForm({ label, kind, server, fixed, onSave, onClose }: ServerFormProps) {
+  const { ways, place, hint, named, known } = kind;
+  const proposed = useId();
+  const [by, setBy] = useState<ServerWay["by"]>(server?.by ?? "nothing");
   const [asking, setAsking] = useState(false);
   const save = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -53,12 +82,21 @@ export function ServerForm({ label, server, onSave, onClose }: ServerFormProps) 
   };
   return (
     <form className="server-form" aria-label={label} onSubmit={(event) => void save(event)}>
-      <input name="name" aria-label="Name" placeholder="Name" defaultValue={server?.name} required autoComplete="off" />
-      <input name="at" aria-label="Address or command" placeholder="https://box/mcp, or KEY=abc npx some-server" defaultValue={form?.at} required autoComplete="off" />
-      <select aria-label="Opened with" value={by} onChange={(event) => setBy(event.target.value as McpWay["by"])}>
-        {Object.entries(WAYS).map(([way, name]) => (
+      <input name="name" aria-label="Name" placeholder={named ? "Name" : "Name, optional"} defaultValue={server?.name} required={named} autoComplete="off" />
+      <input name="at" aria-label={place} placeholder={hint} defaultValue={server?.at} readOnly={fixed} required list={known && proposed} autoComplete="off" />
+      {known && (
+        <datalist id={proposed}>
+          {known.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </datalist>
+      )}
+      <select aria-label="Opened with" value={by} onChange={(event) => setBy(event.target.value as ServerWay["by"])}>
+        {ways.map((way) => (
           <option key={way} value={way}>
-            {name}
+            {WAYS[way]}
           </option>
         ))}
       </select>
@@ -72,19 +110,19 @@ export function ServerForm({ label, server, onSave, onClose }: ServerFormProps) 
           </button>
         )}
       </div>
-      {by === "nothing" && form !== undefined && form.kept.length > 0 && form.by === "nothing" && (
+      {by === "nothing" && server !== undefined && server.kept.length > 0 && server.by === "nothing" && (
         <p>
-          Kept: {form.kept.join(", ")}. Write NAME=value before the command to replace one, NAME= to remove it.
+          Kept: {server.kept.join(", ")}. Write NAME=value before the command to replace one, NAME= to remove it.
         </p>
       )}
-      {by === "key" && <Secret name="key" label="API key" kept={form?.by === "key"} />}
-      {by === "headers" && <HeaderLines kept={form?.by === "nothing" ? [] : (form?.kept ?? [])} />}
+      {by === "key" && <Secret name="key" label="API key" kept={server?.by === "key"} />}
+      {by === "headers" && <HeaderLines kept={server?.by === "nothing" ? [] : (server?.kept ?? [])} />}
       {by === "login" && (
         <>
           <p>Nothing to give: Connect opens the login page of the server. Only fill this for one that wants a client ID made by you.</p>
-          <input name="client" aria-label="Client ID" placeholder="Client ID, optional" defaultValue={form?.client} autoComplete="off" />
-          <Secret name="secret" label="Client secret, optional" kept={form?.has_secret === true} />
-          <input name="scopes" aria-label="Scopes" placeholder="Scopes, optional" defaultValue={form?.scopes} autoComplete="off" />
+          <input name="client" aria-label="Client ID" placeholder="Client ID, optional" defaultValue={server?.client} autoComplete="off" />
+          <Secret name="secret" label="Client secret, optional" kept={server?.has_secret === true} />
+          <input name="scopes" aria-label="Scopes" placeholder="Scopes, optional" defaultValue={server?.scopes} autoComplete="off" />
         </>
       )}
     </form>
@@ -122,7 +160,7 @@ function HeaderLines({ kept }: { kept: string[] }) {
 const text = (typed: FormData, name: string): string => String(typed.get(name) ?? "");
 
 /** What was typed about what opens it. */
-function wayOf(by: McpWay["by"], typed: FormData): McpWay {
+function wayOf(by: ServerWay["by"], typed: FormData): ServerWay {
   switch (by) {
     case "nothing":
       return { by };

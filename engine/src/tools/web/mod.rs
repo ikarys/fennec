@@ -2,7 +2,7 @@
 
 pub mod fetch;
 mod outline;
-mod public;
+pub mod public;
 pub mod search;
 
 use std::time::Duration;

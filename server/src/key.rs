@@ -26,9 +26,7 @@ impl Key {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
-        let mut bytes = [0; BYTES];
-        getrandom::fill(&mut bytes).map_err(|error| io::Error::other(error.to_string()))?;
-        let key: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        let key = random()?;
         fs::write(path, &key)?;
         Ok(Self(key))
     }
@@ -45,6 +43,13 @@ impl Key {
         let query = query.filter_map(|pair| pair.strip_prefix("key="));
         header.into_iter().chain(query).any(|given| given == self.0)
     }
+}
+
+/// Letters nobody can guess.
+pub fn random() -> io::Result<String> {
+    let mut bytes = [0; BYTES];
+    getrandom::fill(&mut bytes).map_err(|error| io::Error::other(error.to_string()))?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 #[cfg(test)]

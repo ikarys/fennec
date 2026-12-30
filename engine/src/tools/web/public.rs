@@ -35,7 +35,7 @@ impl Resolver for Public {
 
 /// Whether an address is on the Internet.
 // ponytail: another machine of the network with a public IPv6 passes; the network wall of the sandbox will settle it.
-fn is_public(ip: IpAddr) -> bool {
+pub fn is_public(ip: IpAddr) -> bool {
     let may_be = match ip.to_canonical() {
         IpAddr::V4(ip) => is_public_v4(ip),
         IpAddr::V6(ip) => is_public_v6(ip),

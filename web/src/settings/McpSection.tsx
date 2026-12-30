@@ -4,9 +4,18 @@ import * as api from "../api/settings";
 import type { McpEdit, McpServer, McpSettings } from "../api/settings-types";
 import { Button } from "../ui/Button";
 import { ServerForm } from "./ServerForm";
+import type { ServerKind } from "./ServerForm";
 import { Tick, Ticks } from "./Ticks";
 import { useSettings } from "./useSettings";
 import "./McpSection.css";
+
+/** What an MCP server is set with. */
+const KIND: ServerKind = {
+  ways: ["nothing", "key", "headers", "login"],
+  place: "Address or command",
+  hint: "https://box/mcp, or KEY=abc npx some-server",
+  named: true,
+};
 
 /** The MCP servers: which ones there are, and which of their tools the agent has. */
 export function McpSection() {
@@ -48,7 +57,7 @@ export function McpSection() {
           <span>{found.join(", ")}</span>
         </div>
       )}
-      <ServerForm label="Add a server" onSave={(typed) => edit({ do: "add", ...typed })} />
+      <ServerForm label="Add a server" kind={KIND} onSave={(typed) => edit({ do: "add", ...typed })} />
       <p>A program can take a minute to answer the first time: it may have to be downloaded.</p>
     </section>
   );
@@ -76,7 +85,8 @@ function Server({ server, onEdit, onConnect }: ServerProps) {
       <li>
         <ServerForm
           label={`Edit ${name}`}
-          server={server}
+          kind={KIND}
+          server={{ name, ...server.form }}
           onSave={({ name: to, ...typed }) => onEdit({ do: "change", name, to, ...typed })}
           onClose={() => setEditing(false)}
         />

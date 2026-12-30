@@ -15,6 +15,7 @@ mod models;
 mod place;
 mod prepared;
 mod preview;
+mod providers;
 mod review;
 mod rewind;
 mod settings;

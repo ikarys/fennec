@@ -37,6 +37,21 @@ pub struct Known {
     pub up: bool,
     /// The user does not want it offered. A session that has it keeps it.
     pub hidden: bool,
+    /// What the user calls its server, "" when they gave it no name.
+    pub from: String,
+    /// Its server is on the Internet: what is said to it leaves the user's network.
+    pub away: bool,
+}
+
+impl Known {
+    /// Its name, and where it comes from when that has one too.
+    pub fn title(&self) -> String {
+        if self.from.is_empty() {
+            self.label.clone()
+        } else {
+            format!("{} · {}", self.label, self.from)
+        }
+    }
 }
 
 /// What the user changes in it. What is absent stays as it is.
@@ -58,10 +73,10 @@ impl MindChange {
 
 impl Mind {
     /// The model it stands for: the one chosen, else the one loaded, else the first. `None` when there is no model.
-    /// One that is hidden only answers where it was chosen.
+    /// One that is hidden, or on the Internet, only answers where it was chosen.
     pub fn of<'a>(&self, known: &'a [Known]) -> Option<&'a Known> {
         let chosen = known.iter().find(|model| model.id == self.model);
-        let offered = || known.iter().filter(|model| !model.hidden);
+        let offered = || known.iter().filter(|model| !model.hidden && !model.away);
         chosen
             .or_else(|| offered().find(|model| model.up))
             .or_else(|| offered().next())
@@ -162,6 +177,31 @@ pub(crate) mod tests {
         assert_eq!((of(""), of("qwen")), ("glimmer", "qwen"));
         known[0].hidden = true;
         assert_eq!(mind("", "").of(&known), None);
+    }
+
+    #[test]
+    fn nothing_leaves_for_the_internet_without_a_choice() {
+        let mut known = two();
+        known[1].away = true;
+        let of = |known: &[Known], model: &str| {
+            let model = mind(model, "").of(known).map(|model| model.id.clone());
+            model.unwrap_or_default()
+        };
+        assert_eq!(of(&known, "qwen"), "qwen");
+        assert_eq!(
+            (of(&known, ""), of(&known, "gone")),
+            ("glimmer".into(), "glimmer".into())
+        );
+        known.remove(0);
+        assert_eq!(of(&known, ""), "", "not even when nothing else answers");
+    }
+
+    #[test]
+    fn a_model_says_where_it_comes_from_when_that_has_a_name() {
+        let mut one = two().remove(0);
+        assert_eq!(one.title(), "Glimmer");
+        one.from = "OpenRouter".into();
+        assert_eq!(one.title(), "Glimmer · OpenRouter");
     }
 
     #[test]

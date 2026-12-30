@@ -17,7 +17,7 @@ use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::mcp;
-use crate::models::chosen::Edit;
+use crate::models::edit::Edit;
 use crate::workspace::{folders, skills};
 
 /// The models: their servers, which ones are offered, and what new sessions start with.

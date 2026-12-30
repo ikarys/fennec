@@ -2,9 +2,11 @@
 //! there: the rest is the form llama.cpp, llama-swap and OpenRouter share, and what is absent is never made up.
 
 use fennec_core::mind::Known;
+use fennec_core::view::models::Trouble;
 use serde_json::Value;
 
 use crate::engine::model::{self, Model};
+use crate::http_json::Caller;
 use crate::models::efforts;
 
 /// Fewest tokens a model must hold to be talked to: the rules and the tools take half of that before the first word.
@@ -22,6 +24,17 @@ pub struct Served {
     pub talks: bool,
     /// It makes pictures.
     pub draws: bool,
+}
+
+/// Reads the list of the server at `url`.
+pub fn list(caller: Caller<'_>, url: &str) -> Result<Value, Trouble> {
+    let address = format!("{}/models", url.trim_end_matches('/'));
+    caller.read(&address, &[]).map_err(|status| match status {
+        Some(401 | 403) => Trouble::Shut,
+        // It answers, but not that: a slip in the address, or a server without a list.
+        Some(200..=299 | 404 | 405) => Trouble::NoList,
+        _ => Trouble::Silent,
+    })
 }
 
 /// Reads one line of the list of the server at `url`. `None` for a model that cannot be asked anything.
@@ -44,11 +57,14 @@ pub fn read(url: &str, line: &Value) -> Option<Served> {
             efforts: efforts::told(&line["reasoning"]),
             // A server that says nothing of it does what it has to when the model is asked.
             up: state.is_none_or(|state| state == "loaded"),
-            hidden: false,
+            ..Known::default()
         },
         model: Model {
             url: url.into(),
             id: id.into(),
+            holds: model::window(line),
+            sees: model::sees(line),
+            ..Model::default()
         },
         talks: !shortcut
             && makes("text").unwrap_or(true)

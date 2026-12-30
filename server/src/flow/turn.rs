@@ -101,13 +101,15 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
         app.mcp.lend(acts)
     };
     let lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
+    let model = app.models.relay.lend(taken.model)?;
     let painter = app.models.drawing();
+    let painter = painter.map(|one| app.models.relay.lend(one)).transpose()?;
     let ask = Ask {
         prompt,
-        model: &taken.model,
+        model: &model,
         effort: &taken.effort,
-        context: app.models.context(&taken.model),
-        painter: painter.as_ref(),
+        context: app.models.context(&model),
+        painter: painter.as_deref(),
         work: &work,
         memory: &memory,
         session,
@@ -161,7 +163,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
         count(app, &memory, c);
     })?;
     Ok(Turn {
-        model_left: reply.text.is_err() && !taken.model.reachable(),
+        model_left: reply.text.is_err() && !model.reachable(),
         text: reply.text,
         did: Did {
             steps: live.steps,

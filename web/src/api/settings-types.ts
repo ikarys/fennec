@@ -6,21 +6,58 @@ export interface ModelSettings {
   start: Brain;
   /** A model picked in a session leaves what new sessions start with as it is. */
   apart: boolean;
-  servers: { url: string; standing: string; up: boolean }[];
-  /** The ones that can be talked to. */
-  models: { id: string; label: string; standing: string; offered: boolean }[];
+  servers: ModelServer[];
+  /** The address and the name of well-known servers that are not here. */
+  public: Pick[];
   /** The one that makes pictures. */
   pictures: Pick[];
   /** How many tokens a model holds, when its server does not say. */
   context: number | null;
   /** Why each one cannot be changed here, "" when it can. */
-  fixed: { servers: string; pictures: string; context: string };
+  fixed: { pictures: string; context: string };
+}
+
+/** A server that gives models. */
+export interface ModelServer {
+  /** Its address, which is what it is known by. */
+  url: string;
+  /** What the user calls it, "" for nothing. */
+  name: string;
+  /** How it is, in words. */
+  standing: string;
+  trouble: boolean;
+  /** It has a key, which is never said. */
+  has_key: boolean;
+  /** Why it cannot be moved or removed here, "" when it can. */
+  fixed: string;
+  models: ServedModel[];
+}
+
+/** A model that can be talked to. */
+export interface ServedModel {
+  id: string;
+  label: string;
+  standing: string;
+  /** It is in the menus. */
+  offered: boolean;
+  /** By hand: its server does not tell of it. */
+  added: boolean;
+  /** The name the user gave it, "" for the one of its server. */
+  named: string;
+  /** How many tokens it holds, as the user says. */
+  tokens: number | null;
+  /** The same, as far as it is known. */
+  holds: number | null;
 }
 
 /** One change in the settings of the models. */
 export type ModelEdit =
-  | { do: "add" | "remove"; url: string }
-  | { do: "offer"; id: string; on: boolean }
+  | { do: "add"; name: string; at: string; way: ServerWay }
+  | { do: "change"; url: string; name: string; at: string; way: ServerWay }
+  | { do: "remove" | "look"; url: string }
+  | { do: "add_model" | "set_model"; url: string; id: string; label: string; tokens: number | null }
+  | { do: "drop_model"; url: string; id: string }
+  | { do: "offer"; url: string; id: string; on: boolean }
   | { do: "pictures"; id: string }
   | { do: "context"; tokens: number | null }
   | { do: "apart"; apart: boolean };
@@ -51,11 +88,11 @@ export interface McpServer {
   /** Where the login of the user is: `none` when there is none to do. */
   login: "none" | "needed" | "done";
   /** How it is set. It names what is kept, and never says its value. */
-  form: { at: string; by: McpWay["by"]; kept: string[]; client: string; has_secret: boolean; scopes: string };
+  form: { at: string; by: ServerWay["by"]; kept: string[]; client: string; has_secret: boolean; scopes: string };
 }
 
-/** What opens an MCP server. A value that is kept and left empty stays. */
-export type McpWay =
+/** What opens a server. A value that is kept and left empty stays. */
+export type ServerWay =
   | { by: "nothing" }
   | { by: "key"; key: string }
   | { by: "headers"; headers: { name: string; value: string }[] }
@@ -70,8 +107,8 @@ export interface McpSettings {
 
 /** One change about the MCP servers. */
 export type McpEdit =
-  | { do: "add"; name: string; at: string; way: McpWay }
-  | { do: "change"; name: string; to: string; at: string; way: McpWay }
+  | { do: "add"; name: string; at: string; way: ServerWay }
+  | { do: "change"; name: string; to: string; at: string; way: ServerWay }
   | { do: "import" }
   | { do: "remove" | "look" | "disconnect"; name: string }
   | { do: "turn"; name: string; on: boolean }

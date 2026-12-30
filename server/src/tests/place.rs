@@ -48,6 +48,8 @@ pub struct Script {
     guides: Mutex<Vec<Option<String>>>,
     /// The model and the effort of each turn.
     minds: Mutex<Vec<(String, String)>>,
+    /// Where it reaches its model, each time.
+    doors: Arc<Mutex<Vec<String>>>,
     /// Whether it was given a shell.
     shells: Mutex<Vec<bool>>,
     /// The skills it could read, and whether it was told of them.
@@ -68,6 +70,7 @@ impl Engine for Script {
         lock(&self.skills).push(skills.map(|one| (one.skill.name.clone(), one.on)).collect());
         lock(&self.lent).push(ask.lent.iter().map(|one| one.name.clone()).collect());
         lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
+        lock(&self.doors).push(ask.model.door().into());
         let turn = lock(&self.turns).pop_front();
         hear(Report::Step {
             text: "shell ls".into(),
@@ -302,6 +305,11 @@ impl Place {
     /// The model and the effort of each turn.
     pub fn minds(&self) -> Vec<(String, String)> {
         lock(&self.script.minds).clone()
+    }
+
+    /// Where it reaches its model, each time. For a turn to look at while it runs.
+    pub fn doors(&self) -> Arc<Mutex<Vec<String>>> {
+        Arc::clone(&self.script.doors)
     }
 
     /// Whether it was given a shell, each time.

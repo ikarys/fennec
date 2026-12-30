@@ -1,0 +1,16 @@
+.providers__key {
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.models > .field {
+  width: 100%;
+  margin-top: 8px;
+  background: var(--raised);
+}
+
+.models > p {
+  margin: 8px 0 0;
+  color: var(--faint);
+  font-size: 13px;
+}

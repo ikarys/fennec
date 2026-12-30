@@ -38,7 +38,15 @@
 }
 
 .settings h2 {
+  margin-top: 14px;
   font-size: 14.5px;
+}
+
+.settings h2 small {
+  margin-left: 6px;
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 450;
 }
 
 .settings section > p {

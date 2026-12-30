@@ -7,6 +7,15 @@ use crate::text::plural;
 use crate::view::mind::MindView;
 use crate::view::pick::Pick;
 
+/// Servers of the Internet that speak the API Fennec asks with, and where.
+const PUBLIC: [(&str, &str); 5] = [
+    ("OpenRouter", "https://openrouter.ai/api/v1"),
+    ("OpenAI", "https://api.openai.com/v1"),
+    ("Mistral", "https://api.mistral.ai/v1"),
+    ("Groq", "https://api.groq.com/openai/v1"),
+    ("DeepSeek", "https://api.deepseek.com/v1"),
+];
+
 /// The part of the settings screen about the models.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ModelsView {
@@ -14,10 +23,10 @@ pub struct ModelsView {
     pub start: MindView,
     /// A model picked in a session leaves what new sessions start with as it is.
     pub apart: bool,
-    /// The servers, in the order they are asked.
+    /// The servers, in the order they are asked, with their models.
     pub servers: Vec<ServerLine>,
-    /// The ones that can be talked to.
-    pub models: Vec<ModelLine>,
+    /// Addresses to propose for one more.
+    pub public: Vec<Pick>,
     /// The one that makes pictures.
     pub pictures: Vec<Pick>,
     /// How many tokens a model holds, when its server does not say.
@@ -26,11 +35,23 @@ pub struct ModelsView {
     pub fixed: Fixed,
 }
 
+/// The well-known servers that are not among these addresses.
+pub fn public(known: &[&str]) -> Vec<Pick> {
+    let missing = PUBLIC.iter().filter(|(_, url)| !known.contains(url));
+    missing
+        .map(|(name, url)| Pick::new(*url, *name, false))
+        .collect()
+}
+
+/// What the well-known server at this address is called.
+pub fn name_of(url: &str) -> Option<&'static str> {
+    let found = PUBLIC.iter().find(|(_, known)| *known == url);
+    found.map(|(name, _)| *name)
+}
+
 /// Why each setting cannot be changed here, "" when it can.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Fixed {
-    /// The servers.
-    pub servers: String,
     /// The model of the pictures.
     pub pictures: String,
     /// The number of tokens.
@@ -50,50 +71,99 @@ impl Fixed {
     }
 }
 
-/// A server.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ServerLine {
-    /// Its address.
-    pub url: String,
-    /// How it is, in words.
-    pub standing: String,
-    /// It answers.
-    pub up: bool,
+/// Why a server gives no list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trouble {
+    /// It does not answer.
+    Silent,
+    /// It does not let Fennec in.
+    Shut,
+    /// It answers, without a list.
+    NoList,
 }
 
-impl ServerLine {
-    /// The line of a server that gives this many models, `None` when it does not answer.
-    pub fn of(url: String, gives: Option<usize>) -> Self {
-        Self {
-            url,
-            standing: gives
-                .map_or_else(|| "Does not answer".into(), |count| plural(count, "model")),
-            up: gives.is_some(),
+impl Trouble {
+    /// In words. `has_key`: it was given one.
+    fn words(self, has_key: bool) -> &'static str {
+        match self {
+            Self::Silent => "Does not answer",
+            Self::Shut if has_key => "It refuses the key it is given",
+            Self::Shut => "It asks for a key",
+            Self::NoList => "It gives no list: add its models by hand",
         }
     }
 }
 
-/// A model that can be talked to.
+/// A server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ServerLine {
+    /// Its address, which is what it is known by.
+    pub url: String,
+    /// What the user calls it, "" for nothing.
+    pub name: String,
+    /// How it is, in words.
+    pub standing: String,
+    /// Something is wrong with it.
+    pub trouble: bool,
+    /// It has a key, which is never said.
+    pub has_key: bool,
+    /// Why it cannot be moved or removed here, "" when it can.
+    pub fixed: String,
+    /// Its models that can be talked to.
+    pub models: Vec<ModelLine>,
+}
+
+impl ServerLine {
+    /// Says how it is, from its models and from why it gives no list.
+    pub fn standing(mut self, trouble: Option<Trouble>) -> Self {
+        let offered = self.models.iter().filter(|one| one.offered).count();
+        self.standing = match trouble {
+            Some(trouble) => trouble.words(self.has_key).into(),
+            None if offered == self.models.len() => plural(offered, "model"),
+            None => format!(
+                "{}, {offered} in the menus",
+                plural(self.models.len(), "model")
+            ),
+        };
+        self.trouble = trouble.is_some();
+        self
+    }
+}
+
+/// A model that can be talked to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct ModelLine {
     /// What it is asked by.
     pub id: String,
     /// Its name.
     pub label: String,
     /// How it is, in words.
-    pub standing: &'static str,
+    pub standing: String,
     /// It is in the menus.
     pub offered: bool,
+    /// The user added it: its server does not tell of it.
+    pub added: bool,
+    /// The name the user gave it, "" for the one of its server.
+    pub named: String,
+    /// How many tokens it holds, as the user says.
+    pub tokens: Option<u64>,
+    /// The same, as far as it is known.
+    pub holds: Option<u64>,
 }
 
 impl ModelLine {
-    /// The line of a model.
-    pub fn of(known: &Known) -> Self {
+    /// The line of a model. `giver`: the server that gives this name in the place of its own, "" when it is its own.
+    pub fn of(known: &Known, giver: &str) -> Self {
         Self {
             id: known.id.clone(),
             label: known.label.clone(),
-            standing: if known.up { "Loaded" } else { "" },
+            standing: match giver {
+                "" if known.away || !known.up => String::new(),
+                "" => "Loaded".into(),
+                giver => format!("Given by {giver}, which is before"),
+            },
             offered: !known.hidden,
+            ..Self::default()
         }
     }
 }
@@ -106,18 +176,59 @@ mod tests {
     #[test]
     fn a_model_is_offered_unless_hidden() {
         let mut qwen = two().remove(1);
-        let line = ModelLine::of(&qwen);
-        assert_eq!((line.standing, line.offered), ("Loaded", true));
+        let line = ModelLine::of(&qwen, "");
+        assert_eq!((line.standing.as_str(), line.offered), ("Loaded", true));
         qwen.hidden = true;
-        assert!(!ModelLine::of(&qwen).offered);
+        assert!(!ModelLine::of(&qwen, "").offered);
     }
 
     #[test]
-    fn a_server_says_how_many_models_it_gives_or_that_it_is_gone() {
-        let line = |gives| ServerLine::of("http://a/v1".into(), gives).standing;
-        assert_eq!(line(Some(1)), "1 model");
-        assert_eq!(line(Some(3)), "3 models");
-        assert_eq!(line(None), "Does not answer");
+    fn a_model_says_why_it_is_not_the_one_that_answers() {
+        let mut qwen = two().remove(1);
+        let said = |known: &Known, giver: &str| ModelLine::of(known, giver).standing;
+        assert_eq!(said(&qwen, "Box"), "Given by Box, which is before");
+        qwen.away = true;
+        assert_eq!(said(&qwen, ""), "", "nothing is loaded for the user there");
+    }
+
+    #[test]
+    fn a_server_says_how_many_models_it_gives_or_what_is_wrong() {
+        let line = |offered: &[bool], has_key, trouble| {
+            let models = offered.iter().map(|offered| ModelLine {
+                offered: *offered,
+                ..ModelLine::default()
+            });
+            let line = ServerLine {
+                url: String::new(),
+                name: String::new(),
+                standing: String::new(),
+                trouble: false,
+                has_key,
+                fixed: String::new(),
+                models: models.collect(),
+            };
+            line.standing(trouble).standing
+        };
+        assert_eq!(line(&[true], false, None), "1 model");
+        assert_eq!(line(&[true; 3], false, None), "3 models");
+        assert_eq!(
+            line(&[true, false, false], true, None),
+            "3 models, 1 in the menus"
+        );
+        assert_eq!(line(&[], false, Some(Trouble::Silent)), "Does not answer");
+        assert_eq!(line(&[], false, Some(Trouble::Shut)), "It asks for a key");
+        assert!(line(&[], true, Some(Trouble::Shut)).contains("refuses the key"));
+        assert!(line(&[true], true, Some(Trouble::NoList)).contains("by hand"));
+    }
+
+    #[test]
+    fn a_server_that_is_there_is_no_longer_proposed() {
+        assert_eq!(public(&[]).len(), PUBLIC.len());
+        let left = public(&["http://box/v1", "https://openrouter.ai/api/v1"]);
+        assert_eq!(left.len(), PUBLIC.len() - 1);
+        assert_eq!(left[0].label, "OpenAI");
+        assert_eq!(name_of("https://api.openai.com/v1"), Some("OpenAI"));
+        assert_eq!(name_of("http://box/v1"), None);
     }
 
     #[test]

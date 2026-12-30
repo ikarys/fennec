@@ -4,7 +4,6 @@ import type { SkillGroup } from "../api/settings-types";
 import { Markdown } from "../ui/Markdown";
 import { Tick, Ticks } from "./Ticks";
 import { useSettings } from "./useSettings";
-import "./SkillsSection.css";
 
 /** The skills there are: what each one does and says, and whether the agent is told of it. */
 export function SkillsSection() {
@@ -36,7 +35,7 @@ type Tell = (name: string, on: boolean) => Promise<unknown>;
 function Group({ group: { project, label, note, skills }, onTell }: { group: SkillGroup; onTell: Tell }) {
   return (
     <>
-      <h2 className="skills__place">
+      <h2>
         {label} <small>{note}</small>
       </h2>
       <Ticks>

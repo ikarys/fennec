@@ -34,6 +34,19 @@
   display: none;
 }
 
+/* It opens. */
+.ticks summary::before {
+  display: inline-block;
+  width: 14px;
+  color: var(--faint);
+  text-align: center;
+  content: "›";
+}
+
+.ticks [open] > summary::before {
+  rotate: 90deg;
+}
+
 .ticks summary:hover {
   background: var(--hover);
 }

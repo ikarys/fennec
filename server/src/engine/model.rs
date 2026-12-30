@@ -5,7 +5,11 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::http_json::{get, get_with, post_within};
+use fennec_core::view::models::Trouble;
+
+use crate::http_json::Caller;
+use crate::models::api_key::ApiKey;
+use crate::models::listed;
 
 /// The most tokens the engine counts on, and what it tries when the server does not say how many the model holds: it
 /// sums the conversation up before that, or once the server refuses it.
@@ -15,18 +19,35 @@ pub const CONTEXT: u64 = 200_000;
 const LOADING: Duration = Duration::from_secs(1800);
 
 /// The model the engine asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Model {
     /// Address of its API, like `http://127.0.0.1:8000/v1`.
     pub url: String,
     /// Its name there.
     pub id: String,
+    /// What opens its server.
+    pub key: ApiKey,
+    /// Its server is on the Internet.
+    pub away: bool,
+    /// Where the agent reaches it instead, when it has a key: the agent never gets that. "" otherwise.
+    pub relay: String,
+    /// How many tokens it holds, as the user or its server says.
+    pub holds: Option<u64>,
+    /// It can look at pictures. `None` when its list does not tell.
+    pub sees: Option<bool>,
 }
 
 /// How many tokens a model holds, as its line in the list of its server says. `None` when it does not.
 pub fn window(line: &Value) -> Option<u64> {
     let told = ["max_model_len", "context_length"].map(|name| line[name].as_u64());
     told.into_iter().flatten().find(|window| *window > 0)
+}
+
+/// Whether a model can look at pictures, as its line in the list of its server says. `None` when it does not.
+pub fn sees(line: &Value) -> Option<bool> {
+    let takes = line["architecture"]["input_modalities"].as_array();
+    let takes = takes.filter(|takes| !takes.is_empty())?;
+    Some(takes.iter().any(|one| one == "image"))
 }
 
 /// What answers at the model address.
@@ -57,22 +78,63 @@ impl Status {
 }
 
 impl Model {
-    /// Whether the server answers.
-    pub fn reachable(&self) -> bool {
-        get(&self.models_url()).is_some()
+    /// How its server is spoken to.
+    pub fn caller(&self) -> Caller<'_> {
+        Caller {
+            key: self.key.text(),
+            away: self.away,
+        }
     }
 
-    /// What the server says of itself.
+    /// Whether it is the same one, whatever is known of it.
+    pub fn is(&self, other: &Self) -> bool {
+        (&self.url, &self.id) == (&other.url, &other.id)
+    }
+
+    /// Where the agent reaches it.
+    pub fn door(&self) -> &str {
+        if self.relay.is_empty() {
+            &self.url
+        } else {
+            &self.relay
+        }
+    }
+
+    /// It is the user's, but not for what they build: it has a key, or it is not at home.
+    pub fn is_lent(&self) -> bool {
+        self.away || !self.relay.is_empty()
+    }
+
+    /// Whether the server answers. One that only lets the owner of a key in does, when it says no: waiting changes nothing.
+    pub fn reachable(&self) -> bool {
+        match listed::list(self.caller(), &self.url) {
+            Ok(_) => true,
+            Err(Trouble::Silent) => false,
+            Err(Trouble::Shut | Trouble::NoList) => self.away || !self.key.is_empty(),
+        }
+    }
+
+    /// What the server says of itself. One of the Internet is not asked again: its list says it all.
     pub fn status(&self) -> Status {
-        let answer = get(&self.models_url()).filter(Value::is_object);
+        if self.away {
+            let status = Status {
+                model: self.id.clone(),
+                served: vec![self.id.clone()],
+                reachable: true,
+                ..Status::default()
+            };
+            return status.holding(self.holds);
+        }
+        let answer = self.list();
         let listed = answer
             .iter()
             .filter_map(|answer| answer["data"].as_array())
             .flatten();
         let models: Vec<&Value> = listed.filter(|model| model.is_object()).collect();
         let mine = self.mine(&models);
-        let holds = mine
-            .and_then(window)
+        let holds = self
+            .holds
+            .or_else(|| mine.and_then(window))
             .or_else(|| self.props(mine)?["default_generation_settings"]["n_ctx"].as_u64())
             .filter(|window| answer.is_some() && *window > 0);
         Status {
@@ -95,7 +157,7 @@ impl Model {
             "max_tokens": 1,
         });
         let url = format!("{}/chat/completions", self.url.trim_end_matches('/'));
-        let (status, answer) = post_within(&url, &hello, LOADING)?;
+        let (status, answer) = self.caller().post(&url, &hello, Some(LOADING))?;
         if (200..300).contains(&status) {
             return Some(Ok(()));
         }
@@ -119,22 +181,28 @@ impl Model {
         let asked = [("model", self.id.as_str()), ("autoload", "false")];
         state
             .is_none_or(|state| state == "loaded")
-            .then(|| get_with(&self.props_url(), &asked))?
+            .then(|| self.caller().get(&self.props_url(), &asked))?
     }
 
     /// Whether it can look at pictures. Taken for granted when its server does not tell.
     pub fn sees(&self) -> bool {
-        let answer = get(&self.models_url()).unwrap_or_default();
+        if let Some(sees) = self.sees.or(self.away.then_some(true)) {
+            return sees;
+        }
+        let answer = self.list().unwrap_or_default();
         let models: Vec<&Value> = answer["data"].as_array().into_iter().flatten().collect();
         let mine = self.mine(&models);
-        let takes = mine.and_then(|model| model["architecture"]["input_modalities"].as_array());
-        match takes.filter(|takes| !takes.is_empty()) {
-            Some(takes) => takes.iter().any(|one| one == "image"),
-            None => self
-                .props(mine)
-                .and_then(|props| props["modalities"]["vision"].as_bool())
-                .unwrap_or(true),
-        }
+        let told = mine.and_then(sees).or_else(|| {
+            let props = self.props(mine)?;
+            props["modalities"]["vision"].as_bool()
+        });
+        told.unwrap_or(true)
+    }
+
+    /// The list of its server.
+    fn list(&self) -> Option<Value> {
+        let answer = listed::list(self.caller(), &self.url).ok();
+        answer.filter(Value::is_object)
     }
 
     /// Where llama.cpp tells how it was started.
@@ -151,11 +219,6 @@ impl Model {
     fn root(&self) -> &str {
         let base = self.url.trim_end_matches('/');
         base.strip_suffix("/v1").unwrap_or(base)
-    }
-
-    /// Where the models are listed.
-    fn models_url(&self) -> String {
-        format!("{}/models", self.url.trim_end_matches('/'))
     }
 }
 
@@ -250,8 +313,36 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert!(model.reachable());
+    }
+
+    /// A server that says no to a key answers all the same.
+    #[test]
+    fn a_server_that_refuses_a_key_is_reachable() {
+        let mut model = Model {
+            url: serve("{}", None, 401),
+            ..Model::default()
+        };
+        assert!(!model.reachable());
+        model.key = ApiKey::typed("hush");
+        assert!(model.reachable());
+    }
+
+    /// A model of the Internet tells what its list said, without being asked again.
+    #[test]
+    fn a_model_of_the_internet_is_not_asked_again() {
+        let model = Model {
+            url: format!("http://127.0.0.1:{}/v1", unused_port()),
+            id: "far".to_owned(),
+            away: true,
+            holds: Some(64_000),
+            ..Model::default()
+        };
+        let status = model.status();
+        assert_eq!((status.context, status.reachable), (Some(64_000), true));
+        assert!(model.sees());
     }
 
     /// Nothing listening is not reachable.
@@ -260,6 +351,7 @@ mod tests {
         let model = Model {
             url: format!("http://127.0.0.1:{}/v1", unused_port()),
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert!(!model.reachable());
     }
@@ -271,6 +363,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert!(!model.reachable());
     }
@@ -286,6 +379,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert_eq!(status.model, "asked");
@@ -305,6 +399,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert_eq!(status.served, vec!["first".to_owned(), "asked".to_owned()]);
@@ -322,6 +417,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, Some(4_096));
         assert_eq!(model.status().tight, Some(3_276));
@@ -338,6 +434,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, Some(32_000));
     }
@@ -353,6 +450,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert_eq!(status.context, Some(16_384));
@@ -371,6 +469,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, Some(CONTEXT));
     }
@@ -386,6 +485,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, Some(CONTEXT));
     }
@@ -397,6 +497,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert_eq!(status.context, None);
@@ -411,6 +512,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, None);
     }
@@ -422,6 +524,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert!(status.reachable);
@@ -440,6 +543,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert!(status.reachable);
@@ -454,6 +558,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert!(!status.reachable);
@@ -467,6 +572,7 @@ mod tests {
         let model = Model {
             url: format!("http://127.0.0.1:{}/v1", unused_port()),
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert_eq!(status.model, "asked");
@@ -486,6 +592,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, Some(12_288));
     }
@@ -501,6 +608,7 @@ mod tests {
         let model = Model {
             url,
             id: "real".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert_eq!(status.served, vec![String::new(), "real".to_owned()]);
@@ -514,6 +622,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let status = model.status();
         assert!(!status.reachable);
@@ -532,6 +641,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, None);
     }
@@ -543,6 +653,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         assert_eq!(model.status().context, None);
     }
@@ -554,6 +665,7 @@ mod tests {
             let model = Model {
                 url: serve("{}", props, 200),
                 id: "asked".to_owned(),
+                ..Model::default()
             };
             model.sees()
         };
@@ -572,6 +684,7 @@ mod tests {
             let model = Model {
                 url: serve(&list, Some(r#"{"modalities":{"vision":false}}"#), 200),
                 id: "asked".to_owned(),
+                ..Model::default()
             };
             model.sees()
         };
@@ -588,6 +701,7 @@ mod tests {
             let model = Model {
                 url: serve(&list, Some(props), 200),
                 id: "asked".to_owned(),
+                ..Model::default()
             };
             model.status().context
         };
@@ -605,6 +719,7 @@ mod tests {
             let model = Model {
                 url: url.to_owned(),
                 id: "x".to_owned(),
+                ..Model::default()
             };
             assert_eq!(model.props_url(), "http://127.0.0.1:8000/props");
         }
@@ -617,6 +732,7 @@ mod tests {
             let model = Model {
                 url: url.to_owned(),
                 id: "x".to_owned(),
+                ..Model::default()
             };
             assert_eq!(model.props_url(), "http://127.0.0.1:8000/props");
         }
@@ -633,6 +749,7 @@ mod tests {
         let model = Model {
             url,
             id: "asked".to_owned(),
+            ..Model::default()
         };
         let value = serde_json::to_value(model.status()).unwrap();
         assert_eq!(value["model"], "asked");

@@ -146,14 +146,14 @@ fn request(ask: &Ask<'_>, rules: String) -> Request {
         prompt: ask.prompt.into(),
         rules,
         model: Served {
-            url: ask.model.url.clone(),
+            url: ask.model.door().into(),
             id: ask.model.id.clone(),
             context: ask.context.unwrap_or(model::CONTEXT),
             sees: ask.model.sees(),
-            settings: efforts::in_request(ask.effort),
+            settings: efforts::in_request(ask.effort, ask.model.away),
         },
         painter: ask.painter.map(|model| Painter {
-            url: model.url.clone(),
+            url: model.door().into(),
             id: model.id.clone(),
         }),
         session: ask.session.map(Into::into),
@@ -299,6 +299,7 @@ mod tests {
         let model = Model {
             url: "http://127.0.0.1:9/v1".into(),
             id: "qwen".into(),
+            ..Model::default()
         };
         let ask = Ask {
             prompt: "hi",
@@ -340,10 +341,7 @@ mod tests {
         let precious = home.path().join("precious");
         std::fs::write(&precious, "mine").unwrap();
         std::os::unix::fs::symlink(&precious, memory.join(REQUEST)).unwrap();
-        let model = Model {
-            url: String::new(),
-            id: String::new(),
-        };
+        let model = Model::default();
         let engine = Own {
             sandbox: Sandbox::new(home.path()).unwrap(),
         };

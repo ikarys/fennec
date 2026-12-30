@@ -22,6 +22,10 @@ pub const PAST: &str = include_str!("../prompts/past.md");
 pub const MIDWAY: &str = include_str!("../prompts/midway.md");
 /// The engine's standing rules.
 pub const RULES: &str = include_str!("../prompts/rules.md");
+/// Among them, what to know of the model when it runs at the user's.
+pub const LOCAL_MODEL: &str = include_str!("../prompts/local_model.md");
+/// The same, when it is opened by a key or on the Internet.
+pub const LENT_MODEL: &str = include_str!("../prompts/lent_model.md");
 /// More rules, when a browser is there to look at pages.
 pub const LOOK_RULES: &str = include_str!("../prompts/look_rules.md");
 /// The user's own instructions for a project, after the rules.
@@ -95,6 +99,7 @@ mod tests {
             "url",
             "model",
             "props",
+            "served",
             "member",
             "name",
             "role",
@@ -108,8 +113,20 @@ mod tests {
         ];
         let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
         for prompt in [
-            FRAME, PLAN_NOTE, TASK, MEMBER, REVIEW, CLOSE, LOSS, COMMIT, PAST, RULES, LOOK_RULES,
+            FRAME,
+            PLAN_NOTE,
+            TASK,
+            MEMBER,
+            REVIEW,
+            CLOSE,
+            LOSS,
+            COMMIT,
+            PAST,
+            RULES,
+            LOOK_RULES,
             GUIDE,
+            LOCAL_MODEL,
+            LENT_MODEL,
         ] {
             let filled = fill(prompt, &values);
             assert!(

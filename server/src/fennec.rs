@@ -10,6 +10,7 @@ use fennec_core::library::Library;
 use crate::config::Config;
 use crate::engine::Engine;
 use crate::flow::wake::Idle;
+use crate::http;
 use crate::kept::Kept;
 use crate::key::Key;
 use crate::live::Lives;
@@ -35,6 +36,8 @@ pub struct Fennec {
     pub silenced: Kept<BTreeSet<String>>,
     /// The models it can use.
     pub models: Shelf,
+    /// What sends the requests of the agent to the models that have a key.
+    pub relayed: reqwest::Client,
     /// The programs it can ask on behalf of the agent.
     pub mcp: Hub,
     /// What does the work.
@@ -59,6 +62,7 @@ impl Fennec {
             factory: Kept::open(config.data.join("factory.json"))?,
             silenced: Kept::open(config.data.join("skills.json"))?,
             models: Shelf::open(&config)?,
+            relayed: http::relay::client().map_err(io::Error::other)?,
             mcp: Hub::open(&config)?,
             config,
             engine,

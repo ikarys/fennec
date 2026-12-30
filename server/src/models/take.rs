@@ -86,7 +86,7 @@ impl Wait<'_> {
                     Loaded::Yes => {
                         // Looked at again: a model that was just loaded tells what it accepts.
                         let now = self.wanted(mind);
-                        let one = now.filter(|now| now.model == one.model).unwrap_or(one);
+                        let one = now.filter(|now| now.model.is(&one.model)).unwrap_or(one);
                         return Ok(Ok(Taken {
                             effort: mind.effort_for(&one.known.efforts).into(),
                             model: one.model,
