@@ -13,6 +13,7 @@ use crate::flow::wake::Idle;
 use crate::kept::Kept;
 use crate::key::Key;
 use crate::live::Lives;
+use crate::mcp::Hub;
 use crate::models::shelf::Shelf;
 use crate::preview::app::Apps;
 use crate::profile::sampler::Sampler;
@@ -34,6 +35,8 @@ pub struct Fennec {
     pub silenced: Kept<BTreeSet<String>>,
     /// The models it can use.
     pub models: Shelf,
+    /// The programs it can ask on behalf of the agent.
+    pub mcp: Hub,
     /// What does the work.
     pub engine: Arc<dyn Engine>,
     /// The app being shown.
@@ -56,6 +59,7 @@ impl Fennec {
             factory: Kept::open(config.data.join("factory.json"))?,
             silenced: Kept::open(config.data.join("skills.json"))?,
             models: Shelf::open(&config)?,
+            mcp: Hub::open(&config)?,
             config,
             engine,
             apps: Apps::default(),

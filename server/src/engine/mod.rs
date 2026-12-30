@@ -12,14 +12,17 @@ use std::path::Path;
 use std::time::Duration;
 
 use fennec_core::conversation::Usage;
+use fennec_core::mcp::Lent;
 use fennec_engine::protocol::Report;
+use serde_json::Value;
 
 use crate::engine::model::Model;
 use crate::stop::Stop;
 use crate::workspace::skills::Found;
 
-/// Who hears what the engine does. The answer to `Between` is what the user said meanwhile; the rest has none.
-pub type Hear<'a> = dyn FnMut(Report) -> Option<String> + 'a;
+/// Who hears what the engine does. The answer to `Between` is what the user said meanwhile, the one to `Call` what
+/// the tool gave; the rest has none.
+pub type Hear<'a> = dyn FnMut(Report) -> Option<Value> + 'a;
 
 /// One turn to ask of the engine.
 #[derive(Debug, Clone, Copy)]
@@ -48,6 +51,8 @@ pub struct Ask<'a> {
     pub guide: Option<&'a str>,
     /// The skills it can read. It is only told of the ones that are on.
     pub skills: &'a [Found],
+    /// Tools it can ask for with `Call`.
+    pub lent: &'a [Lent],
     /// It works on a copy, dropped afterwards.
     pub throwaway: bool,
     /// It may run commands.

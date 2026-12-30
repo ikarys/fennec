@@ -4,6 +4,8 @@ use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
+use serde_json::Value;
+
 use crate::model::local::Local;
 use crate::protocol::{Report, Request};
 use crate::session::Session;
@@ -23,7 +25,7 @@ pub fn main(request: &Path, input: &mut dyn BufRead, out: &mut dyn Write) -> io:
             .and_then(|line| writeln!(out, "{line}"))
             .and_then(|()| out.flush());
     };
-    let ended = turn(&request, &mut report, &mut || said(input));
+    let ended = turn(&request, &mut report, &mut || answer(input));
     report(match ended {
         Ok(text) => Report::Answer { text },
         Err(failed) => Report::Failed {
@@ -33,18 +35,19 @@ pub fn main(request: &Path, input: &mut dyn BufRead, out: &mut dyn Write) -> io:
     Ok(())
 }
 
-/// What the user said meanwhile, from the next line. A closed or broken input says nothing.
-fn said(input: &mut dyn BufRead) -> Option<String> {
+/// The answer to the last report, from the next line. A closed or broken input says nothing.
+fn answer(input: &mut dyn BufRead) -> Value {
     let mut line = String::new();
-    input.read_line(&mut line).ok()?;
-    serde_json::from_str(&line).ok()?
+    let read = input.read_line(&mut line).ok();
+    read.and_then(|_| serde_json::from_str(&line).ok())
+        .unwrap_or_default()
 }
 
 /// Runs a turn with the real model and the real tools.
 fn turn(
     request: &Request,
     report: &mut dyn FnMut(Report),
-    said: &mut dyn FnMut() -> Option<String>,
+    answer: &mut dyn FnMut() -> Value,
 ) -> Result<String, Failed> {
     let mut session = Session::open(
         &request.memory,
@@ -65,13 +68,14 @@ fn turn(
         context: served.context,
         session: &mut session,
         report,
-        said,
+        answer,
     }
     .run(&request.prompt)
 }
 
 #[cfg(test)]
 mod tests {
+    use fennec_core::mcp::Lent;
     use serde_json::json;
 
     use super::*;
@@ -91,6 +95,7 @@ mod tests {
             session_length: None,
             past: Some("before".into()),
             shell: true,
+            lent: Vec::new(),
             work: memory.into(),
             memory: memory.into(),
         };
@@ -138,10 +143,18 @@ mod tests {
     }
 
     #[test]
-    fn a_line_holds_what_the_user_said_or_nothing() {
+    fn a_line_holds_an_answer_or_nothing() {
         let mut input = "\"in blue\\nand big\"\nnull\nnoise\n".as_bytes();
-        let heard = [0; 4].map(|_| said(&mut input));
-        assert_eq!(heard, [Some("in blue\nand big".into()), None, None, None]);
+        let heard = [0; 4].map(|_| answer(&mut input));
+        assert_eq!(
+            heard,
+            [
+                json!("in blue\nand big"),
+                Value::Null,
+                Value::Null,
+                Value::Null
+            ]
+        );
     }
 
     #[test]
@@ -152,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn commands_are_only_given_when_allowed() {
+    fn commands_are_only_given_when_allowed_and_lent_tools_as_they_come() {
         let names = |shell| {
             let request = Request {
                 prompt: String::new(),
@@ -169,13 +182,20 @@ mod tests {
                 session_length: None,
                 past: None,
                 shell,
+                lent: vec![Lent {
+                    name: "box__look".into(),
+                    about: "Looks.".into(),
+                    takes: json!({ "type": "object" }),
+                }],
                 work: "/work".into(),
                 memory: "/memory".into(),
             };
-            Toolbox::of(&request, Path::new(OUTPUTS))
-                .described()
-                .to_string()
-                .contains("\"shell\"")
+            let told = Toolbox::of(&request, Path::new(OUTPUTS)).described();
+            assert_eq!(
+                told.as_array().unwrap().last().unwrap()["function"],
+                json!({ "name": "box__look", "description": "Looks.", "parameters": { "type": "object" } })
+            );
+            told.to_string().contains("\"shell\"")
         };
         assert!(names(true) && !names(false));
     }

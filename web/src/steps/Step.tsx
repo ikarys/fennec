@@ -18,6 +18,7 @@ const LOOKS: Record<StepKind, IconName> = {
   run: "terminal",
   look: "eye",
   draw: "picture",
+  ask: "plug",
 };
 
 /** Props for {@link Step}. */

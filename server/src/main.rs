@@ -16,6 +16,7 @@ mod kept;
 mod key;
 mod library;
 mod live;
+mod mcp;
 mod models;
 mod preview;
 mod profile;

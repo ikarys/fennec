@@ -167,6 +167,11 @@ The rest is kept by Fennec, in its data folder:
   the screen says which one does.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
   others cost in every request.
+- **MCP** (`mcp.json`): programs that lend their tools to the agent, at an address or started by a command. The ones
+  of Claude Code are imported in one click. Tools that say they only read are ticked, the others wait for you. Fennec
+  calls them itself, outside of the sandbox: the agent sees neither the address nor the token, but what a ticked tool
+  does is real, and taking the files back does not undo it. A request that may not write and run commands only gets
+  the ones that read; who judges a work gets none. The screen says what they cost in every request.
 
 Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.css`: a theme only sets
 `color-scheme`.

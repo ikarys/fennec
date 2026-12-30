@@ -62,6 +62,11 @@ impl Args {
         subject.unwrap_or_default().trim()
     }
 
+    /// All of it, as it was given.
+    pub fn all(&self) -> &Map<String, Value> {
+        &self.0
+    }
+
     /// An argument, by its name or by another one models use.
     fn get(&self, name: &str) -> Option<&Value> {
         let others = ALIASES.iter().find(|(known, _)| *known == name);

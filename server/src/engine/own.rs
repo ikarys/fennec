@@ -8,6 +8,7 @@ use fennec_core::conversation::Usage;
 use fennec_core::skill::Skill;
 use fennec_engine::protocol::{Painter, Report, Request, Served, Work};
 use fennec_engine::session::{self, tokens};
+use serde_json::{Value, json};
 
 use crate::config::Config;
 use crate::engine::model;
@@ -81,8 +82,8 @@ impl Own {
 }
 
 /// Answers the engine, on a line of its input. One that left is about to be seen as ended.
-fn tell(words: &mut PipeWriter, answer: Option<String>) {
-    let _ = writeln!(words, "{}", serde_json::json!(answer));
+fn tell(words: &mut PipeWriter, answer: Option<Value>) {
+    let _ = writeln!(words, "{}", json!(answer));
 }
 
 /// Puts this program aside, so that the engine stays the one of this server when it is built again meanwhile.
@@ -159,6 +160,7 @@ fn request(ask: &Ask<'_>, rules: String) -> Request {
         session_length: ask.session_length,
         past: ask.past.map(Into::into),
         shell: ask.shell,
+        lent: ask.lent.to_vec(),
         work: WORK.into(),
         memory: MEMORY.into(),
     }
@@ -174,14 +176,14 @@ struct Heard {
 }
 
 impl Heard {
-    /// Reads one report. A line that is not one is ignored. Gives what to answer, for the one that waits for it.
-    fn line(&mut self, line: &str, hear: &mut Hear) -> Option<Option<String>> {
+    /// Reads one report. A line that is not one is ignored. Gives what to answer, for the ones that wait for it.
+    fn line(&mut self, line: &str, hear: &mut Hear) -> Option<Option<Value>> {
         match serde_json::from_str(line) {
             Ok(Report::Session { id }) => self.session = Some(id),
             Ok(Report::Spent { on, ms }) => timing::record(kind(on), Duration::from_millis(ms)),
             Ok(Report::Answer { text }) => self.end = Some(Ok(text)),
             Ok(Report::Failed { why }) => self.end = Some(Err(why)),
-            Ok(Report::Between) => return Some(hear(Report::Between)),
+            Ok(report @ (Report::Between | Report::Call { .. })) => return Some(hear(report)),
             Ok(report) => drop(hear(report)),
             Err(_) => {}
         }
@@ -215,8 +217,6 @@ fn kind(on: Work) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
     use crate::engine::model::Model;
 
@@ -227,10 +227,10 @@ mod tests {
             let line = serde_json::to_string(report).unwrap();
             let answer = heard.line(&line, &mut |report| {
                 told.push(report);
-                Some("in blue".into())
+                Some(json!("in blue"))
             });
-            let waits = *report == Report::Between;
-            assert_eq!(answer, waits.then(|| Some("in blue".into())));
+            let waits = matches!(report, Report::Between | Report::Call { .. });
+            assert_eq!(answer, waits.then(|| Some(json!("in blue"))));
         }
         let ended = Ended {
             code,
@@ -261,12 +261,16 @@ mod tests {
                 ms: 3,
             },
             Report::Between,
+            Report::Call {
+                tool: "box__look".into(),
+                args: serde_json::Map::new(),
+            },
             Report::Answer { text: "ok".into() },
         ];
         let (reply, told) = heard(&reports, Some(0), "");
         assert_eq!(
             told,
-            [reports[1].clone(), Report::Between],
+            [reports[1].clone(), Report::Between, reports[4].clone()],
             "the rest is not for the page"
         );
         assert_eq!(
@@ -309,6 +313,7 @@ mod tests {
             past: Some("before"),
             guide: None,
             skills: &[],
+            lent: &[],
             throwaway: false,
             shell: false,
             timeout: Duration::ZERO,
@@ -355,6 +360,7 @@ mod tests {
             past: None,
             guide: None,
             skills: &[],
+            lent: &[],
             throwaway: false,
             shell: true,
             timeout: Duration::from_secs(20),

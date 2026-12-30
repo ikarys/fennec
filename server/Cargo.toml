@@ -18,10 +18,13 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 jiff = "0.2"
 mime_guess = "2"
 percent-encoding = "2"
+# Speaks MCP, over HTTP and to a local command: sessions, streams and versions of the protocol are not worth redoing.
+rmcp = { version = "3.17", default-features = false, features = ["client", "reqwest", "transport-child-process", "transport-streamable-http-client-reqwest"] }
 rust-embed = "8"
 rustix = { version = "1", features = ["fs", "process"] }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+shlex = "2"
 tempfile = "3"
 thiserror.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }

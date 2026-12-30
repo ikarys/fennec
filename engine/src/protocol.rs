@@ -1,11 +1,12 @@
-//! What goes in and out of the engine: one request in a file, then reports in JSON, one a line. One of them, `Between`,
-//! has an answer: one line on its input, a JSON string or `null`.
+//! What goes in and out of the engine: one request in a file, then reports in JSON, one a line. Two of them have
+//! an answer, one line of JSON on its input: `Between`, a string or `null`, and `Call`, a `Returned`.
 
 use std::path::PathBuf;
 
-use fennec_core::step::{Detail, Gave};
+use fennec_core::mcp::Lent;
+use fennec_core::step::{Detail, Gave, Shot};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// One turn to run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,6 +27,8 @@ pub struct Request {
     pub past: Option<String>,
     /// It may run commands.
     pub shell: bool,
+    /// Tools it has to ask for with `Call`.
+    pub lent: Vec<Lent>,
     /// The folder it works in.
     pub work: PathBuf,
     /// Where sessions are kept.
@@ -101,6 +104,13 @@ pub enum Report {
     },
     /// Its tools are done and the model is about to go on: it waits to be told what the user said meanwhile.
     Between,
+    /// It asks for a lent tool to be used, and waits for what it gives.
+    Call {
+        /// The tool.
+        tool: String,
+        /// What it is given.
+        args: Map<String, Value>,
+    },
     /// The model ended an answer.
     Wrote {
         /// Tokens it wrote, thoughts and calls included.
@@ -125,6 +135,17 @@ pub enum Report {
         /// Why.
         why: String,
     },
+}
+
+/// What a lent tool gave.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Returned {
+    /// What it says.
+    pub text: String,
+    /// What it shows.
+    pub picture: Option<Shot>,
+    /// It could not be done: the text says why.
+    pub failed: bool,
 }
 
 /// The kinds of work whose time is followed.

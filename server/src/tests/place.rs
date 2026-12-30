@@ -52,6 +52,8 @@ pub struct Script {
     shells: Mutex<Vec<bool>>,
     /// The skills it could read, and whether it was told of them.
     skills: Mutex<Vec<Vec<(String, bool)>>>,
+    /// The tools it was lent, each time.
+    lent: Mutex<Vec<Vec<String>>>,
 }
 
 impl Engine for Script {
@@ -64,6 +66,7 @@ impl Engine for Script {
         lock(&self.shells).push(ask.shell);
         let skills = ask.skills.iter();
         lock(&self.skills).push(skills.map(|one| (one.skill.name.clone(), one.on)).collect());
+        lock(&self.lent).push(ask.lent.iter().map(|one| one.name.clone()).collect());
         lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
         let turn = lock(&self.turns).pop_front();
         hear(Report::Step {
@@ -309,6 +312,11 @@ impl Place {
     /// The skills it could read and whether it was told of them, each time.
     pub fn skills(&self) -> Vec<Vec<(String, bool)>> {
         lock(&self.script.skills).clone()
+    }
+
+    /// The tools it was lent, each time.
+    pub fn lent(&self) -> Vec<Vec<String>> {
+        lock(&self.script.lent).clone()
     }
 
     /// Changes the team of the factory, whatever the interface allows.

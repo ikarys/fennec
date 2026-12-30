@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use fennec_core::step::Gave;
 use fennec_core::text::shorten;
+use serde_json::{Value, json};
 
 use crate::model::{Answer, Call, Ending, Failure, Model, Prompt, arguments};
 use crate::protocol::{Report, Work};
@@ -20,7 +21,7 @@ use crate::session::Session;
 use crate::session::entry::Entry;
 use crate::session::history;
 use crate::tools::args::Args;
-use crate::tools::{Output, Toolbox};
+use crate::tools::{Output, Toolbox, lent};
 use crate::turn::nudge::nudge;
 use crate::turn::repeats::{Repeats, Verdict};
 use crate::turn::speech::Speech;
@@ -89,8 +90,8 @@ pub struct Turn<'a> {
     pub session: &'a mut Session,
     /// Hears how it goes.
     pub report: &'a mut dyn FnMut(Report),
-    /// Gives what the user said since the last time, once `Between` is reported.
-    pub said: &'a mut dyn FnMut() -> Option<String>,
+    /// Gives the answer to the report that was just made, for the ones that have one.
+    pub answer: &'a mut dyn FnMut() -> Value,
 }
 
 impl Turn<'_> {
@@ -118,7 +119,7 @@ impl Turn<'_> {
     /// keeps what it already read.
     fn listen(&mut self) -> Result<(), Failed> {
         (self.report)(Report::Between);
-        if let Some(text) = (self.said)() {
+        if let Value::String(text) = (self.answer)() {
             self.session.append(Entry::Asked { text })?;
         }
         Ok(())
@@ -220,13 +221,21 @@ impl Turn<'_> {
 
     /// Uses a tool, and tells how it goes.
     fn step(&mut self, tool: &str, args: &Args) -> Output {
-        let title = args.subject();
+        // What goes out of the sandbox is told whole.
+        let borrowed = self.tools.borrows(tool);
+        let whole = borrowed && !args.all().is_empty();
+        let whole = whole.then(|| json!(args.all()).to_string());
+        let title = whole.as_deref().unwrap_or_else(|| args.subject());
         (self.report)(Report::Step {
             text: shorten(&format!("{tool} {title}"), STEP_WIDTH),
         });
         let started = Instant::now();
-        let mut printed = |text| (self.report)(Report::Printed { text });
-        let result = self.tools.run(tool, args, &mut printed);
+        let result = if borrowed {
+            self.borrow(tool, args, title)
+        } else {
+            let mut printed = |text| (self.report)(Report::Printed { text });
+            self.tools.run(tool, args, &mut printed)
+        };
         let mut output = result.unwrap_or_else(|why| refused(&why));
         self.spent(Work::Tool, started);
         (self.report)(Report::Done {
@@ -235,6 +244,18 @@ impl Turn<'_> {
             detail: output.detail(title),
         });
         output
+    }
+
+    /// Has a lent tool used. `title` is what it is given.
+    fn borrow(&mut self, tool: &str, args: &Args, title: &str) -> Result<Output, String> {
+        (self.report)(Report::Call {
+            tool: tool.into(),
+            args: args.all().clone(),
+        });
+        let returned = serde_json::from_value((self.answer)())
+            .map_err(|_| format!("{tool} gave no answer."))?;
+        let Toolbox { outputs, sees, .. } = self.tools;
+        lent::received(returned, &format!("{tool} {title}"), outputs, *sees)
     }
 
     /// Tells how long some work took.

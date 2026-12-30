@@ -20,7 +20,7 @@ export function ModelsSection({ onChange }: ModelsSectionProps) {
   const { value, error, change } = useSettings(api.getModels, onChange);
   if (value === null) return <p>{error || "Asking the model servers"}</p>;
   const { start, apart, servers, models, pictures, context, fixed } = value;
-  const edit = (what: ModelEdit): Promise<void> => change(() => api.editModels(what));
+  const edit = (what: ModelEdit): Promise<boolean> => change(() => api.editModels(what));
   const locked = fixed.servers !== "";
   return (
     <section aria-label="Models">

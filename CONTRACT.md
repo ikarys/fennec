@@ -50,6 +50,8 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `GET /api/settings/skills` | The skills by place, each with whether the agent is told of it |
 | `POST /api/settings/skills {"name", "on"}` | Tells the agent of a skill, or no more. Gives the same list |
 | `GET /api/settings/skill?project=&name=` | What a skill says |
+| `GET /api/settings/mcp` | The MCP servers: where each one is, whether it is on, what its tools cost, why it cannot be used, and its tools with whether each is lent and `acts`, true when it does not say that it changes nothing. In `found`, the ones of Claude Code that are not here. Never a token |
+| `POST /api/settings/mcp {"do": …}` | One change: `add` (`name`, `at`: an address or a command, `header`), `import`, `remove` (`name`), `turn` (`name`, `on`), `tick` (`name`, `tool`, `on`), `look` (`name`: asks it again what it can do). Waits for the servers it is about, and gives the settings it leaves |
 | `GET /api/profile` | CPU, memory and GPU over the last ten minutes, and where the time goes |
 | `POST /api/wake {}` | The user is there: wakes the model up |
 | `GET /api/events` | Server-sent events, one at each change: `{"id"?, "call"?: {"title", "body"}, "live"?}`. Without `id`, everything may have changed. `call` when the user is wanted. With `live`, at most ten times a second, it is only what the agent does now: there is nothing to read again |

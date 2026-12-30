@@ -6,8 +6,11 @@ use std::time::Duration;
 use fennec_core::conversation::{Conversation, Phase};
 use fennec_core::factory::agent::Rights;
 use fennec_core::live::Live;
+use fennec_core::mcp::Lent;
 use fennec_core::past;
 use fennec_core::step::{Step, Took};
+use fennec_engine::protocol::Report;
+use serde_json::json;
 
 use crate::engine::Ask;
 use crate::error::Result;
@@ -90,6 +93,14 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
     // The user's version of the project, as for its instructions: what the agent writes there counts once accepted.
     let mut skills = skills::known(&app.config.home, Some(&copies.base()));
     skills::tell(&mut skills, &app.silenced.read());
+    // A reader is asked about the work, nothing else. What acts on the world does so for good, whatever happens to the copy.
+    let acts = on == On::Work && may.is_none_or(|may| may.write && may.run);
+    let loans = if on == On::Apart {
+        Vec::new()
+    } else {
+        app.mcp.lend(acts)
+    };
+    let lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
     let painter = app.models.drawing();
     let ask = Ask {
         prompt,
@@ -104,6 +115,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
         past: past.as_deref(),
         guide: guide.as_ref().map(|guide| guide.text.as_str()),
         skills: &skills,
+        lent: &lent,
         throwaway: on != On::Work || may.is_some_and(|may| !may.write),
         shell: may.is_none_or(|may| may.run),
         timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),
@@ -124,7 +136,13 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
     let reply = {
         let _use = app.idle.hold();
         live::follow(app, id, &mut on_step, |hear| {
-            app.engine.ask(&ask, hear, &stop)
+            let mut hear = |report| match report {
+                Report::Call { tool, args } => {
+                    Some(json!(app.mcp.call(&loans, &tool, args, &stop)))
+                }
+                report => hear(report),
+            };
+            app.engine.ask(&ask, &mut hear, &stop)
         })
     };
     // On a copy: the page goes on showing it until what came of it is there.

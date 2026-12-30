@@ -7,8 +7,8 @@ export interface Settings<T> {
   value: T | null;
   /** What went wrong last, "" when nothing did. */
   error: string;
-  /** Makes a change. It answers with the settings it leaves. */
-  change: (action: () => Promise<T>) => Promise<void>;
+  /** Makes a change. It answers with the settings it leaves. Gives whether it was accepted. */
+  change: (action: () => Promise<T>) => Promise<boolean>;
 }
 
 /** Reads settings, and keeps what each change makes of them. */
@@ -28,7 +28,9 @@ export function useSettings<T>(read: () => Promise<T>, onChange?: () => void): S
     value,
     error,
     change: async (action) => {
-      if (await take(action)) onChange?.();
+      const done = await take(action);
+      if (done) onChange?.();
+      return done;
     },
   };
 }

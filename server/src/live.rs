@@ -9,6 +9,7 @@ use fennec_core::conversation::Phase;
 use fennec_core::live::Live;
 use fennec_core::view::steps::Doings;
 use fennec_engine::protocol::Report;
+use serde_json::Value;
 
 use crate::engine::Hear;
 use crate::fennec::Fennec;
@@ -70,7 +71,7 @@ pub fn follow<T>(
         turn(&mut |report| {
             let said = hear(app, id, report, on_step);
             news.store(true, Ordering::Relaxed);
-            said
+            said.map(Value::String)
         })
     })
 }
@@ -146,7 +147,8 @@ fn hear(app: &Fennec, id: &str, report: Report, on_step: &mut dyn FnMut(&str)) -
         Report::Wrote { tokens, ms } => lives.change(id, |live| live.count(tokens, ms)),
         Report::Between => return between(app, id),
         // The rest is for who runs the engine.
-        Report::Session { .. }
+        Report::Call { .. }
+        | Report::Session { .. }
         | Report::Spent { .. }
         | Report::Answer { .. }
         | Report::Failed { .. } => None,

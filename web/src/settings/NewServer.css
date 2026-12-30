@@ -1,0 +1,28 @@
+.new-server {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 13rem auto;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+
+.new-server > input {
+  min-width: 0;
+  height: 28px;
+  padding: 0 7px;
+  color: inherit;
+  font: inherit;
+  background: var(--raised);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  outline: 0;
+}
+
+.new-server > input:is(:hover, :focus) {
+  border-color: var(--faint);
+}
+
+@media (max-width: 720px) {
+  .new-server {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -18,7 +18,7 @@ pub(super) fn step(hear: &mut Hear, what: &str) -> Option<String> {
         gave: Gave::Nothing,
         detail: Detail::new(Form::Plain, what),
     });
-    hear(Report::Between)
+    hear(Report::Between)?.as_str().map(Into::into)
 }
 
 /// Says something, whatever runs.

@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as api from "../api/settings";
 import type { SkillGroup } from "../api/settings-types";
 import { Markdown } from "../ui/Markdown";
+import { Tick, Ticks } from "./Ticks";
 import { useSettings } from "./useSettings";
 import "./SkillsSection.css";
 
@@ -28,44 +29,36 @@ export function SkillsSection() {
   );
 }
 
-/** Props for {@link Group}. */
-interface GroupProps {
-  group: SkillGroup;
-  onTell: (name: string, on: boolean) => Promise<void>;
-}
+/** Tells the agent of a skill, or no more. */
+type Tell = (name: string, on: boolean) => Promise<unknown>;
 
 /** The skills of one place. */
-function Group({ group: { project, label, note, skills }, onTell }: GroupProps) {
+function Group({ group: { project, label, note, skills }, onTell }: { group: SkillGroup; onTell: Tell }) {
   return (
     <>
       <h2 className="skills__place">
         {label} <small>{note}</small>
       </h2>
-      <ul className="skills">
-        {skills.map(({ name, what, path, on }) => (
-          <li key={name}>
-            <input type="checkbox" checked={on} aria-label={`Tell the agent of ${name}`} onChange={() => void onTell(name, !on)} />
-            <Skill project={project} name={name} what={what} path={path} />
-          </li>
+      <Ticks>
+        {skills.map((skill) => (
+          <Skill key={skill.name} project={project} skill={skill} onTell={onTell} />
         ))}
-      </ul>
+      </Ticks>
     </>
   );
 }
 
 /** One skill, which opens on what it says. */
-function Skill({ project, name, what, path }: { project: string; name: string; what: string; path: string }) {
+function Skill({ project, skill, onTell }: { project: string; skill: SkillGroup["skills"][number]; onTell: Tell }) {
+  const { name, what, path, on } = skill;
   const [text, setText] = useState<string | null>(null);
   const read = (): void => {
     if (text === null) api.readSkill(project, name).then(setText, (problem: Error) => setText(problem.message));
   };
   return (
-    <details onToggle={({ currentTarget }) => currentTarget.open && read()}>
-      <summary>
-        <b>{name}</b> <span>{what}</span>
-      </summary>
+    <Tick name={name} what={what} on={on} label={`Tell the agent of ${name}`} onTick={() => void onTell(name, !on)} onOpen={read}>
       <code>{path}</code>
       {text !== null && <Markdown text={text} />}
-    </details>
+    </Tick>
   );
 }

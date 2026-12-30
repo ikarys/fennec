@@ -1,0 +1,58 @@
+.ticks {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticks > li {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  border-top: 1px solid var(--line);
+}
+
+.ticks > li > input {
+  flex: none;
+  translate: 0 2px;
+}
+
+.ticks details {
+  flex: 1;
+  min-width: 0;
+}
+
+.ticks summary {
+  padding: 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ticks summary::-webkit-details-marker {
+  display: none;
+}
+
+.ticks summary:hover {
+  background: var(--hover);
+}
+
+.ticks summary > span {
+  margin-left: 6px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.ticks [open] > summary {
+  white-space: normal;
+}
+
+.ticks [open] {
+  padding-bottom: 10px;
+}
+
+.ticks > li > .act {
+  align-self: start;
+  margin-top: 3px;
+}

@@ -1,6 +1,6 @@
 //! Runs a command.
 
-mod output;
+pub mod output;
 mod record;
 
 use std::io;

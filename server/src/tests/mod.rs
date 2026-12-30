@@ -7,6 +7,7 @@ mod commit;
 mod factory;
 mod library;
 mod live;
+mod mcp;
 mod mind;
 mod mission;
 mod models;

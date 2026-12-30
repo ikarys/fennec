@@ -10,6 +10,7 @@ pub mod entry;
 pub mod factory;
 pub mod item;
 pub mod job;
+pub mod mcp;
 pub mod mind;
 pub mod models;
 pub mod pick;

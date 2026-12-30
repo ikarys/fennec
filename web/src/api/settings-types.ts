@@ -34,3 +34,33 @@ export interface SkillGroup {
   note: string;
   skills: { name: string; what: string; path: string; on: boolean }[];
 }
+
+/** An MCP server, and what it can do. */
+export interface McpServer {
+  name: string;
+  /** Where it is, without what opens it. */
+  place: string;
+  /** Its tools are lent to the agent. */
+  on: boolean;
+  /** How many are, and what they cost. */
+  note: string;
+  /** Why it cannot be used, "" when it can. */
+  trouble: string;
+  /** `acts`: it does not say that it changes nothing. */
+  tools: { name: string; about: string; acts: boolean; on: boolean }[];
+}
+
+/** The settings of the MCP servers. */
+export interface McpSettings {
+  servers: McpServer[];
+  /** The names of the ones of Claude Code that are not here. */
+  found: string[];
+}
+
+/** One change about the MCP servers. */
+export type McpEdit =
+  | { do: "add"; name: string; at: string; header: string }
+  | { do: "import" }
+  | { do: "remove" | "look"; name: string }
+  | { do: "turn"; name: string; on: boolean }
+  | { do: "tick"; name: string; tool: string; on: boolean };

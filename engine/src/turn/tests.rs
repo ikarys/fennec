@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
+use fennec_core::mcp::Lent;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -58,8 +59,8 @@ struct Stage {
     memory: TempDir,
     script: Script,
     context: u64,
-    /// What the user says between two steps, in order.
-    said: VecDeque<Option<String>>,
+    /// What the reports that wait for an answer get, in order.
+    given: VecDeque<Value>,
     reports: Vec<Report>,
 }
 
@@ -72,7 +73,7 @@ impl Stage {
                 ..Script::default()
             },
             context: 100_000,
-            said: VecDeque::new(),
+            given: VecDeque::new(),
             reports: Vec::new(),
         }
     }
@@ -80,14 +81,20 @@ impl Stage {
     /// Runs a turn. Gives its end, and the session as it is on disk.
     fn run(&mut self, session: Option<&str>) -> (Result<String, Failed>, Session) {
         let mut session = Session::open(self.memory.path(), session, None).unwrap();
+        let mut tools = Toolbox::new(vec![Box::new(Echo)]);
+        tools.lent = vec![Lent {
+            name: "box__drop".into(),
+            about: "Drops it.".into(),
+            takes: json!({}),
+        }];
         let ended = Turn {
             model: &self.script,
-            tools: &Toolbox::new(vec![Box::new(Echo)]),
+            tools: &tools,
             rules: "rules",
             context: self.context,
             session: &mut session,
             report: &mut |report| self.reports.push(report),
-            said: &mut || self.said.pop_front().flatten(),
+            answer: &mut || self.given.pop_front().unwrap_or_default(),
         }
         .run("do it");
         let kept = Session::open(self.memory.path(), Some(session.id()), None).unwrap();
@@ -197,7 +204,7 @@ fn what_the_user_says_meanwhile_is_read_after_the_tools_of_a_round() {
         calls(r#"{"path":"b.rs"}"#),
         says("done"),
     ]);
-    stage.said = [None, Some("in blue".into())].into();
+    stage.given = [Value::Null, json!("in blue")].into();
     let (ended, session) = stage.run(None);
     assert_eq!(ended.unwrap(), "done");
     assert_eq!(stage.read_last(1), "a.rs", "nothing was said");
@@ -247,6 +254,39 @@ fn a_step_is_told_from_its_start_to_what_it_came_to() {
 }
 
 #[test]
+fn a_lent_tool_is_asked_for_and_what_it_gives_is_read() {
+    let ask = |arguments: &str| {
+        let mut answer = calls(arguments).unwrap();
+        answer.calls[0].name = "box__drop".into();
+        Ok(answer)
+    };
+    let mut stage = Stage::new([ask(r#"{"id":7}"#), ask("{}"), ask("{}"), says("done")]);
+    let gone = json!({ "text": "gone", "picture": null, "failed": false });
+    let held = json!({ "text": "held", "picture": null, "failed": true });
+    // Between two calls the user is listened to, and says nothing. The last call has no answer.
+    stage.given = [gone, Value::Null, held].into();
+    let (ended, _) = stage.run(None);
+    assert_eq!(ended.unwrap(), "done");
+    assert_eq!(stage.read_last(1), "gone");
+    assert_eq!(stage.read_last(2), "Error: held");
+    assert_eq!(stage.read_last(3), "Error: box__drop gave no answer.");
+    let asked = stage.reports.iter().filter_map(|report| match report {
+        Report::Step { text } => Some(text.clone()),
+        Report::Call { tool, args } => Some(format!("call {tool} {}", json!(args))),
+        _ => None,
+    });
+    assert_eq!(
+        asked.take(4).collect::<Vec<_>>(),
+        [
+            r#"box__drop {"id":7}"#,
+            r#"call box__drop {"id":7}"#,
+            "box__drop",
+            "call box__drop {}"
+        ]
+    );
+}
+
+#[test]
 fn a_session_goes_on_from_the_same_beginning() {
     let mut stage = Stage::new([says("one"), says("two")]);
     let (_, session) = stage.run(None);
@@ -265,7 +305,11 @@ fn a_tool_that_fails_or_does_not_exist_is_told_to_the_model() {
     assert_eq!(stage.run(None).0.unwrap(), "ok");
     assert!(stage.read_last(1).starts_with("Error: `path` is missing"));
     assert!(stage.read_last(2).contains("not valid JSON"));
-    assert!(stage.read_last(3).contains("The tools are: echo."));
+    assert!(
+        stage
+            .read_last(3)
+            .contains("The tools are: echo, box__drop.")
+    );
 }
 
 #[test]

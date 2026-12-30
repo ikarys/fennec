@@ -1,4 +1,4 @@
-//! What the user sets for all of Fennec: the models and the skills.
+//! What the user sets for all of Fennec: the models, the skills and the MCP servers.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Query, State};
+use fennec_core::view::mcp::McpView;
 use fennec_core::view::models::ModelsView;
 use fennec_core::view::skills::SkillGroup;
 use serde::Deserialize;
@@ -15,6 +16,7 @@ use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
+use crate::mcp;
 use crate::models::chosen::Edit;
 use crate::workspace::{folders, skills};
 
@@ -32,6 +34,24 @@ pub async fn edit_models(
     let changed = blocking(app, move |app| {
         app.models.edit(edit)?;
         Ok(app.models.view())
+    });
+    changed.await.map(Json)
+}
+
+/// The MCP servers, and what the agent can do with them.
+pub async fn servers(State(app): State<Arc<Fennec>>) -> Result<Json<McpView>> {
+    let read = blocking(app, |app| Ok(app.mcp.view()));
+    read.await.map(Json)
+}
+
+/// Changes something about them.
+pub async fn edit_mcp(
+    State(app): State<Arc<Fennec>>,
+    Body(edit): Body<mcp::Edit>,
+) -> Result<Json<McpView>> {
+    let changed = blocking(app, move |app| {
+        app.mcp.edit(edit)?;
+        Ok(app.mcp.view())
     });
     changed.await.map(Json)
 }

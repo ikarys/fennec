@@ -4,6 +4,7 @@ pub mod args;
 pub mod draw;
 pub mod edit;
 mod files;
+pub mod lent;
 mod line;
 pub mod read;
 pub mod search;
@@ -13,10 +14,11 @@ mod testing;
 pub mod web;
 pub mod write;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use fennec_core::mcp::Lent;
 use fennec_core::step::{Detail, Form, Gave, Shot};
 use serde_json::{Value, json};
 
@@ -97,12 +99,29 @@ impl From<String> for Output {
 
 /// The tools of a turn.
 #[derive(Default)]
-pub struct Toolbox(Vec<Box<dyn Tool>>);
+pub struct Toolbox {
+    /// Its own.
+    tools: Vec<Box<dyn Tool>>,
+    /// The ones it has to ask for.
+    pub lent: Vec<Lent>,
+    /// Where long outputs are kept.
+    pub outputs: PathBuf,
+    /// The model can look at pictures.
+    pub sees: bool,
+}
 
 impl Toolbox {
     /// Puts tools together.
     pub fn new(tools: Vec<Box<dyn Tool>>) -> Self {
-        Self(tools)
+        Self {
+            tools,
+            ..Self::default()
+        }
+    }
+
+    /// Whether a tool has to be asked for.
+    pub fn borrows(&self, name: &str) -> bool {
+        self.lent.iter().any(|lent| lent.name == name)
     }
 
     /// The tools a request gives. Long outputs are kept in `outputs`.
@@ -128,19 +147,22 @@ impl Toolbox {
         if request.shell {
             tools.push(Box::new(Shell::new(&request.work, outputs)));
         }
-        Self(tools)
+        Self {
+            tools,
+            lent: request.lent.clone(),
+            outputs: outputs.into(),
+            sees: request.model.sees,
+        }
     }
 
     /// What the model is told of them, in the form of the chat API.
     pub fn described(&self) -> Value {
-        let tools = self.0.iter();
-        tools
-            .map(|tool| {
-            json!({
-                "type": "function",
-                "function": { "name": tool.name(), "description": tool.about(), "parameters": tool.takes() },
-            })
-        }).collect()
+        let own = self.tools.iter().map(|tool| {
+            json!({ "name": tool.name(), "description": tool.about(), "parameters": tool.takes() })
+        });
+        own.chain(self.lent.iter().map(|lent| json!(lent)))
+            .map(|function| json!({ "type": "function", "function": function }))
+            .collect()
     }
 
     /// Uses the tool of this name. `printed` hears the end of what it prints, while it runs.
@@ -150,10 +172,12 @@ impl Toolbox {
         args: &Args,
         printed: &mut dyn FnMut(String),
     ) -> Result<Output, String> {
-        match self.0.iter().find(|tool| tool.name() == name) {
+        match self.tools.iter().find(|tool| tool.name() == name) {
             Some(tool) => tool.run_aloud(args, printed),
             None => {
-                let names: Vec<&str> = self.0.iter().map(|tool| tool.name()).collect();
+                let own = self.tools.iter().map(|tool| tool.name());
+                let lent = self.lent.iter().map(|lent| lent.name.as_str());
+                let names: Vec<&str> = own.chain(lent).collect();
                 Err(format!(
                     "There is no tool named {name}. The tools are: {}.",
                     names.join(", ")

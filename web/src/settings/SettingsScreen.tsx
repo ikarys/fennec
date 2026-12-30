@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { LooksSection } from "./LooksSection";
 import type { LooksSectionProps } from "./LooksSection";
+import { McpSection } from "./McpSection";
 import { ModelsSection } from "./ModelsSection";
 import type { ModelsSectionProps } from "./ModelsSection";
 import { SkillsSection } from "./SkillsSection";
 import "./SettingsScreen.css";
 
-const SECTIONS = ["Looks", "Models", "Skills"] as const;
+const SECTIONS = ["Looks", "Models", "Skills", "MCP"] as const;
 
 /** What can be set, all of Fennec over, one section at a time. */
 export function SettingsScreen({ onChange, ...looks }: LooksSectionProps & ModelsSectionProps) {
@@ -24,6 +25,7 @@ export function SettingsScreen({ onChange, ...looks }: LooksSectionProps & Model
       {shown === "Looks" && <LooksSection {...looks} />}
       {shown === "Models" && <ModelsSection onChange={onChange} />}
       {shown === "Skills" && <SkillsSection />}
+      {shown === "MCP" && <McpSection />}
     </main>
   );
 }

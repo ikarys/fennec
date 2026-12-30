@@ -6,7 +6,7 @@ export interface Bit {
 }
 
 /** What a step is for. */
-export type StepKind = "think" | "compact" | "read" | "search" | "write" | "test" | "run" | "look" | "draw";
+export type StepKind = "think" | "compact" | "read" | "search" | "write" | "test" | "run" | "look" | "draw" | "ask";
 
 /** Something the agent does or did. */
 export interface Line {

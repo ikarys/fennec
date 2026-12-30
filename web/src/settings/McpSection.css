@@ -1,0 +1,17 @@
+.mcp__found {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-top: 10px;
+}
+
+.mcp__found > span {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.mcp__acts {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 550;
+}

@@ -92,7 +92,7 @@ pub fn plain(runtime: &Runtime, away: Arc<AtomicBool>) -> String {
 }
 
 /// Puts a server on a port of its own. Gives the address of its API.
-fn start(runtime: &Runtime, router: Router) -> String {
+pub fn start(runtime: &Runtime, router: Router) -> String {
     let listener = runtime.block_on(tokio::net::TcpListener::bind("127.0.0.1:0"));
     let listener = listener.unwrap();
     let port = listener.local_addr().unwrap().port();

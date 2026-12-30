@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::mcp;
 use crate::step::{COMPACT, THINK};
 use crate::text::shorten;
 
@@ -35,6 +36,8 @@ pub enum Kind {
     Look,
     /// A picture is made.
     Draw,
+    /// Another program is asked to do something.
+    Ask,
 }
 
 /// A step in words, while it runs and once it is over.
@@ -84,6 +87,13 @@ impl<'a> Doing<'a> {
         let name = path.rsplit('/').next().unwrap_or_default();
         let here = path.strip_prefix("/work/").unwrap_or(path).to_owned();
         match tool {
+            // First: its server can have any name.
+            _ if mcp::parts(tool).is_some() => {
+                let (server, asked) = mcp::parts(tool).unwrap_or_default();
+                let on = format!("{server}: {asked} {what}");
+                Self::on(Kind::Ask, "Asking", "Asked", on.trim_end().to_owned())
+                    .brief(format!("Asking {server}"))
+            }
             "shell" | "bash" => command(what),
             "read" if skill_of(path).is_some() => {
                 let skill = skill_of(path).unwrap_or_default();
@@ -150,6 +160,7 @@ pub fn preparing(tool: &str) -> &'static str {
         "write" => "Writing a file",
         "edit" => "Writing a change",
         "draw" => "Describing a picture",
+        _ if mcp::parts(tool).is_some() => "Writing a request",
         _ => "Choosing what to do",
     }
 }
@@ -221,6 +232,7 @@ mod tests {
             ("shell /usr/bin/curl -s http://x", "Trying it out"),
             ("shell ls look", "Running a command"),
             ("bash ls", "Running a command"),
+            ("webbox__look {}", "Asking webbox"),
             ("read /work/a/shot.PNG", "Looking at a picture"),
             ("read /opt/skills/adr/SKILL.md", "Using the skill adr"),
             ("read /opt/skills/adr/notes/SKILL.md", "Reading SKILL.md"),
@@ -251,6 +263,12 @@ mod tests {
                 "ls -la ls b",
             ),
             ("shell npm test", "Running the tests", "Ran the tests", ""),
+            (
+                "box__look {\"a\":1}",
+                "Asking",
+                "Asked",
+                "box: look {\"a\":1}",
+            ),
             ("read /work/a/b.rs", "Reading", "Read", "a/b.rs"),
             ("write /tmp/b", "Writing", "Wrote", "/tmp/b"),
             ("grep fn main", "Looking for", "Looked for", "fn main"),
