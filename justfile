@@ -25,7 +25,7 @@ lint:
     cargo fmt --all --check
     cargo clippy --all-targets -- -D warnings
 
-# The tests in Rust, with a fake engine; the ones of the sandbox need bwrap
+# The tests in Rust, with a fake engine; the ones of the sandbox need bwrap, the ones of the search need rg
 test:
     cargo test --workspace
 

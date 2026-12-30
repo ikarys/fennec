@@ -82,15 +82,15 @@ jobs:
       - name: Tests of the page
         run: just test-web
 
-  # The unit tests, the sandbox's included (they need bwrap).
+  # The unit tests, the sandbox's included (they need bwrap), and the search's (it needs rg).
   tests:
     needs: guard
     if: needs.guard.outputs.code == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install bubblewrap
-        run: sudo apt-get update -y && sudo apt-get install -y bubblewrap
+      - name: Install bubblewrap and ripgrep
+        run: sudo apt-get update -y && sudo apt-get install -y bubblewrap ripgrep
       # Ubuntu 24.04's AppArmor blocks bwrap's network namespace setup;
       # without this the sandbox tests fail instead of exercising the sandbox.
       - name: Allow unprivileged user namespaces

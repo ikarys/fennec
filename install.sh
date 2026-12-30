@@ -22,6 +22,13 @@ warn() {
     printf 'fennec-install: warning: %s\n' "$1" >&2
 }
 
+# Fennec needs it to work, not to be installed.
+warn_missing() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        warn "$2"
+    fi
+}
+
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
         fail "required command not found: $1"
@@ -249,9 +256,9 @@ main() {
     install_service "$INSTALL_DIR"
 
     warn_glibc
-    if ! command -v bwrap >/dev/null 2>&1; then
-        warn "the sandbox of the agent needs bubblewrap: install the bubblewrap package"
-    fi
+    warn_missing bwrap "the sandbox of the agent needs bubblewrap: install the bubblewrap package"
+    warn_missing rg "the agent searches files with ripgrep: install the ripgrep package"
+    warn_missing git "fennec needs git: install the git package"
 
     if ! path_contains_dir "$INSTALL_DIR"; then
         printf 'fennec-install: warning: %s is not in PATH; add it with:\n' "$INSTALL_DIR" >&2
