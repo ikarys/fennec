@@ -1,5 +1,7 @@
 //! Says in plain words what the engine is doing.
 
+use crate::step::{COMPACT, THINK};
+
 /// Programs whose `test` command runs tests.
 const RUNNERS: [&str; 5] = ["npm", "cargo", "go", "just", "make"];
 /// Endings of the pictures an engine can look at.
@@ -24,6 +26,8 @@ pub fn plain(step: &str) -> String {
         "write" | "edit" | "patch" => format!("Writing {name}"),
         "glob" | "grep" => "Searching the files".into(),
         "draw" => "Making a picture".into(),
+        THINK => "Thinking".into(),
+        COMPACT => "Summing up the conversation".into(),
         "web_fetch" => "Reading a web page".into(),
         _ if tool.starts_with("web") => "Searching the web".into(),
         _ => step.into(),
@@ -93,6 +97,8 @@ mod tests {
             ("grep foo", "Searching the files"),
             ("webfetch http://x", "Searching the web"),
             ("web_fetch http://x", "Reading a web page"),
+            ("think", "Thinking"),
+            ("compact", "Summing up the conversation"),
             ("draw a fox", "Making a picture"),
             ("Preparing the frame", "Preparing the frame"),
         ] {

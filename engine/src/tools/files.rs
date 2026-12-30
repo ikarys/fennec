@@ -4,6 +4,11 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use fennec_core::changes::compare;
+use fennec_core::step::{Detail, Form, Gave};
+
+use crate::tools::Output;
+
 /// Largest file read whole, in bytes.
 const LARGEST: u64 = 50_000_000;
 
@@ -49,6 +54,32 @@ pub fn write(path: &Path, content: impl AsRef<[u8]>) -> Result<(), String> {
     parent
         .and_then(|()| std::fs::write(path, content))
         .map_err(|error| failed("write", path, &error))
+}
+
+/// Writes a new text in a file, in place of `old`. `said` is for the model.
+pub fn change(
+    work: &Path,
+    path: &Path,
+    old: &str,
+    new: &str,
+    said: String,
+) -> Result<Output, String> {
+    write(path, new)?;
+    let name = path
+        .strip_prefix(work)
+        .unwrap_or(path)
+        .display()
+        .to_string();
+    let (added, removed, diff) = compare(&name, old, new);
+    Ok(Output {
+        gave: Gave::Changed {
+            path: name,
+            added,
+            removed,
+        },
+        shown: Some(Detail::new(Form::Diff, &diff)),
+        ..Output::from(said)
+    })
 }
 
 /// Why a file cannot be used, with the names that look like it when it does not exist.

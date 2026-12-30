@@ -11,8 +11,23 @@ use serde_json::Value;
 
 /// Something that answers a prompt. Tests put a script in its place.
 pub trait Model {
-    /// Asks for one answer.
-    fn answer(&self, prompt: &Prompt<'_>) -> Result<Answer, Failure>;
+    /// Asks for one answer. `hear` is given each piece of it as it is written.
+    fn answer(
+        &self,
+        prompt: &Prompt<'_>,
+        hear: &mut dyn FnMut(Piece<'_>),
+    ) -> Result<Answer, Failure>;
+}
+
+/// A piece of an answer being written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Piece<'a> {
+    /// Of what it says.
+    Text(&'a str),
+    /// Of what it thinks.
+    Thought(&'a str),
+    /// It starts to write what this tool is given.
+    Call(&'a str),
 }
 
 /// One request to the model.

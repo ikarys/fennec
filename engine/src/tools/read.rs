@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use fennec_core::step::Gave;
 use serde_json::{Value, json};
 
 use crate::tools::args::Args;
@@ -61,7 +62,12 @@ impl Tool for Read {
             format!("{} is not a text file ({size} bytes).", path.display())
         })?;
         let limit = args.count("limit").unwrap_or(LINES).clamp(1, LINES);
-        lines(&text, args.count("offset").unwrap_or(1).max(1), limit).map(Output::from)
+        let first = args.count("offset").unwrap_or(1).max(1);
+        let (text, count) = lines(&text, first, limit)?;
+        Ok(Output {
+            gave: Gave::Counted { count },
+            ..Output::from(text)
+        })
     }
 }
 
@@ -82,15 +88,16 @@ impl Read {
         Ok(Output {
             text: format!("{name}: {mime}, {size} bytes."),
             picture: Some((mime, bytes)),
+            ..Output::default()
         })
     }
 }
 
-/// Lines from `first` on, numbered, with what to do to read the rest.
-fn lines(text: &str, first: usize, limit: usize) -> Result<String, String> {
+/// Lines from `first` on, numbered, with what to do to read the rest. Then how many they are.
+fn lines(text: &str, first: usize, limit: usize) -> Result<(String, usize), String> {
     let total = text.lines().count();
     if total == 0 {
-        return Ok("(empty file)".into());
+        return Ok(("(empty file)".into(), 0));
     }
     if first > total {
         return Err(format!("The file has only {total} lines."));
@@ -111,7 +118,7 @@ fn lines(text: &str, first: usize, limit: usize) -> Result<String, String> {
             last + 1
         ));
     }
-    Ok(given)
+    Ok((given, last + 1 - first))
 }
 
 /// Names in a folder, folders with a slash.
@@ -199,9 +206,11 @@ mod tests {
 
     #[test]
     fn a_huge_file_is_given_in_parts() {
-        let long = lines(&"x".repeat(9000), 1, LINES).unwrap();
+        let long = lines(&"x".repeat(9000), 1, LINES).unwrap().0;
         assert!(long.len() < crate::tools::line::LONGEST + 50 && long.contains("[line cut]"));
-        let many = lines(&format!("{}\n", "y".repeat(1000)).repeat(200), 1, LINES).unwrap();
+        let (many, count) =
+            lines(&format!("{}\n", "y".repeat(1000)).repeat(200), 1, LINES).unwrap();
+        assert_eq!(count, many.lines().count() - 1);
         assert!(many.len() < BYTES + 100 && many.contains("Read on with offset"));
     }
 

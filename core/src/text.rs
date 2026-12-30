@@ -49,6 +49,20 @@ pub fn head(text: &str, max: usize) -> &str {
         .map_or(text, |(at, _)| &text[..at])
 }
 
+/// A text without its middle when it is longer than `most` bytes: how it starts, and above all how it ends.
+pub fn clip(text: &str, most: usize) -> String {
+    if text.len() <= most {
+        return text.to_owned();
+    }
+    let start = text.floor_char_boundary(most / 3);
+    let end = text.ceil_char_boundary(text.len() - most / 3 * 2);
+    // At whole lines, when there are some.
+    let start = text[..start].rfind('\n').map_or(start, |at| at + 1);
+    let end = text[end..].find('\n').map_or(end, |at| end + at + 1);
+    let hidden = plural(text[start..end].lines().count(), "line");
+    format!("{}[… {hidden} hidden …]\n{}", &text[..start], &text[end..])
+}
+
 /// What went wrong, with the words of a server in place of the JSON it wrapped them in.
 pub fn complaint(raw: &str) -> String {
     let Some((before, json)) = raw.find('{').map(|at| raw.split_at(at)) else {
@@ -72,6 +86,17 @@ pub fn complaint(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clip_keeps_both_ends_at_whole_lines() {
+        assert_eq!(clip("a\nb", 3), "a\nb");
+        let long: String = (0..1000).map(|line| format!("line {line}\n")).collect();
+        let kept = clip(&long, 900);
+        assert!(kept.starts_with("line 0\n") && kept.ends_with("\nline 999\n") && kept.len() < 950);
+        let hidden = 1001 - kept.lines().count();
+        assert!(kept.contains(&format!("\n[… {hidden} lines hidden …]\nline ")));
+        assert!(clip(&"é".repeat(1000), 100).contains("[… 1 line hidden …]"));
+    }
 
     #[test]
     fn shorten_cuts_at_a_word() {

@@ -1,7 +1,7 @@
 //! Our own engine: this very program, started in the sandbox for one turn.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use fennec_core::conversation::Usage;
@@ -38,7 +38,7 @@ impl Own {
     /// Finds what it needs on this machine.
     pub fn new(config: &Config) -> io::Result<Self> {
         let mut sandbox = Sandbox::new(&config.home)?;
-        sandbox.show(&std::env::current_exe()?, PROGRAM);
+        sandbox.show(&keep_program(&config.data)?, PROGRAM);
         Ok(Self {
             sandbox,
             hominfer: Hominfer(config.hominfer.clone()),
@@ -78,6 +78,16 @@ impl Own {
         )?;
         Ok(heard.reply(&ended))
     }
+}
+
+/// Puts this program aside, so that the engine stays the one of this server when it is built again meanwhile.
+fn keep_program(data: &Path) -> io::Result<PathBuf> {
+    let (kept, new) = (data.join("program"), data.join("program.new"));
+    std::fs::create_dir_all(data)?;
+    std::fs::copy(std::env::current_exe()?, &new)?;
+    // In one move: a turn left by another server may still run the last one.
+    std::fs::rename(&new, &kept)?;
+    Ok(kept)
 }
 
 impl Engine for Own {
@@ -166,7 +176,8 @@ impl Heard {
             Ok(Report::Spent { on, ms }) => timing::record(kind(on), Duration::from_millis(ms)),
             Ok(Report::Answer { text }) => self.end = Some(Ok(text)),
             Ok(Report::Failed { why }) => self.end = Some(Err(why)),
-            Err(_) => {}
+            // What is told while it works is not shown yet.
+            Ok(_) | Err(_) => {}
         }
     }
 
@@ -213,6 +224,16 @@ mod tests {
             errors: errors.into(),
         };
         (heard.reply(&ended), steps)
+    }
+
+    #[test]
+    fn the_program_is_kept_and_replaced_at_each_start() {
+        let data = tempfile::tempdir().unwrap();
+        let first = keep_program(&data.path().join("new")).unwrap();
+        std::fs::write(&first, "old").unwrap();
+        let kept = keep_program(&data.path().join("new")).unwrap();
+        let size = |path: &Path| std::fs::metadata(path).unwrap().len();
+        assert_eq!(size(&kept), size(&std::env::current_exe().unwrap()));
     }
 
     #[test]

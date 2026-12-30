@@ -3,6 +3,7 @@
 mod compaction;
 mod nudge;
 mod repeats;
+mod speech;
 #[cfg(test)]
 mod tests;
 
@@ -10,7 +11,8 @@ use std::io;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use fennec_core::text::head;
+use fennec_core::step::Gave;
+use fennec_core::text::shorten;
 
 use crate::model::{Answer, Call, Ending, Failure, Model, Prompt, arguments};
 use crate::protocol::{Report, Work};
@@ -21,6 +23,7 @@ use crate::tools::args::Args;
 use crate::tools::{Output, Toolbox};
 use crate::turn::nudge::nudge;
 use crate::turn::repeats::{Repeats, Verdict};
+use crate::turn::speech::Speech;
 
 /// Most answers in a turn.
 const ROUNDS: usize = 200;
@@ -178,7 +181,16 @@ impl Turn<'_> {
         };
         let mut waits = RETRIES.iter();
         loop {
-            let asked = timed(self.report, work, || self.model.answer(&prompt));
+            let started = Instant::now();
+            let asked = if work == Work::Model {
+                let mut speech = Speech::new(self.report);
+                let asked = self.model.answer(&prompt, &mut |piece| speech.hear(piece));
+                speech.end(asked.as_ref().map_or(0, |answer| answer.tokens.written));
+                asked
+            } else {
+                self.model.answer(&prompt, &mut |_| ())
+            };
+            self.spent(work, started);
             match (asked, waits.next()) {
                 (Err(Failure::Unreachable(_)), Some(wait)) => thread::sleep(*wait),
                 (asked, _) => {
@@ -190,23 +202,41 @@ impl Turn<'_> {
         }
     }
 
+    /// Uses a tool, and tells how it goes.
+    fn step(&mut self, tool: &str, args: &Args) -> Output {
+        let title = args.subject();
+        (self.report)(Report::Step {
+            text: shorten(&format!("{tool} {title}"), STEP_WIDTH),
+        });
+        let started = Instant::now();
+        let mut printed = |text| (self.report)(Report::Printed { text });
+        let result = self.tools.run(tool, args, &mut printed);
+        let mut output = result.unwrap_or_else(|why| refused(&why));
+        self.spent(Work::Tool, started);
+        (self.report)(Report::Done {
+            ms: millis(started),
+            gave: output.gave.clone(),
+            detail: output.detail(title),
+        });
+        output
+    }
+
+    /// Tells how long some work took.
+    fn spent(&mut self, on: Work, since: Instant) {
+        (self.report)(Report::Spent {
+            on,
+            ms: millis(since),
+        });
+    }
+
     /// Runs a tool and writes its result down.
     fn call(&mut self, call: &Call, repeats: &mut Repeats) -> Result<(), Failed> {
-        let result = match arguments::read(&call.arguments) {
-            Err(why) => Err(why),
-            Ok(given) => {
-                let args = Args::from(given);
-                let step = format!("{} {}", call.name, args.subject());
-                (self.report)(Report::Step {
-                    text: head(step.trim(), STEP_WIDTH).into(),
-                });
-                timed(self.report, Work::Tool, || {
-                    self.tools.run(&call.name, &args)
-                })
-            }
+        let Output {
+            mut text, picture, ..
+        } = match arguments::read(&call.arguments) {
+            Err(why) => refused(&why),
+            Ok(given) => self.step(&call.name, &Args::from(given)),
         };
-        let Output { mut text, picture } =
-            result.unwrap_or_else(|why| format!("{REFUSED}{why}").into());
         let verdict = repeats.look(call, &text);
         if verdict == Verdict::Told {
             text.push_str(repeats::TOLD);
@@ -226,13 +256,15 @@ impl Turn<'_> {
     }
 }
 
-/// Does some work and reports the time it took.
-fn timed<T>(report: &mut dyn FnMut(Report), on: Work, work: impl FnOnce() -> T) -> T {
-    let started = Instant::now();
-    let done = work();
-    report(Report::Spent {
-        on,
-        ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-    });
-    done
+/// What the model reads of a call that was not done.
+fn refused(why: &str) -> Output {
+    Output {
+        gave: Gave::Refused,
+        ..Output::from(format!("{REFUSED}{why}"))
+    }
+}
+
+/// Milliseconds since a moment.
+fn millis(since: Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }

@@ -1,16 +1,18 @@
 //! Makes room when the conversation gets too long: the model sums it up, and goes on from the summary.
 
 use std::collections::BTreeSet;
+use std::time::Instant;
 
+use fennec_core::step::{COMPACT, Detail, Form, Gave};
 use fennec_core::text::head;
 use serde_json::Value;
 
 use crate::model::{Ending, Failure, arguments};
-use crate::protocol::Work;
+use crate::protocol::{Report, Work};
 use crate::session::entry::Entry;
 use crate::session::history;
 use crate::tools::args::Args;
-use crate::turn::{Failed, REFUSED, Turn};
+use crate::turn::{Failed, REFUSED, Turn, millis};
 
 /// What the model is asked.
 const SUM_UP: &str = include_str!("../../prompts/sum_up.md");
@@ -28,6 +30,30 @@ impl Turn<'_> {
         if matches!(self.session.entries().last(), Some(Entry::Compacted { .. })) {
             return Ok(false);
         }
+        (self.report)(Report::Step {
+            text: COMPACT.into(),
+        });
+        let started = Instant::now();
+        let summary = self.summary();
+        let told = match &summary {
+            Ok(Some(summary)) => summary.as_str(),
+            _ => "Not summed up: the conversation stays as it is.",
+        };
+        (self.report)(Report::Done {
+            ms: millis(started),
+            gave: Gave::Nothing,
+            detail: Detail::new(Form::Plain, told),
+        });
+        let Some(summary) = summary? else {
+            return Ok(false);
+        };
+        let text = carry_on(&summary, self.session.entries());
+        self.session.append(Entry::Compacted { text })?;
+        Ok(true)
+    }
+
+    /// The summary of the conversation, `None` when the model cannot give one.
+    fn summary(&mut self) -> Result<Option<String>, Failed> {
         let mut messages = history::messages(self.session.entries(), &self.session.pictures());
         let summary = match self.sum_up(&messages) {
             Err(Failed::Model(Failure::Full)) => {
@@ -36,14 +62,10 @@ impl Turn<'_> {
             }
             summary => summary,
         };
-        let summary = match summary {
-            Ok(Some(summary)) => summary,
-            Ok(None) | Err(Failed::Model(_)) => return Ok(false),
-            Err(failed) => return Err(failed),
-        };
-        let text = carry_on(&summary, self.session.entries());
-        self.session.append(Entry::Compacted { text })?;
-        Ok(true)
+        match summary {
+            Err(Failed::Model(_)) => Ok(None),
+            summary => summary,
+        }
     }
 
     /// Asks for the summary, a second time when the model gives none, or only a part of one. The conversation is sent as it is, tools

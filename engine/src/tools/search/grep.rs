@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use fennec_core::step::Gave;
 use serde_json::{Value, json};
 
 use crate::tools::args::Args;
@@ -60,12 +61,16 @@ impl Tool for Grep {
         if found.is_empty() {
             return Ok("Nothing matches.".to_owned().into());
         }
+        let gave = Gave::Counted { count: found.len() };
         if more {
             found.push(format!(
                 "[Only the first {LINES} lines. Search something narrower.]"
             ));
         }
-        Ok(found.join("\n").into())
+        Ok(Output {
+            gave,
+            ..Output::from(found.join("\n"))
+        })
     }
 }
 

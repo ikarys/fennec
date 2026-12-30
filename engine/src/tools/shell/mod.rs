@@ -10,12 +10,13 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use fennec_core::step::{Detail, Form, Gave, Shot};
 use rustix::process::{Pid, Signal, kill_process_group};
 use serde_json::{Value, json};
 
 use crate::tools::args::Args;
 use crate::tools::shell::record::Record;
-use crate::tools::{Output, Tool, files};
+use crate::tools::{Output, Tool, files, shot};
 
 /// Seconds given when none are asked.
 const USUAL: usize = 120;
@@ -23,6 +24,12 @@ const USUAL: usize = 120;
 const LONGEST: usize = 900;
 /// Time between two looks at a command, at most.
 const PULSE: Duration = Duration::from_millis(100);
+/// Time between two looks at what it prints.
+const ECHO: Duration = Duration::from_millis(200);
+/// Bytes of what it prints told while it runs.
+const LAST: u64 = 4_000;
+/// How `look` says where the picture of a page is.
+const LOOKED: &str = "Picture: /tmp/look-";
 /// Bytes after which a command that prints without end is stopped.
 const FLOOD: u64 = if cfg!(test) { 1_000_000 } else { 100_000_000 };
 
@@ -54,8 +61,14 @@ impl Shell {
         }
     }
 
-    /// Runs a command to its end. What it prints goes in the file `output`.
-    fn execute(&self, command: &str, output: &Path, longest: Duration) -> io::Result<Ended> {
+    /// Runs a command to its end. What it prints goes in the file `output`, and `printed` hears the end of it.
+    fn execute(
+        &self,
+        command: &str,
+        output: &Path,
+        longest: Duration,
+        printed: &mut dyn FnMut(String),
+    ) -> io::Result<Ended> {
         let (record, writer) = Record::start(output, FLOOD)?;
         let mut child = Command::new("bash")
             .args(["-c", command])
@@ -67,6 +80,7 @@ impl Shell {
             .spawn()?;
         let started = Instant::now();
         let mut pulse = Duration::from_millis(2);
+        let (mut told, mut told_at) = (0, started);
         let ended = loop {
             if let Some(status) = child.try_wait()? {
                 break Ended::Alone(ExitStatus::code(&status));
@@ -78,6 +92,11 @@ impl Shell {
             } else {
                 thread::sleep(pulse);
                 pulse = (pulse * 2).min(PULSE);
+                let size = std::fs::metadata(output)?.len();
+                if size != told && told_at.elapsed() >= ECHO {
+                    printed(output::last(output, LAST)?);
+                    (told, told_at) = (size, Instant::now());
+                }
                 continue;
             };
             kill(&mut child)?;
@@ -111,12 +130,19 @@ impl Tool for Shell {
     }
 
     fn run(&self, args: &Args) -> Result<Output, String> {
+        self.run_aloud(args, &mut |_| ())
+    }
+
+    fn run_aloud(&self, args: &Args, printed: &mut dyn FnMut(String)) -> Result<Output, String> {
         let command = args.text("command")?;
         let seconds = args.count("timeout").unwrap_or(USUAL).clamp(1, LONGEST);
         let file = files::kept(&self.outputs, command, "txt");
         let started = Instant::now();
         let ended = std::fs::create_dir_all(&self.outputs)
-            .and_then(|()| self.execute(command, &file, Duration::from_secs(seconds as u64)))
+            .and_then(|()| {
+                let longest = Duration::from_secs(seconds as u64);
+                self.execute(command, &file, longest, printed)
+            })
             .map_err(|error| format!("The command cannot be run: {error}."))?;
         let printed = std::fs::read(&file).unwrap_or_default();
         let printed = String::from_utf8_lossy(&printed);
@@ -128,8 +154,28 @@ impl Tool for Shell {
         let ending = ending(ended, started.elapsed(), seconds);
         let parts = [given.trim_end(), &ending];
         let said = parts.into_iter().filter(|part| !part.is_empty());
-        Ok(said.collect::<Vec<_>>().join("\n").into())
+        Ok(Output {
+            gave: match ended {
+                Ended::Alone(code) => Gave::Exit { code },
+                Ended::Late | Ended::Flooding => Gave::Cut,
+            },
+            shown: Some(Detail {
+                picture: looked(&printed),
+                ..Detail::new(Form::Output, &printed)
+            }),
+            ..Output::from(said.collect::<Vec<_>>().join("\n"))
+        })
     }
+}
+
+/// The last picture `look` took, when the command used it.
+fn looked(printed: &str) -> Option<Shot> {
+    let line = printed
+        .lines()
+        .rev()
+        .find(|line| line.starts_with(LOOKED))?;
+    let path = line.split_whitespace().nth(1)?;
+    Some(shot("image/png", &files::bytes(Path::new(path)).ok()?))
 }
 
 /// Ends a command and all it started.
@@ -164,7 +210,7 @@ fn ending(ended: Ended, spent: Duration, seconds: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::testing::run;
+    use crate::tools::testing::{args, run};
 
     /// What the model reads of a command.
     fn shell(command: &str, timeout: usize) -> String {
@@ -179,6 +225,37 @@ mod tests {
         assert_eq!(shell("exit 3", 9), "[exit code 3]");
         assert_eq!(shell("kill -9 $$", 9), "[ended by a signal]");
         assert_eq!(shell("cat", 9), "[done]", "nothing to read");
+    }
+
+    #[test]
+    fn what_is_printed_is_told_while_it_runs() {
+        let work = tempfile::tempdir().unwrap();
+        let tool = Shell::new(work.path(), &work.path().join("outputs"));
+        let mut told = Vec::new();
+        let given =
+            args(json!({ "command": "echo one; sleep 0.6; seq 1 2000; sleep 0.6; exit 2" }));
+        let output = tool.run_aloud(&given, &mut |text| told.push(text)).unwrap();
+        assert_eq!(told[0], "one\n");
+        let last = &told[1];
+        assert!(told.len() == 2 && last.len() < 4_100 && last.ends_with("\n1999\n2000\n"));
+        assert_eq!(output.gave, Gave::Exit { code: Some(2) });
+        assert!(output.shown.unwrap().text.starts_with("one\n1\n"));
+    }
+
+    #[test]
+    fn the_page_that_was_looked_at_is_shown() {
+        let picture = tempfile::Builder::new()
+            .prefix("look-")
+            .suffix(".png")
+            .tempfile_in("/tmp")
+            .unwrap();
+        std::fs::write(&picture, "fox").unwrap();
+        let printed = format!(
+            "Title: a\nPicture: {} (open it)\n",
+            picture.path().display()
+        );
+        assert_eq!(looked(&printed).unwrap().data, "Zm94");
+        assert_eq!(looked("Picture: /etc/hostname (open it)"), None);
     }
 
     #[test]

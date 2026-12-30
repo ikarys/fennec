@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use fennec_core::step::{Detail, Form};
 use serde_json::{Value, json};
 use ureq::Agent;
 
 use crate::tools::args::Args;
-use crate::tools::{Output, Tool, files};
+use crate::tools::{Output, Tool, files, shot};
 
 /// Longest wait for a picture: the graphics card is shared with the model that asks.
 const TIMEOUT: Duration = Duration::from_secs(900);
@@ -99,9 +100,14 @@ impl Tool for Draw {
         let picture = self.ask(server, prompt, &size)?;
         let path = files::locate(&self.work, path);
         files::write(&path, &picture)?;
+        let text = format!("Made {} ({size}).", path.display());
         Ok(Output {
-            text: format!("Made {} ({size}).", path.display()),
+            shown: Some(Detail {
+                picture: Some(shot("image/png", &picture)),
+                ..Detail::new(Form::Plain, &text)
+            }),
             picture: self.sees.then_some(("image/png", picture)),
+            ..Output::from(text)
         })
     }
 }
@@ -132,6 +138,7 @@ mod tests {
         let made = draw(Some(server), work.path()).unwrap();
         assert!(made.text.ends_with("fox.png (992x1024)."));
         assert_eq!(made.picture, Some(("image/png", b"fox".to_vec())));
+        assert_eq!(made.shown.unwrap().picture.unwrap().data, "Zm94");
         assert_eq!(
             std::fs::read(work.path().join(".fennec/fox.png")).unwrap(),
             b"fox"

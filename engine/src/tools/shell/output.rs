@@ -1,5 +1,7 @@
 //! Keeps the useful part of a long output: how it starts, and above all how it ends.
 
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::tools::line::{self, short};
@@ -32,6 +34,19 @@ pub fn cut(output: &str, file: &Path) -> String {
         short(&lines[..start]),
         short(&lines[lines.len() - end..]),
     )
+}
+
+/// The last lines of a file that is being written, `most` bytes of them.
+pub fn last(file: &Path, most: u64) -> io::Result<String> {
+    let mut file = File::open(file)?;
+    let start = file.metadata()?.len().saturating_sub(most);
+    file.seek(SeekFrom::Start(start))?;
+    let mut bytes = Vec::new();
+    file.take(most).read_to_end(&mut bytes)?;
+    let text = String::from_utf8_lossy(&bytes);
+    // The first line has lost its beginning.
+    let whole = text.split_once('\n').filter(|_| start > 0);
+    Ok(whole.map_or(&*text, |(_, rest)| rest).to_owned())
 }
 
 /// How many of these lines hold in `room` bytes, long ones being cut.

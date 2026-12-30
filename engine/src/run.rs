@@ -99,7 +99,13 @@ mod tests {
         let told = reports("200 OK", &body, memory.path());
         assert!(matches!(
             told.as_slice(),
-            [Report::Session { .. }, Report::Spent { .. }, Report::Answer { text }] if text == "hello"
+            [
+                Report::Session { .. },
+                Report::Said { .. },
+                Report::Wrote { tokens: 2, .. },
+                Report::Spent { .. },
+                Report::Answer { text },
+            ] if text == "hello"
         ));
     }
 

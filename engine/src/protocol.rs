@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use fennec_core::step::{Detail, Gave};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -54,10 +55,41 @@ pub enum Report {
         /// Its name.
         id: String,
     },
-    /// It uses a tool.
-    Step {
-        /// Which one, then what it is used on.
+    /// It says something, a piece at a time.
+    Said {
+        /// What comes after what it said so far.
         text: String,
+    },
+    /// It writes what a tool will be given, which can be long.
+    Preparing {
+        /// The tool.
+        tool: String,
+    },
+    /// It starts to do something: `Done` says how it ended, before anything else starts.
+    Step {
+        /// The tool, then what it is used on. Thinking and summing up are steps too.
+        text: String,
+    },
+    /// What the step that runs has to show so far, in place of what it had: the end of it when it is long.
+    Printed {
+        /// In its words.
+        text: String,
+    },
+    /// The step that ran is over.
+    Done {
+        /// How long it took, in milliseconds.
+        ms: u64,
+        /// What it came to.
+        gave: Gave,
+        /// What there is to see of it.
+        detail: Detail,
+    },
+    /// The model ended an answer.
+    Wrote {
+        /// Tokens it wrote, thoughts and calls included.
+        tokens: u64,
+        /// How long it took from the first one, in milliseconds.
+        ms: u64,
     },
     /// Some work ended.
     Spent {

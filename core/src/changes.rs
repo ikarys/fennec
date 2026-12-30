@@ -54,6 +54,18 @@ pub fn unified(path: &str, old: &str, new: &str) -> String {
         .to_string()
 }
 
+/// Longest text compared, in bytes: beyond, it takes too long for what it tells.
+const COMPARED: usize = 500_000;
+
+/// What became of a text: lines written, lines taken away, and the changes themselves.
+pub fn compare(path: &str, old: &str, new: &str) -> (usize, usize, String) {
+    if old.len().max(new.len()) > COMPARED {
+        return (0, 0, "Too long to be compared here.".to_owned());
+    }
+    let (added, removed) = count(old, new);
+    (added, removed, unified(path, old, new))
+}
+
 /// How many lines were written and taken away.
 pub fn count(old: &str, new: &str) -> (usize, usize) {
     TextDiff::from_lines(old, new)
@@ -188,6 +200,13 @@ mod tests {
     fn lines_are_counted() {
         assert_eq!(count("a\nb\n", "a\nc\nd\n"), (2, 1));
         assert_eq!(count("", "a\n"), (1, 0));
+    }
+
+    #[test]
+    fn a_text_is_compared_unless_it_is_huge() {
+        let (added, removed, diff) = compare("a", "1\n", "2\n3\n");
+        assert!((added, removed) == (2, 1) && diff.contains("+3"));
+        assert_eq!(compare("a", "", &"x\n".repeat(COMPARED)).0, 0);
     }
 
     #[test]

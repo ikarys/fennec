@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use super::*;
-use crate::model::{Ending, Tokens};
+use crate::model::{Ending, Piece, Tokens};
 use crate::tools::Tool;
 
 /// Answers what it was told to, in order, and keeps what it was asked.
@@ -18,9 +18,16 @@ struct Script {
 }
 
 impl Model for Script {
-    fn answer(&self, prompt: &Prompt<'_>) -> Result<Answer, Failure> {
+    fn answer(
+        &self,
+        prompt: &Prompt<'_>,
+        hear: &mut dyn FnMut(Piece<'_>),
+    ) -> Result<Answer, Failure> {
         self.asked.borrow_mut().push(prompt.messages.to_vec());
         let next = self.answers.borrow_mut().pop_front();
+        if let Some(Ok(answer)) = &next {
+            hear(Piece::Text(&answer.text));
+        }
         next.unwrap_or_else(|| Err(Failure::Refused("the script is over".into())))
     }
 }
@@ -161,6 +168,29 @@ fn a_tool_runs_then_the_model_answers() {
 }
 
 #[test]
+fn a_step_is_told_from_its_start_to_what_it_came_to() {
+    let mut stage = Stage::new([calls(r#"{"path":"a.rs"}"#), calls("{}"), says("done")]);
+    stage.run(None).0.unwrap();
+    let told = stage.reports.iter().filter_map(|report| match report {
+        Report::Said { text } | Report::Step { text } => Some(text.clone()),
+        Report::Done { gave, detail, .. } => {
+            Some(format!("{gave:?} {} {}", detail.title, detail.text))
+        }
+        _ => None,
+    });
+    let expected = [
+        "I look first.",
+        "echo a.rs",
+        "Nothing a.rs a.rs",
+        "I look first.",
+        "echo",
+        "Refused  Error: `path` is missing: it must be a text.",
+        "done",
+    ];
+    assert_eq!(told.collect::<Vec<_>>(), expected);
+}
+
+#[test]
 fn a_session_goes_on_from_the_same_beginning() {
     let mut stage = Stage::new([says("one"), says("two")]);
     let (_, session) = stage.run(None);
@@ -280,6 +310,13 @@ fn a_long_conversation_is_summed_up_before_it_overflows() {
         "the server reuses what it read"
     );
     assert_eq!(asked[2].len(), 1);
+    let summed_up = |report: &Report| matches!(report, Report::Done { detail, .. } if detail.text == "the summary");
+    assert!(stage.reports.iter().any(summed_up));
+    let said = |report: &Report| matches!(report, Report::Said { text } if text == "the summary");
+    assert!(
+        !stage.reports.iter().any(said),
+        "it is not said to the user"
+    );
     let read = asked[2][0]["content"].as_str().unwrap();
     assert!(read.contains("the summary") && read.contains("<request>\ndo it\n</request>"));
     assert!(matches!(session.entries()[3], Entry::Compacted { .. }));

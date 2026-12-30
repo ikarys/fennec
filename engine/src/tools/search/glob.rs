@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use fennec_core::step::Gave;
 use serde_json::{Value, json};
 
 use crate::tools::args::Args;
@@ -56,7 +57,10 @@ impl Tool for Glob {
                 "[Only the first {FILES} files. Search something narrower.]"
             ));
         }
-        Ok(names.join("\n").into())
+        Ok(Output {
+            gave: Gave::Counted { count: found.len() },
+            ..Output::from(names.join("\n"))
+        })
     }
 }
 

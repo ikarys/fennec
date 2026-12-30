@@ -55,14 +55,11 @@ impl Args {
         }
     }
 
-    /// What the tool is used on, in one line.
+    /// What the tool is used on.
     pub fn subject(&self) -> &str {
-        SUBJECTS
-            .iter()
-            .filter_map(|name| self.maybe_text(name))
-            .find_map(|text| text.lines().find(|line| !line.trim().is_empty()))
-            .unwrap_or_default()
-            .trim()
+        let mut texts = SUBJECTS.iter().filter_map(|name| self.maybe_text(name));
+        let subject = texts.find(|text| !text.trim().is_empty());
+        subject.unwrap_or_default().trim()
     }
 
     /// An argument, by its name or by another one models use.
@@ -106,9 +103,9 @@ mod tests {
     }
 
     #[test]
-    fn the_subject_is_the_first_line_of_what_matters_most() {
+    fn the_subject_is_what_matters_most() {
         let shell = args(json!({ "path": "/work", "command": "\n  cargo test\nls" }));
-        assert_eq!(shell.subject(), "cargo test");
+        assert_eq!(shell.subject(), "cargo test\nls");
         assert_eq!(args(json!({ "content": "x" })).subject(), "");
     }
 }

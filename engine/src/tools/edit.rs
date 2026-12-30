@@ -44,22 +44,23 @@ impl Tool for Edit {
         // The model never sees the ends of lines of Windows, nor writes them. A file that mixes both is left as it is.
         let windows = text.matches("\r\n").count();
         let is_windows = windows > 0 && windows == text.matches('\n').count();
+        let before = text;
         let text = if is_windows {
-            text.replace("\r\n", "\n")
+            before.replace("\r\n", "\n")
         } else {
-            text
+            before.clone()
         };
         let (old, new) = (old.replace("\r\n", "\n"), new.replace("\r\n", "\n"));
         let (mut edited, places) = replace(&text, &old, &new, args.is_set("all"))?;
         if is_windows {
             edited = edited.replace('\n', "\r\n");
         }
-        files::write(&path, &edited)?;
         let place = match places.as_slice() {
             [line] => format!("at line {line}"),
             lines => format!("in {} places", lines.len()),
         };
-        Ok(format!("Edited {} {place}.", path.display()).into())
+        let said = format!("Edited {} {place}.", path.display());
+        files::change(&self.work, &path, &before, &edited, said)
     }
 }
 

@@ -38,16 +38,46 @@ impl Tool for Write {
         let path = files::locate(&self.work, args.text("path")?);
         let content = args.text("content")?;
         let done = if path.exists() { "Replaced" } else { "Created" };
-        files::write(&path, content)?;
-        let lines = content.lines().count();
-        Ok(format!("{done} {} ({lines} lines).", path.display()).into())
+        let said = format!(
+            "{done} {} ({} lines).",
+            path.display(),
+            content.lines().count()
+        );
+        // What was there may be a picture: there is then nothing to compare with.
+        let old = files::text(&path).unwrap_or_default();
+        files::change(&self.work, &path, &old, content, said)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::testing::run;
+    use crate::tools::testing::{args, run};
+    use fennec_core::step::Gave;
+
+    #[test]
+    fn what_was_there_is_compared_with_what_is_written() {
+        let work = tempfile::tempdir().unwrap();
+        std::fs::write(work.path().join("a"), "one\n").unwrap();
+        let tool = Write {
+            work: work.path().into(),
+        };
+        let written = tool.run(&args(json!({ "path": "a", "content": "two\nthree\n" })));
+        let written = written.unwrap();
+        let changed = Gave::Changed {
+            path: "a".into(),
+            added: 2,
+            removed: 1,
+        };
+        assert_eq!(written.gave, changed);
+        assert!(
+            written
+                .shown
+                .unwrap()
+                .text
+                .ends_with("-one\n+two\n+three\n")
+        );
+    }
 
     #[test]
     fn a_file_is_created_then_replaced() {

@@ -15,6 +15,9 @@ pub mod write;
 
 use std::path::Path;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use fennec_core::step::{Detail, Form, Gave, Shot};
 use serde_json::{Value, json};
 
 use crate::protocol::Request;
@@ -42,6 +45,11 @@ pub trait Tool {
 
     /// Uses it. The error is for the model: it says what to do next.
     fn run(&self, args: &Args) -> Result<Output, String>;
+
+    /// The same, while `printed` hears the end of what it prints. Few tools have something to say before they end.
+    fn run_aloud(&self, args: &Args, _printed: &mut dyn FnMut(String)) -> Result<Output, String> {
+        self.run(args)
+    }
 }
 
 /// What a tool gives back.
@@ -51,13 +59,38 @@ pub struct Output {
     pub text: String,
     /// What it sees: a type, like `image/png`, and the picture itself.
     pub picture: Option<(&'static str, Vec<u8>)>,
+    /// What it came to.
+    pub gave: Gave,
+    /// What the user sees of it, when it is not what the model reads.
+    pub shown: Option<Detail>,
+}
+
+impl Output {
+    /// What there is to see of it. `title` is what the tool was used on.
+    pub fn detail(&mut self, title: &str) -> Detail {
+        let shown = self.shown.take();
+        let mut detail = shown.unwrap_or_else(|| Detail::new(Form::Plain, &self.text));
+        if let (None, Some((mime, bytes))) = (&detail.picture, &self.picture) {
+            detail.picture = Some(shot(mime, bytes));
+        }
+        title.clone_into(&mut detail.title);
+        detail
+    }
+}
+
+/// A picture, for the user.
+fn shot(mime: &str, bytes: &[u8]) -> Shot {
+    Shot {
+        mime: mime.into(),
+        data: STANDARD.encode(bytes),
+    }
 }
 
 impl From<String> for Output {
     fn from(text: String) -> Self {
         Self {
             text,
-            picture: None,
+            ..Self::default()
         }
     }
 }
@@ -110,10 +143,15 @@ impl Toolbox {
         }).collect()
     }
 
-    /// Uses the tool of this name.
-    pub fn run(&self, name: &str, args: &Args) -> Result<Output, String> {
+    /// Uses the tool of this name. `printed` hears the end of what it prints, while it runs.
+    pub fn run(
+        &self,
+        name: &str,
+        args: &Args,
+        printed: &mut dyn FnMut(String),
+    ) -> Result<Output, String> {
         match self.0.iter().find(|tool| tool.name() == name) {
-            Some(tool) => tool.run(args),
+            Some(tool) => tool.run_aloud(args, printed),
             None => {
                 let names: Vec<&str> = self.0.iter().map(|tool| tool.name()).collect();
                 Err(format!(

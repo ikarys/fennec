@@ -7,7 +7,7 @@ use llm_providers_connector::{ChatRequest, Completion, Delta, Endpoint, stream};
 use serde_json::Value;
 
 use crate::model::looping::Listener;
-use crate::model::{Answer, Call, Ending, Failure, Model, Prompt, Tokens};
+use crate::model::{Answer, Call, Ending, Failure, Model, Piece, Prompt, Tokens};
 use crate::protocol::Served;
 
 /// How servers say that a prompt is too long: llama.cpp, then vLLM and the like.
@@ -46,7 +46,11 @@ impl Local {
 }
 
 impl Model for Local {
-    fn answer(&self, prompt: &Prompt<'_>) -> Result<Answer, Failure> {
+    fn answer(
+        &self,
+        prompt: &Prompt<'_>,
+        hear: &mut dyn FnMut(Piece<'_>),
+    ) -> Result<Answer, Failure> {
         let request = ChatRequest {
             model: &self.id,
             system_prompt: prompt.rules,
@@ -60,9 +64,15 @@ impl Model for Local {
         let (mut text, mut thinking) = (Listener::default(), Listener::default());
         let ended = stream(&self.endpoint, &request, &stop, &mut |delta| {
             match delta {
-                Delta::Text(part) => text.hear(&part),
-                Delta::Thinking(part) => thinking.hear(&part),
-                Delta::ToolPreparing { .. } => {}
+                Delta::Text(part) => {
+                    hear(Piece::Text(&part));
+                    text.hear(&part);
+                }
+                Delta::Thinking(part) => {
+                    hear(Piece::Thought(&part));
+                    thinking.hear(&part);
+                }
+                Delta::ToolPreparing { name, .. } => hear(Piece::Call(&name)),
             }
             if text.is_looping() || thinking.is_looping() {
                 stop.store(true, Ordering::Relaxed);
@@ -138,14 +148,42 @@ mod tests {
     use crate::model::testing::{event, server};
 
     fn ask(status: &str, body: &str) -> (Result<Answer, Failure>, Value) {
+        ask_aloud(status, body, &mut |_| ())
+    }
+
+    fn ask_aloud(
+        status: &str,
+        body: &str,
+        hear: &mut dyn FnMut(Piece<'_>),
+    ) -> (Result<Answer, Failure>, Value) {
         let (served, asked) = server(status, body);
-        let answer = Local::new(&served).answer(&Prompt {
+        let prompt = Prompt {
             rules: "rules",
             messages: &[json!({ "role": "user", "content": "hi" })],
             tools: &json!([]),
             room: 50,
-        });
+        };
+        let answer = Local::new(&served).answer(&prompt, hear);
         (answer, asked.join().unwrap())
+    }
+
+    #[test]
+    fn an_answer_is_heard_while_it_is_written() {
+        let call = json!({ "tool_calls": [{ "id": "a", "function": { "name": "read", "arguments": "{}" } }] });
+        let body = event(&json!({ "reasoning_content": "hm" }), None)
+            + &event(&json!({ "content": "one " }), None)
+            + &event(&json!({ "content": "two" }), None)
+            + &event(&call, Some("tool_calls"));
+        let mut heard = Vec::new();
+        let mut hear = |piece: Piece<'_>| heard.push(format!("{piece:?}"));
+        ask_aloud("200 OK", &body, &mut hear).0.unwrap();
+        let all = [
+            r#"Thought("hm")"#,
+            r#"Text("one ")"#,
+            r#"Text("two")"#,
+            r#"Call("read")"#,
+        ];
+        assert_eq!(heard, all);
     }
 
     #[test]
