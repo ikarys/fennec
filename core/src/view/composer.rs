@@ -55,14 +55,10 @@ impl<'a> Composer<'a> {
             "read after this step"
         };
         let (target, placeholder) = match c.phase {
-            Phase::Framing => (
-                "Say it now, read once the plan is written",
-                "Add or correct something while it works",
-            ),
-            Phase::Chat | Phase::Done | Phase::Ready | Phase::Questions if c.busy => (
-                "Say it now, read after this step",
-                "Add or correct something while it works",
-            ),
+            Phase::Framing => ("Say", "Add or correct something while it works"),
+            Phase::Chat | Phase::Done | Phase::Ready | Phase::Questions if c.busy => {
+                ("Say", "Add or correct something while it works")
+            }
             Phase::Working => ("Note", "Add or correct something while it works"),
             Phase::Queued => ("Note", "Leave a note, read when it starts"),
             Phase::Blocked => ("Answer", "Answer, and it goes on"),
@@ -246,7 +242,7 @@ mod tests {
             let line = composer(phase, answers);
             let wait = &line.waiting[0];
             assert_eq!((wait.text, wait.when), ("in blue", "read after this step"));
-            assert!(line.target.ends_with(wait.when) && line.next.is_empty());
+            assert_eq!((line.target, line.next.as_str()), ("Say", ""));
         }
         let framing = composer(Phase::Framing, answers);
         assert_eq!(framing.waiting[0].when, "read once the plan is written");
