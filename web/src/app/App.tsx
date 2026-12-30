@@ -14,6 +14,7 @@ import { NewRequestDialog } from "../request/NewRequestDialog";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
+import { useFolded } from "../tree/useFolded";
 import { Icon } from "../ui/Icon";
 import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
@@ -51,6 +52,7 @@ export function App() {
   /** The session to go back to. */
   const left = useRef<string | null>(null);
   if (screen === "sessions" && (id === null || item?.id === id)) left.current = id;
+  const [folded, fold] = useFolded();
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
 
@@ -84,6 +86,7 @@ export function App() {
   }, [id, untouched]);
 
   const show = (to: Screen): void => {
+    if (to === "sessions" && screen === "sessions") fold();
     setUsage(to === "usage");
     if (to === "sessions" && screen !== "sessions" && (factoryAt !== null || work !== null)) open(left.current);
     // From one of its pages too: the button leads to all the work.
@@ -129,6 +132,7 @@ export function App() {
         search={fennec.search}
         onSearch={fennec.setSearch}
         onNew={startHere}
+        onFold={fold}
         foot={model}
       >
         {tree !== null && (
@@ -165,10 +169,10 @@ export function App() {
   return (
     <>
       <div className="app">
-        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} onPick={show} />
+        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} />
         {screen === "usage" && <UsageScreen />}
         {/* Hidden, not removed: what is being typed stays. */}
-        <div className={session === null ? "app__sessions" : "app__sessions app__sessions--open"} hidden={screen !== "sessions"}>
+        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
           {sessions}
         </div>
         <FactoryScreen

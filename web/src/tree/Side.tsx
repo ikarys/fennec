@@ -19,6 +19,8 @@ export interface SideProps {
   search: Search;
   onSearch: (search: Search) => void;
   onNew: () => void;
+  /** Folds the bar. */
+  onFold: () => void;
   /** The tree itself. */
   children: ReactNode;
   /** What stays at the bottom. */
@@ -26,7 +28,7 @@ export interface SideProps {
 }
 
 /** The sessions: what is looked for, the tree, and what stays in sight under it. */
-export function Side({ tree, search, onSearch, onNew, children, foot }: SideProps) {
+export function Side({ tree, search, onSearch, onNew, onFold, children, foot }: SideProps) {
   return (
     <aside className="side" aria-label="Sessions">
       <div className="side__top">
@@ -48,6 +50,9 @@ export function Side({ tree, search, onSearch, onNew, children, foot }: SideProp
         </label>
         <Button kind="icon" title="New session (N)" onPress={onNew}>
           <Icon name="plus" />
+        </Button>
+        <Button kind="icon" title="Hide the sessions (B)" onPress={onFold}>
+          <Icon name="panelLeft" />
         </Button>
       </div>
       <div className="only" role="group" aria-label="Show">

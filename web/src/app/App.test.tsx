@@ -93,6 +93,19 @@ test("the edge of the tree moves with the arrows and is remembered", async () =>
   expect(edge.getAttribute("aria-valuenow")).toBe("288");
 });
 
+test("the bar of the sessions folds with its button or a key, and stays so", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2 });
+  window.location.hash = "c_1";
+  await start();
+  const dock = screen.getByRole("button", { name: "Sessions, 2 for you" });
+  const seen = () => [dock.getAttribute("aria-expanded"), dock.textContent, localStorage.getItem("sideFolded")];
+  fireEvent.click(screen.getByRole("button", { name: "Hide the sessions (B)" }));
+  // What waits for the user is out of sight: it is said there.
+  expect(seen()).toEqual(["false", "2", "yes"]);
+  fireEvent.keyDown(document.body, { key: "b" });
+  expect(seen()).toEqual(["true", "", null]);
+});
+
 test("a lost server is said until it is back", async () => {
   await start();
   act(() => server.onLost());

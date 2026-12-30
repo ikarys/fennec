@@ -87,3 +87,10 @@
   font-size: 13px;
   white-space: nowrap;
 }
+
+/* There, it already takes turns with the session. */
+@media (max-width: 720px) {
+  .side__top > :last-child {
+    display: none;
+  }
+}

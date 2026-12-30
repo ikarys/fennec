@@ -58,6 +58,17 @@
   border-top: 1px solid var(--line);
 }
 
+/* Out of the way, on a small screen above all. */
+@media (min-width: 721px) {
+  .app__sessions--folded {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app__sessions--folded > .side {
+    display: none;
+  }
+}
+
 /* Not enough room for both: the tree, or the session that is open with a way back. */
 @media (max-width: 720px) {
   .app__sessions {
