@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { Message, Offer } from "../api/types";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -50,13 +51,13 @@ export function Said({ message, goBack }: SaidProps) {
       </div>
     );
   }
+  const actions = offers.length > 0 && <MessageActions offers={offers} onPick={pick} />;
   return (
     <div className={role === "agent" ? "said" : `said said--${role}`}>
-      {offers.length > 0 && !editing && <MessageActions offers={offers} onPick={pick} />}
       {editing ? (
         <EditField text={text} warning={open.warning} onSend={(other) => goBack.replay(at, other)} onClose={close} />
       ) : (
-        <Words message={message} />
+        <Words message={message} actions={actions} />
       )}
       {open?.kind === "replay" && (
         <ConfirmDialog title="Ask this again?" yes="Drop and ask again" no="Cancel" onConfirm={() => goBack.replay(at)} onClose={close}>
@@ -67,12 +68,20 @@ export function Said({ message, goBack }: SaidProps) {
   );
 }
 
+/** Props for {@link Words}. */
+interface WordsProps {
+  message: Message;
+  /** What can be done with it: beside a request, under an answer. */
+  actions: ReactNode;
+}
+
 /** What a message says. */
-function Words({ message: { role, text, steps, at } }: { message: Message }) {
+function Words({ message: { role, text, steps, at }, actions }: WordsProps) {
   if (role !== "agent") {
     return (
       <div className="said__line">
         <p>{text}</p>
+        {actions}
         {role === "user" && <time className="said__at">{ago(at)}</time>}
       </div>
     );
@@ -89,6 +98,7 @@ function Words({ message: { role, text, steps, at } }: { message: Message }) {
           </ul>
         </Fold>
       )}
+      <footer className="said__foot">{actions}</footer>
     </>
   );
 }

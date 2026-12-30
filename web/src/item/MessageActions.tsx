@@ -22,7 +22,7 @@ export interface MessageActionsProps {
   onPick: (offer: Offer) => void | Promise<unknown>;
 }
 
-/** What can be done with a message, over its corner: shown when it is pointed at or reached with the keyboard. */
+/** What can be done with a message: always in sight, quiet until pointed at. */
 export function MessageActions({ offers, onPick }: MessageActionsProps) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -31,26 +31,24 @@ export function MessageActions({ offers, onPick }: MessageActionsProps) {
     return () => clearTimeout(timer);
   }, [copied]);
   return (
-    <div className="acts">
-      <div className="acts__box" role="group" aria-label="Message">
-        {offers.map((offer) => {
-          const { icon, name } = LOOKS[offer.kind];
-          const done = offer.kind === "copy" && copied;
-          return (
-            <Button
-              key={offer.kind}
-              kind="icon"
-              title={done ? "Copied" : name}
-              onPress={async () => {
-                await onPick(offer);
-                if (offer.kind === "copy") setCopied(true);
-              }}
-            >
-              <Icon name={done ? "check" : icon} />
-            </Button>
-          );
-        })}
-      </div>
+    <div className="acts" role="group" aria-label="Message">
+      {offers.map((offer) => {
+        const { icon, name } = LOOKS[offer.kind];
+        const done = offer.kind === "copy" && copied;
+        return (
+          <Button
+            key={offer.kind}
+            kind="icon"
+            title={done ? "Copied" : name}
+            onPress={async () => {
+              await onPick(offer);
+              if (offer.kind === "copy") setCopied(true);
+            }}
+          >
+            <Icon name={done ? "check" : icon} />
+          </Button>
+        );
+      })}
     </div>
   );
 }
