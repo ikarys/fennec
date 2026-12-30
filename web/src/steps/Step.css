@@ -1,0 +1,90 @@
+/* As wide as the block it is in, whatever its padding. */
+.did {
+  margin: 0 -14px;
+}
+
+.did__row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 14px;
+  color: var(--soft);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.did__row:hover:enabled,
+.did__row[aria-expanded="true"] {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.did__row > .icon:first-child {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+
+.did__row > .icon:last-child {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.6;
+}
+
+.did__row[aria-expanded="true"] > .icon:last-child {
+  rotate: 90deg;
+}
+
+/* Nothing to open: its place stays, so that times line up. */
+.did__row:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.did__row:disabled > .icon:last-child {
+  visibility: hidden;
+}
+
+.did__what {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.did__what code {
+  padding: 0;
+  margin-left: 2px;
+  background: none;
+  color: var(--ink);
+}
+
+.did__gives {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--faint);
+  font: 500 12.5px/1 var(--mono);
+  white-space: nowrap;
+}
+
+.did__time {
+  min-width: 6ch;
+  text-align: right;
+}
+
+.did--now > .did__row {
+  color: var(--ink);
+}
+
+.did--now > .did__row > .icon:first-child {
+  color: var(--run);
+}
+
+.did--bad > .did__row > .icon:first-child {
+  color: var(--bad);
+}

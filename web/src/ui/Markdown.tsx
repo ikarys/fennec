@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, memo, useContext } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -66,8 +66,8 @@ export interface MarkdownProps {
   inline?: boolean;
 }
 
-/** Text written by an agent. */
-export function Markdown({ text, inline = false }: MarkdownProps) {
+/** Text written by an agent. Reading it is slow: it is only done again when the text changes. */
+export const Markdown = memo(function Markdown({ text, inline = false }: MarkdownProps) {
   const body = (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
@@ -79,4 +79,4 @@ export function Markdown({ text, inline = false }: MarkdownProps) {
     </ReactMarkdown>
   );
   return inline ? <span className="markdown">{body}</span> : <div className="markdown markdown--block">{body}</div>;
-}
+});

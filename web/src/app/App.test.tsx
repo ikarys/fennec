@@ -62,6 +62,18 @@ test("a change of the server is read again, an answer that comes too late is not
   expect(heading()).toBe("Newer");
 });
 
+test("what the agent does now is shown as it comes, without reading anything again", async () => {
+  window.location.hash = "c_1";
+  await start();
+  const read = vi.mocked(api.getItem).mock.calls.length;
+  const live = { rows: [{ row: "words", text: "I look at it" } as const], line: "Writing" };
+  await act(async () => server.onChange({ id: "c_1", live }));
+  expect(screen.getByText("I look at it")).toBeTruthy();
+  await act(async () => server.onChange({ id: "c_2", live: { rows: [], line: "Other" } }));
+  expect(screen.getByText("I look at it")).toBeTruthy();
+  expect(vi.mocked(api.getItem).mock.calls).toHaveLength(read);
+});
+
 test("a refusal is said in the words of the server", async () => {
   window.location.hash = "c_1";
   await start();

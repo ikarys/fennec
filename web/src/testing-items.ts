@@ -1,4 +1,5 @@
 import type { AgentSheet, Face, Factory, FlowSheet, Row, Step } from "./api/factory-types";
+import type { WorkRow } from "./api/step-types";
 import type { Brain, Branch, Entry, Item, Page, Standing, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
@@ -26,6 +27,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   standing,
   meta: "shop",
   activity: null,
+  live: null,
   questions: [],
   sheet: null,
   tabs: [{ part: "log", label: "Log", count: null }],
@@ -42,6 +44,22 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   files_url: "http://0a.localhost/",
   pages_at: 0,
   job: null,
+  ...changes,
+});
+
+/** A step that is over, with a detail to open. */
+export const makeLine = (changes: Partial<WorkRow & { row: "step" }> = {}): WorkRow => ({
+  row: "step",
+  id: 1,
+  kind: "run",
+  state: "done",
+  what: "Ran",
+  on: "make",
+  gives: [],
+  time: "1.2 s",
+  since: 0,
+  open: false,
+  printed: "",
   ...changes,
 });
 

@@ -41,6 +41,12 @@ export function took(from: number, to: number): string {
   return minutes ? `${hours} ${plural(minutes, "minute")}` : hours;
 }
 
+/** "12 s", "3 min 4 s": how long something has been running, short. */
+export function spent(from: number): string {
+  const past = Math.max(0, Math.floor(since(from)));
+  return past < MINUTE ? `${past} s` : `${Math.floor(past / MINUTE)} min ${past % MINUTE} s`;
+}
+
 /** "1.2k": a number of tokens, short. */
 export function kilo(count: number): string {
   if (count < 1000) return String(count);

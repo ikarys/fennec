@@ -1,4 +1,6 @@
+import type { Doings } from "../api/step-types";
 import type { Message } from "../api/types";
+import { StepRows } from "../steps/StepRows";
 import { Said } from "./Said";
 import type { GoBack } from "./Said";
 import "./Log.css";
@@ -7,17 +9,24 @@ import "./Log.css";
 export interface LogProps {
   /** Oldest first, as they were said. */
   messages: Message[];
+  /** What the agent does now, `null` when it does nothing. */
+  live: Doings | null;
   goBack: GoBack;
 }
 
-/** What was said, down to the line one writes in. */
-export function Log({ messages, goBack }: LogProps) {
+/** What was said, then what is being done, down to the line one writes in. */
+export function Log({ messages, live, goBack }: LogProps) {
   return (
     <section className="log" aria-label="Log">
       {messages.map((message, place) => (
         // Two messages can share a time: the place tells them apart.
         <Said key={`${place} ${message.at}`} message={message} goBack={goBack} />
       ))}
+      {live !== null && (
+        <div className="said" aria-busy="true">
+          <StepRows rows={live.rows} live />
+        </div>
+      )}
     </section>
   );
 }

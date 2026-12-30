@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Approval, Item, Message, Part, Progress, Report, Tab, Task } from "../api/types";
-import { makeItem, makePage } from "../testing-items";
+import { makeItem, makeLine, makePage } from "../testing-items";
 import { ItemPage } from "./ItemPage";
 import type { ItemPageProps } from "./ItemPage";
 
@@ -12,7 +12,7 @@ const report: Report = {
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
-const said = (role: Message["role"], text: string): Message => ({ role, text, steps: [], at: 1, failed: false, offers: [] });
+const said = (role: Message["role"], text: string): Message => ({ role, text, work: null, time: "", speed: "", at: 1, failed: false, offers: [] });
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
 const LOG = tab("log", "Log");
 /** The page of a conversation; with a sheet, that is what opens. */
@@ -205,4 +205,82 @@ test("what was prepared for some files is not kept for the next ones", async () 
   page.change({ approval: { ...approval, message: "fix: new work" } });
   expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" }).value).toBe("fix: new work");
   expect(page.text()).toContain("1 selected of 1");
+});
+
+/** Makes the view of the page as tall as wanted, as a browser would: jsdom measures nothing. */
+const measure = (tall: number): HTMLElement => {
+  const view = document.querySelector<HTMLElement>(".item__body")!;
+  let top = Math.min(view.scrollTop, tall - 100);
+  Object.defineProperties(view, {
+    scrollHeight: { value: tall, configurable: true },
+    clientHeight: { value: 100, configurable: true },
+    scrollTop: { get: () => top, set: (to: number) => (top = Math.min(to, tall - 100)), configurable: true },
+  });
+  return view;
+};
+const scroll = (view: HTMLElement, to: number): void => {
+  view.scrollTop = to;
+  fireEvent.scroll(view);
+};
+const live = { rows: [{ row: "words", text: "I look at it" } as const], line: "Writing" };
+
+test("the log follows what is being done until the user goes up, and again when asked", async () => {
+  const page = show({ messages: [said("user", "Do it")], live });
+  const view = measure(500);
+  page.change({ updated: 2 });
+  scroll(view, 400);
+  expect(screen.queryByRole("button", { name: /Follow/ })).toBeNull();
+  scroll(view, 300);
+  measure(700);
+  page.change({ updated: 3 });
+  expect(view.scrollTop).toBe(300);
+  await press(/Follow/);
+  expect(view.scrollTop).toBe(600);
+  expect(screen.queryByRole("button", { name: /Follow/ })).toBeNull();
+});
+
+test("what folds by itself does not stop following", () => {
+  const page = show({ messages: [said("user", "Do it")], live });
+  const view = measure(500);
+  page.change({ updated: 2 });
+  fireEvent.scroll(view);
+  measure(300);
+  page.change({ updated: 3 });
+  // The browser tells it later, once something else has grown.
+  measure(800);
+  fireEvent.scroll(view);
+  expect(screen.queryByRole("button", { name: /Follow/ })).toBeNull();
+});
+
+test("an answer is read from its start, unless the user reads something else", () => {
+  const asked = [said("user", "Do it")];
+  for (const [at, then] of [[400, 0], [200, 200]] as const) {
+    const page = show({ messages: asked, live });
+    const view = measure(500);
+    page.change({ updated: 2 });
+    scroll(view, at);
+    page.change({ messages: [...asked, said("agent", "Done")], live: null });
+    expect(view.scrollTop).toBe(then);
+    cleanup();
+  }
+});
+
+test("opening a step stops following: what comes next does not push it away", () => {
+  const page = show({ messages: [said("user", "Do it")], live: { rows: [makeLine({ id: null, printed: "one" })], line: "Running" } });
+  const view = measure(500);
+  scroll(view, 400);
+  fireEvent.click(screen.getByRole("button", { name: /Ran make/ }));
+  measure(900);
+  page.change({ updated: 2 });
+  expect(view.scrollTop).toBe(400);
+});
+
+test("what is being done is one line under the other parts, and only its lines in the log", async () => {
+  const activity = { plain: "Working on it", raw: "" };
+  const page = show({ live, activity, tabs: [tab("preview", "Preview", 1), LOG], pages: [makePage("a.html")] });
+  expect(page.text()).toContain("I look at it");
+  expect(page.text()).not.toContain("Writing");
+  await press(/^Preview/);
+  expect(page.text()).toContain("Writing");
+  expect(page.text()).not.toContain("I look at it");
 });

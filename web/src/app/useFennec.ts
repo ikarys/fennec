@@ -133,7 +133,13 @@ export function useFennec(): Fennec {
       },
       onLost: () => setOnline(false),
       onChange: (change: Change) => {
-        if (change.id !== undefined && change.call !== undefined) call(change.id, change.call);
+        const { id: of, live } = change;
+        if (live !== undefined) {
+          // It comes many times a second, and nothing else changed: there is nothing to read.
+          setItem((now) => (now !== null && now.id === of ? { ...now, live } : now));
+          return;
+        }
+        if (of !== undefined && change.call !== undefined) call(of, change.call);
         void refresh();
       },
     });

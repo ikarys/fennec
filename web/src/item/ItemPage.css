@@ -34,6 +34,19 @@
   overflow: hidden;
 }
 
+/* Over the end of the log, without taking any place. */
+.item__follow {
+  position: relative;
+  height: 0;
+}
+
+.item__follow .button {
+  position: absolute;
+  right: 24px;
+  bottom: 14px;
+  border: 1px solid var(--line);
+}
+
 /* What the agent does or just said: it stays in sight whatever is looked at. */
 .item__said {
   flex: none;

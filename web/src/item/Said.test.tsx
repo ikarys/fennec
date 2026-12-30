@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Message, Offer } from "../api/types";
+import { makeLine } from "../testing-items";
 import { Said } from "./Said";
 import type { GoBack } from "./Said";
 
@@ -12,7 +13,7 @@ const show = (warning = "") => {
     { kind: "edit", warning },
     { kind: "replay", warning },
   ];
-  const message: Message = { role: "user", text: "Do it", steps: [], at: 7, failed: false, offers };
+  const message: Message = { role: "user", text: "Do it", work: null, time: "", speed: "", at: 7, failed: false, offers };
   const goBack = {
     replay: vi.fn<GoBack["replay"]>().mockResolvedValue(true),
     fork: vi.fn<GoBack["fork"]>().mockResolvedValue(undefined),
@@ -74,7 +75,7 @@ test("an edit that is refused keeps its words, and Escape leaves the request as 
 
 test("a failure shows how to ask again, without pointing at it", async () => {
   const replay = vi.fn<GoBack["replay"]>().mockResolvedValue(true);
-  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", steps: [], at: 8, failed: true, offers });
+  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", work: null, time: "", speed: "", at: 8, failed: true, offers });
   const goBack: GoBack = { replay, fork: async () => undefined };
   const { rerender } = render(<Said message={failure([{ kind: "replay", warning: "" }])} goBack={goBack} />);
   expect(screen.getByRole("alert").textContent).toContain("no memory");
@@ -83,4 +84,17 @@ test("a failure shows how to ask again, without pointing at it", async () => {
   expect(replay).toHaveBeenCalledWith(8);
   rerender(<Said message={failure([])} goBack={goBack} />);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("an answer says what was done, how long it took and how fast it was written", () => {
+  const work = { summary: [{ text: "1 step", tone: "plain" } as const], rows: [makeLine()] };
+  const answer: Message = { role: "agent", text: "Done.", work, time: "12 s", speed: "80 tokens/s", at: 9, failed: false, offers: [] };
+  const goBack: GoBack = { replay: async () => true, fork: async () => undefined };
+  const { container, rerender } = render(<Said message={answer} goBack={goBack} />);
+  expect(container.textContent).toBe("1 stepDone.12 s80 tokens/s");
+  fireEvent.click(screen.getByRole("button", { name: "1 step" }));
+  expect(screen.getByRole("button", { name: /Ran make/ })).toBeTruthy();
+  // It only led to a plan: nothing was said.
+  rerender(<Said message={{ ...answer, text: "" }} goBack={goBack} />);
+  expect(container.textContent).not.toContain("tokens/s");
 });

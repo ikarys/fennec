@@ -1,6 +1,7 @@
 /** What the server sends. The rules behind each field live in `fennec-core`, never here. */
 
 import type { Job } from "./factory-types";
+import type { Doings, Work } from "./step-types";
 
 /** How a state calls the user. */
 export type Tone = "needs" | "bad" | "running" | "calm";
@@ -172,7 +173,11 @@ export interface Offer {
 export interface Message {
   role: "user" | "agent" | "system";
   text: string;
-  steps: string[];
+  /** What was done before saying it, `null` when it only spoke. */
+  work: Work | null;
+  /** How long it took, and how fast the model wrote on average. "" when it is not known. */
+  time: string;
+  speed: string;
   /** When it was said. It names the message in what is asked. */
   at: number;
   /** It says what went wrong. */
@@ -300,6 +305,8 @@ export interface Item {
   /** The last session it prepared that waits to be started. */
   beside: { id: string; title: string; group: string } | null;
   activity: { plain: string; raw: string } | null;
+  /** What its agent does now, `null` when it does nothing. */
+  live: Doings | null;
   questions: Question[];
   sheet: Sheet | null;
   /** The start of its last answer, for who looks at another part than the log. */
@@ -389,8 +396,9 @@ export interface Profile {
   timings: Timing[];
 }
 
-/** A conversation changed; `call` when it wants the user back. */
+/** A conversation changed; `call` when it wants the user back. With `live`, only what its agent does changed. */
 export interface Change {
   id?: string;
   call?: { title: string; body: string };
+  live?: Doings;
 }

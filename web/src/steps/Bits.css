@@ -1,0 +1,8 @@
+.bit--new {
+  color: var(--ok);
+}
+
+.bit--gone,
+.bit--bad {
+  color: var(--bad);
+}

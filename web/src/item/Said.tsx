@@ -1,12 +1,12 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { Message, Offer } from "../api/types";
+import { WorkFold } from "../steps/WorkFold";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { Fold } from "../ui/Fold";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
-import { ago, plural } from "../ui/text";
+import { ago } from "../ui/text";
 import { EditField } from "./EditField";
 import { MessageActions } from "./MessageActions";
 import "./Said.css";
@@ -27,7 +27,7 @@ export interface SaidProps {
 
 /** One message, with what can be done with it. */
 export function Said({ message, goBack }: SaidProps) {
-  const { role, text, at, failed, offers } = message;
+  const { role, text, work, at, failed, offers } = message;
   /** What was picked and waits for a word of the user. */
   const [open, setOpen] = useState<Offer | null>(null);
   const close = (): void => setOpen(null);
@@ -41,19 +41,23 @@ export function Said({ message, goBack }: SaidProps) {
   if (failed) {
     return (
       <div className="said said--failed">
-        <p role="alert">{text}</p>
-        {offers.map((offer) => (
-          <Button key={offer.kind} kind="plain" onPress={() => pick(offer)}>
-            <Icon name="reload" />
-            Ask again
-          </Button>
-        ))}
+        {work !== null && <WorkFold work={work} />}
+        <div className="said__line">
+          <p role="alert">{text}</p>
+          {offers.map((offer) => (
+            <Button key={offer.kind} kind="plain" onPress={() => pick(offer)}>
+              <Icon name="reload" />
+              Ask again
+            </Button>
+          ))}
+        </div>
       </div>
     );
   }
   const actions = offers.length > 0 && <MessageActions offers={offers} onPick={pick} />;
   return (
     <div className={role === "agent" ? "said" : `said said--${role}`}>
+      {work !== null && <WorkFold work={work} />}
       {editing ? (
         <EditField text={text} warning={open.warning} onSend={(other) => goBack.replay(at, other)} onClose={close} />
       ) : (
@@ -76,7 +80,7 @@ interface WordsProps {
 }
 
 /** What a message says. */
-function Words({ message: { role, text, steps, at }, actions }: WordsProps) {
+function Words({ message: { role, text, time, speed, at }, actions }: WordsProps) {
   if (role !== "agent") {
     return (
       <div className="said__line">
@@ -86,19 +90,16 @@ function Words({ message: { role, text, steps, at }, actions }: WordsProps) {
       </div>
     );
   }
+  // It stopped to do something else: what it did is all there is.
+  if (text === "") return null;
   return (
     <>
       <Markdown text={text} />
-      {steps.length > 0 && (
-        <Fold summary={plural(steps.length, "step")}>
-          <ul className="said__steps">
-            {steps.map((step, at) => (
-              <li key={at}>{step}</li>
-            ))}
-          </ul>
-        </Fold>
-      )}
-      <footer className="said__foot">{actions}</footer>
+      <footer className="said__foot">
+        {actions}
+        {time !== "" && <span title="How long it took">{time}</span>}
+        {speed !== "" && <span title="How fast the model wrote, on average">{speed}</span>}
+      </footer>
     </>
   );
 }

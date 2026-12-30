@@ -1,4 +1,5 @@
 import type { Factory } from "./factory-types";
+import type { Detail } from "./step-types";
 import type { Accepted, AppView, Brain, Folders, Item, MindChange, ModelStatus, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
@@ -55,6 +56,9 @@ export interface Decision {
 /** Puts files in the user's folder, and commits them when asked. */
 export const accept = (id: string, decision: Decision): Promise<Accepted> =>
   ask(`conversations/${id}/accept`, decision);
+
+/** What a step of the agent showed. */
+export const getStep = (id: string, step: number): Promise<Detail> => ask(`conversations/${id}/steps/${step}`);
 
 /** What changed in a file. */
 export const getDiff = async (id: string, path: string): Promise<string> =>

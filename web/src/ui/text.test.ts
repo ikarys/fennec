@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { age, ago, kilo, plural, took } from "./text";
+import { age, ago, kilo, plural, took, spent } from "./text";
 
 test("counts agree with their word", () => {
   expect([plural(1, "file"), plural(0, "file"), plural(2, "process")]).toEqual(["1 file", "0 files", "2 processes"]);
@@ -23,4 +23,9 @@ test("durations round to what matters", () => {
 
 test("tokens are short", () => {
   expect([kilo(999), kilo(1234), kilo(45_600), kilo(2_340_000)]).toEqual(["999", "1.2k", "46k", "2.3M"]);
+});
+
+test("how long something has been running is short", () => {
+  const now = Date.now() / 1000;
+  expect([spent(now - 12), spent(now - 184), spent(now + 3)]).toEqual(["12 s", "3 min 4 s", "0 s"]);
 });

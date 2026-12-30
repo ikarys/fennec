@@ -11,6 +11,9 @@ use crate::step::{Gave, Step, Took, Used};
 use crate::text::{lasted, plural};
 use crate::view::activity::{self, Doing, Kind};
 
+/// Under this, in milliseconds, a step took no time worth telling.
+const INSTANT: u64 = 100;
+
 /// What was done for one answer.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Work {
@@ -155,7 +158,9 @@ impl Doings {
             rows.push(Row::Step(Line::now(Kind::Write, doing, String::new())));
             doing.into()
         } else if words.is_empty() {
-            "Working on it".into()
+            let doing = "Working on it";
+            rows.push(Row::Step(Line::now(Kind::Think, doing, String::new())));
+            doing.into()
         } else {
             "Writing".into()
         };
@@ -207,7 +212,12 @@ impl Line {
         let failed = failed(&used.gave);
         Self {
             gives: gives(&used.gave, line.kind),
-            time: lasted(used.ms),
+            // What takes no time says nothing.
+            time: if used.ms < INSTANT {
+                String::new()
+            } else {
+                lasted(used.ms)
+            },
             state: if failed || used.gave == Gave::Refused {
                 State::Bad
             } else {
@@ -432,11 +442,9 @@ mod tests {
         live.silent = true;
         live.end(1, exit(0));
         live.say("{\"goal\"");
-        assert_eq!(
-            Doings::of(&live).rows.len(),
-            2,
-            "the words said before stay"
-        );
+        let now = Doings::of(&live);
+        assert_eq!(now.rows.len(), 3, "the words said before stay");
+        assert_eq!(line(&now.rows[2]).what, "Working on it");
     }
 
     #[test]

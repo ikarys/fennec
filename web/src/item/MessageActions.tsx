@@ -1,12 +1,9 @@
-import { useEffect, useState } from "react";
 import type { Offer } from "../api/types";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
+import { useCopied } from "../ui/useCopied";
 import "./MessageActions.css";
-
-/** How long a copy is said to be done, in milliseconds. */
-const SAID_FOR = 1_500;
 
 const LOOKS: Record<Offer["kind"], { icon: IconName; name: string }> = {
   copy: { icon: "copy", name: "Copy" },
@@ -24,12 +21,7 @@ export interface MessageActionsProps {
 
 /** What can be done with a message: always in sight, quiet until pointed at. */
 export function MessageActions({ offers, onPick }: MessageActionsProps) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), SAID_FOR);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const [copied, markCopied] = useCopied();
   return (
     <div className="acts" role="group" aria-label="Message">
       {offers.map((offer) => {
@@ -42,7 +34,7 @@ export function MessageActions({ offers, onPick }: MessageActionsProps) {
             title={done ? "Copied" : name}
             onPress={async () => {
               await onPick(offer);
-              if (offer.kind === "copy") setCopied(true);
+              if (offer.kind === "copy") markCopied();
             }}
           >
             <Icon name={done ? "check" : icon} />

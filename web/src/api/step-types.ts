@@ -1,0 +1,60 @@
+/** A few words, with what they mean. */
+export interface Bit {
+  text: string;
+  /** Lines written, lines taken away, what went wrong. */
+  tone: "plain" | "new" | "gone" | "bad";
+}
+
+/** What a step is for. */
+export type StepKind = "think" | "compact" | "read" | "search" | "write" | "test" | "run" | "look" | "draw";
+
+/** Something the agent does or did. */
+export interface Line {
+  /** Its number, to ask for its detail. `null` when there is none. */
+  id: number | null;
+  kind: StepKind;
+  state: "now" | "done" | "bad";
+  /** What it does, in words. */
+  what: string;
+  /** What it is used on, as it was written. "" when the words say it all. */
+  on: string;
+  /** What it came to. */
+  gives: Bit[];
+  /** How long it took, "" while it runs. */
+  time: string;
+  /** Since when it runs, 0 once over. */
+  since: number;
+  /** It is worth being open without being asked. */
+  open: boolean;
+  /** What it shows so far, while it runs. */
+  printed: string;
+}
+
+/** One line of what was done: words of the agent, or a step. */
+export type WorkRow = { row: "words"; text: string } | ({ row: "step" } & Line);
+
+/** What was done for one answer. */
+export interface Work {
+  /** All of it, in a few words. */
+  summary: Bit[];
+  /** Oldest first. */
+  rows: WorkRow[];
+}
+
+/** What is being done now. */
+export interface Doings {
+  /** Oldest first. The last one is what happens now. */
+  rows: WorkRow[];
+  /** What happens now, for a line that stands alone. */
+  line: string;
+}
+
+/** What a step shows once it is opened. */
+export interface Detail {
+  /** What it was used on, whole. */
+  title: string;
+  form: "plain" | "diff" | "output" | "thought";
+  text: string;
+  /** What was seen or made, in base64. */
+  picture?: { mime: string; data: string };
+}
