@@ -27,6 +27,9 @@ pub const LOOK_RULES: &str = include_str!("../prompts/look_rules.md");
 /// The user's own instructions for a project, after the rules.
 pub const GUIDE: &str = include_str!("../prompts/guide.md");
 
+/// The skills the agent can read, after the rules.
+pub const SKILLS: &str = include_str!("../prompts/skills.md");
+
 /// Fills the `<<name>>` marks of a prompt. What is filled in is never read again for marks.
 pub fn fill(prompt: &str, values: &[(&str, &str)]) -> String {
     let (mut out, mut rest) = (String::with_capacity(prompt.len()), prompt);

@@ -16,6 +16,7 @@ use fennec_engine::protocol::Report;
 
 use crate::engine::model::Model;
 use crate::stop::Stop;
+use crate::workspace::skills::Found;
 
 /// Who hears what the engine does. The answer to `Between` is what the user said meanwhile; the rest has none.
 pub type Hear<'a> = dyn FnMut(Report) -> Option<String> + 'a;
@@ -41,6 +42,8 @@ pub struct Ask<'a> {
     pub past: Option<&'a str>,
     /// What the user asks of any agent in this project.
     pub guide: Option<&'a str>,
+    /// The skills it can read.
+    pub skills: &'a [Found],
     /// It works on a copy, dropped afterwards.
     pub throwaway: bool,
     /// It may run commands.

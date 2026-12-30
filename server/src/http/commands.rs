@@ -17,6 +17,7 @@ use crate::http::blocking;
 use crate::http::body::Body;
 use crate::workspace::commands::{self, NewCommand};
 use crate::workspace::folders;
+use crate::workspace::skills;
 
 /// Where one is: in a session, else in the folder a new one starts in.
 #[derive(Debug, Default, Deserialize)]
@@ -83,8 +84,11 @@ pub async fn menu(
         } else {
             Vec::new()
         };
+        let found = skills::known(&app.config.home, project.as_deref());
+        let skills: Vec<_> = found.into_iter().map(|found| found.skill).collect();
         let around = Around {
             commands: &commands::known(&app.config.home, project.as_deref()),
+            skills: &skills,
             models: &models,
             session: free && session.is_some(),
         };

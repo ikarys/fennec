@@ -41,6 +41,8 @@ pub struct Mounts<'a> {
     pub memory: &'a Path,
     /// What it is given: a folder made for this turn, filled before anything runs.
     pub given: &'a Path,
+    /// More to read for this turn: where it is here, where it goes there.
+    pub shown: &'a [(PathBuf, String)],
 }
 
 impl Sandbox {
@@ -123,9 +125,17 @@ impl Sandbox {
             command.arg("--ro-bind").arg(here).arg(inside);
         }
         command.arg("--bind").arg(work).arg(WORK).arg("--clearenv");
-        if let Some(Mounts { memory, given }) = mounts {
+        if let Some(Mounts {
+            memory,
+            given,
+            shown,
+        }) = mounts
+        {
             command.arg("--bind").arg(memory).arg(MEMORY);
             command.arg("--bind").arg(given).arg(GIVEN);
+            for (here, inside) in shown {
+                command.arg("--ro-bind").arg(here).arg(inside);
+            }
         }
         command
             .args([

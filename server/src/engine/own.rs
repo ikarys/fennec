@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use fennec_core::conversation::Usage;
+use fennec_core::skill::Skill;
 use fennec_engine::protocol::{Painter, Report, Request, Served, Work};
 use fennec_engine::session::{self, tokens};
 
@@ -17,6 +18,7 @@ use crate::models::efforts;
 use crate::models::servers::Servers;
 use crate::profile::timing;
 use crate::stop::Stop;
+use crate::workspace::skills::Found;
 
 /// The word that starts the engine instead of Fennec.
 pub const COMMAND: &str = "engine";
@@ -48,7 +50,9 @@ impl Own {
     /// Runs one turn, for what can fail before it starts.
     fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
-        let rules = rules::standing(ask.model, &self.sandbox, ask.guide);
+        let skills: Vec<Skill> = ask.skills.iter().map(|found| found.skill.clone()).collect();
+        let rules = rules::standing(ask.model, &self.sandbox, ask.guide, &skills);
+        let shown: Vec<(PathBuf, String)> = ask.skills.iter().map(Found::inside).collect();
         let request = request(
             ask,
             rules,
@@ -63,6 +67,7 @@ impl Own {
             Some(Mounts {
                 memory: ask.memory,
                 given: given.path(),
+                shown: &shown,
             }),
         );
         command.args([PROGRAM, COMMAND, &format!("{GIVEN}/{REQUEST}")]);
@@ -305,6 +310,7 @@ mod tests {
             session_length: Some(7),
             past: Some("before"),
             guide: None,
+            skills: &[],
             throwaway: false,
             shell: false,
             timeout: Duration::ZERO,
@@ -349,6 +355,7 @@ mod tests {
             session_length: None,
             past: None,
             guide: None,
+            skills: &[],
             throwaway: false,
             shell: true,
             timeout: Duration::from_secs(20),

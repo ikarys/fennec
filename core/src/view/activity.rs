@@ -85,6 +85,16 @@ impl<'a> Doing<'a> {
         let here = path.strip_prefix("/work/").unwrap_or(path).to_owned();
         match tool {
             "shell" | "bash" => command(what),
+            "read" if skill_of(path).is_some() => {
+                let skill = skill_of(path).unwrap_or_default();
+                Self::on(
+                    Kind::Read,
+                    "Using the skill",
+                    "Used the skill",
+                    skill.to_owned(),
+                )
+                .brief(format!("Using the skill {skill}"))
+            }
             "read" if is_picture(what) => {
                 Self::on(Kind::Look, "Looking at", "Looked at", here).brief("Looking at a picture")
             }
@@ -183,6 +193,14 @@ fn runs_tests(words: &[&str]) -> bool {
         })
 }
 
+/// The skill whose own file is read, `None` for any other file.
+fn skill_of(path: &str) -> Option<&str> {
+    let inside = path.strip_prefix(crate::skill::ROOT)?.strip_prefix('/')?;
+    inside
+        .strip_suffix("/SKILL.md")
+        .filter(|name| !name.contains('/'))
+}
+
 /// Whether a path ends like a picture.
 fn is_picture(path: &str) -> bool {
     let path = path.to_lowercase();
@@ -204,6 +222,8 @@ mod tests {
             ("shell ls look", "Running a command"),
             ("bash ls", "Running a command"),
             ("read /work/a/shot.PNG", "Looking at a picture"),
+            ("read /opt/skills/adr/SKILL.md", "Using the skill adr"),
+            ("read /opt/skills/adr/notes/SKILL.md", "Reading SKILL.md"),
             ("read /work", "Looking around the folder"),
             ("read .", "Looking around the folder"),
             ("read /work/a/b.rs", "Reading b.rs"),

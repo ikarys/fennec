@@ -8,4 +8,5 @@ pub mod guide;
 mod history;
 pub mod names;
 mod readings;
+pub mod skills;
 pub mod tree;

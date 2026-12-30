@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::command::{self, Command, Scope};
+use crate::skill::Skill;
 use crate::view::pick::Pick;
 
 /// Chooses who answers.
@@ -79,6 +80,8 @@ pub struct Expected {
 pub struct Around<'a> {
     /// The commands of the user, the ones that win first.
     pub commands: &'a [Command],
+    /// The skills the agent has: calling one tells it to use it.
+    pub skills: &'a [Skill],
     /// Who can answer. Empty where it is not chosen.
     pub models: &'a [Pick],
     /// Another session can be started from here.
@@ -98,16 +101,20 @@ impl Menu {
         };
         let named = command::called(typed);
         let find = |name| around.commands.iter().find(|one| one.name == name);
-        let command = named.and_then(find);
+        let command = named.and_then(find).map(Expected::of);
+        let skill = || {
+            around
+                .skills
+                .iter()
+                .find(|one| Some(one.name.as_str()) == named)
+        };
+        let command = command.or_else(|| skill().map(Expected::of_skill));
         let picks = match rest.split_once(char::is_whitespace) {
             None => names(&rest.to_lowercase(), around),
             Some((MODEL, asked)) if command.is_none() => models(asked, around.models),
             Some(_) => Vec::new(),
         };
-        Self {
-            picks,
-            command: command.map(Expected::of),
-        }
+        Self { picks, command }
     }
 }
 
@@ -120,6 +127,18 @@ impl Expected {
             what: command.what.clone(),
             path: command.path.clone(),
             text: command.text.clone(),
+        }
+    }
+}
+
+impl Expected {
+    /// What calling this skill does.
+    fn of_skill(skill: &Skill) -> Self {
+        Self {
+            usage: format!("/{} what to use it for", skill.name),
+            what: skill.what.clone(),
+            path: skill.path.clone(),
+            text: String::new(),
         }
     }
 }
@@ -141,8 +160,18 @@ fn names(wanted: &str, around: Around<'_>) -> Vec<Choice> {
         useful && !around.commands.iter().any(|command| command.name == *name)
     });
     let own = own.map(|(name, what)| (name, what, "Fennec"));
+    let taken = |name: &str| is_own(name) || around.commands.iter().any(|one| one.name == name);
+    let skills = around.skills.iter().filter(|skill| !taken(&skill.name));
+    let skills = skills.map(|skill| {
+        let from = match skill.scope {
+            Scope::Project => "skill of this project",
+            Scope::User => "your skill",
+        };
+        (skill.name.as_str(), skill.what.as_str(), from)
+    });
     let mut found: Vec<(u8, Choice)> = kept
         .chain(own)
+        .chain(skills)
         .filter_map(|(name, what, from)| {
             let rank = rank(wanted, name, what)?;
             Some((rank, choice(wanted, name, what, from)))
@@ -241,6 +270,7 @@ mod tests {
             commands: &commands,
             models: &models,
             session: true,
+            ..Around::default()
         };
         Menu::of(typed, around)
     }
@@ -316,11 +346,45 @@ mod tests {
             commands: &commands,
             models: &models,
             session: true,
+            ..Around::default()
         };
         let menu = Menu::of("/", around);
         assert_eq!(menu.picks.len(), 2);
         let text = "/new ".into();
         assert_eq!(menu.picks[0].act, Act::Write { text });
         assert_eq!(Menu::of("/model g", around).picks, []);
+    }
+
+    #[test]
+    fn a_skill_is_called_like_a_command_which_wins_over_it() {
+        let skill = |name: &str| {
+            let file = "---\ndescription: Write a decision record\n---\nSteps.";
+            Skill::read(name, file, Scope::User, format!("~/{name}")).unwrap()
+        };
+        let (commands, skills) = (
+            [made("fix", "Fix a bug", Scope::User)],
+            [skill("adr"), skill("fix")],
+        );
+        let around = Around {
+            commands: &commands,
+            skills: &skills,
+            ..Around::default()
+        };
+        let menu = Menu::of("/", around);
+        let from: Vec<_> = menu
+            .picks
+            .iter()
+            .map(|pick| (pick.after.as_str(), pick.from))
+            .collect();
+        assert_eq!(from, [("fix", "yours"), ("adr", "your skill")]);
+        let named = Menu::of("/adr the database", around).command.unwrap();
+        assert_eq!(
+            (named.what.as_str(), named.text.as_str()),
+            ("Write a decision record", "")
+        );
+        assert_eq!(
+            Menu::of("/fix it", around).command.unwrap().what,
+            "Fix a bug"
+        );
     }
 }

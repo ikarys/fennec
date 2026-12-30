@@ -87,6 +87,21 @@ file does not have it. The message keeps what you typed, and shows what the mode
 `argument-hint` are read at the top of the file. Not handled: `$1`, `` !`command` ``, `@file` and folders of commands: the
 text is sent as it is, nothing in it is run. A command that counts on the tools of Claude Code will not find them here.
 
+### Skills
+
+A skill is a folder with a `SKILL.md`: a way of working for one kind of task, with scripts or models of documents beside
+it when it needs some. They are read where Claude Code keeps them, so the same folders serve both:
+
+- `.claude/skills/NAME/` in the folder of the session, for this project. It wins when both have the name;
+- `~/.claude/skills/NAME/`, for all your projects. One that is a link is followed.
+
+The agent is only told the name and the `description` of each one, 300 characters at most: that is what decides when it
+is used, and what it costs in every request. When a task matches, it reads the `SKILL.md` by itself, says which skill
+it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it to use that one; they are in the list of
+`/` with the commands, which win over a skill of the same name. The folder of a skill is shown to the agent read-only,
+whole. A skill written for another tool may name tools the agent does not have: it does the same with its own, and
+says what it could not do. A hundred skills at most are told.
+
 "Make it a command", on any of your requests, writes such a file. Fennec has two of its own: `/model` and `/new`.
 
 Ask for another session at any time ("open another session for X"): it is prepared under this one, or beside it if you say

@@ -13,6 +13,7 @@ use serde::Deserialize;
 use crate::error::{ApiError, Result};
 use crate::preview::pages;
 use crate::workspace::guide::{MOST, start_of};
+use crate::workspace::skills;
 
 /// Where they are, from the folder of the project or from the home.
 const FOLDER: &str = ".claude/commands";
@@ -52,6 +53,10 @@ pub fn words(home: &Path, project: Option<impl AsRef<Path>>, typed: &str) -> Res
     let known = known(home, project);
     if let Some(command) = known.iter().find(|command| command.name == name) {
         return Ok(command.fill(typed));
+    }
+    let skills = skills::known(home, project);
+    if let Some(found) = skills.iter().find(|found| found.skill.name == name) {
+        return Ok(found.skill.fill(typed));
     }
     if is_own(name) {
         let message = format!("/{name} is for the page: pick it in the list");
@@ -172,6 +177,30 @@ mod tests {
             text: "Read it.\n\n$ARGUMENTS".into(),
             scope,
         }
+    }
+
+    #[test]
+    fn a_skill_is_called_by_its_name_after_the_commands() {
+        let (_dir, home, _project) = made(&[(".claude/commands/fix.md", "Fix it.")]);
+        for name in ["adr", "fix"] {
+            let folder = home.join(".claude/skills").join(name);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(
+                folder.join("SKILL.md"),
+                "---\ndescription: Record.\n---\nSteps.",
+            )
+            .unwrap();
+        }
+        let said = words(&home, None::<&Path>, "/adr the database").unwrap();
+        assert_eq!(said.text, "/adr the database");
+        let received = said.received();
+        assert!(
+            received.contains("/opt/skills/adr/SKILL.md") && received.ends_with("the database")
+        );
+        assert_eq!(
+            words(&home, None::<&Path>, "/fix").unwrap().received(),
+            "Fix it."
+        );
     }
 
     #[test]
