@@ -12,6 +12,7 @@ const server: Page = { ...makePage("preview.sh"), kind: "app" };
 const picture: Page = { ...makePage("logo.png"), kind: "picture" };
 const onPick = vi.fn<PreviewProps["onPick"]>();
 const onReload = vi.fn<PreviewProps["onReload"]>();
+const onReveal = vi.fn<PreviewProps["onReveal"]>().mockResolvedValue(undefined);
 const onRun = vi.fn<PreviewProps["onRun"]>();
 const show = (current: Page, app: AppView | null = null) =>
   render(
@@ -22,6 +23,7 @@ const show = (current: Page, app: AppView | null = null) =>
       app={app}
       onPick={onPick}
       onReload={onReload}
+      onReveal={onReveal}
       onRun={onRun}
     />,
   );
@@ -75,8 +77,32 @@ test("a stopped server is not opened by itself: its page would start it", async 
   expect(onRun).toHaveBeenCalledWith("restart");
 });
 
+test("what is looked at is shown in the file explorer", async () => {
+  show(picture);
+  await press("Show in the file explorer");
+  expect(onReveal).toHaveBeenCalledWith("logo.png");
+});
+
 test("a picture is shown as one", () => {
   show(picture);
   expect(screen.getByAltText("logo.png")).toBeTruthy();
   expect(frame()).toBeNull();
+});
+
+test("the list is put in another order, and stays so", async () => {
+  const files = [{ ...makePage("b/shot-10.png"), at: 5 }, { ...makePage("shot-9.png"), at: 9 }, { ...makePage("a/shot-10.png"), at: 7 }];
+  const list = () =>
+    render(<Preview id="c_0a" view={{ path: "shot-9.png", url: "/shot-9.png", version: "1" }} pages={files} app={null} onPick={onPick} onReload={onReload} onReveal={onReveal} onRun={onRun} />);
+  const names = () => [...document.querySelectorAll(".shelf__item bdi")].map((name) => name.textContent);
+  const pick = (value: string) => fireEvent.change(screen.getByRole("combobox", { name: "Order of the list" }), { target: { value } });
+  const { unmount } = list();
+  expect(names()).toEqual(["b/shot-10.png", "shot-9.png", "a/shot-10.png"]);
+  pick("newest");
+  expect(names()).toEqual(["shot-9.png", "a/shot-10.png", "b/shot-10.png"]);
+  pick("oldest");
+  expect(names()).toEqual(["b/shot-10.png", "a/shot-10.png", "shot-9.png"]);
+  pick("name");
+  unmount();
+  list();
+  expect(names()).toEqual(["shot-9.png", "a/shot-10.png", "b/shot-10.png"]);
 });

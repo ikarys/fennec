@@ -26,12 +26,14 @@ export interface PreviewProps {
   app: AppView | null;
   onPick: (path: string) => void;
   onReload: () => void;
+  /** Shows a file in the file explorer of the machine. */
+  onReveal: (path: string) => Promise<unknown>;
   /** Stops the app, or starts it again. */
   onRun: (order: "stop" | "restart") => Promise<unknown>;
 }
 
 /** What the agent made, one thing at a time, and beside it the list of all there is. */
-export function Preview({ id, view, pages, app, onPick, onReload, onRun }: PreviewProps) {
+export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRun }: PreviewProps) {
   const [slim, thin] = useFlag(SLIM);
   const [layout, lay] = useLayout();
   const [output, setOutput] = useState(false);
@@ -62,6 +64,9 @@ export function Preview({ id, view, pages, app, onPick, onReload, onRun }: Previ
               <Icon name="open" />
             </a>
           )}
+          <Button kind="icon" title="Show in the file explorer" onPress={() => onReveal(view.path)}>
+            <Icon name="folder" />
+          </Button>
           {document.fullscreenEnabled && !stopped && (
             <Button kind="icon" title="Full screen" onPress={() => body.current?.requestFullscreen()}>
               <Icon name="full" />

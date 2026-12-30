@@ -22,6 +22,7 @@ use crate::engine::sandbox::View;
 use crate::engine::{Ask, Checked, Engine, Hear, Reply, process};
 use crate::factory::waking;
 use crate::fennec::Fennec;
+use crate::machine::explorer;
 use crate::stop::Stop;
 use crate::store::{lock, now};
 use crate::tests::models;
@@ -391,6 +392,11 @@ impl Place {
         let done = self.post(&format!("/api/conversations/{id}/{action}"), body);
         assert_eq!(done.status, 200, "{action}: {done:?}");
         done.body
+    }
+
+    /// Where a file of a conversation is shown to the user, or the status of the refusal.
+    pub fn shown_at(&self, id: &str, path: &str) -> Result<PathBuf, u16> {
+        explorer::place_of(&self.app, id, path).map_err(|error| error.status)
     }
 
     /// Hands over a request that was said before, with no turn spent on it.

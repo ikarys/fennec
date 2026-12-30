@@ -7,10 +7,10 @@ test("the folder says who puts the files there, and is lit when nobody is asked"
   const onPick = vi.fn(async () => undefined);
   const { container, rerender } = render(<FilingMenu picks={picks("ask")} onPick={onPick} />);
   expect(screen.getByTitle("Files: ask")).toBeTruthy();
-  expect(container.querySelector(".filing--alone")).toBeNull();
+  expect(container.querySelector(".iconchoice--lit")).toBeNull();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "session" } });
   expect(onPick).toHaveBeenCalledWith("session");
   rerender(<FilingMenu picks={picks("session")} onPick={onPick} />);
   expect(screen.getByTitle("Files: session")).toBeTruthy();
-  expect(container.querySelector(".filing--alone")).toBeTruthy();
+  expect(container.querySelector(".iconchoice--lit")).toBeTruthy();
 });

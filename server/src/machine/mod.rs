@@ -3,6 +3,7 @@
 //! The agent asks, the user decides. What asks is in the sandbox, with what the agent runs, and is not trusted: only
 //! the page, which has the key, gives a word.
 
+pub mod explorer;
 pub mod terminal;
 
 use std::collections::HashMap;

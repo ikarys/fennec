@@ -42,6 +42,7 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/", get(conversations::show))
         .route("/diff", get(conversations::diff))
         .route("/text", get(conversations::text))
+        .route("/reveal", post(conversations::reveal))
         .route("/steps/{step}", get(conversations::step))
         .route("/messages", post(conversations::say))
         .route(

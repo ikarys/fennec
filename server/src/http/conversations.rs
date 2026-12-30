@@ -30,6 +30,7 @@ use crate::http::body::Body;
 use crate::http::context;
 use crate::http::machine::At;
 use crate::library::{self, Head};
+use crate::machine::explorer;
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::profile::timing;
@@ -240,6 +241,15 @@ pub async fn text(
         pages::text(&app.store.copies(&id), &at.path)
     });
     read.await.map(Json)
+}
+
+/// Shows a file in the file explorer of the machine.
+pub async fn reveal(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(at): Body<At>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| explorer::show(app, id, &at.path)).await
 }
 
 /// What there is to see of a step.

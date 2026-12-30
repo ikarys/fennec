@@ -127,6 +127,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
           app={item.app}
           onPick={preview.show}
           onReload={preview.reload}
+          onReveal={(path) => act("reveal", { path })}
           onRun={(order) => act("app", { do: order })}
         />
       ),

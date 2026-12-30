@@ -1,5 +1,6 @@
 //! What the agent made, on addresses of its own.
 
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
 use std::time::Duration;
@@ -38,6 +39,26 @@ fn pages_are_served_on_an_address_that_cannot_use_the_api() {
     assert_eq!(open(&place, &id, false, "/api/conversations").status, 404);
     assert_eq!(open(&place, &id, false, "/state.json").status, 404);
     assert_eq!(open(&place, &id, true, "/").status, 404);
+}
+
+#[test]
+fn a_file_is_shown_in_the_folder_of_the_user_once_it_is_the_same_there() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.writes("logo.svg", "<svg/>", "ok");
+    place.talk(&id, "go");
+    let shown = |path: &str| place.shown_at(&id, path);
+    let copy = place.copy(&id, "work").canonicalize().unwrap();
+    assert_eq!(shown("logo.svg"), Ok(copy.join("logo.svg")));
+    let theirs = place.project().join("logo.svg");
+    fs::write(&theirs, "<old/>").unwrap();
+    assert_eq!(shown("logo.svg"), Ok(copy.join("logo.svg")));
+    fs::write(&theirs, "<svg/>").unwrap();
+    assert_eq!(shown("logo.svg"), Ok(theirs.canonicalize().unwrap()));
+    assert_eq!(shown("../state.json"), Err(404));
+    let address = format!("/api/conversations/{id}/reveal");
+    let gone = place.post(&address, &json!({"path": "gone.png"}));
+    assert_eq!(gone.status, 404);
 }
 
 #[test]
