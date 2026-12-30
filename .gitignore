@@ -22,3 +22,6 @@ __pycache__/
 # Output of local tools (Archify diagrams, Playwright MCP snapshots)
 .archify/
 .playwright-mcp/
+# Settings and keys of this machine
+.env
+.env.*
