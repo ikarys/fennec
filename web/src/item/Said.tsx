@@ -62,6 +62,14 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
       </div>
     );
   }
+  if (message.summed) {
+    return (
+      <div className={look("said--system said--summed")}>
+        <p>{text}</p>
+        {work !== null && <WorkFold work={work} />}
+      </div>
+    );
+  }
   const actions = offers.length > 0 && <MessageActions offers={offers} onPick={pick} />;
   return (
     <div className={look(role === "agent" ? "" : `said--${role}`)}>

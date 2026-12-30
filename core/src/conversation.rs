@@ -101,6 +101,9 @@ pub struct Message {
     /// The user said it while the agent worked, which read it between two steps: it is not a request of its own.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub midway: bool,
+    /// From there on, the model reads a summary of all that is above.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub summed: bool,
 }
 
 impl Message {
@@ -116,6 +119,7 @@ impl Message {
             mark: None,
             failed: false,
             midway: false,
+            summed: false,
         }
     }
 
@@ -662,6 +666,7 @@ impl Conversation {
     /// Puts it back on its feet after a restart. True when something changed.
     pub fn recover(&mut self, now: f64) -> bool {
         let (was_busy, phase) = (self.busy, self.phase);
+        let summed_up = self.sums_up_alone();
         if was_busy {
             self.rest();
         }
@@ -675,6 +680,7 @@ impl Conversation {
                 self.enqueue(now);
             }
             Phase::Queued => {}
+            _ if summed_up => self.fail("Not summed up: interrupted by a restart.", now),
             _ if was_busy => {
                 self.fail(
                     "The answer was interrupted by a restart. Say it again.",

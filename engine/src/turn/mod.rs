@@ -21,8 +21,10 @@ use crate::protocol::{Report, Work};
 use crate::session::Session;
 use crate::session::entry::Entry;
 use crate::session::history;
+use crate::session::tokens::Around;
 use crate::tools::args::Args;
 use crate::tools::{Output, Toolbox, lent};
+use crate::turn::compaction::GO_ON;
 use crate::turn::nudge::nudge;
 use crate::turn::repeats::{Repeats, Verdict};
 use crate::turn::speech::Speech;
@@ -67,6 +69,9 @@ pub enum Failed {
     /// The model does the same thing again and again.
     #[error("the model was stuck: it kept doing the same thing with the same result")]
     Stuck,
+    /// The conversation could not be summed up.
+    #[error("the model gave no summary: the conversation stays as it is")]
+    Unsummed,
     /// The turn has no end.
     #[error("the work was stopped after {ROUNDS} rounds without an end")]
     Endless,
@@ -133,7 +138,7 @@ impl Turn<'_> {
         loop {
             if history::size(self.session.entries(), 0) > tight(self.context) {
                 // Without a summary, there is still room for a while.
-                self.make_room()?;
+                self.make_room(GO_ON)?;
             }
             let answer = self.ask()?;
             said.push_str(&answer.text);
@@ -156,7 +161,7 @@ impl Turn<'_> {
     /// Asks the model and writes its answer down. A conversation that does not fit is summed up first.
     fn ask(&mut self) -> Result<Answer, Failed> {
         let mut answer = match self.request() {
-            Err(Failed::Model(Failure::Full)) if self.make_room()? => self.request()?,
+            Err(Failed::Model(Failure::Full)) if self.make_room(GO_ON)? => self.request()?,
             asked => asked?,
         };
         let before = self.session.entries().len();
@@ -182,6 +187,14 @@ impl Turn<'_> {
         self.send(&messages, Work::Model)
     }
 
+    /// What goes with the conversation in each request.
+    fn around(&self) -> Around {
+        Around {
+            rules: history::estimated(self.rules) as u64,
+            tools: history::estimated(&self.tools.described().to_string()) as u64,
+        }
+    }
+
     /// Sends messages to the model, again when its server does not answer.
     fn send(&mut self, messages: &[serde_json::Value], work: Work) -> Result<Answer, Failed> {
         let used = history::size(self.session.entries(), 0) + MARGIN;
@@ -194,8 +207,8 @@ impl Turn<'_> {
             tools: &tools,
             room: u32::try_from(room).unwrap_or(u32::MAX),
         };
-        let around = history::estimated(self.rules) + history::estimated(&tools.to_string());
-        let given = history::size(self.session.entries(), around);
+        let around = self.around();
+        let given = history::size(self.session.entries(), around.total());
         let mut waits = RETRIES.iter();
         loop {
             let started = Instant::now();
@@ -213,7 +226,7 @@ impl Turn<'_> {
                 (Err(Failure::Unreachable(_)), Some(wait)) => thread::sleep(*wait),
                 (asked, _) => {
                     let answer = asked?;
-                    self.session.count(answer.tokens)?;
+                    self.session.count(answer.tokens, around)?;
                     return Ok(answer);
                 }
             }

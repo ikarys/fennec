@@ -1,6 +1,7 @@
 //! What happens after the user speaks: an answer, a plan, a work, its proof, its report.
 
 pub mod chat;
+pub mod compact;
 pub mod framing;
 pub mod judge;
 pub mod mission;

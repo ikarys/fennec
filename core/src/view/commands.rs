@@ -10,11 +10,16 @@ use crate::view::pick::Pick;
 const MODEL: &str = "model";
 /// Starts another session.
 const NEW: &str = "new";
+/// Sums the conversation up.
+const COMPACT: &str = "compact";
 /// What Fennec does itself, with what each does.
-const OWN: [(&str, &str); 2] = [
+const OWN: [(&str, &str); 3] = [
     (MODEL, "Choose who answers"),
     (NEW, "Start another session"),
+    (COMPACT, "Sum up the conversation, to free the context"),
 ];
+/// Where these come from.
+const FENNEC: &str = "Fennec";
 /// Shorter words are only looked for in the names: they are in every description.
 const TELLING: usize = 3;
 
@@ -60,6 +65,8 @@ pub enum Act {
     },
     /// Starts another session.
     New,
+    /// Sums the conversation up.
+    Compact,
 }
 
 /// What a command expects after its name.
@@ -159,7 +166,7 @@ fn names(wanted: &str, around: Around<'_>) -> Vec<Choice> {
         };
         useful && !around.commands.iter().any(|command| command.name == *name)
     });
-    let own = own.map(|(name, what)| (name, what, "Fennec"));
+    let own = own.map(|(name, what)| (name, what, FENNEC));
     let taken = |name: &str| is_own(name) || around.commands.iter().any(|one| one.name == name);
     let skills = around.skills.iter().filter(|skill| !taken(&skill.name));
     let skills = skills.map(|skill| {
@@ -208,12 +215,12 @@ fn choice(wanted: &str, name: &str, what: &str, from: &'static str) -> Choice {
         after: name[end..].to_owned(),
         what: what.to_owned(),
         from,
-        act: if from == "Fennec" && name == NEW {
-            Act::New
-        } else {
-            Act::Write {
+        act: match name {
+            NEW if from == FENNEC => Act::New,
+            COMPACT if from == FENNEC => Act::Compact,
+            _ => Act::Write {
                 text: format!("/{name} "),
-            }
+            },
         },
     }
 }
@@ -277,10 +284,18 @@ mod tests {
 
     #[test]
     fn a_slash_lists_everything_in_order() {
-        let all = ["/[]prefix", "/[]fix", "/[]spike", "/[]model", "/[]new"];
+        let all = [
+            "/[]prefix",
+            "/[]fix",
+            "/[]spike",
+            "/[]model",
+            "/[]new",
+            "/[]compact",
+        ];
         assert_eq!(offered("/"), all);
         let from: Vec<&str> = menu("/").picks.iter().map(|one| one.from).collect();
-        assert_eq!(from, ["this project", "yours", "yours", "Fennec", "Fennec"]);
+        assert_eq!(from[..3], ["this project", "yours", "yours"]);
+        assert_eq!(from[3..], [FENNEC; 3]);
     }
 
     #[test]
@@ -328,6 +343,7 @@ mod tests {
         let text = "/fix ".into();
         assert_eq!(menu("/fix").picks[0].act, Act::Write { text });
         assert_eq!(menu("/new").picks[0].act, Act::New);
+        assert_eq!(menu("/comp").picks[0].act, Act::Compact);
     }
 
     #[test]
@@ -340,6 +356,7 @@ mod tests {
         let commands = [
             made(NEW, "Mine", Scope::User),
             made(MODEL, "Mine too", Scope::User),
+            made(COMPACT, "And mine", Scope::User),
         ];
         let models = [Pick::new("a", "Glimmer", true)];
         let around = Around {
@@ -349,7 +366,7 @@ mod tests {
             ..Around::default()
         };
         let menu = Menu::of("/", around);
-        assert_eq!(menu.picks.len(), 2);
+        assert_eq!(menu.picks.len(), 3);
         let text = "/new ".into();
         assert_eq!(menu.picks[0].act, Act::Write { text });
         assert_eq!(Menu::of("/model g", around).picks, []);

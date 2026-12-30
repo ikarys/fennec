@@ -140,7 +140,6 @@ export function App() {
             key={of.id}
             item={of}
             aim={aim?.id === of.id ? aim : null}
-            model={fennec.model}
             pictures={!linked}
             act={act}
             fork={fennec.fork}
@@ -172,6 +171,8 @@ export function App() {
         onHandOver={(text, files) => act("handoff", { text, files })}
         onGive={(file) => fennec.give(file, place.folder, place.group)}
         onNew={startHere}
+        context={of?.context ?? null}
+        onCompact={() => act("compact")}
         onMove={move}
       />
       <Hint />

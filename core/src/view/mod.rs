@@ -6,6 +6,7 @@ pub mod canvas;
 pub mod care;
 pub mod commands;
 pub mod composer;
+pub mod context;
 pub mod entry;
 pub mod factory;
 pub mod item;

@@ -12,7 +12,7 @@ const report: Report = {
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
-const said = (role: Message["role"], text: string): Message => ({ role, text, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, note: "", offers: [] });
+const said = (role: Message["role"], text: string): Message => ({ role, text, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [] });
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
 const LOG = tab("log", "Chat");
 /** The page of a conversation; with a sheet, that is what opens. */
@@ -23,7 +23,7 @@ const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const terminal = { open: false, show: vi.fn<() => void>(), hide: vi.fn<() => void>() };
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} terminal={terminal} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} terminal={terminal} />;
   };
   const shown = render(page(changes));
   return {

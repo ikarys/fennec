@@ -2,6 +2,7 @@
 
 pub mod entry;
 pub mod history;
+pub mod makeup;
 pub mod tokens;
 
 use std::fs::{self, File, OpenOptions};
@@ -11,6 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::model::Tokens;
 use crate::session::entry::{Entry, Picture};
+use crate::session::tokens::Around;
 
 /// Folder of the logs, in the memory.
 pub(crate) const LOGS: &str = "sessions";
@@ -63,10 +65,7 @@ impl Session {
             // A kill in the middle of a line: the next one must not be glued to it.
             log.write_all(b"\n")?;
         }
-        let entries = kept
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect();
+        let entries = read(&kept);
         Ok(Self {
             id,
             memory: memory.into(),
@@ -120,8 +119,15 @@ impl Session {
     }
 
     /// Counts what an exchange cost.
-    pub fn count(&self, tokens: Tokens) -> io::Result<()> {
-        tokens::add(&self.memory, &self.id, tokens)
+    pub fn count(&self, tokens: Tokens, around: Around) -> io::Result<()> {
+        tokens::add(&self.memory, &self.id, tokens, around)
+    }
+
+    /// Replaces all it holds by a summary, for the model.
+    pub fn compact(&mut self, text: String, around: Around) -> io::Result<()> {
+        self.append(Entry::Compacted { text })?;
+        let context = history::size(&self.entries, around.total());
+        tokens::shrink(&self.memory, &self.id, around, context)
     }
 
     /// Gives a result to the calls a kill left without one: the model server refuses a conversation with such calls.
@@ -147,6 +153,13 @@ pub fn length(memory: &Path, id: Option<&str>) -> Option<u64> {
         Ok(log) => log.is_file().then_some(log.len()),
         Err(error) => (error.kind() == io::ErrorKind::NotFound).then_some(0),
     }
+}
+
+/// The entries of a log. A line cut by a kill is dropped.
+fn read(log: &str) -> Vec<Entry> {
+    log.lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect()
 }
 
 /// The log of a session.

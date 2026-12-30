@@ -4,6 +4,7 @@ mod care;
 mod chat;
 mod commands;
 mod commit;
+mod context;
 mod factory;
 mod library;
 mod live;

@@ -82,7 +82,7 @@ pub fn wake(app: &Arc<Fennec>) {
             && std::fs::create_dir_all(&work).is_ok()
         {
             let ask = Ask {
-                prompt: "hello",
+                prompt: Some("hello"),
                 model: &model,
                 effort: "",
                 context: None,

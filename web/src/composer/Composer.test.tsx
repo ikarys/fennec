@@ -20,6 +20,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
   const onHandOver = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
   const onNew = vi.fn<() => void>();
+  const onCompact = vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
   const onGive = vi.fn<(file: File) => Promise<{ place: string; file: Handed } | null>>(async (file) => ({ place: "c_0a", file: handed(file.name) }));
   render(
     <Composer
@@ -40,9 +41,11 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       onUnsay={onUnsay}
       onHandOver={onHandOver}
       onGive={onGive}
+      context={{ held: "79%", level: { used: 79, tight: 80, is_tight: false }, sums_up: false, cost: "11.0M in · 52k out" }}
+      onCompact={onCompact}
     />,
   );
-  return { onMind, onNew, onGive, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onMind, onNew, onCompact, onGive, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
@@ -164,6 +167,8 @@ test("what is typed stays in its session, through a reload too", async () => {
       onUnsay={async () => true}
       onHandOver={async () => true}
       onNew={() => undefined}
+      context={null}
+      onCompact={async () => undefined}
       onMove={() => undefined}
     />
   );
@@ -252,6 +257,12 @@ test("a command written in full is sent by Enter, unless another one was chosen"
   await key(field, "ArrowUp");
   await key(field, "Enter");
   expect(onSend).toHaveBeenCalledWith("/fix", []);
+});
+
+test("/compact sums up the conversation, and nothing is sent", async () => {
+  const { field, onCompact, onSend } = await call("/compact", { picks: [choice("compact", { do: "compact" })], command: null });
+  await key(field, "Enter");
+  expect([onCompact.mock.calls.length, onSend.mock.calls.length, field.value]).toEqual([1, 0, ""]);
 });
 
 test("words that were not looked at yet are sent as they are", async () => {

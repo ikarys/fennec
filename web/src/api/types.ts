@@ -240,6 +240,8 @@ export interface Message {
   at: number;
   /** It says what went wrong. */
   failed: boolean;
+  /** It says that the conversation was summed up. */
+  summed: boolean;
   /** What to know of it, "" for nothing. */
   note: string;
   offers: Offer[];
@@ -367,7 +369,7 @@ export interface MindChange {
 }
 
 /** What picking a line of the commands does. */
-export type CommandAct = { do: "write"; text: string } | { do: "model"; model: string } | { do: "new" };
+export type CommandAct = { do: "write"; text: string } | { do: "model"; model: string } | { do: "new" } | { do: "compact" };
 
 /** A line of the commands. Its name comes in three parts, to show the one that was typed. */
 export interface CommandChoice {
@@ -454,7 +456,8 @@ export interface Item {
   messages: Message[];
   approval: Approval | null;
   composer: ComposerState;
-  usage: { input: number; output: number; context: number } | null;
+  /** How full its model is, `null` before its first answer. */
+  context: Gauge | null;
   pages: Page[];
   app: AppView | null;
   files_url: string;
@@ -463,6 +466,43 @@ export interface Item {
   job: Job | null;
   /** `null` for a work of the factory. */
   care: Care | null;
+}
+
+/** How full the model of a conversation is, in one line. */
+export interface Gauge {
+  /** "79%", or "12k" when nobody knows how much it can hold. */
+  held: string;
+  /** In hundredths of what it can hold: what is used, and where it sums up. */
+  level: { used: number; tight: number; is_tight: boolean } | null;
+  /** It is being summed up. */
+  sums_up: boolean;
+  /** Tokens read and written since the start. */
+  cost: string;
+}
+
+/** What fills the model of a conversation. */
+export interface Makeup {
+  held: string;
+  of: string;
+  /** The largest first. */
+  rows: ContextRow[];
+  /** Why it cannot be summed up now, "" when it can. */
+  blocked: string;
+  foot: string;
+}
+
+/** One part of what fills a model, or a piece of one. */
+export interface ContextRow {
+  name: string;
+  /** How many there are, "" when that says nothing. */
+  count: string;
+  size: string;
+  share: string;
+  /** In hundredths of the longest bar. */
+  width: number;
+  /** It is what is left. */
+  free: boolean;
+  rows: ContextRow[];
 }
 
 /** What came of an approval. */

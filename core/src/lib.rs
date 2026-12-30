@@ -5,6 +5,7 @@
 
 pub mod changes;
 pub mod command;
+pub mod context;
 pub mod conversation;
 pub mod factory;
 pub mod filing;
@@ -24,6 +25,7 @@ pub mod report;
 pub mod rewind;
 pub mod skill;
 pub mod step;
+pub mod summing;
 pub mod text;
 pub mod view;
 pub mod waiting;

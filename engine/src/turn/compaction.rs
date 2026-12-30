@@ -19,14 +19,31 @@ const SUM_UP: &str = include_str!("../../prompts/sum_up.md");
 /// What is added when it did something else, or did not reach the end.
 const AGAIN: &str =
     "Do not use any tool now. Write only the summary, as asked, and shorter than usual.";
+/// How the model goes on when it was summed up in the middle of a turn.
+pub(super) const GO_ON: &str =
+    "Go on with it from where the summary stops. Do not do again what is done.";
+/// How it goes on when the user asked for the summary, between two requests.
+const WAIT: &str =
+    "Nothing is left to do for it now. What the user says next comes below: answer that.";
 /// Characters kept of each result, when even the request for a summary does not fit.
 const RESULT_KEPT: usize = 400;
 /// Tools that change a file.
 const WRITERS: [&str; 2] = ["write", "edit"];
 
 impl Turn<'_> {
-    /// Replaces the conversation by its summary. False when there is none: the conversation then stays as it is.
-    pub(super) fn make_room(&mut self) -> Result<bool, Failed> {
+    /// Only sums the conversation up, because the user asked for it.
+    pub fn compact(&mut self) -> Result<(), Failed> {
+        self.session.close_open_calls()?;
+        if self.make_room(WAIT)? {
+            Ok(())
+        } else {
+            Err(Failed::Unsummed)
+        }
+    }
+
+    /// Replaces the conversation by its summary. False when there is none: the conversation then stays as it is. `then`
+    /// tells the model how to go on.
+    pub(super) fn make_room(&mut self, then: &str) -> Result<bool, Failed> {
         if matches!(self.session.entries().last(), Some(Entry::Compacted { .. })) {
             return Ok(false);
         }
@@ -47,8 +64,8 @@ impl Turn<'_> {
         let Some(summary) = summary? else {
             return Ok(false);
         };
-        let text = carry_on(&summary, self.session.entries());
-        self.session.append(Entry::Compacted { text })?;
+        let text = carry_on(&summary, self.session.entries(), then);
+        self.session.compact(text, self.around())?;
         Ok(true)
     }
 
@@ -85,7 +102,7 @@ impl Turn<'_> {
 }
 
 /// What the model reads instead of the conversation.
-fn carry_on(summary: &str, entries: &[Entry]) -> String {
+fn carry_on(summary: &str, entries: &[Entry], then: &str) -> String {
     let changed = changed(entries);
     let changed = if changed.is_empty() {
         "none".into()
@@ -98,8 +115,7 @@ fn carry_on(summary: &str, entries: &[Entry]) -> String {
     });
     format!(
         "[The conversation so far was summed up to make room.]\n\n{summary}\n\nFiles written or edited so far: \
-         {changed}\n\nThe last request of the user, word for word:\n<request>\n{}\n</request>\n\nGo on with it from \
-         where the summary stops. Do not do again what is done.",
+         {changed}\n\nThe last request of the user, word for word:\n<request>\n{}\n</request>\n\n{then}",
         asked.unwrap_or_default()
     )
 }

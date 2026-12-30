@@ -5,6 +5,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use fennec_core::context::Room;
 use fennec_core::view::models::Trouble;
 
 use crate::http_json::Caller;
@@ -66,6 +67,12 @@ pub struct Status {
 }
 
 impl Status {
+    /// How much it holds, when that is known.
+    pub fn room(&self) -> Option<Room> {
+        let (holds, tight) = (self.context?, self.tight?);
+        Some(Room { holds, tight })
+    }
+
     /// The same, for a model that holds this many tokens.
     pub fn holding(self, context: Option<u64>) -> Self {
         let context = context.map(|window| window.min(CONTEXT));

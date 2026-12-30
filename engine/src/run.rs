@@ -61,7 +61,7 @@ fn turn(
         id: session.id().into(),
     });
     let served = &request.model;
-    Turn {
+    let mut turn = Turn {
         model: &Local::new(served),
         tools: &Toolbox::of(request, &request.memory.join(OUTPUTS)),
         rules: &request.rules,
@@ -69,8 +69,11 @@ fn turn(
         session: &mut session,
         report,
         answer,
+    };
+    match &request.prompt {
+        Some(prompt) => turn.run(prompt),
+        None => turn.compact().map(|()| String::new()),
     }
-    .run(&request.prompt)
 }
 
 #[cfg(test)]
@@ -85,9 +88,14 @@ mod tests {
 
     /// Runs a request against a server that answers once.
     fn reports(status: &str, body: &str, memory: &Path) -> Vec<Report> {
+        told(status, body, memory, Some("hi"))
+    }
+
+    /// The same, with this to say.
+    fn told(status: &str, body: &str, memory: &Path, prompt: Option<&str>) -> Vec<Report> {
         let (served, _) = server(status, body);
         let request = Request {
-            prompt: "hi".into(),
+            prompt: prompt.map(Into::into),
             rules: "rules".into(),
             model: served,
             painter: None,
@@ -125,6 +133,15 @@ mod tests {
                 Report::Answer { text },
             ] if text == "hello"
         ));
+    }
+
+    #[test]
+    fn a_request_with_nothing_to_say_sums_up() {
+        let memory = tempfile::tempdir().unwrap();
+        let body = event(&json!({ "content": "hello" }), Some("stop"));
+        // It only holds a past, which is a summary already.
+        let told = told("200 OK", &body, memory.path(), None);
+        assert!(matches!(told.last(), Some(Report::Failed { why }) if why.contains("no summary")));
     }
 
     #[test]
@@ -168,7 +185,7 @@ mod tests {
     fn commands_are_only_given_when_allowed_and_lent_tools_as_they_come() {
         let names = |shell| {
             let request = Request {
-                prompt: String::new(),
+                prompt: None,
                 rules: String::new(),
                 model: Served {
                     url: String::new(),

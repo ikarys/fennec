@@ -17,6 +17,24 @@ const FILE: &str = "tokens.jsonl";
 /// Most bytes read of it: hundreds of thousands of exchanges.
 const LONGEST: u64 = 32_000_000;
 
+/// About how many tokens go with the entries of a session, in each request.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Around {
+    /// The standing rules.
+    #[serde(default)]
+    pub rules: u64,
+    /// The tools, as they are described.
+    #[serde(default)]
+    pub tools: u64,
+}
+
+impl Around {
+    /// Both together.
+    pub fn total(self) -> u64 {
+        self.rules + self.tools
+    }
+}
+
 /// One exchange.
 #[derive(Debug, Serialize, Deserialize)]
 struct Exchange {
@@ -25,14 +43,43 @@ struct Exchange {
     /// What it cost.
     #[serde(flatten)]
     tokens: Tokens,
+    /// What went with the conversation. An older line does not say it.
+    #[serde(flatten)]
+    around: Around,
+    /// About how many tokens the session holds from now on, when that is not the size of the exchange: it was summed up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<u64>,
 }
 
 /// Counts an exchange.
-pub(super) fn add(memory: &Path, session: &str, tokens: Tokens) -> io::Result<()> {
-    let mut line = serde_json::to_vec(&Exchange {
-        session: session.into(),
-        tokens,
-    })?;
+pub(super) fn add(memory: &Path, session: &str, tokens: Tokens, around: Around) -> io::Result<()> {
+    write(
+        memory,
+        &Exchange {
+            session: session.into(),
+            tokens,
+            around,
+            context: None,
+        },
+    )
+}
+
+/// Tells that a session now holds about this many tokens.
+pub(super) fn shrink(memory: &Path, session: &str, around: Around, context: u64) -> io::Result<()> {
+    write(
+        memory,
+        &Exchange {
+            session: session.into(),
+            tokens: Tokens::default(),
+            around,
+            context: Some(context),
+        },
+    )
+}
+
+/// Adds a line.
+fn write(memory: &Path, exchange: &Exchange) -> io::Result<()> {
+    let mut line = serde_json::to_vec(exchange)?;
     line.push(b'\n');
     OpenOptions::new()
         .create(true)
@@ -46,27 +93,39 @@ pub(super) fn add(memory: &Path, session: &str, tokens: Tokens) -> io::Result<()
 /// `None` when the engine never ran here.
 pub fn total(memory: &Path, session: Option<&str>) -> Option<Usage> {
     let kept = read(&memory.join(FILE)).ok()?;
-    let exchanges = kept
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Exchange>(line).ok());
     let mut usage = Usage::default();
     for Exchange {
         session: owner,
         tokens,
-    } in exchanges
+        context,
+        ..
+    } in exchanges(&kept)
     {
         usage.input += tokens.read;
         usage.output += tokens.written;
         if session.is_none_or(|session| session == owner) {
-            usage.context = tokens.total();
+            usage.context = context.unwrap_or(tokens.total());
         }
     }
     Some(usage)
 }
 
-/// Reads the file from outside the sandbox. What runs inside could have put anything in its place: a link to a file of
+/// What goes with the entries of a session, as its last exchange said it.
+pub(super) fn around(memory: &Path, session: &str) -> Around {
+    let kept = read(&memory.join(FILE)).unwrap_or_default();
+    let of_session = exchanges(&kept).filter(|one| one.session == session);
+    of_session.last().map(|one| one.around).unwrap_or_default()
+}
+
+/// The exchanges of the file. A line that is not one is skipped.
+fn exchanges(kept: &str) -> impl Iterator<Item = Exchange> {
+    kept.lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+}
+
+/// Reads a file of the memory from outside the sandbox. What runs inside could have put anything in its place: a link to a file of
 /// the user, a device without an end, a pipe that nobody fills.
-fn read(path: &Path) -> io::Result<String> {
+pub(super) fn read(path: &Path) -> io::Result<String> {
     let careful = OFlags::NOFOLLOW | OFlags::NONBLOCK;
     let file = OpenOptions::new()
         .read(true)
@@ -89,7 +148,8 @@ mod tests {
         let memory = tempfile::tempdir().unwrap();
         assert_eq!(total(memory.path(), None), None);
         for (session, read, written) in [("a", 10, 1), ("a", 20, 2), ("b", 5, 5)] {
-            add(memory.path(), session, Tokens { read, written }).unwrap();
+            let tokens = Tokens { read, written };
+            add(memory.path(), session, tokens, Around::default()).unwrap();
         }
         let usage = |context| Usage {
             input: 35,
@@ -98,6 +158,31 @@ mod tests {
         };
         assert_eq!(total(memory.path(), Some("a")), Some(usage(22)));
         assert_eq!(total(memory.path(), None), Some(usage(10)));
+    }
+
+    #[test]
+    fn a_session_that_was_summed_up_holds_less_and_cost_the_same() {
+        let memory = tempfile::tempdir().unwrap();
+        let around = Around { rules: 3, tools: 4 };
+        let tokens = Tokens {
+            read: 90,
+            written: 10,
+        };
+        add(memory.path(), "a", tokens, around).unwrap();
+        shrink(memory.path(), "a", around, 12).unwrap();
+        let usage = total(memory.path(), Some("a")).unwrap();
+        assert_eq!((usage.input, usage.output, usage.context), (90, 10, 12));
+        assert_eq!(super::around(memory.path(), "a"), around);
+        assert_eq!(super::around(memory.path(), "b"), Around::default());
+    }
+
+    #[test]
+    fn a_line_from_before_is_still_read() {
+        let memory = tempfile::tempdir().unwrap();
+        let line = r#"{"session":"a","read":7,"written":1}"#;
+        std::fs::write(memory.path().join(FILE), line).unwrap();
+        assert_eq!(total(memory.path(), Some("a")).unwrap().context, 8);
+        assert_eq!(super::around(memory.path(), "a"), Around::default());
     }
 
     #[test]

@@ -9,6 +9,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::model::{Ending, Piece, Tokens};
+use crate::session::tokens;
 use crate::tools::Tool;
 
 /// Answers what it was told to, in order, and keeps what it was asked.
@@ -80,6 +81,15 @@ impl Stage {
 
     /// Runs a turn. Gives its end, and the session as it is on disk.
     fn run(&mut self, session: Option<&str>) -> (Result<String, Failed>, Session) {
+        self.with(session, |turn| turn.run("do it"))
+    }
+
+    /// Does something with a turn. Gives what came of it, and the session as it is on disk.
+    fn with<T>(
+        &mut self,
+        session: Option<&str>,
+        act: impl FnOnce(&mut Turn<'_>) -> T,
+    ) -> (T, Session) {
         let mut session = Session::open(self.memory.path(), session, None).unwrap();
         let mut tools = Toolbox::new(vec![Box::new(Echo)]);
         tools.lent = vec![Lent {
@@ -87,7 +97,7 @@ impl Stage {
             about: "Drops it.".into(),
             takes: json!({}),
         }];
-        let ended = Turn {
+        let ended = act(&mut Turn {
             model: &self.script,
             tools: &tools,
             rules: "rules",
@@ -95,8 +105,7 @@ impl Stage {
             session: &mut session,
             report: &mut |report| self.reports.push(report),
             answer: &mut || self.given.pop_front().unwrap_or_default(),
-        }
-        .run("do it");
+        });
         let kept = Session::open(self.memory.path(), Some(session.id()), None).unwrap();
         (ended, kept)
     }
@@ -420,6 +429,46 @@ fn a_long_conversation_is_summed_up_before_it_overflows() {
     let read = asked[2][0]["content"].as_str().unwrap();
     assert!(read.contains("the summary") && read.contains("<request>\ndo it\n</request>"));
     assert!(matches!(session.entries()[3], Entry::Compacted { .. }));
+}
+
+#[test]
+fn a_conversation_is_summed_up_when_asked_and_waits_for_the_user() {
+    let mut stage = Stage::new([
+        costs(says("done"), 50_000),
+        costs(says("the summary"), 50_100),
+        says("next done"),
+    ]);
+    let (_, session) = stage.run(None);
+    let id = session.id().to_owned();
+    let context = |stage: &Stage| {
+        tokens::total(stage.memory.path(), Some(&id))
+            .unwrap()
+            .context
+    };
+    assert_eq!(context(&stage), 50_000);
+    let (summed_up, session) = stage.with(Some(&id), |turn| turn.compact());
+    summed_up.unwrap();
+    assert!(matches!(
+        session.entries().last(),
+        Some(Entry::Compacted { .. })
+    ));
+    assert!(context(&stage) < 1_000, "what it holds is known at once");
+    stage.run(Some(&id)).0.unwrap();
+    let read = stage.read_last(2);
+    assert!(read.contains("the summary") && read.ends_with("answer that.\n\ndo it"));
+    assert!(
+        !read.contains("Go on with it"),
+        "the last request was answered"
+    );
+}
+
+#[test]
+fn a_summary_that_was_asked_for_and_fails_says_so() {
+    let mut stage = Stage::new([says("done"), says(""), says("")]);
+    let (_, session) = stage.run(None);
+    let (summed_up, after) = stage.with(Some(session.id()), |turn| turn.compact());
+    assert!(matches!(summed_up, Err(Failed::Unsummed)));
+    assert_eq!(after.entries(), session.entries());
 }
 
 /// The request for a summary, as it is sent.

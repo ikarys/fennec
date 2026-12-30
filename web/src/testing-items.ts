@@ -53,7 +53,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   messages: [],
   approval: null,
   composer: { placeholder: "", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: false },
-  usage: null,
+  context: null,
   pages: [],
   app: null,
   files_url: "http://0a.localhost/",

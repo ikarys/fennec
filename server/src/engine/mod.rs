@@ -11,6 +11,7 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
+use fennec_core::context::Part;
 use fennec_core::conversation::Usage;
 use fennec_core::mcp::Lent;
 use fennec_engine::protocol::Report;
@@ -27,8 +28,8 @@ pub type Hear<'a> = dyn FnMut(Report) -> Option<Value> + 'a;
 /// One turn to ask of the engine.
 #[derive(Debug, Clone, Copy)]
 pub struct Ask<'a> {
-    /// What to say.
-    pub prompt: &'a str,
+    /// What to say. `None` to only have the conversation summed up.
+    pub prompt: Option<&'a str>,
     /// The model that answers.
     pub model: &'a Model,
     /// How long it thinks, "" for its usual effort.
@@ -104,6 +105,9 @@ pub trait Engine: Send + Sync {
 
     /// Tokens spent by the engine that keeps its memory here.
     fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage>;
+
+    /// What a session is made of, or this much of it. `None` when it is not known.
+    fn makeup(&self, memory: &Path, session: &str, length: Option<u64>) -> Option<Vec<Part>>;
 
     /// How long a session is, to come back to it as it is now. `None` when it is not known.
     fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64>;

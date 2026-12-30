@@ -1,0 +1,147 @@
+/* Over the chat, out of the line one writes in. */
+.makeup {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 5px);
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  max-height: min(460px, 62vh);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.45);
+  font-size: 13.5px;
+}
+
+.makeup__head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 8px 7px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.makeup__head > span {
+  flex: 1;
+  min-width: 0;
+  color: var(--soft);
+}
+
+.makeup__head b {
+  color: var(--ink);
+}
+
+.makeup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.makeup .makeup__rows {
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.makeup__row {
+  display: grid;
+  grid-template-columns: 14px minmax(9rem, 15rem) minmax(40px, 1fr) 3.6rem 3rem;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 3px;
+  text-align: left;
+}
+
+.makeup__row:hover {
+  background: var(--hover);
+}
+
+.makeup__row .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+  transition: transform 0.12s;
+}
+
+.makeup__row[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+
+.makeup__row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.makeup__row em {
+  margin-left: 7px;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-style: normal;
+}
+
+.makeup__row :is(strong, small) {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.makeup__row small {
+  color: var(--soft);
+}
+
+.makeup__bar {
+  height: 8px;
+}
+
+.makeup__bar i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  background: var(--talk);
+  border-radius: 0 2px 2px 0;
+}
+
+.makeup__row--in > span:nth-child(2) {
+  padding-left: 14px;
+  color: var(--soft);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.makeup__row--in em {
+  font-family: var(--text);
+}
+
+.makeup__row--in .makeup__bar i {
+  opacity: 0.55;
+}
+
+.makeup__row--free {
+  color: var(--soft);
+}
+
+.makeup__row--free .makeup__bar i {
+  background: none;
+  outline: 1px dashed var(--faint);
+  outline-offset: -1px;
+}
+
+.makeup__foot {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+@media (max-width: 720px) {
+  .makeup__row {
+    grid-template-columns: 14px minmax(0, 1fr) 60px 3.2rem 2.6rem;
+  }
+}

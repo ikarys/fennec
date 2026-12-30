@@ -12,7 +12,7 @@ use crate::model::Call;
 use crate::session::entry::{Entry, Picture};
 
 /// Most pictures sent at once.
-const PICTURES_SENT: usize = 6;
+pub(super) const PICTURES_SENT: usize = 6;
 /// Pictures dropped together when there are too many: dropping one each time would change the start of the prompt,
 /// thus read it all again, each time.
 const PICTURES_DROPPED: usize = 3;
@@ -21,7 +21,7 @@ const PICTURE_GONE: &str = "[This picture is no longer shown. Read the file agai
 /// Characters of a token, on the low side: better make room too early than too late.
 const TOKEN: usize = 3;
 /// Tokens of a picture, on the high side.
-const PICTURE_TOKENS: usize = 1500;
+pub(super) const PICTURE_TOKENS: usize = 1500;
 
 /// The messages of the chat API, from the last summary on.
 pub fn messages(entries: &[Entry], pictures: &Path) -> Vec<Value> {
@@ -73,7 +73,7 @@ pub fn estimated(text: &str) -> usize {
 
 /// About how many tokens the next prompt holds: the last size the server gave, and what came since. Until it gave one,
 /// `around` is added for what goes with the entries: the rules and the tools, which no summary makes smaller.
-pub fn size(entries: &[Entry], around: usize) -> u64 {
+pub fn size(entries: &[Entry], around: u64) -> u64 {
     let mut since = 0;
     for entry in since_summary(entries).iter().rev() {
         match entry {
@@ -83,7 +83,7 @@ pub fn size(entries: &[Entry], around: usize) -> u64 {
             _ => since += weight(entry),
         }
     }
-    (around + since) as u64
+    around + since as u64
 }
 
 /// The calls of the last answer that have no result.
@@ -109,7 +109,7 @@ pub fn open_calls(entries: &[Entry]) -> Vec<String> {
 }
 
 /// The entries that still count: a summary replaces all that comes before.
-fn since_summary(entries: &[Entry]) -> &[Entry] {
+pub(super) fn since_summary(entries: &[Entry]) -> &[Entry] {
     let last = entries
         .iter()
         .rposition(|entry| matches!(entry, Entry::Compacted { .. }));

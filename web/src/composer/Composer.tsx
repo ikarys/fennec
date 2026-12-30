@@ -1,10 +1,11 @@
 import { useId, useRef, useState } from "react";
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from "react";
 import type { Here } from "../api/client";
-import type { Brain, ComposerState, Handed, MindChange, Pick, Waiting } from "../api/types";
+import type { Brain, ComposerState, Gauge, Handed, MindChange, Pick, Waiting } from "../api/types";
 import { CommandList, optionOf } from "../commands/CommandList";
 import { Expects } from "../commands/Expects";
 import { useCommands } from "../commands/useCommands";
+import { ContextLine } from "../context/ContextLine";
 import { HandedFiles } from "../files/HandedFiles";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
@@ -47,13 +48,17 @@ export interface ComposerProps {
   onGive: (file: File) => Promise<{ place: string; file: Handed } | null>;
   /** Starts another session. */
   onNew: () => void;
+  /** How full the model is, `null` when there is nothing to say of it. */
+  context: Gauge | null;
+  /** Sums up the conversation, to make room. */
+  onCompact: () => Promise<unknown>;
   /** Moves in the tree, from an empty line. */
   onMove: (step: 1 | -1) => void;
 }
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, filing, onFiling, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, onMove } = props;
+  const { place, here, state, brain, filing, onFiling, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   const [sending, setSending] = useState(false);
@@ -113,6 +118,7 @@ export function Composer(props: ComposerProps) {
     field.current?.focus();
     if (picked.do === "model") void onMind({ model: picked.model });
     if (picked.do === "new") onNew();
+    if (picked.do === "compact") void onCompact();
   });
   const list = `${id}-commands`;
   const offers = text === "" && files.length === 0 && (state.next !== "" || state.next_files.length > 0);
@@ -146,6 +152,7 @@ export function Composer(props: ComposerProps) {
       {state.waiting.map((message) => (
         <WaitingRow key={message.at} message={message} filesUrl={filesUrl} onChange={() => takeBack(message)} onRemove={() => onUnsay(message.at)} />
       ))}
+      {!closed && context !== null && <ContextLine key={place} id={here.id} gauge={context} works={state.can_stop} onCompact={onCompact} />}
       {!closed && <CommandList id={list} picks={commands.picks} chosen={commands.chosen} onPoint={commands.point} onPick={commands.pick} />}
       {!closed && commands.picks.length === 0 && commands.command !== null && <Expects command={commands.command} />}
       <div

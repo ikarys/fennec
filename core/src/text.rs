@@ -68,12 +68,13 @@ pub fn lasted(ms: u64) -> String {
     }
 }
 
-/// "1.2k": a number of tokens, short.
+/// "1.2k", "2.3M": a number of tokens, short.
 pub fn kilo(count: u64) -> String {
     match count {
         0..1000 => count.to_string(),
         1000..10_000 => format!("{:.1}k", count as f64 / 1000.0),
-        _ => format!("{}k", (count + 500) / 1000),
+        10_000..999_500 => format!("{}k", (count + 500) / 1000),
+        _ => format!("{:.1}M", count as f64 / 1_000_000.0),
     }
 }
 

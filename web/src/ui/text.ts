@@ -47,13 +47,5 @@ export function spent(from: number): string {
   return past < MINUTE ? `${past} s` : `${Math.floor(past / MINUTE)} min ${past % MINUTE} s`;
 }
 
-/** "1.2k": a number of tokens, short. */
-export function kilo(count: number): string {
-  if (count < 1000) return String(count);
-  if (count < 10_000) return `${(count / 1000).toFixed(1)}k`;
-  if (count < 1_000_000) return `${Math.round(count / 1000)}k`;
-  return `${(count / 1_000_000).toFixed(1)}M`;
-}
-
 /** The words of an error, whatever was thrown. */
 export const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));

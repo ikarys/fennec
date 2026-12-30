@@ -4,10 +4,11 @@ use std::io::{self, PipeWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use fennec_core::context::Part;
 use fennec_core::conversation::Usage;
 use fennec_core::skill::Skill;
 use fennec_engine::protocol::{Painter, Report, Request, Served, Work};
-use fennec_engine::session::{self, tokens};
+use fennec_engine::session::{self, makeup, tokens};
 use serde_json::{Value, json};
 
 use crate::config::Config;
@@ -129,6 +130,10 @@ impl Engine for Own {
         tokens::total(memory, session)
     }
 
+    fn makeup(&self, memory: &Path, session: &str, length: Option<u64>) -> Option<Vec<Part>> {
+        makeup::makeup(memory, session, length)
+    }
+
     fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64> {
         session::length(memory, session)
     }
@@ -143,7 +148,7 @@ fn told(skills: &[Found]) -> Vec<Skill> {
 /// The request of a turn, as the engine sees things from the sandbox.
 fn request(ask: &Ask<'_>, rules: String) -> Request {
     Request {
-        prompt: ask.prompt.into(),
+        prompt: ask.prompt.map(Into::into),
         rules,
         model: Served {
             url: ask.model.door().into(),
@@ -302,7 +307,7 @@ mod tests {
             ..Model::default()
         };
         let ask = Ask {
-            prompt: "hi",
+            prompt: Some("hi"),
             model: &model,
             effort: "low",
             context: Some(9),
@@ -324,7 +329,10 @@ mod tests {
         assert_eq!(request.model.context, 9);
         assert_eq!(request.past.as_deref(), Some("before"));
         assert_eq!(request.session_length, Some(7));
-        assert_eq!((request.prompt.as_str(), request.shell), ("hi", false));
+        assert_eq!(
+            (request.prompt.as_deref(), request.shell),
+            (Some("hi"), false)
+        );
         assert_eq!((request.work, request.memory), (WORK.into(), MEMORY.into()));
         assert_eq!(
             request.model.settings,
@@ -346,7 +354,7 @@ mod tests {
             sandbox: Sandbox::new(home.path()).unwrap(),
         };
         let ask = Ask {
-            prompt: "hi",
+            prompt: Some("hi"),
             model: &model,
             effort: "",
             context: None,

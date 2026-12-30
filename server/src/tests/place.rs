@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use fennec_core::context::{Kind, Part};
 use fennec_core::conversation::{Conversation, Role, Usage};
 use fennec_core::factory::team::Team;
 use fennec_core::step::{Detail, Form, Gave};
@@ -28,6 +29,8 @@ use crate::tests::models;
 /// Longest wait for something that must happen.
 const PATIENCE: Duration = Duration::from_secs(15);
 
+/// What is written among the prompts when it is only asked to sum up.
+pub const SUM_UP: &str = "(sum up)";
 /// What the engine does for one turn, in the folder it is given.
 type Turn = Box<dyn FnOnce(&Path, &mut Hear, &Stop) -> Result<String, String> + Send>;
 
@@ -56,11 +59,13 @@ pub struct Script {
     skills: Mutex<Vec<Vec<(String, bool)>>>,
     /// The tools it was lent, each time.
     lent: Mutex<Vec<Vec<String>>>,
+    /// How many tokens its sessions hold, 15 until it is said.
+    context: Mutex<Option<u64>>,
 }
 
 impl Engine for Script {
     fn ask(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> Reply {
-        lock(&self.prompts).push(ask.prompt.into());
+        lock(&self.prompts).push(ask.prompt.unwrap_or(SUM_UP).into());
         lock(&self.sessions).push(ask.session.map(Into::into));
         lock(&self.lengths).push(ask.session_length);
         lock(&self.pasts).push(ask.past.map(Into::into));
@@ -133,8 +138,18 @@ impl Engine for Script {
         session.map(|_| Usage {
             input: 10,
             output: 5,
-            context: 15,
+            context: lock(&self.context).unwrap_or(15),
         })
+    }
+
+    fn makeup(&self, _: &Path, _: &str, _: Option<u64>) -> Option<Vec<Part>> {
+        let part = |kind, weight| Part {
+            kind,
+            weight,
+            count: 1,
+            pieces: Vec::new(),
+        };
+        Some(vec![part(Kind::Messages, 1), part(Kind::Answers, 3)])
     }
 
     fn session_length(&self, _: &Path, session: Option<&str>) -> Option<u64> {
@@ -270,6 +285,11 @@ impl Place {
             fs::write(work.join(path), text).unwrap();
             Ok(answer)
         });
+    }
+
+    /// Its sessions hold this many tokens from now on.
+    pub fn holds(&self, tokens: u64) {
+        *lock(&self.script.context) = Some(tokens);
     }
 
     /// The model answers, or not.

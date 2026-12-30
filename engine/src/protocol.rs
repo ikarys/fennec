@@ -11,8 +11,8 @@ use serde_json::{Map, Value};
 /// One turn to run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Request {
-    /// What the user, or Fennec, says.
-    pub prompt: String,
+    /// What the user, or Fennec, says. `None` to only sum the conversation up.
+    pub prompt: Option<String>,
     /// The standing rules.
     pub rules: String,
     /// The model that answers.

@@ -70,6 +70,17 @@ pub struct Turn {
 /// It stays on the page until `app.lives.end`: who asks puts what came of it in its place. The words of a `silent` turn
 /// are not for the user.
 pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result<Turn> {
+    run(app, id, Some(prompt), on, silent)
+}
+
+/// Has the conversation summed up by its own model, and nothing else. It is given what an answer would be: the model
+/// server then has almost nothing to read again.
+pub fn sum_up(app: &Fennec, id: &str) -> Result<Turn> {
+    run(app, id, None, On::Work, false)
+}
+
+/// Runs the engine once.
+fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Result<Turn> {
     let asked = now();
     let taken = match take(app, id)? {
         Ok(taken) => taken,

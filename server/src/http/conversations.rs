@@ -11,6 +11,7 @@ use fennec_core::mind::MindChange;
 use fennec_core::reading::Since;
 use fennec_core::step::Detail;
 use fennec_core::view::care::Care;
+use fennec_core::view::context::Gauge;
 use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
@@ -26,6 +27,7 @@ use crate::flow::prepare::{self, Beside};
 use crate::flow::{self, chat, framing, rewind};
 use crate::http::blocking;
 use crate::http::body::Body;
+use crate::http::context;
 use crate::http::machine::At;
 use crate::library::{self, Head};
 use crate::preview::app::AppView;
@@ -64,6 +66,8 @@ struct Shown<'a> {
     brain: Option<MindView>,
     /// Who can put its files in its folder. Empty when there is nothing to choose.
     filing: Vec<Pick>,
+    /// How full its model is, `None` before its first answer.
+    context: Option<Gauge>,
     /// What it made.
     #[serde(flatten)]
     pages: Pages,
@@ -524,6 +528,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         heads: library::heads(app, &library, &c),
         guide: copies.guide(),
         brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
+        context: context::gauge(app, &c),
         filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
         app: pages
             .pages

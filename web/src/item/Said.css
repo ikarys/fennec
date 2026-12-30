@@ -113,6 +113,27 @@
   border-color: transparent;
 }
 
+/* The model starts again from a summary there: a line across the chat. */
+.said--summed {
+  padding-inline: 0;
+  color: var(--soft);
+}
+
+.said--summed > p {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+
+.said--summed > p::before,
+.said--summed > p::after {
+  flex: 1;
+  height: 1px;
+  content: "";
+  background: var(--line);
+}
+
 .said--failed {
   border-left: 3px solid var(--bad);
 }

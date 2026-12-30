@@ -31,6 +31,8 @@ pub struct Said<'a> {
     pub at: f64,
     /// It says what went wrong.
     pub failed: bool,
+    /// It says that all above was summed up for the model.
+    pub summed: bool,
     /// What to know of it, "" for nothing.
     pub note: &'static str,
     /// What can be done with it.
@@ -86,6 +88,7 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
                 speed,
                 at: message.at,
                 failed: message.failed,
+                summed: message.summed,
                 note: if message.midway {
                     "read while it worked"
                 } else {

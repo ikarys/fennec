@@ -1,7 +1,7 @@
 import { HEADER, key, refuse } from "./key";
 import type { Factory } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Item, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Item, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 export async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -38,8 +38,11 @@ export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`)
 /** Starts a conversation in a folder and in a group of its project, "" for none. Refused when `text` cannot be said there. */
 export const createItem = (source: string, group: string, text = ""): Promise<Item> => ask("conversations", { source, group, text });
 
+/** What fills the model of a conversation. */
+export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);
+
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app" | "terminal" | "errand";
+export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app" | "terminal" | "errand" | "compact";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>

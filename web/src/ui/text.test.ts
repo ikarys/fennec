@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { age, ago, kilo, plural, took, spent } from "./text";
+import { age, ago, plural, took, spent } from "./text";
 
 test("counts agree with their word", () => {
   expect([plural(1, "file"), plural(0, "file"), plural(2, "process")]).toEqual(["1 file", "0 files", "2 processes"]);
@@ -19,10 +19,6 @@ test("durations round to what matters", () => {
   expect([took(0, 5), took(1, 2), took(1, 121), took(1, 3661), took(1, 3601), took(1, 7199)]).toEqual([
     "", "1 second", "2 minutes", "1 hour 1 minute", "1 hour", "1 hour 59 minutes",
   ]);
-});
-
-test("tokens are short", () => {
-  expect([kilo(999), kilo(1234), kilo(45_600), kilo(2_340_000)]).toEqual(["999", "1.2k", "46k", "2.3M"]);
 });
 
 test("how long something has been running is short", () => {

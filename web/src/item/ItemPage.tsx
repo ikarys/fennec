@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { arrange, keepCommand } from "../api/client";
 import type { Action, Decision } from "../api/client";
-import type { Accepted, Item, ModelStatus, Part, Tab } from "../api/types";
+import type { Accepted, Item, Part, Tab } from "../api/types";
 import { SessionActs } from "../care/SessionActs";
 import type { Keep } from "../care/SessionActs";
 import type { Keeping } from "../commands/KeepDialog";
@@ -30,7 +30,6 @@ import { Now } from "./Now";
 import { Beside } from "./PreparedSheet";
 import { Tabs } from "./Tabs";
 import { TaskList } from "./Tasks";
-import { Tokens } from "./Tokens";
 import "./ItemPage.css";
 
 /** Props for {@link ItemPage}. */
@@ -38,8 +37,6 @@ export interface ItemPageProps {
   item: Item;
   /** The message to go to, named by its time. Another object goes there again. */
   aim?: { at: number } | null;
-  /** `null` when it does not answer. */
-  model: ModelStatus | null;
   /** Pictures are shown in the text, not only linked. */
   pictures: boolean;
   /** Does something in this conversation. */
@@ -59,7 +56,7 @@ export interface ItemPageProps {
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, aim = null, model, pictures, act, fork, accept, begin, keep, terminal }: ItemPageProps) {
+export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin, keep, terminal }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   const [naming, setNaming] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
@@ -177,7 +174,6 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
                 {item.guide.path}
               </button>
             )}
-            {item.usage !== null && <Tokens usage={item.usage} model={model} />}
             {item.job === null ? (
               <GroupPicker
                 group={item.group}
