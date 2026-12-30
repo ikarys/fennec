@@ -85,6 +85,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
     let session = c.session.as_deref().filter(|_| on != On::Apart);
     // Without a session it starts afresh on purpose: an agent of the factory that just sat down, for one.
     let past = session.and_then(|_| past::told(&c.messages));
+    let guide = copies.guide();
     let ask = Ask {
         prompt,
         model: &taken.model,
@@ -94,6 +95,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
         session,
         session_length: c.session_length.filter(|_| on != On::Apart),
         past: past.as_deref(),
+        guide: guide.as_ref().map(|guide| guide.text.as_str()),
         throwaway: on != On::Work || may.is_some_and(|may| !may.write),
         shell: may.is_none_or(|may| may.run),
         timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),

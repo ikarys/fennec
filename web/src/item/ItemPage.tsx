@@ -140,6 +140,11 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
           <div className="item__meta">
             {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
             <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
+            {item.guide !== null && (
+              <button type="button" className="item__guide" title={item.guide.note} onClick={() => item.guide && show(item.guide.path)}>
+                {item.guide.path}
+              </button>
+            )}
             {item.usage !== null && <Tokens usage={item.usage} model={model} />}
             {item.job === null ? (
               <GroupPicker

@@ -30,6 +30,7 @@ use crate::review::accept::{self, Accepted, Decision};
 use crate::review::{diff, proposal};
 use crate::store::now;
 use crate::workspace::folders;
+use crate::workspace::guide::Guide;
 
 /// The program, as handlers get it.
 type App = State<Arc<Fennec>>;
@@ -48,6 +49,8 @@ struct Shown<'a> {
     above: &'a str,
     /// The sessions it can be under.
     heads: Vec<Head>,
+    /// The instructions of its project its agent follows, when there are some.
+    guide: Option<Guide>,
     /// The models and the efforts there are. An agent of the factory has them on its own page.
     brain: Option<MindView>,
     /// What it made.
@@ -471,7 +474,8 @@ async fn act(
 /// A conversation as its page shows it.
 fn shown(app: &Fennec, id: &str) -> Result<Value> {
     let c = app.store.get(id)?;
-    let pages = pages::made(&c, &app.store.copies(id), app.config.port);
+    let copies = app.store.copies(id);
+    let pages = pages::made(&c, &copies, app.config.port);
     let library = app.library.read();
     let shown = Shown {
         item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
@@ -479,6 +483,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         groups: library.groups(key_of(&c)),
         above: library.above(id),
         heads: library::heads(app, &library, &c),
+        guide: copies.guide(),
         brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
         app: pages
             .pages

@@ -44,6 +44,8 @@ pub struct Script {
     lengths: Mutex<Vec<Option<u64>>>,
     /// What it was told of the past, each time.
     pasts: Mutex<Vec<Option<String>>>,
+    /// The instructions of the project it was given, each time.
+    guides: Mutex<Vec<Option<String>>>,
     /// The model and the effort of each turn.
     minds: Mutex<Vec<(String, String)>>,
     /// Whether it was given a shell.
@@ -58,6 +60,7 @@ impl Engine for Script {
         lock(&self.sessions).push(ask.session.map(Into::into));
         lock(&self.lengths).push(ask.session_length);
         lock(&self.pasts).push(ask.past.map(Into::into));
+        lock(&self.guides).push(ask.guide.map(Into::into));
         lock(&self.shells).push(ask.shell);
         lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
         let turn = lock(&self.turns).pop_front();
@@ -288,6 +291,11 @@ impl Place {
     /// What it was told of the past, each time.
     pub fn pasts(&self) -> Vec<Option<String>> {
         lock(&self.script.pasts).clone()
+    }
+
+    /// The instructions of the project it was given, each time.
+    pub fn guides(&self) -> Vec<Option<String>> {
+        lock(&self.script.guides).clone()
     }
 
     /// The model and the effort of each turn.

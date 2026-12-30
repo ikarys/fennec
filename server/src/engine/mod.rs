@@ -39,6 +39,8 @@ pub struct Ask<'a> {
     pub session_length: Option<u64>,
     /// What was said in it, for a session the engine does not know.
     pub past: Option<&'a str>,
+    /// What the user asks of any agent in this project.
+    pub guide: Option<&'a str>,
     /// It works on a copy, dropped afterwards.
     pub throwaway: bool,
     /// It may run commands.

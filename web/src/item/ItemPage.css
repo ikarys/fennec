@@ -17,6 +17,14 @@
   font-size: 13px;
 }
 
+.item__guide {
+  color: inherit;
+}
+
+.item__guide:hover {
+  color: var(--ink);
+}
+
 .item__badge {
   font-weight: 600;
 }

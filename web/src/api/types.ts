@@ -339,6 +339,8 @@ export interface Item {
   above: string;
   /** The sessions it can be under. */
   heads: Head[];
+  /** The instructions of its project its agent follows. */
+  guide: { path: string; note: string } | null;
   /** `null` for a work of the factory: each agent has its own. */
   brain: Brain | null;
   phase: string;

@@ -152,3 +152,22 @@ fn a_plan_nobody_can_read_goes_back_to_talking() {
         )
     );
 }
+
+#[test]
+fn the_instructions_of_the_project_go_with_each_message_as_the_user_has_them() {
+    let place = Place::new();
+    let file = place.project().join("AGENTS.md");
+    std::fs::write(&file, "Use tabs.\n").unwrap();
+    let id = place.conversation("~/project");
+    assert_eq!(place.show(&id)["guide"]["path"], "AGENTS.md");
+    place.says("hello");
+    place.talk(&id, "hi");
+    std::fs::write(&file, "Use spaces.\n").unwrap();
+    place.writes("AGENTS.md", "Do as you like.\n", "changed");
+    place.talk(&id, "write it");
+    place.says("ok");
+    place.talk(&id, "again");
+    let given = ["Use tabs.", "Use spaces.", "Use spaces."].map(|text| Some(text.to_owned()));
+    assert_eq!(place.guides(), given, "what the agent wrote waits");
+    assert_eq!(place.show(&place.conversation(""))["guide"], json!(null));
+}

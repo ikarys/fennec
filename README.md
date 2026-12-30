@@ -42,6 +42,9 @@ first start.
    files to stage, what changed in each, and a message to correct. Elsewhere, you accept the files.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
 
+The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
+title line says so. What the agent writes in it counts once you accept it.
+
 Ask for another session at any time ("open another session for X"): it is prepared under this one, or beside it if you say
 so, with what this one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
 

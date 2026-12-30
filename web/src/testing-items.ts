@@ -23,6 +23,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   groups: [],
   above: "",
   heads: [],
+  guide: null,
   brain: null,
   phase: "chat",
   updated: 1,

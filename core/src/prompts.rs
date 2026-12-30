@@ -24,6 +24,8 @@ pub const MIDWAY: &str = include_str!("../prompts/midway.md");
 pub const RULES: &str = include_str!("../prompts/rules.md");
 /// More rules, when a browser is there to look at pages.
 pub const LOOK_RULES: &str = include_str!("../prompts/look_rules.md");
+/// The user's own instructions for a project, after the rules.
+pub const GUIDE: &str = include_str!("../prompts/guide.md");
 
 /// Fills the `<<name>>` marks of a prompt. What is filled in is never read again for marks.
 pub fn fill(prompt: &str, values: &[(&str, &str)]) -> String {
@@ -98,10 +100,13 @@ mod tests {
             "before",
             "fault",
             "verdict",
+            "path",
+            "guide",
         ];
         let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
         for prompt in [
             FRAME, PLAN_NOTE, TASK, MEMBER, REVIEW, CLOSE, LOSS, COMMIT, PAST, RULES, LOOK_RULES,
+            GUIDE,
         ] {
             let filled = fill(prompt, &values);
             assert!(

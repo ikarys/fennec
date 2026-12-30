@@ -3,6 +3,7 @@
 pub mod copies;
 pub mod details;
 pub mod folders;
+pub mod guide;
 mod history;
 pub mod names;
 pub mod tree;

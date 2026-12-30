@@ -315,3 +315,9 @@ test("what is being done is one line under the other parts, and only its lines i
   expect(page.text()).toContain("Writing");
   expect(page.text()).not.toContain("I look at it");
 });
+
+test("the instructions of the project are one click away", async () => {
+  const page = show({ guide: { path: "AGENTS.md", note: "The agent follows this file" } });
+  await press(/AGENTS\.md/);
+  expect(page.text()).toContain("Preview");
+});

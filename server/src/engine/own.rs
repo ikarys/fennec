@@ -48,7 +48,7 @@ impl Own {
     /// Runs one turn, for what can fail before it starts.
     fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
-        let rules = rules::standing(ask.model, &self.sandbox);
+        let rules = rules::standing(ask.model, &self.sandbox, ask.guide);
         let request = request(ask, rules, self.hominfer.pictures());
         let given = tempfile::tempdir()?;
         std::fs::write(given.path().join(REQUEST), serde_json::to_vec(&request)?)?;
@@ -304,6 +304,7 @@ mod tests {
             session: Some("s-1"),
             session_length: Some(7),
             past: Some("before"),
+            guide: None,
             throwaway: false,
             shell: false,
             timeout: Duration::ZERO,
@@ -346,6 +347,7 @@ mod tests {
             session: None,
             session_length: None,
             past: None,
+            guide: None,
             throwaway: false,
             shell: true,
             timeout: Duration::from_secs(20),
