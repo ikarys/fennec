@@ -10,12 +10,11 @@ use fennec_engine::protocol::{Painter, Report, Request, Served, Work};
 use fennec_engine::session::{self, tokens};
 
 use crate::config::Config;
-use crate::engine::model::{self, Model};
+use crate::engine::model;
 use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, View, WORK};
 use crate::engine::{Ask, Checked, Engine, Hear, Reply, commands, rules};
 use crate::models::efforts;
-use crate::models::servers::Servers;
 use crate::profile::timing;
 use crate::stop::Stop;
 use crate::workspace::skills::Found;
@@ -32,8 +31,6 @@ const REQUEST: &str = "request.json";
 pub struct Own {
     /// Where it runs.
     sandbox: Sandbox,
-    /// Knows how much a model holds, and which one makes pictures.
-    servers: Servers,
 }
 
 impl Own {
@@ -41,24 +38,16 @@ impl Own {
     pub fn new(config: &Config) -> io::Result<Self> {
         let mut sandbox = Sandbox::new(&config.home)?;
         sandbox.show(&keep_program(&config.data)?, PROGRAM);
-        Ok(Self {
-            sandbox,
-            servers: Servers::new(config),
-        })
+        Ok(Self { sandbox })
     }
 
     /// Runs one turn, for what can fail before it starts.
     fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
-        let skills: Vec<Skill> = ask.skills.iter().map(|found| found.skill.clone()).collect();
+        let skills: Vec<Skill> = told(ask.skills);
         let rules = rules::standing(ask.model, &self.sandbox, ask.guide, &skills);
         let shown: Vec<(PathBuf, String)> = ask.skills.iter().map(Found::inside).collect();
-        let request = request(
-            ask,
-            rules,
-            self.servers.status(ask.model).context,
-            self.servers.drawing(),
-        );
+        let request = request(ask, rules);
         let given = tempfile::tempdir()?;
         std::fs::write(given.path().join(REQUEST), serde_json::to_vec(&request)?)?;
         let view = View::open(ask.work, ask.throwaway)?;
@@ -144,21 +133,27 @@ impl Engine for Own {
     }
 }
 
+/// The skills the agent is told of.
+fn told(skills: &[Found]) -> Vec<Skill> {
+    let on = skills.iter().filter(|found| found.on);
+    on.map(|found| found.skill.clone()).collect()
+}
+
 /// The request of a turn, as the engine sees things from the sandbox.
-fn request(ask: &Ask<'_>, rules: String, context: Option<u64>, painter: Option<Model>) -> Request {
+fn request(ask: &Ask<'_>, rules: String) -> Request {
     Request {
         prompt: ask.prompt.into(),
         rules,
         model: Served {
             url: ask.model.url.clone(),
             id: ask.model.id.clone(),
-            context: context.unwrap_or(model::CONTEXT),
+            context: ask.context.unwrap_or(model::CONTEXT),
             sees: ask.model.sees(),
             settings: efforts::in_request(ask.effort),
         },
-        painter: painter.map(|model| Painter {
-            url: model.url,
-            id: model.id,
+        painter: ask.painter.map(|model| Painter {
+            url: model.url.clone(),
+            id: model.id.clone(),
         }),
         session: ask.session.map(Into::into),
         session_length: ask.session_length,
@@ -223,6 +218,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::engine::model::Model;
 
     fn heard(reports: &[Report], code: Option<i32>, errors: &str) -> (Reply, Vec<Report>) {
         let (mut heard, mut told) = (Heard::default(), Vec::new());
@@ -304,6 +300,8 @@ mod tests {
             prompt: "hi",
             model: &model,
             effort: "low",
+            context: Some(9),
+            painter: Some(&model),
             work: Path::new("/home/me/copy"),
             memory: Path::new("/home/me/engine"),
             session: Some("s-1"),
@@ -315,7 +313,7 @@ mod tests {
             shell: false,
             timeout: Duration::ZERO,
         };
-        let request = request(&ask, "rules".into(), Some(9), Some(model.clone()));
+        let request = request(&ask, "rules".into());
         assert_eq!(request.painter.unwrap().id, "qwen");
         assert_eq!(request.model.context, 9);
         assert_eq!(request.past.as_deref(), Some("before"));
@@ -343,12 +341,13 @@ mod tests {
         };
         let engine = Own {
             sandbox: Sandbox::new(home.path()).unwrap(),
-            servers: Servers::default(),
         };
         let ask = Ask {
             prompt: "hi",
             model: &model,
             effort: "",
+            context: None,
+            painter: None,
             work: &work,
             memory: &memory,
             session: None,

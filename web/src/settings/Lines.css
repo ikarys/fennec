@@ -1,0 +1,32 @@
+.lines {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.lines > li {
+  display: flex;
+  gap: 4px 12px;
+  align-items: baseline;
+  min-height: 28px;
+  padding: 3px 0;
+}
+
+.lines > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.lines b {
+  font-weight: 550;
+}
+
+.lines > li > span {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 13px;
+  text-align: right;
+}
+
+.lines > li > .act {
+  align-self: center;
+}

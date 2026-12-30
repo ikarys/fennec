@@ -3,7 +3,7 @@ import type { Detail } from "./step-types";
 import type { Accepted, AppView, Brain, CommandMenu, Folders, Item, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
-async function ask<T>(path: string, body?: unknown): Promise<T> {
+export async function ask<T>(path: string, body?: unknown): Promise<T> {
   const options: RequestInit =
     body === undefined
       ? {}
@@ -106,8 +106,8 @@ export const keepCommand = async (here: Here, command: NewCommand): Promise<stri
 /** Folders to pick from. */
 export const listFolders = (path: string): Promise<Folders> => ask(`folders${at(path)}`);
 
-/** The model that answers. */
-export const getStatus = (): Promise<ModelStatus> => ask("status");
+/** The model that answers in a session, "" for a new one. */
+export const getStatus = (session: string): Promise<ModelStatus> => ask(`status?${new URLSearchParams({ session })}`);
 
 /** What a new session thinks with. */
 export const getBrain = (): Promise<Brain> => ask("mind");

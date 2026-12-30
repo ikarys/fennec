@@ -2,6 +2,7 @@
 //!
 //! They are where Claude Code looks for them, so that one folder serves them all.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -27,6 +28,8 @@ pub struct Found {
     pub skill: Skill,
     /// Where its folder is on the disk, the real one.
     pub folder: PathBuf,
+    /// The agent is told of it. Otherwise it only reads it when the user calls it.
+    pub on: bool,
 }
 
 impl Found {
@@ -45,8 +48,34 @@ pub fn known(home: &Path, project: Option<&Path>) -> Vec<Found> {
             found.push(one);
         }
     }
-    found.truncate(MOST);
     found
+}
+
+/// Puts out the ones the user does not want told, and what is over the most there can be.
+pub fn tell(found: &mut [Found], silenced: &BTreeSet<String>) {
+    let mut left = MOST;
+    for one in found {
+        one.on = left > 0 && !silenced.contains(&one.skill.name);
+        left -= usize::from(one.on);
+    }
+}
+
+/// The skills of a project, or the user's own, with their folder.
+pub fn of(home: &Path, project: Option<&Path>) -> Vec<Found> {
+    project.map_or_else(
+        || read(home, Scope::User),
+        |project| read(project, Scope::Project),
+    )
+}
+
+/// What a skill says, to be read by the user.
+pub fn text(found: &Found) -> Option<String> {
+    let (text, cut) = start_of(&found.folder.join(FILE))?;
+    let mut text = fennec_core::skill::body(&text);
+    if cut {
+        text += "\n[… the rest is in the file …]";
+    }
+    Some(text)
 }
 
 /// The skills of a folder, by name.
@@ -90,7 +119,11 @@ fn one(root: &Path, path: &Path, scope: Scope) -> Option<Found> {
     };
     let (text, _) = start_of(&folder.join(FILE))?;
     let skill = Skill::read(name, &text, scope, shown)?;
-    Some(Found { skill, folder })
+    Some(Found {
+        skill,
+        folder,
+        on: true,
+    })
 }
 
 #[cfg(test)]
@@ -151,6 +184,21 @@ mod tests {
         );
         assert_eq!(found[0].0, "fix");
         assert_eq!(known(&home, None).len(), 2);
+    }
+
+    #[test]
+    fn a_silenced_skill_is_found_but_not_told_and_a_hundred_are_told_at_most() {
+        let files: Vec<String> = (0..102)
+            .map(|at| format!(".claude/skills/s{at:03}/SKILL.md"))
+            .collect();
+        let files: Vec<_> = files.iter().map(|path| (path.as_str(), "Do it.")).collect();
+        let (_dir, home, _project) = made(&files);
+        let mut found = known(&home, None);
+        tell(&mut found, &BTreeSet::from(["s001".into()]));
+        let off: Vec<_> = found.iter().filter(|one| !one.on).collect();
+        let off: Vec<_> = off.iter().map(|one| one.skill.name.as_str()).collect();
+        assert_eq!(off, ["s001", "s101"]);
+        assert_eq!(text(&found[0]).as_deref(), Some("Do it."));
     }
 
     #[test]

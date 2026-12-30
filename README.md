@@ -45,6 +45,8 @@ A model that holds less than 8,192 tokens is not offered: it could not even read
 A server may say a lot of its models (`status`, `architecture`, `context_length`, `reasoning`) or only their names. What
 it does not say can be set:
 
+What follows can be set from the page too, see [Settings](#settings).
+
 - `FENNEC_CONTEXT`: how many tokens a model holds. Without it Fennec counts on 200,000 until the server refuses, and
   some servers, instead of refusing, drop the start of the conversation without a word.
 - `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`. To change a picture
@@ -156,6 +158,14 @@ Rename a session, archive it or delete it from its line in the tree, or beside i
 
 The last button of the bar on the left. Looks are kept on each browser: the theme (night, day, or the one of the
 computer), the size of everything, the font of the text and the font of the code (any font of the computer).
+
+The rest is kept by Fennec, in its data folder:
+
+- **Models** (`models.json`): the servers to ask, which models the menus offer, the one that makes pictures, how many
+  tokens a model holds when its server does not say, and what new sessions start with. A `FENNEC_*` variable wins, and
+  the screen says which one does.
+- **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
+  others cost in every request.
 
 Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.css`: a theme only sets
 `color-scheme`.

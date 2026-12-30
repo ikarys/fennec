@@ -1,5 +1,6 @@
 //! Everything a request or a work needs, in one place.
 
+use std::collections::BTreeSet;
 use std::io;
 use std::sync::Arc;
 
@@ -26,6 +27,8 @@ pub struct Fennec {
     pub library: Kept<Library>,
     /// The team of the factory.
     pub factory: Kept<Team>,
+    /// The names of the skills the agent is not told of.
+    pub silenced: Kept<BTreeSet<String>>,
     /// The models it can use.
     pub models: Shelf,
     /// What does the work.
@@ -47,6 +50,7 @@ impl Fennec {
             store: Store::open(config.data.clone())?,
             library: Kept::open(config.data.join("library.json"))?,
             factory: Kept::open(config.data.join("factory.json"))?,
+            silenced: Kept::open(config.data.join("skills.json"))?,
             models: Shelf::open(&config)?,
             config,
             engine,

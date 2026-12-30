@@ -8,6 +8,7 @@ use crate::engine::Ask;
 use crate::fennec::Fennec;
 use crate::stop::Stop;
 use crate::store::lock;
+use fennec_core::mind::Mind;
 
 /// Time without a request after which the model is cold.
 const COLD: Duration = Duration::from_secs(300);
@@ -72,7 +73,10 @@ pub fn wake(app: &Arc<Fennec>) {
         };
         let (work, memory) = (folder.path().join("work"), folder.path().join("engine"));
         // One that is not loaded is left so: the session may want another.
-        let model = app.models.answering().filter(|one| one.known.up);
+        let model = app
+            .models
+            .answering(&Mind::default())
+            .filter(|one| one.known.up);
         if let Some(one) = model
             && std::fs::create_dir_all(&work).is_ok()
         {
@@ -80,6 +84,8 @@ pub fn wake(app: &Arc<Fennec>) {
                 prompt: "hello",
                 model: &one.model,
                 effort: "",
+                context: None,
+                painter: None,
                 work: &work,
                 memory: &memory,
                 session: None,

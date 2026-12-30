@@ -468,10 +468,7 @@ pub async fn settle(
                 c.mind.change(&settings.mind, &known)?;
                 Ok(c.mind.clone())
             })?;
-            app.models.last.change(|last| {
-                *last = mind;
-                Ok(())
-            })?;
+            app.models.follow(mind)?;
         }
         Ok(())
     })

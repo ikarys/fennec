@@ -88,11 +88,15 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result
     let past = session.and_then(|_| past::told(&c.messages));
     let guide = copies.guide();
     // The user's version of the project, as for its instructions: what the agent writes there counts once accepted.
-    let skills = skills::known(&app.config.home, Some(&copies.base()));
+    let mut skills = skills::known(&app.config.home, Some(&copies.base()));
+    skills::tell(&mut skills, &app.silenced.read());
+    let painter = app.models.drawing();
     let ask = Ask {
         prompt,
         model: &taken.model,
         effort: &taken.effort,
+        context: app.models.context(&taken.model),
+        painter: painter.as_ref(),
         work: &work,
         memory: &memory,
         session,

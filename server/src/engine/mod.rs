@@ -30,6 +30,10 @@ pub struct Ask<'a> {
     pub model: &'a Model,
     /// How long it thinks, "" for its usual effort.
     pub effort: &'a str,
+    /// How many tokens it holds, when that is known.
+    pub context: Option<u64>,
+    /// The model that makes pictures.
+    pub painter: Option<&'a Model>,
     /// The folder it works in.
     pub work: &'a Path,
     /// Where it keeps its memory.
@@ -42,7 +46,7 @@ pub struct Ask<'a> {
     pub past: Option<&'a str>,
     /// What the user asks of any agent in this project.
     pub guide: Option<&'a str>,
-    /// The skills it can read.
+    /// The skills it can read. It is only told of the ones that are on.
     pub skills: &'a [Found],
     /// It works on a copy, dropped afterwards.
     pub throwaway: bool,

@@ -1,4 +1,4 @@
-//! Settings, read once from the environment.
+//! Settings of the start, read once from the environment. The user sets the rest from the page.
 
 use std::path::PathBuf;
 
@@ -14,9 +14,11 @@ pub struct Config {
     pub port: u16,
     /// The user's home: folders are picked inside it.
     pub home: PathBuf,
-    /// Addresses of the model servers, like `http://127.0.0.1:8080/v1`.
+    /// Addresses of the model servers, like `http://127.0.0.1:8080/v1`. Empty to let the user say.
     pub servers: Vec<String>,
-    /// The model that makes pictures, when its server does not say so. "" for none.
+    /// Where they are when nobody says.
+    pub usual: Vec<String>,
+    /// The model that makes pictures, when its server does not say so. "" to let the user say.
     pub image_model: String,
     /// How many tokens a model holds, when its server does not say.
     pub context: Option<u64>,
@@ -42,7 +44,8 @@ impl Config {
             port: port
                 .parse()
                 .map_err(|_| format!("FENNEC_PORT is not a port: {port}"))?,
-            servers: addresses(&text("FENNEC_MODEL_URL", USUAL)),
+            servers: addresses(&text("FENNEC_MODEL_URL", "")),
+            usual: addresses(USUAL),
             image_model: text("FENNEC_IMAGE_MODEL", ""),
             context: context.transpose()?,
             home,

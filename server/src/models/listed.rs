@@ -44,6 +44,7 @@ pub fn read(url: &str, line: &Value) -> Option<Served> {
             efforts: efforts::told(&line["reasoning"]),
             // A server that says nothing of it does what it has to when the model is asked.
             up: state.is_none_or(|state| state == "loaded"),
+            hidden: false,
         },
         model: Model {
             url: url.into(),

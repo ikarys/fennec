@@ -36,9 +36,25 @@ pub async fn folders(
         .map(Json)
 }
 
-/// What answers at the model address.
-pub async fn status(State(app): State<Arc<Fennec>>) -> Result<Json<Status>> {
-    let answers = blocking(app, |app| Ok(app.models.status()));
+/// Which session is looked at.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Seen {
+    /// Its id, "" for a new one.
+    session: String,
+}
+
+/// The model that answers in a session, and how much it holds.
+pub async fn status(
+    State(app): State<Arc<Fennec>>,
+    Query(seen): Query<Seen>,
+) -> Result<Json<Status>> {
+    let answers = blocking(app, move |app| {
+        // One that was just deleted is not worth a refusal.
+        let c = app.store.get(&seen.session).ok();
+        let mind = c.map_or_else(|| app.models.last.read(), |c| c.thinks_with().clone());
+        Ok(app.models.status(&mind))
+    });
     answers.await.map(Json)
 }
 

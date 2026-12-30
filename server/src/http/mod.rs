@@ -11,6 +11,7 @@ mod handed;
 mod library;
 mod machine;
 mod own;
+mod settings;
 
 use std::io;
 use std::sync::Arc;
@@ -89,6 +90,15 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/api/folders", get(machine::folders))
         .route("/api/status", get(machine::status))
         .route("/api/mind", get(machine::mind).post(machine::think))
+        .route(
+            "/api/settings/models",
+            get(settings::models).post(settings::edit_models),
+        )
+        .route(
+            "/api/settings/skills",
+            get(settings::skills).post(settings::tell),
+        )
+        .route("/api/settings/skill", get(settings::skill))
         .route("/api/profile", get(machine::profile))
         .route("/api/wake", post(machine::wake))
         .route("/api/events", get(events::listen))

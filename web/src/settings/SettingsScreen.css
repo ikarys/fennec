@@ -13,6 +13,30 @@
   font-size: 16px;
 }
 
+.settings > nav {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings > nav > button {
+  padding: 4px 9px 5px;
+  color: var(--soft);
+  font-size: 13.5px;
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+}
+
+.settings > nav > button:hover {
+  color: var(--ink);
+}
+
+.settings > nav > [aria-current] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
 .settings h2 {
   font-size: 14.5px;
 }

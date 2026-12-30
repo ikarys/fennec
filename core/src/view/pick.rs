@@ -17,7 +17,7 @@ pub struct Pick {
 
 impl Pick {
     /// A choice that can be made.
-    pub(crate) fn new(value: impl Into<String>, label: impl Into<String>, on: bool) -> Self {
+    pub fn new(value: impl Into<String>, label: impl Into<String>, on: bool) -> Self {
         Self {
             value: value.into(),
             label: label.into(),

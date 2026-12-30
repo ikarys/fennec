@@ -26,6 +26,8 @@ export interface Fennec {
   brain: Brain | null;
   /** Chooses who answers: in the open conversation, else in a new request. */
   think: (change: MindChange) => Promise<unknown>;
+  /** Reads again who can answer, after it was set. */
+  look: () => void;
   online: boolean;
   /** What went wrong last. */
   error: string;
@@ -99,8 +101,6 @@ export function useFennec(): Fennec {
     if (id === null) {
       setItem(null);
       forget();
-      // The last choice may come from the session that was left.
-      void api.getBrain().then(setNext, () => undefined);
       return;
     }
     void attempt(() => api.getItem(id).then(keep));
@@ -122,11 +122,16 @@ export function useFennec(): Fennec {
     );
   }, [readTree]);
 
+  const look = useCallback((): void => {
+    void api.getStatus(wanted.current.id ?? "").then(setModel, () => setModel(null));
+    void api.getBrain().then(setNext, () => undefined);
+  }, []);
+
+  // Each session has its own model, and that one its own memory.
+  const thinker = item?.brain?.models.find((pick) => pick.on)?.value;
+  useEffect(look, [look, id, thinker]);
+
   useEffect(() => {
-    const look = (): void => {
-      void api.getStatus().then(setModel, () => setModel(null));
-      void api.getBrain().then(setNext, () => undefined);
-    };
     const back = (): void => {
       look();
       void api.wake();
@@ -158,7 +163,7 @@ export function useFennec(): Fennec {
       window.removeEventListener("focus", back);
       stop();
     };
-  }, [refresh]);
+  }, [look, refresh]);
 
   const act = async (action: api.Action, body?: object): Promise<boolean> => {
     if (item === null) return false;
@@ -186,6 +191,10 @@ export function useFennec(): Fennec {
     model,
     brain: next,
     think: (change) => (item === null ? attempt(() => api.think(change).then(setNext)) : act("settings", change)),
+    look: () => {
+      look();
+      void refresh();
+    },
     online,
     error,
     act,

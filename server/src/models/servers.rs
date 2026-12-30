@@ -1,29 +1,24 @@
 //! The model servers Fennec was given. Each one loads and stops its models as it likes: a request names its model, and
 //! that is all it takes.
 
-use std::collections::BTreeSet;
-use std::sync::Mutex;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::config::Config;
-use crate::engine::model::{Model, Status};
 use crate::http_json;
+use crate::models::chosen::Given;
 use crate::models::listed::{self, Served};
 use crate::store::lock;
 
 /// How long a server that did not answer is left alone. Under WSL, asking a closed port takes a while each time.
 const LEFT_ALONE: Duration = Duration::from_secs(10);
 
-/// All of them.
+/// The ones that were asked since the start, by address.
 #[derive(Debug, Default)]
 pub struct Servers {
-    /// Each one, in the order it was given.
-    all: Vec<Server>,
-    /// The model that makes pictures, when its server cannot tell. "" for none.
-    image_model: String,
-    /// How many tokens a model holds, when its server does not say.
-    context: Option<u64>,
+    /// Each one, with what it said.
+    known: Mutex<BTreeMap<String, Arc<Server>>>,
 }
 
 /// One server.
@@ -78,50 +73,35 @@ impl Server {
 }
 
 impl Servers {
-    /// The ones of the settings.
-    pub fn new(config: &Config) -> Self {
-        let server = |url: &String| Server {
-            url: url.trim_end_matches('/').into(),
-            last: Mutex::default(),
-        };
-        Self {
-            all: config.servers.iter().map(server).collect(),
-            image_model: config.image_model.clone(),
-            context: config.context,
-        }
-    }
-
-    /// The models that answer in words.
-    pub fn talking(&self) -> Vec<Served> {
-        let mut models = self.models();
-        models.retain(|one| one.talks);
-        models
-    }
-
-    /// The model that makes pictures: one that is loaded, else one that can be.
-    pub fn drawing(&self) -> Option<Model> {
-        let mut models = self.models();
-        models.retain(|one| one.draws);
-        let up = models.iter().position(|one| one.known.up);
-        (!models.is_empty()).then(|| models.swap_remove(up.unwrap_or(0)).model)
-    }
-
-    /// What the server of a model says of it, completed by the settings.
-    pub fn status(&self, model: &Model) -> Status {
-        let status = model.status();
-        let context = status.context.or(self.context);
-        status.holding(context)
-    }
-
     /// Everything they give now, asked at the same time.
-    fn models(&self) -> Vec<Served> {
+    pub fn models(&self, given: &Given) -> Vec<Served> {
+        let servers: Vec<_> = given.servers.iter().map(|url| self.at(url)).collect();
         let lists = thread::scope(|scope| {
-            let asked = self.all.iter().map(|one| scope.spawn(|| one.models()));
+            let asked = servers.iter().map(|one| scope.spawn(|| one.models()));
             let asked: Vec<_> = asked.collect();
             let told = asked.into_iter().map(|one| one.join().unwrap_or_default());
             told.collect()
         });
-        together(lists, &self.image_model)
+        together(lists, &given.image_model)
+    }
+
+    /// How many models a server gave when it was last asked. `None` when it did not answer.
+    pub fn gives(&self, url: &str) -> Option<usize> {
+        let server = self.at(url);
+        let last = lock(&server.last);
+        last.silent.is_none().then_some(last.models.len())
+    }
+
+    /// The server of an address.
+    fn at(&self, url: &str) -> Arc<Server> {
+        let mut known = lock(&self.known);
+        let new = || {
+            Arc::new(Server {
+                url: url.trim_end_matches('/').into(),
+                last: Mutex::default(),
+            })
+        };
+        Arc::clone(known.entry(url.into()).or_insert_with(new))
     }
 }
 
@@ -175,8 +155,6 @@ mod tests {
 
     #[test]
     fn without_a_server_there_is_nothing() {
-        let none = Servers::default();
-        assert!(none.talking().is_empty());
-        assert_eq!(none.drawing(), None);
+        assert!(Servers::default().models(&Given::default()).is_empty());
     }
 }

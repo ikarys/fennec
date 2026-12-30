@@ -1,0 +1,123 @@
+//! What the user sets for all of Fennec: the models and the skills.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::Json;
+use axum::extract::{Query, State};
+use fennec_core::view::models::ModelsView;
+use fennec_core::view::skills::SkillGroup;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::error::{ApiError, Result};
+use crate::fennec::Fennec;
+use crate::http::blocking;
+use crate::http::body::Body;
+use crate::models::chosen::Edit;
+use crate::workspace::{folders, skills};
+
+/// The models: their servers, which ones are offered, and what new sessions start with.
+pub async fn models(State(app): State<Arc<Fennec>>) -> Result<Json<ModelsView>> {
+    let read = blocking(app, |app| Ok(app.models.view()));
+    read.await.map(Json)
+}
+
+/// Changes something about them.
+pub async fn edit_models(
+    State(app): State<Arc<Fennec>>,
+    Body(edit): Body<Edit>,
+) -> Result<Json<ModelsView>> {
+    let changed = blocking(app, move |app| {
+        app.models.edit(edit)?;
+        Ok(app.models.view())
+    });
+    changed.await.map(Json)
+}
+
+/// The skills, by place.
+pub async fn skills(State(app): State<Arc<Fennec>>) -> Result<Json<Vec<SkillGroup>>> {
+    blocking(app, |app| Ok(groups(app))).await.map(Json)
+}
+
+/// A skill to tell the agent of, or not.
+#[derive(Debug, Deserialize)]
+pub struct Tell {
+    /// Its name. It goes for every skill that has it.
+    name: String,
+    /// The agent is told of it.
+    on: bool,
+}
+
+/// Tells the agent of a skill, or no more.
+pub async fn tell(
+    State(app): State<Arc<Fennec>>,
+    Body(Tell { name, on }): Body<Tell>,
+) -> Result<Json<Vec<SkillGroup>>> {
+    let changed = blocking(app, move |app| {
+        app.silenced.change(|silenced| {
+            if on {
+                silenced.remove(&name);
+            } else {
+                silenced.insert(name);
+            }
+            Ok(())
+        })?;
+        Ok(groups(app))
+    });
+    changed.await.map(Json)
+}
+
+/// A skill to read.
+#[derive(Debug, Deserialize)]
+pub struct Which {
+    /// The project it is in, as shown, "" for the user's own.
+    project: String,
+    /// Its name.
+    name: String,
+}
+
+/// What a skill says to the agent.
+pub async fn skill(
+    State(app): State<Arc<Fennec>>,
+    Query(Which { project, name }): Query<Which>,
+) -> Result<Json<Value>> {
+    let read = blocking(app, move |app| {
+        let home = &app.config.home;
+        let root = match project.as_str() {
+            "" => None,
+            shown => Some(folders::open(home, shown)?),
+        };
+        let found = skills::of(home, root.as_deref());
+        let one = found.iter().find(|one| one.skill.name == name);
+        let text = one.and_then(skills::text);
+        let text = text.ok_or_else(|| ApiError::missing("This skill is gone"))?;
+        Ok(json!({ "text": text }))
+    });
+    read.await.map(Json)
+}
+
+/// The user's own skills, then the ones of each project that has a session. A place without any is left out.
+fn groups(app: &Fennec) -> Vec<SkillGroup> {
+    let home = &app.config.home;
+    let silenced = app.silenced.read();
+    let projects: BTreeSet<PathBuf> = app
+        .store
+        .pick(|c| c.source.as_ref().map(PathBuf::from))
+        .into_iter()
+        .collect();
+    let group = |project: Option<PathBuf>| {
+        let mut found = skills::of(home, project.as_deref());
+        skills::tell(&mut found, &silenced);
+        let shown = project.map_or_else(String::new, |project| folders::shown(&project, home));
+        let told = found.into_iter().map(|one| (one.skill, one.on)).collect();
+        SkillGroup::of(shown, told)
+    };
+    let mut groups: Vec<_> = std::iter::once(None)
+        .chain(projects.into_iter().filter(|one| one != home).map(Some))
+        .map(group)
+        .collect();
+    groups.retain(|group| !group.skills.is_empty());
+    groups
+}

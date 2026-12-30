@@ -33,6 +33,7 @@ impl MindView {
         let chosen = model.filter(|model| !open || model.id == mind.model);
         let mut models: Vec<Pick> = known
             .iter()
+            .filter(|one| !one.hidden || chosen == Some(one))
             .map(|one| Pick::new(&one.id, &one.label, chosen == Some(one)))
             .collect();
         if !known.is_empty() && open {

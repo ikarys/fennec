@@ -18,6 +18,10 @@
   font-size: 13px;
 }
 
+.setting :is(select, .field):disabled {
+  opacity: 0.6;
+}
+
 .setting :is(select, .field) {
   width: 240px;
   max-width: 100%;
@@ -30,6 +34,12 @@
 
 .setting .field:is(:hover, :focus) {
   border-color: var(--faint);
+}
+
+.setting .mind {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .setting label {

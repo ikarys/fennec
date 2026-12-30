@@ -43,7 +43,6 @@ export function LooksSection({ pictures, onPictures }: LooksSectionProps) {
   const [looks, change] = useLooks();
   return (
     <section aria-label="Looks">
-      <h2>Looks</h2>
       <p>Kept on this browser only.</p>
       <Setting label="Theme">
         <Choice label="Theme" picks={picks(THEMES, looks.theme)} onPick={async (theme) => change({ theme: theme as Looks["theme"] })} />

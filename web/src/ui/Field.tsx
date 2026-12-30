@@ -14,12 +14,14 @@ export interface FieldProps {
   among?: string[];
   /** Ready to be typed over. */
   autoFocus?: boolean;
+  /** It cannot be changed here. */
+  disabled?: boolean;
   /** Keeps what was typed. Resolves once it is kept, or refused. */
   onSave: (value: string) => Promise<unknown>;
 }
 
 /** A text that reads as text, and is changed in place. Leaving it keeps what was typed, Escape does not. */
-export function Field({ label, value, placeholder, long = false, among, autoFocus = false, onSave }: FieldProps) {
+export function Field({ label, value, placeholder, long = false, among, autoFocus = false, disabled, onSave }: FieldProps) {
   // Only what is being typed: the rest comes from outside.
   const [typed, setTyped] = useState<string | null>(null);
   const dropped = useRef(false);
@@ -44,6 +46,7 @@ export function Field({ label, value, placeholder, long = false, among, autoFocu
         {...(long ? { rows: 1 } : { type: "text", list: among && proposed })}
         autoComplete="off"
         autoFocus={autoFocus}
+        disabled={disabled}
         aria-label={label}
         placeholder={placeholder}
         value={typed ?? value}

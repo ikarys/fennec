@@ -35,6 +35,8 @@ pub struct Known {
     pub efforts: Efforts,
     /// It is loaded, as far as its server says.
     pub up: bool,
+    /// The user does not want it offered. A session that has it keeps it.
+    pub hidden: bool,
 }
 
 /// What the user changes in it. What is absent stays as it is.
@@ -56,11 +58,13 @@ impl MindChange {
 
 impl Mind {
     /// The model it stands for: the one chosen, else the one loaded, else the first. `None` when there is no model.
+    /// One that is hidden only answers where it was chosen.
     pub fn of<'a>(&self, known: &'a [Known]) -> Option<&'a Known> {
         let chosen = known.iter().find(|model| model.id == self.model);
+        let offered = || known.iter().filter(|model| !model.hidden);
         chosen
-            .or_else(|| known.iter().find(|model| model.up))
-            .or(known.first())
+            .or_else(|| offered().find(|model| model.up))
+            .or_else(|| offered().next())
     }
 
     /// The effort to ask of a model, "" for its usual one. One it does not accept is never asked.
@@ -117,6 +121,7 @@ pub(crate) mod tests {
                 label: "Qwen4".into(),
                 efforts: efforts(&["off", "low", "high", "xhigh"], "high"),
                 up: true,
+                ..Known::default()
             },
         ]
     }
@@ -147,6 +152,16 @@ pub(crate) mod tests {
         let mut idle = two();
         idle[1].up = false;
         assert_eq!(mind("", "").of(&idle), idle.first());
+    }
+
+    #[test]
+    fn a_hidden_model_answers_only_where_it_was_chosen() {
+        let mut known = two();
+        known[1].hidden = true;
+        let of = |model: &str| mind(model, "").of(&known).unwrap().id.as_str();
+        assert_eq!((of(""), of("qwen")), ("glimmer", "qwen"));
+        known[0].hidden = true;
+        assert_eq!(mind("", "").of(&known), None);
     }
 
     #[test]

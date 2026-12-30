@@ -89,6 +89,12 @@ impl Skill {
     }
 }
 
+/// What a skill file says, without its front matter.
+pub fn body(file: &str) -> String {
+    let lines: Vec<&str> = file.trim_start_matches('\u{feff}').lines().collect();
+    parts(&lines).1.join("\n").trim().to_owned()
+}
+
 /// The skills as the agent is told of them: one line each, "- NAME: WHAT".
 pub fn listing(skills: &[Skill]) -> String {
     skills
@@ -244,6 +250,15 @@ mod tests {
         .unwrap();
         assert_eq!(read.what, "Record a decision");
         assert_eq!(read.scope, Scope::User);
+    }
+
+    #[test]
+    fn the_body_leaves_the_front_matter_out() {
+        assert_eq!(
+            body("---\ndescription: x\n---\n\n# Do it\n\nNow.\n"),
+            "# Do it\n\nNow."
+        );
+        assert_eq!(body("# Do it\n"), "# Do it");
     }
 
     #[test]

@@ -40,9 +40,14 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `GET /api/commands?typed=T&id=ID` | What can be called for a line that starts with `/`, in a session or, with `folder=P` instead of `id`, in a new one. `picks`: each with its name in three parts (`before`, `word` for what was typed, `after`), `what` it does, where it comes `from`, and what picking it does in `act`: `{"do": "write", "text"}` puts this in the line, `{"do": "model", "model"}`, `{"do": "new"}`. `command`: the one whose name is written in full (`usage`, `what`, `path`, `text`), `null` for none. The skills of the agent are in the list too, `from` says so, and `text` is "" for one: calling it tells the agent to use it |
 | `POST /api/commands {"id" or "folder", "name", "what", "text", "scope"}` | Writes a command in a new file, for the `project` or for the `user`. Answers 201 with how to `call` it. Refused when the name exists |
 | `GET /api/folders?path=P` | Folders to pick from, inside the home |
-| `GET /api/status` | The model: the one asked for, the ones served, its `context` and the number of tokens from which it gets `tight`, both `null` when its server does not say, whether it answers |
+| `GET /api/status?session=` | The model that answers in a session, "" for a new one: the one asked for, the ones served, its `context` and the number of tokens from which it gets `tight`, both `null` when its server does not say, whether it answers |
 | `GET /api/mind` | The models and the efforts a new session can pick from, the ones it would take marked, and a `note` when the model has to be loaded first |
 | `POST /api/mind {"model"?, "effort"?}` | Changes what a new session takes |
+| `GET /api/settings/models` | The servers and how they are, the models that can be talked to and whether each is offered, the menu of the ones that make pictures, `context`, what new sessions start with, and in `fixed` why a setting cannot be changed, "" when it can |
+| `POST /api/settings/models {"do": …}` | One change: `add` or `remove` a server (`url`), `offer` a model (`id`, `on`), `pictures` (`id`), `context` (`tokens`), `apart` (`apart`). Gives the settings it leaves |
+| `GET /api/settings/skills` | The skills by place, each with whether the agent is told of it |
+| `POST /api/settings/skills {"name", "on"}` | Tells the agent of a skill, or no more. Gives the same list |
+| `GET /api/settings/skill?project=&name=` | What a skill says |
 | `GET /api/profile` | CPU, memory and GPU over the last ten minutes, and where the time goes |
 | `POST /api/wake {}` | The user is there: wakes the model up |
 | `GET /api/events` | Server-sent events, one at each change: `{"id"?, "call"?: {"title", "body"}, "live"?}`. Without `id`, everything may have changed. `call` when the user is wanted. With `live`, at most ten times a second, it is only what the agent does now: there is nothing to read again |

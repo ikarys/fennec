@@ -1,0 +1,18 @@
+import { ask } from "./client";
+import type { ModelEdit, ModelSettings, SkillGroup } from "./settings-types";
+
+/** The settings of the models. */
+export const getModels = (): Promise<ModelSettings> => ask("settings/models");
+
+/** Changes something about the models. Gives the settings it leaves. */
+export const editModels = (edit: ModelEdit): Promise<ModelSettings> => ask("settings/models", edit);
+
+/** The skills, by place. */
+export const getSkills = (): Promise<SkillGroup[]> => ask("settings/skills");
+
+/** Tells the agent of a skill, or no more. */
+export const tellSkill = (name: string, on: boolean): Promise<SkillGroup[]> => ask("settings/skills", { name, on });
+
+/** What a skill says to the agent. */
+export const readSkill = async (project: string, name: string): Promise<string> =>
+  (await ask<{ text: string }>(`settings/skill?${new URLSearchParams({ project, name })}`)).text;
