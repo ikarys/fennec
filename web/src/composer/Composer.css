@@ -1,5 +1,6 @@
 .composer {
   max-width: 860px;
+  container: composer / inline-size;
 }
 
 /* The words on top, over the whole width; what can be done with them under. */
@@ -24,36 +25,33 @@
   resize: none;
 }
 
+/* One line: the menus get shorter before anything moves. */
 .composer__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 4px 6px;
   margin-top: 5px;
 }
 
-/* What can be done stays together when the line is narrow. */
 .composer__acts {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   justify-content: flex-end;
   gap: 4px 6px;
   margin-left: auto;
 }
 
 .composer__filing {
+  display: flex;
   min-width: 0;
 }
 
 .composer__target {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  flex: none;
   color: var(--you);
   font-size: 13px;
   font-weight: 600;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -69,4 +67,16 @@
 
 .composer__leave {
   color: var(--soft);
+}
+
+/* Too narrow for one line. What can be done stays together. */
+@container composer (max-width: 660px) {
+  .composer__bar,
+  .composer__acts {
+    flex-wrap: wrap;
+  }
+
+  .composer__acts {
+    flex: 0 1 auto;
+  }
 }

@@ -1,9 +1,14 @@
 /* Quiet: read at a glance, changed once in a while. */
 .mind {
   display: flex;
-  flex: 0 1 auto;
+  flex: 0 99999 auto;
   gap: 2px;
   min-width: 0;
+}
+
+/* The name of the model is the longest: it gets shorter before the rest does. */
+.mind select:first-child {
+  flex-shrink: 99999;
 }
 
 :is(.mind, .composer__filing) select {
@@ -33,7 +38,7 @@
 }
 
 /* A line of their own, else nothing is left to read. */
-@media (max-width: 720px) {
+@container composer (max-width: 660px) {
   .mind {
     flex-basis: 100%;
     order: -1;
