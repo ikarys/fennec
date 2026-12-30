@@ -144,6 +144,14 @@ move it, a session to change its group or to put it under another one; the menu 
 the keyboard. There is one level, inside one project, and it only sorts: a session under another one does not see what
 is said there. A pinned project stays at the top.
 
+Rename a session, archive it or delete it from its line in the tree, or beside its title:
+
+- The name you give stays: neither a message nor a plan replaces it.
+- An archived session leaves the tree and no longer calls you. "Archived" and any search still find it. It comes back
+  with the button, or by itself as soon as something is said in it.
+- Deleting is final. The question says what goes with the session, files you did not accept included. Your folder is not
+  touched.
+
 ## The factory
 
 The second screen of the bar on the left: agents that work without a session. You set them up, leave, and come back

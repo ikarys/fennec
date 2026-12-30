@@ -3,11 +3,12 @@
 use fennec_core::conversation::Conversation;
 use fennec_core::library::Library;
 use fennec_core::view::entry::key_of;
-use fennec_core::view::tree::spoke;
+use fennec_core::view::tree::{is_archived, spoke};
 use serde::Serialize;
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
+use crate::store::now;
 
 /// A session another one can be under.
 #[derive(Debug, Serialize)]
@@ -42,6 +43,7 @@ pub fn heads(app: &Fennec, library: &Library, c: &Conversation) -> Vec<Head> {
     let mut heads = app.store.pick(|other| {
         let fits = other.job.is_none()
             && key_of(other) == key_of(c)
+            && !is_archived(other, library)
             && library.fits(&c.id, &other.id).is_ok();
         fits.then(|| {
             let (id, title) = (other.id.clone(), other.title.clone());
@@ -52,12 +54,51 @@ pub fn heads(app: &Fennec, library: &Library, c: &Conversation) -> Vec<Head> {
     heads.into_iter().map(|(_, head)| head).collect()
 }
 
-/// Forgets the place of a session that is gone, and tells the pages.
-pub fn forget(app: &Fennec, session: &str) -> Result<()> {
+/// Puts a session away, or takes it back, and tells the pages.
+pub fn archive(app: &Fennec, session: &str, on: bool) -> Result<()> {
+    if on {
+        idle(&app.store.get(session)?)?;
+    }
+    arrange(app, |library| {
+        library.archive(session, on.then(now));
+        Ok(())
+    })
+}
+
+/// Deletes a session for good, with its copies and its place in the tree, and tells the pages.
+pub fn remove(app: &Fennec, session: &str) -> Result<()> {
+    let from = app.store.remove(session, |c| {
+        idle(c)?;
+        Ok(c.prepared.as_ref().map(|prepared| prepared.from.clone()))
+    })?;
+    app.apps.stop(session);
+    // The ones it prepared no longer lead to it.
+    let prepared = |c: &Conversation| c.prepared.as_ref().is_some_and(|by| by.from == session);
+    for id in app.store.pick(|c| prepared(c).then(|| c.id.clone())) {
+        app.store.note(&id, |c| {
+            if let Some(prepared) = &mut c.prepared {
+                prepared.from.clear();
+            }
+            Ok(())
+        })?;
+    }
     arrange(app, |library| {
         library.forget(session);
         Ok(())
-    })
+    })?;
+    if let Some(from) = from {
+        app.store.events.touched(&from);
+    }
+    Ok(())
+}
+
+/// Refuses a session that is under way, and a work of the factory, which has its own place.
+fn idle(c: &Conversation) -> Result<()> {
+    if c.job.is_some() {
+        return Err(ApiError::invalid("a work of the factory is removed there"));
+    }
+    let resting = c.at_rest();
+    resting.map_err(|_| ApiError::busy("it is under way: stop it first"))
 }
 
 /// Puts a session in a group of its project, "" for none, and tells the pages.

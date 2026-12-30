@@ -38,6 +38,16 @@ export interface Entry {
   updated: number;
   /** Where the words the user looks for are, when they are in a message. */
   found: Found | null;
+  care: Care;
+}
+
+/** Where a session stands for who puts things in order. */
+export interface Care {
+  archived: boolean;
+  /** Why it can be neither archived nor deleted now, "" when it can. */
+  held: string;
+  /** What goes with it when it is deleted. */
+  loss: string;
 }
 
 /** A word in a message. */
@@ -99,7 +109,7 @@ export interface Tree {
 /** What the user looks for in the tree. */
 export interface Search {
   find: string;
-  only: "you" | "working" | null;
+  only: "you" | "working" | "archived" | null;
 }
 
 /** A ready answer. */
@@ -434,6 +444,8 @@ export interface Item {
   pages_at: number;
   /** Set for a work of the factory. */
   job: Job | null;
+  /** `null` for a work of the factory. */
+  care: Care | null;
 }
 
 /** What came of an approval. */

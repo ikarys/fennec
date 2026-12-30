@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { arrange, keepCommand } from "../api/client";
 import type { Action, Decision } from "../api/client";
 import type { Accepted, Item, ModelStatus, Part, Tab } from "../api/types";
+import { SessionActs } from "../care/SessionActs";
+import type { Keep } from "../care/SessionActs";
 import type { Keeping } from "../commands/KeepDialog";
 import { WorkflowPart } from "../factory/WorkflowPart";
 import { Portrait } from "../factory/Portrait";
@@ -17,6 +19,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { FilesContext, Markdown } from "../ui/Markdown";
+import { NameField } from "../ui/NameField";
 import { ago } from "../ui/text";
 import { useFollow } from "../ui/useFollow";
 import { GroupPicker } from "./GroupPicker";
@@ -44,14 +47,17 @@ export interface ItemPageProps {
   accept: (decision: Decision) => Promise<Accepted | undefined>;
   /** Starts the session this one prepared. */
   begin: (id: string) => Promise<unknown>;
+  /** What keeps the sessions in order. */
+  keep: Keep;
 }
 
 /** For a file the agent speaks of when nothing else can be looked at. */
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, aim = null, model, pictures, act, fork, accept, begin }: ItemPageProps) {
+export function ItemPage({ item, aim = null, model, pictures, act, fork, accept, begin, keep }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
+  const [naming, setNaming] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
   const preview = usePreview(item);
@@ -141,9 +147,19 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
     <SessionContext value={item.id}>
       <FilesContext value={{ url: item.files_url, show, pictures }}>
         <header className="item__head">
-          <h2 className="item__title">{item.title || "Untitled"}</h2>
+          <div className="item__name">
+            {naming ? (
+              <NameField label="Session name" initial={item.title} onName={(name) => keep.rename(item.id, name)} onClose={() => setNaming(false)} />
+            ) : (
+              <h2 className="item__title">{item.title || "Untitled"}</h2>
+            )}
+            {item.care !== null && !naming && (
+              <SessionActs id={item.id} title={item.title} care={item.care} keep={keep} onRename={() => setNaming(true)} />
+            )}
+          </div>
           <div className="item__meta">
             {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
+            {item.care?.archived && <span className="item__badge tone--calm">Archived</span>}
             <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
             {item.guide !== null && (
               <button type="button" className="item__guide" title={item.guide.note} onClick={() => item.guide && show(item.guide.path)}>

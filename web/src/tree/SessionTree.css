@@ -81,37 +81,33 @@
   padding-left: 27px;
 }
 
-.tree__act {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  color: var(--soft);
-  border-radius: 4px;
-}
-
-.tree__act:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.tree__act--removes:hover {
-  color: var(--bad);
-}
-
-.tree__act[aria-pressed="true"] {
-  color: var(--ink);
-}
-
-.tree__act[aria-pressed="true"] .icon {
-  fill: currentColor;
-}
-
 /* Hidden until the line is used. A finger cannot hover: there they stay. */
 @media (hover: hover) {
-  .tree__head:not(:hover, :focus-within) .tree__act:not([aria-pressed="true"]) {
+  .tree__head:not(:hover, :focus-within) .act:not([aria-pressed="true"]) {
     display: none;
+  }
+}
+
+/* What can be done with a session takes the place of its age. A finger has the same on the title line of the session. */
+.leafline {
+  position: relative;
+}
+
+.leafline__acts {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  display: none;
+  background: var(--raised);
+}
+
+.leaf[aria-current] + .leafline__acts {
+  background: var(--hover);
+}
+
+@media (hover: hover) {
+  .leafline:is(:hover, :focus-within) .leafline__acts {
+    display: flex;
   }
 }
 
@@ -254,7 +250,7 @@
   color: var(--ok);
 }
 
-.leaf:hover,
+.leafline:hover .leaf:not([aria-current]),
 .tree__head:hover {
   background: var(--raised);
 }

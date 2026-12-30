@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { makeBranch, makeEntry, makeStem, makeTree } from "../testing-items";
+import { keep, makeBranch, makeEntry, makeStem, makeTree } from "../testing-items";
 import { SessionTree } from "./SessionTree";
 import type { SessionTreeProps } from "./SessionTree";
 
@@ -15,6 +15,7 @@ const does = {
   onName: vi.fn<SessionTreeProps["onName"]>(async () => undefined),
   onFile: vi.fn<SessionTreeProps["onFile"]>(async () => undefined),
   onUnder: vi.fn<SessionTreeProps["onUnder"]>(async () => undefined),
+  keep,
 };
 beforeEach(() => vi.clearAllMocks());
 const show = (shown = tree) => render(<SessionTree tree={shown} current="c_2" {...does} />);

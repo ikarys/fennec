@@ -3,7 +3,19 @@
   padding: 9px 16px 7px;
 }
 
+.item__name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.item__name .naming {
+  flex: 1;
+  max-width: 60ch;
+}
+
 .item__title {
+  margin-right: 6px;
   font-size: 16px;
   font-weight: 650;
   line-height: 1.4;

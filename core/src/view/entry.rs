@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::conversation::{Conversation, Phase};
 use crate::text::plural;
+use crate::view::care::Care;
 use crate::view::search::Found;
 use crate::view::standing::{Bucket, Standing};
 
@@ -56,11 +57,13 @@ pub struct Entry {
     pub updated: u64,
     /// Where the words the user looks for are, when they are in a message.
     pub found: Option<Found>,
+    /// What can be done to keep it in order.
+    pub care: Care,
 }
 
 impl Entry {
-    /// The line of a conversation.
-    pub(super) fn of(c: &Conversation) -> Self {
+    /// The line of a conversation. `archived` when the user put it away.
+    pub(super) fn of(c: &Conversation, archived: bool) -> Self {
         let standing = Standing::of(c);
         let question = c
             .report
@@ -106,6 +109,7 @@ impl Entry {
             project,
             standing,
             found: None,
+            care: Care::of(c, archived),
         }
     }
 }
@@ -147,14 +151,14 @@ mod tests {
             tasks: vec![task(TaskStatus::Done), task(TaskStatus::Dropped)],
             ..Frame::default()
         });
-        let line = Entry::of(&c);
+        let line = Entry::of(&c, false);
         assert_eq!(
             (line.hint.as_str(), line.count.as_str(), line.updated),
             ("2 files to decide", "1/2", 1)
         );
         c.source = None;
         assert_eq!(
-            Entry::of(&c).hint,
+            Entry::of(&c, false).hint,
             "",
             "no folder to put them in: nothing to decide"
         );
@@ -164,8 +168,8 @@ mod tests {
             question: "which?".into(),
             ..Report::default()
         });
-        assert_eq!(Entry::of(&c).hint, "which?");
+        assert_eq!(Entry::of(&c, false).hint, "which?");
         c.busy = true;
-        assert_eq!(Entry::of(&c).hint, "");
+        assert_eq!(Entry::of(&c, false).hint, "");
     }
 }

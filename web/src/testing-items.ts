@@ -1,8 +1,19 @@
 import type { AgentSheet, Face, Factory, FlowSheet, Row, Step } from "./api/factory-types";
 import type { WorkRow } from "./api/step-types";
-import type { Brain, Branch, Entry, Item, Page, Standing, Stem, Tree } from "./api/types";
+import type { Keep } from "./care/SessionActs";
+import type { Brain, Branch, Care, Entry, Item, Page, Standing, Stem, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
+
+/** A session at rest. */
+const care: Care = { archived: false, held: "", loss: "All that was said in it goes." };
+
+/** Puts sessions in order, for who does not look at it. */
+export const keep: Keep = {
+  archive: async () => undefined,
+  remove: async () => undefined,
+  rename: async () => undefined,
+};
 
 /** Two models, the second one loaded. */
 export const brain: Brain = {
@@ -47,6 +58,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   files_url: "http://0a.localhost/",
   pages_at: 0,
   job: null,
+  care,
   ...changes,
 });
 
@@ -86,6 +98,7 @@ export const makeEntry = (id: string, changes: Partial<Entry> = {}): Entry => ({
   meta: "shop",
   updated: 1,
   found: null,
+  care,
   ...changes,
 });
 

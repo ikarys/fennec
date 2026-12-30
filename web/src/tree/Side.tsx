@@ -10,6 +10,7 @@ const ONLY = [
   { only: null, label: "All" },
   { only: "you", label: "Your turn" },
   { only: "working", label: "Working" },
+  { only: "archived", label: "Archived" },
 ] as const;
 
 /** Props for {@link Side}. */
@@ -58,7 +59,7 @@ export function Side({ tree, search, onSearch, onNew, onFold, children, foot }: 
       </div>
       <div className="only" role="group" aria-label="Show">
         {ONLY.map(({ only, label }) => {
-          const count = only === null ? 0 : (tree?.[only] ?? 0);
+          const count = only === null || only === "archived" ? 0 : (tree?.[only] ?? 0);
           return (
             <button key={label} type="button" aria-pressed={search.only === only} onClick={() => onSearch({ ...search, only })}>
               {label}

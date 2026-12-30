@@ -22,14 +22,18 @@ pub enum Only {
     You,
     /// The ones being worked on.
     Working,
+    /// The ones they put away.
+    Archived,
 }
 
 impl Only {
-    /// Where these sessions stand.
-    fn bucket(self) -> Bucket {
+    /// Whether a session is one of them. One that was put away is only among its own.
+    fn keeps(self, entry: &Entry) -> bool {
+        let away = entry.care.archived;
         match self {
-            Self::You => Bucket::Needs,
-            Self::Working => Bucket::Running,
+            Self::You => !away && entry.standing.bucket == Bucket::Needs,
+            Self::Working => !away && entry.standing.bucket == Bucket::Running,
+            Self::Archived => away,
         }
     }
 }
@@ -70,6 +74,7 @@ impl Search {
     /// What to say when nothing was found.
     pub fn nothing(&self) -> &'static str {
         match (self.find.trim().is_empty(), self.days.is_empty()) {
+            (true, true) if self.only == Some(Only::Archived) => "Nothing is archived.",
             (false, true) => {
                 "No session with these words. A day works too: today, yesterday, 28/12."
             }
@@ -81,12 +86,14 @@ impl Search {
 
     /// Whether a session of this group is looked for. Notes in its line where the words were found.
     ///
-    /// A word is in its name or its place, else in a message, which must hold all the ones that are not.
+    /// A word is in its name or its place, else in a message, which must hold all the ones that are not. A session that
+    /// was put away has to be looked for.
     pub fn finds(&self, c: &Conversation, group: &str, entry: &mut Entry) -> bool {
-        if self
-            .only
-            .is_some_and(|only| only.bucket() != entry.standing.bucket)
-        {
+        let there = match self.only {
+            Some(only) => only.keeps(entry),
+            None => self.narrows() || !entry.care.archived,
+        };
+        if !there {
             return false;
         }
         let place = plain(&format!("{} {} {group}", c.title, entry.project));
@@ -167,7 +174,7 @@ mod tests {
                 only: None,
             },
         );
-        let mut entry = Entry::of(&c);
+        let mut entry = Entry::of(&c, false);
         let kept = search.finds(&c, "UI", &mut entry);
         let shown = entry.found.map(|found| {
             format!(

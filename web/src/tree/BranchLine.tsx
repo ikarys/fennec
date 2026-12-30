@@ -1,25 +1,14 @@
 import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
 import type { Holds } from "../api/types";
+import { Acts } from "../ui/Acts";
+import type { Act } from "../ui/Acts";
 import { Icon } from "../ui/Icon";
-import type { IconName } from "../ui/Icon";
-
-/** Something to do on a branch. */
-export interface BranchAct {
-  icon: IconName;
-  /** What it does, in words. */
-  label: string;
-  onPress: () => void;
-  /** Whether it is on, for one that stays so. */
-  on?: boolean;
-  /** It takes something away. */
-  removes?: boolean;
-}
 
 /** Props for {@link BranchLine}. */
 export interface BranchLineProps {
   open: boolean;
   holds: Holds;
-  acts: BranchAct[];
+  acts: Act[];
   children: ReactNode;
   onFold: () => void;
   onKeyDown?: (event: KeyboardEvent) => void;
@@ -46,19 +35,7 @@ export function BranchLine({ open, holds, acts, children, onFold, onKeyDown, tit
         <Icon name="chevron" />
         {children}
       </button>
-      {acts.map(({ icon, label, onPress, on, removes }) => (
-        <button
-          key={icon}
-          type="button"
-          className={removes ? "tree__act tree__act--removes" : "tree__act"}
-          title={label}
-          aria-label={label}
-          aria-pressed={on}
-          onClick={onPress}
-        >
-          <Icon name={icon} />
-        </button>
-      ))}
+      <Acts acts={acts} />
       {!open && <Sum holds={holds} />}
     </div>
   );

@@ -62,7 +62,7 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
             onPress={async () => {
               if ((await act("remove")) !== true) return;
               saved.current = { request, knows };
-              open(prepared.from);
+              open(prepared.from || null);
             }}
           >
             <Icon name="drop" />
@@ -73,9 +73,13 @@ export function PreparedSheet({ prepared, act }: PreparedSheetProps) {
     >
       <p className="prepared__from">
         Prepared from{" "}
-        <button type="button" title="Open the session that prepared this one" onClick={() => open(prepared.from)}>
-          {prepared.from_title || "Untitled"}
-        </button>
+        {prepared.from === "" ? (
+          prepared.from_title || "Untitled"
+        ) : (
+          <button type="button" title="Open the session that prepared this one" onClick={() => open(prepared.from)}>
+            {prepared.from_title || "Untitled"}
+          </button>
+        )}
         . Nothing runs until you start it.
       </p>
       <CardPart title="Your request" note="you can change it">

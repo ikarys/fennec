@@ -132,8 +132,10 @@ impl Tree {
     /// Builds the tree, narrowed to what the user looks for.
     pub fn of(conversations: &[Conversation], library: &Library, search: &Search) -> Self {
         let narrowed = search.narrows();
-        let mut all: Vec<(&Conversation, Entry)> =
-            conversations.iter().map(|c| (c, Entry::of(c))).collect();
+        let mut all: Vec<(&Conversation, Entry)> = conversations
+            .iter()
+            .map(|c| (c, Entry::of(c, is_archived(c, library))))
+            .collect();
         // By what was said last: a session at work changes all the time, and must not jump about for it.
         all.sort_by(|(a, _), (b, _)| spoke(b).total_cmp(&spoke(a)).then(a.id.cmp(&b.id)));
         let found: Vec<(&Conversation, Entry)> = all
@@ -154,8 +156,11 @@ impl Tree {
                     .collect();
                 Branch::of(project, inside, library, narrowed)
             })
-            .filter(|branch| !narrowed || branch.holds.all > 0)
+            // With all its sessions put away, a project goes with them.
+            .filter(|branch| branch.holds.all > 0)
             .collect();
+        // What was put away no longer calls.
+        all.retain(|(_, entry)| !entry.care.archived);
         let holds = Holds::of(all.iter().map(|(_, entry)| entry));
         let next = all
             .iter()
@@ -222,6 +227,11 @@ pub fn projects(conversations: &[Conversation], library: &Library) -> Vec<Projec
         )
     });
     found
+}
+
+/// Whether a session is put away. Something said since brings it back.
+pub fn is_archived(c: &Conversation, library: &Library) -> bool {
+    library.archived_at(&c.id).is_some_and(|at| spoke(c) <= at)
 }
 
 /// When something was last said in a session.
@@ -322,6 +332,51 @@ mod tests {
         let tree = Tree::of(&all(), &library, &search);
         let alone = ids(&tree.projects[0].sessions);
         assert_eq!(alone, ["plan"], "found without the one it is under");
+    }
+
+    #[test]
+    fn what_is_put_away_is_only_there_when_it_is_looked_for() {
+        let mut library = library();
+        for (id, at) in [("stuck", 5.0), ("old", 5.0), ("work", 5.0)] {
+            library.archive(id, Some(at));
+        }
+        let look = |library: &Library, find: &str, only| {
+            let search = Search {
+                find: find.into(),
+                only,
+                ..Search::default()
+            };
+            Tree::of(&all(), library, &search)
+        };
+        let shown = |tree: &Tree| {
+            let entries = tree.projects.iter().flat_map(|one| {
+                let inside = one.groups.iter().flat_map(|group| &group.sessions);
+                one.sessions.iter().chain(inside)
+            });
+            let ids = entries.map(|stem| stem.entry.id.clone());
+            ids.collect::<Vec<_>>().join(" ")
+        };
+        let tree = look(&library, "", None);
+        assert_eq!(shown(&tree), "new plan", "a project goes with its sessions");
+        assert_eq!((tree.you, tree.working), (1, 0), "it no longer calls");
+        assert_eq!(tree.next.as_deref(), Some("plan"));
+        assert_eq!(
+            shown(&look(&library, "title", None)),
+            "stuck new old plan work"
+        );
+        assert_eq!(shown(&look(&library, "", Some(Only::You))), "plan");
+        let away = look(&library, "", Some(Only::Archived));
+        assert_eq!(shown(&away), "stuck old work");
+        library.archive("old", Some(0.5));
+        let tree = look(&library, "", None);
+        assert_eq!(shown(&tree), "new old plan", "something was said since");
+        library.archive("work", None);
+        library.forget("stuck");
+        let none = look(&library, "", Some(Only::Archived));
+        assert_eq!(
+            (shown(&none).as_str(), none.empty),
+            ("", "Nothing is archived.")
+        );
     }
 
     #[test]

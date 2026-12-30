@@ -204,6 +204,9 @@ pub struct Conversation {
     pub id: String,
     /// Name shown in the tree.
     pub title: String,
+    /// The user gave this name: nothing else replaces it.
+    #[serde(rename = "_named", skip_serializing_if = "std::ops::Not::not")]
+    pub named: bool,
     /// The user's folder, when there is one.
     pub source: Option<String>,
     /// Creation, in Unix seconds.
@@ -304,6 +307,24 @@ impl Conversation {
         agent.map_or(&self.mind, |agent| &agent.mind)
     }
 
+    /// The user gives it a name, which stays.
+    pub fn rename(&mut self, name: &str) -> Result<(), Refused> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Refused("a session needs a name"));
+        }
+        self.title = shorten(name, TITLE_WIDTH);
+        self.named = true;
+        Ok(())
+    }
+
+    /// Names it after what it is about, unless the user gave it a name.
+    fn entitle(&mut self, title: &str) {
+        if !self.named {
+            title.clone_into(&mut self.title);
+        }
+    }
+
     /// Gives it what another session prepared. It waits for the user to start it.
     pub fn prepare(&mut self, prepared: Prepared) {
         self.title.clone_from(&prepared.title);
@@ -316,9 +337,10 @@ impl Conversation {
         knows.retain(|fact| !fact.trim().is_empty());
         if request != prepared.request && !request.trim().is_empty() {
             prepared.title = shorten(&request, TITLE_WIDTH);
-            self.title.clone_from(&prepared.title);
         }
         (prepared.request, prepared.knows) = (request, knows);
+        let title = prepared.title.clone();
+        self.entitle(&title);
         Ok(())
     }
 
@@ -330,7 +352,7 @@ impl Conversation {
         }
         let text = prepared.opening();
         self.hear(text.as_str(), now)?;
-        self.title = prepared.title;
+        self.entitle(&prepared.title);
         Ok(text)
     }
 
@@ -427,7 +449,7 @@ impl Conversation {
                 self.next.clear();
                 self.prepared = None;
                 if self.messages.len() == 1 {
-                    self.title = title;
+                    self.entitle(&title);
                 }
                 self.seat_answerer(now);
                 self.busy = true;
@@ -508,7 +530,7 @@ impl Conversation {
             Phase::Questions
         };
         if !frame.title.is_empty() {
-            self.title.clone_from(&frame.title);
+            self.entitle(&frame.title);
         }
         self.frame = Some(frame);
         self.report = None;
@@ -878,6 +900,23 @@ mod tests {
         let mut framing = conversation(Phase::Framing);
         assert_eq!(framing.hear("x", 1.0), Ok(Heard::Noted));
         assert_eq!(framing.waiting.len(), 1);
+    }
+
+    #[test]
+    fn a_name_the_user_gave_stays() {
+        let mut c = conversation(Phase::Chat);
+        assert!(c.rename("  ").is_err());
+        c.rename("  The shop ").unwrap();
+        c.hear("Paint the door", 1.0).unwrap();
+        assert_eq!(c.title, "The shop", "not named after the first message");
+        let frame = Frame {
+            title: "Doors".into(),
+            ..Frame::default()
+        };
+        c.propose(frame, 2.0);
+        assert_eq!(c.title, "The shop", "nor after the plan");
+        c.rename("Doors and windows").unwrap();
+        assert_eq!(c.title, "Doors and windows");
     }
 
     #[test]

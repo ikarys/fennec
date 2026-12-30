@@ -9,10 +9,12 @@ use fennec_core::changes::Passage;
 use fennec_core::mind::MindChange;
 use fennec_core::reading::Since;
 use fennec_core::step::Detail;
+use fennec_core::view::care::Care;
 use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
 use fennec_core::view::steps::Doings;
+use fennec_core::view::tree::is_archived;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -65,6 +67,8 @@ struct Shown<'a> {
     beside: Option<Beside>,
     /// What its agent does now.
     live: Option<Doings>,
+    /// What can be done to keep it in order. A work of the factory is kept there.
+    care: Option<Care>,
 }
 
 /// What to do with the app of a conversation.
@@ -157,6 +161,10 @@ pub struct Settings {
     group: Option<String>,
     /// The session it goes under.
     under: Option<String>,
+    /// Its name, from now on.
+    title: Option<String>,
+    /// It is put away, or taken back.
+    archived: Option<bool>,
     /// Another model, another effort, from the next message on.
     #[serde(flatten)]
     mind: MindChange,
@@ -335,14 +343,14 @@ pub async fn revise(
     .await
 }
 
-/// Removes a prepared session.
+/// Deletes a session.
 pub async fn remove(
     State(app): App,
     Path(id): Path<String>,
     Body(_): Body<Value>,
 ) -> Result<Json<Value>> {
     let done = blocking(app, move |app| {
-        prepare::remove(app, &id)?;
+        library::remove(app, &id)?;
         Ok(json!({}))
     });
     done.await.map(Json)
@@ -436,6 +444,12 @@ pub async fn settle(
         if let Some(above) = &settings.under {
             library::put_under(app, id, above)?;
         }
+        if let Some(title) = &settings.title {
+            app.store.note(id, |c| Ok(c.rename(title)?))?;
+        }
+        if let Some(archived) = settings.archived {
+            library::archive(app, id, archived)?;
+        }
         if let Some(auto_commit) = settings.auto_commit {
             app.store.change(id, |c| {
                 if auto_commit && !c.commits_alone() {
@@ -499,6 +513,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         pages,
         beside: prepare::beside(app, id),
         live: app.lives.view(id),
+        care: (c.job.is_none()).then(|| Care::of(&c, is_archived(&c, &library))),
     };
     serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))
 }

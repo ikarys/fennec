@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Approval, DoneTask, Item, Message, Part, Progress, Report, Tab } from "../api/types";
-import { makeItem, makeLine, makePage } from "../testing-items";
+import { keep, makeItem, makeLine, makePage } from "../testing-items";
 import { ItemPage } from "./ItemPage";
 import type { ItemPageProps } from "./ItemPage";
 
@@ -21,7 +21,7 @@ const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} keep={keep} />;
   };
   const shown = render(page(changes));
   return {

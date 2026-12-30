@@ -37,6 +37,7 @@ export function Leaf({ entry, current, serves, onOpen, handle, children }: LeafP
       <StateIcon sign={sign} label={label} />
       <span className="leaf__title">{entry.title || "Untitled"}</span>
       {serves && <Icon name="app" label="Its app runs" />}
+      {entry.care.archived && <Icon name="archive" label="Archived" />}
       {children}
       <small>{(bucket === "running" && entry.count) || age(entry.updated)}</small>
       {found !== null && (

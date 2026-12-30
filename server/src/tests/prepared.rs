@@ -82,10 +82,8 @@ fn it_starts_with_what_the_user_made_of_it() {
     );
     assert!(place.prompts()[1].contains("Add a card, no points"));
     assert_eq!(place.show(&first)["beside"], json!(null));
-    for (action, body) in [("prepared", edit), ("remove", json!({}))] {
-        let late = place.post(&format!("/api/conversations/{id}/{action}"), &body);
-        assert_eq!(late.status, 409, "{action}");
-    }
+    let late = place.post(&format!("/api/conversations/{id}/prepared"), &edit);
+    assert_eq!(late.status, 409);
 }
 
 #[test]
@@ -99,6 +97,19 @@ fn one_that_is_not_wanted_goes_away_for_good() {
     assert_eq!(place.show(&first)["beside"], json!(null));
     let place = place.restart();
     assert_eq!(place.get(&format!("/api/conversations/{id}")).status, 404);
+}
+
+#[test]
+fn it_stays_when_the_one_that_prepared_it_is_deleted() {
+    let place = Place::new();
+    let (first, made) = prepared(&place);
+    let id = made["id"].as_str().unwrap();
+    place.post(&format!("/api/conversations/{first}/remove"), &json!({}));
+    let left = &place.show(id)["prepared"];
+    assert_eq!(
+        (&left["from"], left["from_title"] == ""),
+        (&json!(""), false)
+    );
 }
 
 #[test]

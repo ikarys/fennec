@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import * as api from "../api/client";
 import type { ComposerState, Item } from "../api/types";
+import type { Keep } from "../care/SessionActs";
 import { Composer } from "../composer/Composer";
 import { FactoryScreen } from "../factory/FactoryScreen";
 import { ItemPage } from "../item/ItemPage";
@@ -102,6 +103,15 @@ export function App() {
     if (to === "factory") openFactory();
   };
 
+  const keep: Keep = {
+    archive: (one, archived) => attempt(() => api.act(one, "settings", { archived })),
+    rename: (one, title) => api.act(one, "settings", { title }),
+    remove: (one) =>
+      attempt(async () => {
+        await api.act(one, "remove");
+        if (one === id) open(null);
+      }),
+  };
   const page = (of: Item) => (
     <main className="app__main">
       <ItemPage
@@ -114,6 +124,7 @@ export function App() {
         fork={fennec.fork}
         accept={fennec.accept}
         begin={(other) => attempt(() => api.act(other, "start"))}
+        keep={keep}
       />
     </main>
   );
@@ -160,6 +171,7 @@ export function App() {
             onName={api.arrange}
             onFile={(session, group) => attempt(() => api.act(session, "settings", { group }))}
             onUnder={(session, under) => attempt(() => api.act(session, "settings", { under }))}
+            keep={keep}
           />
         )}
       </Side>

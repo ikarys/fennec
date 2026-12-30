@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::conversation::Refused;
 
 /// The arrangement. A project is named by its key, a session by its id.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Library {
     /// The projects the user placed, in their order.
@@ -20,6 +20,8 @@ pub struct Library {
     filed: BTreeMap<String, String>,
     /// The session above each one that is under another. It is in the group of that one.
     under: BTreeMap<String, String>,
+    /// When the user put away each session that is, in Unix seconds.
+    archived: BTreeMap<String, f64>,
 }
 
 impl Library {
@@ -90,10 +92,24 @@ impl Library {
         self.put_under(session, &above)
     }
 
+    /// When a session was put away, if it was.
+    pub fn archived_at(&self, session: &str) -> Option<f64> {
+        self.archived.get(session).copied()
+    }
+
+    /// Puts a session away at this time, or takes it back without one. Its place is kept.
+    pub fn archive(&mut self, session: &str, at: Option<f64>) {
+        match at {
+            Some(at) => self.archived.insert(session.into(), at),
+            None => self.archived.remove(session),
+        };
+    }
+
     /// Forgets a session that is gone. The ones under it take its place in its group.
     pub fn forget(&mut self, session: &str) {
         let group = self.filed.remove(session);
         self.under.remove(session);
+        self.archived.remove(session);
         self.under.retain(|below, above| {
             if above != session {
                 return true;

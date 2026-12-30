@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import type { Arrangement } from "../api/client";
 import type { Branch, Entry, Group, Stem, Tree } from "../api/types";
+import { SessionActs } from "../care/SessionActs";
+import type { Keep } from "../care/SessionActs";
 import { Icon } from "../ui/Icon";
 import { NameField } from "../ui/NameField";
 import { BranchLine, Sum } from "./BranchLine";
@@ -34,12 +36,16 @@ export interface SessionTreeProps {
   onFile: (id: string, group: string) => Promise<unknown>;
   /** Puts a session under another one. */
   onUnder: (id: string, above: string) => Promise<unknown>;
+  /** What keeps the sessions in order. */
+  keep: Keep;
 }
 
 /** The sessions under their project, in the groups the user made. Everything the mouse moves, the keyboard does too. */
-export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, onFile, onUnder }: SessionTreeProps) {
+export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, onFile, onUnder, keep }: SessionTreeProps) {
   const folds = useFolds();
   const [naming, setNaming] = useState<{ project: string; was: string } | null>(null);
+  /** The session whose name is being typed. */
+  const [titling, setTitling] = useState("");
   const drag = useDrag(({ project: key, session }, { project, group, above, after }) => {
     if (session === null) return onArrange("projects/place", { key, beside: project, after });
     return above === "" ? onFile(session, group) : onUnder(session, above);
@@ -57,17 +63,32 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
     const beside = tree.projects[tree.projects.findIndex((one) => one.key === key) + step];
     if (beside !== undefined) void onArrange("projects/place", { key, beside: beside.key, after: step > 0 });
   };
-  const leaf = (project: string, entry: Entry, heads = false, sum?: ReactNode) => (
-    <Leaf
-      entry={entry}
-      current={entry.id === current}
-      serves={entry.id === tree.serving}
-      onOpen={onOpen}
-      handle={drag.handle({ project, session: entry.id, heads })}
-    >
-      {sum}
-    </Leaf>
-  );
+  const leaf = (project: string, entry: Entry, heads = false, sum?: ReactNode) => {
+    const { id, title, care } = entry;
+    if (titling === id) {
+      return (
+        <div className="tree__naming">
+          <NameField label="Session name" initial={title} onName={(name) => keep.rename(id, name)} onClose={() => setTitling("")} />
+        </div>
+      );
+    }
+    return (
+      <div className="leafline">
+        <Leaf
+          entry={entry}
+          current={id === current}
+          serves={id === tree.serving}
+          onOpen={onOpen}
+          handle={drag.handle({ project, session: id, heads })}
+        >
+          {sum}
+        </Leaf>
+        <span className="leafline__acts">
+          <SessionActs id={id} title={title} care={care} keep={keep} onRename={() => setTitling(id)} />
+        </span>
+      </div>
+    );
+  };
   const stems = (project: string, group: string, sessions: Stem[]) =>
     sessions.map((stem) => {
       const { id, title, under, holds } = stem;
