@@ -1,11 +1,13 @@
 //! Works done alone, from the approval to the page the user comes back to.
 
 use std::fs;
+use std::sync::mpsc;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use super::place::{Place, done, log, plan};
+use super::waiting::step;
 
 /// Has a plan written, writes the rest of the script, then approves. Returns the plan's page.
 fn approve(place: &Place, id: &str, plan: String, script: impl FnOnce(&Place)) -> Value {
@@ -151,7 +153,7 @@ fn three_failures_are_off_track_and_only_a_true_verdict_counts() {
 fn a_note_left_at_the_end_is_done_before_it_finishes() {
     let place = Place::new();
     let id = place.conversation("");
-    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let (go, wait) = mpsc::channel::<()>();
     approve(&place, &id, plan("true", &json!([])), |place| {
         place.does(move |_, _| {
             wait.recv_timeout(Duration::from_secs(10))
@@ -164,12 +166,72 @@ fn a_note_left_at_the_end_is_done_before_it_finishes() {
     let c = place.act(&id, "messages", &json!({ "text": "also blue" }));
     assert_eq!(
         c["composer"]["leave"],
-        "Noted. It will do it before it finishes."
+        "Noted. It will read it after this step, or do it before it finishes."
     );
     go.send(()).unwrap();
     let c = place.until(&id, |c| c["phase"] == "done");
     assert!(place.prompts()[2].contains("Notes from the user:\nalso blue"));
     assert_eq!(report(&c)["done"], json!(["second"]));
+}
+
+#[test]
+fn a_note_is_read_between_two_steps_and_what_was_done_stays_under_its_task() {
+    let place = Place::new();
+    let id = place.conversation("");
+    let (go, wait) = mpsc::channel::<()>();
+    let (judge, look) = mpsc::channel::<()>();
+    let (tell, told) = mpsc::channel::<Option<String>>();
+    let tell_too = tell.clone();
+    let tasks = json!([
+        { "id": "a", "title": "one", "proof": "p", "check": "" },
+        { "id": "b", "title": "two", "proof": "p", "check": "true" },
+    ]);
+    approve(&place, &id, plan("true", &tasks), |place| {
+        place.tells(move |_, hear, _| {
+            wait.recv().unwrap();
+            for name in ["read a", "read b"] {
+                tell.send(step(hear, name)).unwrap();
+            }
+            Ok(done("did one"))
+        });
+        place.tells(move |_, hear, _| {
+            look.recv().unwrap();
+            tell_too.send(step(hear, "read c")).unwrap();
+            Ok(r#"{"ok": true, "why": "seen"}"#.into())
+        });
+        place.says(done("did two"));
+        place.says(r#"{"missing": "", "settled": [], "choices": []}"#);
+    });
+    place.until(&id, |c| c["phase"] == "working");
+    let c = place.act(&id, "messages", &json!({ "text": "in blue" }));
+    assert_eq!(
+        c["composer"]["leave"],
+        "Noted. It will read it after this step, or with the next task."
+    );
+    go.send(()).unwrap();
+    assert!(told.recv().unwrap().unwrap().contains("in blue"));
+    assert_eq!(told.recv().unwrap(), None, "it is read once");
+    place.act(&id, "messages", &json!({ "text": "and big" }));
+    judge.send(()).unwrap();
+    assert_eq!(told.recv().unwrap(), None, "who judges reads no note");
+    let c = place.until(&id, |c| c["phase"] == "done");
+    let next = &place.prompts()[3];
+    assert!(next.contains("Notes from the user:\nand big\n"), "{next}");
+    let notes: Vec<&Value> = c["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| &m["note"])
+        .collect();
+    assert!(notes.contains(&&json!("read while it worked")));
+    let rows = &c["sheet"]["progress"]["tasks"][0]["work"]["rows"];
+    let on = |at: usize| rows[at]["on"].as_str().unwrap();
+    assert_eq!(
+        (on(1), on(2), rows.as_array().unwrap().len()),
+        ("a", "b", 3)
+    );
+    let detail = format!("/api/conversations/{id}/steps/{}", rows[2]["id"]);
+    assert_eq!(place.get(&detail).body["text"], "read b");
 }
 
 #[test]

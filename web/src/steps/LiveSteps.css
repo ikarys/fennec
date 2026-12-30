@@ -1,0 +1,7 @@
+/* From side to side of the block it is in, like the steps. */
+.steps__live {
+  max-height: 46vh;
+  margin: 0 -14px;
+  padding: 0 14px;
+  overflow-y: auto;
+}

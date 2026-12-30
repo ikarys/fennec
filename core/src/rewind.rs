@@ -56,6 +56,7 @@ impl Conversation {
         (self.frame, self.report, self.last_item) = (None, None, None);
         (self.asked, self.notes, self.waiting) = (Vec::new(), Vec::new(), Vec::new());
         self.next.clear();
+        self.did.clear();
         self.proposal = None;
         self.additions = 0;
         self.session.clone_from(&mark.session);

@@ -1,4 +1,7 @@
+import type { Doings } from "../api/step-types";
 import type { Sheet } from "../api/types";
+import { LiveSteps } from "../steps/LiveSteps";
+import { WorkFold } from "../steps/WorkFold";
 import { Card } from "../ui/Card";
 import { ago } from "../ui/text";
 import { TaskList, Track } from "./Tasks";
@@ -7,20 +10,32 @@ import "./sheets.css";
 /** Props for {@link WorkSheet}. */
 export interface WorkSheetProps {
   sheet: Extract<Sheet, { kind: "work" }>;
+  /** What the agent does now, `null` when it does nothing or when what it does is a check. */
+  live: Doings | null;
 }
 
 /** Where a work is while it runs. */
-export function WorkSheet({ sheet: { progress, now, started } }: WorkSheetProps) {
+export function WorkSheet({ sheet: { progress, now, started }, live }: WorkSheetProps) {
+  const whole = progress.tasks.length === 0;
   return (
     <Card icon="work" title={now.title}>
       <Track progress={progress} time={started ? `Started ${ago(started)}` : ""} />
       <div>
         {now.gives !== "" && <p className="now__gives">{now.gives}</p>}
-        <p className="now__step" aria-live="polite">
-          {now.step}
-        </p>
+        {live === null && (
+          <p className="now__step" aria-live="polite">
+            {now.step}
+          </p>
+        )}
       </div>
-      <TaskList progress={progress} />
+      {whole ? (
+        <div>
+          {progress.work !== null && <WorkFold work={progress.work} />}
+          {live !== null && <LiveSteps doings={live} />}
+        </div>
+      ) : (
+        <TaskList progress={progress} live={live} />
+      )}
     </Card>
   );
 }

@@ -3,7 +3,9 @@
 use serde::Serialize;
 
 use crate::conversation::{Conversation, Phase};
+use crate::factory::graph::ME;
 use crate::view::canvas::{Canvas, Face};
+use crate::view::steps::Work;
 
 /// A work of the factory.
 #[derive(Debug, PartialEq, Serialize)]
@@ -31,6 +33,8 @@ pub struct Turn<'a> {
     pub note: &'a str,
     /// Seconds spent, 0 for the user.
     pub took: f64,
+    /// What was done, step by step: with the last turn of who did it several times.
+    pub work: Option<Work>,
 }
 
 impl<'a> JobView<'a> {
@@ -39,7 +43,13 @@ impl<'a> JobView<'a> {
         let job = c.job.as_ref()?;
         let graph = job.graph.as_ref();
         let canvas = |graph| Canvas::live(graph, job, c.frame.as_ref(), works(c));
-        let trail = job.trail.iter().map(|pass| Turn {
+        let last = |at: usize| {
+            let pass = &job.trail[at];
+            let mut later = job.trail[at + 1..].iter();
+            pass.who != ME && !later.any(|next| next.step == pass.step && next.who != ME)
+        };
+        let work = |at: usize| Work::of(c.did.get(&job.trail[at].step).filter(|_| last(at))?);
+        let trail = job.trail.iter().enumerate().map(|(at, pass)| Turn {
             face: Face::find(&job.team, &pass.who),
             ok: pass.ok,
             back: graph
@@ -48,6 +58,7 @@ impl<'a> JobView<'a> {
                 .unwrap_or_default(),
             note: &pass.note,
             took: pass.took,
+            work: work(at),
         });
         Some(Self {
             face: holder(c),
@@ -125,5 +136,23 @@ mod tests {
         assert_eq!(serde_json::to_value(sent).unwrap()["taken"], 1);
         c.end_work(Ending::Stopped, &[], 10.0);
         assert_eq!(mark(&c, "s1"), Some(Mark::Todo));
+    }
+
+    #[test]
+    fn what_was_done_for_a_step_is_with_the_last_turn_of_who_did_it() {
+        let mut team = Team::default();
+        team.start_up(0.0).unwrap();
+        let mut c = Conversation::new("c".into(), None, 0.0);
+        let job = Job::through(&team.flows[1], &team.agents);
+        c.enlist(job, Role::User, "a bug", "a bug".into(), 1.0);
+        for step in ["s1", "s2", "s1"] {
+            c.keep_steps(step, vec![crate::step::Step::Name("read a".into())]);
+            c.hand_on(step, ItemStatus::Done, "", 2.0);
+        }
+        let trail = JobView::of(&c).unwrap().trail;
+        let rows = trail
+            .iter()
+            .map(|turn| turn.work.as_ref().map(|work| work.rows.len()));
+        assert_eq!(rows.collect::<Vec<_>>(), [None, Some(1), Some(2)]);
     }
 }

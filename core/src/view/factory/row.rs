@@ -12,7 +12,7 @@ use crate::view::canvas::Face;
 use crate::view::entry::{Project, urgency};
 use crate::view::factory::Calendar;
 use crate::view::job::{holder, works};
-use crate::view::progress::{Mark, Progress};
+use crate::view::progress::{self, Mark};
 use crate::view::standing::{Bucket, Sign, Standing, Tone};
 
 /// How many of the works that are over are shown.
@@ -182,7 +182,7 @@ fn row(c: &Conversation) -> Row {
     let job = c.job.as_ref();
     let frame = c.frame.as_ref();
     let hand = |job: &crate::factory::job::Job, frame: &Frame| -> Vec<Hand> {
-        let marks = Progress::of(c).marks;
+        let marks = progress::marks(c);
         let tasks = frame.tasks.iter().zip(marks);
         // What the user added at the end is not a step.
         tasks

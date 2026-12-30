@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { Approval, Item, Message, Part, Progress, Report, Tab, Task } from "../api/types";
+import type { Approval, DoneTask, Item, Message, Part, Progress, Report, Tab } from "../api/types";
 import { makeItem, makeLine, makePage } from "../testing-items";
 import { ItemPage } from "./ItemPage";
 import type { ItemPageProps } from "./ItemPage";
 
-const task = (id: string, status: Task["status"]): Task => ({ id, title: `Task ${id}`, proof: `Proof ${id}`, summary: "", status });
-const progress: Progress = { marks: ["done", "now"], text: "Task 2 of 2", tasks: [task("a", "done"), task("b", "doing")], current: 1, under_way: true };
+const task = (id: string, status: DoneTask["status"], work: DoneTask["work"] = null): DoneTask => ({ id, title: `Task ${id}`, proof: `Proof ${id}`, summary: "", status, work });
+const progress: Progress = { marks: ["done", "now"], text: "Task 2 of 2", tasks: [task("a", "done"), task("b", "doing")], work: null, current: 1, under_way: true };
 const report: Report = {
   heading: "It is finished", options: [], picture: "", done: ["Made it"],
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
@@ -46,6 +46,23 @@ test("a work shows its current task", () => {
   const page = show({ sheet: { kind: "work", progress, now: { title: "Task b", gives: "", step: "Running the tests" }, started: 1 } });
   expect(page.text()).toContain("Running the tests");
   expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("Task b");
+});
+
+test("what was done is under each task, and what is being done under the current one", async () => {
+  const work = { summary: [{ text: "2 steps", tone: "plain" as const }], rows: [makeLine({ on: "make a" })] };
+  const tasks = [task("a", "done", work), task("b", "doing")];
+  const now = { title: "Task b", gives: "", step: "Running the tests" };
+  const live = { rows: [makeLine({ on: "make b" })], line: "Running" };
+  const page = show({ sheet: { kind: "work", progress: { ...progress, tasks }, now, started: 1 }, live });
+  expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("make b");
+  expect(page.text()).not.toContain("make a");
+  await press(/2 steps/);
+  expect(page.text()).toContain("make a");
+  // In one piece: there is no list to put it under.
+  page.change({ sheet: { kind: "work", progress: { ...progress, tasks: [], work }, now, started: 1 } });
+  expect(page.text()).toMatch(/2 steps.*make b/);
+  page.change({ sheet: { kind: "report", progress: { ...progress, tasks: [], work }, report, started: 1, ended: 2 }, live: null });
+  expect(page.text()).toContain("2 steps");
 });
 
 test("a blocked work asks its question once, and the answer goes back to it", async () => {

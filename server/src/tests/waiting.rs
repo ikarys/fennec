@@ -11,7 +11,7 @@ use super::place::{Place, log};
 use crate::engine::Hear;
 
 /// Runs a step to its end, then asks what was said meanwhile.
-fn step(hear: &mut Hear, what: &str) -> Option<String> {
+pub(super) fn step(hear: &mut Hear, what: &str) -> Option<String> {
     hear(Report::Step { text: what.into() });
     hear(Report::Done {
         ms: 1,

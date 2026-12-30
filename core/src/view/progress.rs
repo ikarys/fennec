@@ -6,20 +6,33 @@ use crate::conversation::{Conversation, Phase};
 use crate::plan::{Frame, Task, TaskStatus};
 use crate::text::plural;
 use crate::view::activity;
+use crate::view::steps::Work;
 
 /// The progress of a work.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Serialize)]
 pub struct Progress<'a> {
     /// One mark per task, a single one for a work in one piece.
     pub marks: Vec<Mark>,
     /// Where it is, in words; "" for a work in one piece.
     pub text: String,
     /// The tasks, as they stand.
-    pub tasks: &'a [Task],
+    pub tasks: Vec<TaskView<'a>>,
+    /// What was done for a work in one piece.
+    pub work: Option<Work>,
     /// Position of the task being done, or the next one.
     pub current: Option<usize>,
     /// It still runs, or waits in line.
     pub under_way: bool,
+}
+
+/// A task, with what was done for it.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct TaskView<'a> {
+    /// The task.
+    #[serde(flatten)]
+    pub task: &'a Task,
+    /// What was done for it, `None` before anything.
+    pub work: Option<Work>,
 }
 
 /// How a step is drawn.
@@ -41,27 +54,8 @@ pub enum Mark {
 impl<'a> Progress<'a> {
     /// Reads it from a conversation.
     pub fn of(c: &'a Conversation) -> Self {
-        let tasks = c.frame.as_ref().map_or(&[][..], |frame| &frame.tasks);
-        let (works, under_way) = (c.phase == Phase::Working, c.phase.under_way());
-        let current = c
-            .frame
-            .as_ref()
-            .filter(|_| under_way)
-            .and_then(Frame::current);
-        let mut marks: Vec<Mark> = tasks
-            .iter()
-            .enumerate()
-            .map(|(at, task)| {
-                if works && current == Some(at) {
-                    Mark::Now
-                } else {
-                    Mark::of(task.status)
-                }
-            })
-            .collect();
-        if tasks.is_empty() || (works && current.is_none()) {
-            marks.push(whole(c.phase));
-        }
+        let tasks = tasks(c);
+        let current = current(c);
         let done = tasks
             .iter()
             .filter(|task| task.status == TaskStatus::Done)
@@ -77,14 +71,49 @@ impl<'a> Progress<'a> {
             (all, None) if done == all => plural(done, unit) + " done",
             (all, None) => format!("{done} of {all} {unit}s done"),
         };
+        let work = |id: &str| c.did.get(id).and_then(|steps| Work::of(steps));
+        let tasks = tasks.iter().map(|task| TaskView {
+            task,
+            work: work(&task.id),
+        });
         Self {
-            marks,
+            marks: marks(c),
             text,
-            tasks,
+            tasks: tasks.collect(),
+            work: work(""),
             current,
-            under_way,
+            under_way: c.phase.under_way(),
         }
     }
+}
+
+/// The tasks of a work.
+fn tasks(c: &Conversation) -> &[Task] {
+    c.frame.as_ref().map_or(&[], |frame| &frame.tasks)
+}
+
+/// Position of the task being done, or the next one.
+fn current(c: &Conversation) -> Option<usize> {
+    let frame = c.frame.as_ref().filter(|_| c.phase.under_way());
+    frame.and_then(Frame::current)
+}
+
+/// One mark per task, a single one for a work in one piece.
+pub fn marks(c: &Conversation) -> Vec<Mark> {
+    let (tasks, current) = (tasks(c), current(c));
+    let works = c.phase == Phase::Working;
+    let marks = tasks.iter().enumerate().map(|(at, task)| {
+        if works && current == Some(at) {
+            Mark::Now
+        } else {
+            Mark::of(task.status)
+        }
+    });
+    let mut marks: Vec<Mark> = marks.collect();
+    if tasks.is_empty() || (works && current.is_none()) {
+        marks.push(whole(c.phase));
+    }
+    marks
 }
 
 impl Mark {

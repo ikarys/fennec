@@ -29,6 +29,19 @@
   white-space: pre-wrap;
 }
 
+/* At the top of the block of an answer. */
+.said > .sum > .sum__line {
+  margin: -5px -14px 6px;
+  padding-block: 5px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Nothing was said after it: the line is all there is. */
+.said > .sum:last-child > .sum__line:last-child {
+  margin-bottom: -5px;
+  border-bottom: 0;
+}
+
 /* Beside the first line of a long request. */
 .said__line .acts {
   align-self: flex-start;

@@ -1,5 +1,5 @@
 //! What the user says while the agent works: it waits, is read between two steps or answered next, or goes back to
-//! the line.
+//! the line. For a work left alone it is a note, read between two steps too, or with the next task.
 
 use serde::{Deserialize, Serialize};
 
@@ -54,6 +54,37 @@ impl Conversation {
             });
         }
         Some(fill(prompts::MIDWAY, &[("text", &told)]))
+    }
+
+    /// All the notes go with a task that starts. Gives them, one per line.
+    pub fn tell_notes(&mut self) -> String {
+        self.told = self.notes.len();
+        self.notes.join("\n")
+    }
+
+    /// The notes the turn that runs was not given.
+    pub fn unread_notes(&self) -> &[String] {
+        self.notes.get(self.told..).unwrap_or_default()
+    }
+
+    /// The agent reads the notes left since its task started. Gives what it is told, `None` when there is nothing new.
+    pub fn read_notes(&mut self) -> Option<String> {
+        let unread = self.unread_notes().to_vec();
+        for note in &unread {
+            let mut said = self.messages.iter_mut().rev();
+            // A note is in the log since it was said.
+            let said =
+                said.find(|said| said.role == Role::User && !said.midway && said.text == *note);
+            said.into_iter().for_each(|said| said.midway = true);
+        }
+        self.told = self.notes.len();
+        (!unread.is_empty()).then(|| fill(prompts::MIDWAY, &[("text", &unread.join("\n\n"))]))
+    }
+
+    /// The task was answered: the notes it was given are read. False when there was none.
+    pub fn drop_told(&mut self) -> bool {
+        let told = std::mem::take(&mut self.told).min(self.notes.len());
+        self.notes.drain(..told).count() > 0
     }
 
     /// What still waits once a turn is over becomes a request, or a note when the work goes on.
@@ -117,6 +148,27 @@ mod tests {
         assert!(!c.messages[0].midway && c.messages[2].midway && c.messages[3].midway);
         assert_eq!(c.read_midway(did, 5.0), None);
         assert_eq!(c.messages.len(), 4, "nothing was read: nothing moves");
+    }
+
+    #[test]
+    fn a_note_is_read_once_and_kept_until_the_task_is_answered() {
+        let mut c = working();
+        c.phase = Phase::Working;
+        c.notes.push("in red".into());
+        assert_eq!((c.tell_notes().as_str(), c.read_notes()), ("in red", None));
+        c.hear("no tax", 4.0).unwrap();
+        assert_eq!(c.unread_notes(), ["no tax"]);
+        let told = c.read_notes().unwrap();
+        assert!(
+            told.contains("no tax") && !told.contains("in red"),
+            "{told}"
+        );
+        assert!(c.messages.last().unwrap().midway);
+        assert_eq!((c.read_notes(), c.notes.len()), (None, 2));
+        c.hear("too late", 5.0).unwrap();
+        assert!(c.drop_told());
+        assert_eq!(c.notes, ["too late"]);
+        assert!(!c.drop_told());
     }
 
     #[test]

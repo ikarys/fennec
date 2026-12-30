@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use fennec_core::conversation::Phase;
 use fennec_core::live::Live;
 use fennec_core::view::steps::Doings;
 use fennec_engine::protocol::Report;
@@ -92,17 +93,25 @@ fn tell(app: &Fennec, id: &str) {
     }
 }
 
-/// Gives the agent what the user said meanwhile. What it did so far leaves the turn that runs for the log, above these
-/// words. Nobody speaks to a turn asked apart, nor to one that writes for Fennec alone.
+/// Gives the agent what the user said meanwhile. In a talk, what it did so far leaves the turn that runs for the log,
+/// above these words; a note for a work is there already. Nobody speaks to a turn asked apart, nor to one that writes
+/// for Fennec alone.
 fn between(app: &Fennec, id: &str) -> Option<String> {
     let listens = app.lives.change(id, |live| !live.silent)?;
-    if !listens || app.store.get(id).ok()?.waiting.is_empty() {
+    let c = app.store.get(id).ok()?;
+    if !listens || c.waiting.is_empty() && c.unread_notes().is_empty() {
         return None;
     }
     let stop = app.store.stop(id).ok()?;
     let read = app.store.update(id, |c| {
         // Taken back or stopped meanwhile: it is not read.
-        if c.waiting.is_empty() || stop.is_set() {
+        if stop.is_set() {
+            return None;
+        }
+        if c.phase == Phase::Working {
+            return c.read_notes();
+        }
+        if c.waiting.is_empty() {
             return None;
         }
         let did = app.lives.change(id, |live| {

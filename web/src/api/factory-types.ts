@@ -1,5 +1,6 @@
 /** What the server sends about the factory. The rules behind each field live in `fennec-core`, never here. */
 
+import type { Work } from "./step-types";
 import type { Brain, Pick, Project, Sign, StepMark, Tone } from "./types";
 
 /** Someone who takes part: an agent, or the user. */
@@ -60,6 +61,8 @@ export interface Turn {
   note: string;
   /** Seconds spent, 0 for the user. */
   took: number;
+  /** What was done, with the last turn of who did it several times. */
+  work: Work | null;
 }
 
 /** What a work of the factory shows besides what a session has. */

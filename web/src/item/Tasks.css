@@ -59,30 +59,35 @@
   list-style: none;
 }
 
-.task {
+.task__line {
   display: flex;
   gap: 9px;
   padding: 3px 0;
 }
 
-.task > .icon {
+/* Under its title. */
+.task > .sum > .sum__line {
+  padding-left: 37px;
+}
+
+.task__line > .icon {
   margin-top: 3px;
   color: var(--faint);
 }
 
-.task--done > .icon {
+.task--done > .task__line > .icon {
   color: var(--ok);
 }
 
-.task--doing > .icon {
+.task--doing > .task__line > .icon {
   color: var(--run);
 }
 
-.task--blocked > .icon {
+.task--blocked > .task__line > .icon {
   color: var(--you);
 }
 
-.task--failed > .icon {
+.task--failed > .task__line > .icon {
   color: var(--bad);
 }
 
@@ -92,7 +97,7 @@
 }
 
 .task[aria-current] .task__title,
-.task[aria-current] summary {
+.task[aria-current] .fold > summary {
   font-weight: 650;
 }
 

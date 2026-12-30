@@ -123,11 +123,19 @@ export interface Frame {
 /** How a step is drawn. */
 export type StepMark = "todo" | "now" | "done" | "needs" | "bad";
 
+/** A task of a work, with what was done for it. */
+export interface DoneTask extends Task {
+  /** `null` before anything. */
+  work: Work | null;
+}
+
 /** How far a work is. */
 export interface Progress {
   marks: StepMark[];
   text: string;
-  tasks: Task[];
+  tasks: DoneTask[];
+  /** What was done for a work in one piece. */
+  work: Work | null;
   current: number | null;
   under_way: boolean;
 }

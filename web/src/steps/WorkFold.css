@@ -1,14 +1,13 @@
-/* One line at the top of the block of the answer, from side to side. */
+/* From side to side of the block it is in. */
 .sum__line {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 14px;
   align-items: center;
   width: calc(100% + 28px);
-  margin: -5px -14px 6px;
-  padding: 5px 14px;
+  margin: 0 -14px;
+  padding: 3px 14px;
   color: var(--soft);
-  border-bottom: 1px solid var(--line);
   font-size: 13px;
   text-align: left;
 }
@@ -27,10 +26,4 @@
 
 .sum__line[aria-expanded="true"] .icon {
   rotate: 90deg;
-}
-
-/* Nothing was said after it: the line is all there is. */
-.sum:last-child > .sum__line:last-child {
-  margin-bottom: -5px;
-  border-bottom: 0;
 }

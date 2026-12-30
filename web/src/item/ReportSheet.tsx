@@ -1,4 +1,5 @@
 import type { Proof, Report, Sheet } from "../api/types";
+import { WorkFold } from "../steps/WorkFold";
 import { Card } from "../ui/Card";
 import { Fold } from "../ui/Fold";
 import { Icon } from "../ui/Icon";
@@ -21,6 +22,7 @@ export function ReportSheet({ sheet: { progress, report, started, ended } }: Rep
       <Track progress={progress} time={ended ? `Took ${took(started, ended)}` : ""} />
       <div className="sheet">
         <Done lines={report.done} />
+        {progress.work !== null && <WorkFold work={progress.work} />}
         {report.proof.length > 0 && <Proofs proofs={report.proof} />}
         {report.evidence !== "" && (
           <Fold summary={report.evidence_label} open={report.went_wrong}>

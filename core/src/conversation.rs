@@ -1,6 +1,6 @@
 //! A conversation: what was said, the work it led to, and the moves from one phase to the next.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -239,6 +239,10 @@ pub struct Conversation {
     /// What the user said that the agent has not read yet.
     #[serde(rename = "_notes")]
     pub notes: Vec<String>,
+    /// How many of these notes the turn that runs was given. They are dropped once it answers: a model that leaves must
+    /// not lose what the user said.
+    #[serde(rename = "_told")]
+    pub told: usize,
     /// What the user said while it answers, not read yet. Once all stops it is offered again in the line.
     #[serde(rename = "_waiting", skip_serializing_if = "Vec::is_empty")]
     pub waiting: Vec<Waiting>,
@@ -254,6 +258,9 @@ pub struct Conversation {
     /// Result of a work in one piece.
     #[serde(rename = "_last_item")]
     pub last_item: Option<ItemResult>,
+    /// What the agent did for each task of the plan, by its id. "" for a work in one piece.
+    #[serde(rename = "_did", skip_serializing_if = "BTreeMap::is_empty")]
+    pub did: BTreeMap<String, Vec<Step>>,
 }
 
 impl Conversation {
@@ -332,8 +339,14 @@ impl Conversation {
 
     /// The numbers of the steps that have something to show.
     pub fn shown_steps(&self) -> HashSet<u64> {
-        let steps = self.messages.iter().flat_map(|message| &message.steps);
+        let answers = self.messages.iter().map(|message| &message.steps);
+        let steps = answers.chain(self.did.values()).flatten();
         steps.filter_map(Step::id).collect()
+    }
+
+    /// Keeps what a turn did for a task, after what was already done for it. "" is a work in one piece.
+    pub fn keep_steps(&mut self, task: &str, steps: Vec<Step>) {
+        self.did.entry(task.into()).or_default().extend(steps);
     }
 
     /// The questions that wait for the user: the ones of the discussion, else the ones of the plan.
@@ -475,6 +488,7 @@ impl Conversation {
         self.report = None;
         self.additions = 0;
         self.last_item = None;
+        self.did.clear();
     }
 
     /// The user approves the plan.
@@ -646,6 +660,7 @@ impl Conversation {
         self.asked.clear();
         self.next.clear();
         self.report = None;
+        self.did.clear();
         self.say(Role::System, "Its changes are gone.", now);
     }
 }

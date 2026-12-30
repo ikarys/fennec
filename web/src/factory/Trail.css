@@ -41,6 +41,15 @@
   vertical-align: -0.2em;
 }
 
+/* Under the words, over the whole width. */
+.trail .sum {
+  grid-column: 1 / -1;
+}
+
+.trail .sum__line {
+  padding-left: 43px;
+}
+
 .trail__none {
   margin-top: 12px;
   color: var(--faint);

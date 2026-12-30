@@ -13,7 +13,7 @@ export interface NowProps {
 }
 
 /** What stands now: what another session prepared, the plan, the work, or its result. */
-export function Now({ item: { prepared, sheet, files_url: filesUrl }, act }: NowProps) {
+export function Now({ item: { prepared, sheet, live, files_url: filesUrl }, act }: NowProps) {
   if (prepared !== null) return <PreparedSheet prepared={prepared} act={act} />;
   switch (sheet?.kind) {
     case undefined:
@@ -32,7 +32,7 @@ export function Now({ item: { prepared, sheet, files_url: filesUrl }, act }: Now
         />
       );
     case "work":
-      return <WorkSheet sheet={sheet} />;
+      return <WorkSheet sheet={sheet} live={live} />;
     case "report": {
       const { heading: q, options, picture } = sheet.report;
       return (

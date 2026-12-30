@@ -58,8 +58,8 @@ impl<'a> Composer<'a> {
                 "Say it now, read after this step",
                 "Add or correct something while it works",
             ),
-            Phase::Working | Phase::Queued if more => ("Note", "Leave a note for the next task"),
-            Phase::Working | Phase::Queued => ("Note", "Leave a note"),
+            Phase::Working => ("Note", "Add or correct something while it works"),
+            Phase::Queued => ("Note", "Leave a note, read when it starts"),
             Phase::Blocked => ("Answer", "Answer, and it goes on"),
             Phase::OffTrack => ("Fix", "Tell it what to change, and it goes on"),
             Phase::Ready | Phase::Questions => ("Correct", "Correct something, or just talk"),
@@ -69,11 +69,17 @@ impl<'a> Composer<'a> {
             "" => placeholder,
             hint => hint,
         };
-        let leave = match (c.phase.under_way(), c.notes.is_empty(), more) {
-            (false, ..) => "",
-            (_, true, _) => "You can leave, this page will call you.",
-            (_, _, true) => "Noted. It will read it when it starts the next task.",
-            _ => "Noted. It will do it before it finishes.",
+        let leave = match (c.phase, c.unread_notes().is_empty()) {
+            (Phase::Queued | Phase::Working, true) => "You can leave, this page will call you.",
+            (Phase::Queued, _) => "Noted. It will read it when it starts.",
+            // Its last words or a check may run: then there is no step left to read it after.
+            (Phase::Working, _) if more => {
+                "Noted. It will read it after this step, or with the next task."
+            }
+            (Phase::Working, _) => {
+                "Noted. It will read it after this step, or do it before it finishes."
+            }
+            _ => "",
         };
         let talks = matches!(c.phase, Phase::Chat | Phase::Done) && c.questions().is_empty();
         let unread = c.unread();
@@ -156,7 +162,22 @@ mod tests {
         assert!(
             composer(Phase::Queued, planned)
                 .leave
+                .ends_with("when it starts.")
+        );
+        let going = |c: &mut Conversation| planned(c);
+        assert!(
+            composer(Phase::Working, going)
+                .leave
                 .ends_with("the next task.")
+        );
+        let read = |c: &mut Conversation| {
+            noted(c);
+            c.read_notes();
+        };
+        assert!(
+            composer(Phase::Working, read)
+                .leave
+                .starts_with("You can leave")
         );
         assert_eq!(composer(Phase::Done, noted).leave, "");
     }

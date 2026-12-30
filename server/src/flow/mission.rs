@@ -140,9 +140,12 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
         if turn::time_left(&app.store.get(id)?).is_some_and(|left| left.is_zero()) {
             return Ok(ItemResult::failed(&format!("It ran out of time. {retry}")));
         }
-        let (prompt, notes) = hand_over(app, id, piece, &retry)?;
+        let prompt = hand_over(app, id, piece, &retry)?;
         let turn = turn::ask(app, id, &prompt, On::Work, false)?;
+        let task = piece.task.as_deref().unwrap_or_default();
         app.lives.end(id);
+        app.store
+            .update(id, |c| c.keep_steps(task, turn.did.steps))?;
         let said = match turn.text {
             Ok(said) => said,
             // It is waited for, and this was not an attempt.
@@ -153,9 +156,7 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
                 continue;
             }
         };
-        // Dropped only once read: a restart or a model that left must not lose what the user said.
-        app.store
-            .update(id, |c| drop(c.notes.drain(..notes.min(c.notes.len()))))?;
+        let noted = app.store.update(id, Conversation::drop_told)?;
         let raw = match reply::object(&said) {
             Ok(raw) => raw,
             Err(error) => {
@@ -168,9 +169,7 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
             change_list(app, id, &raw)?;
         }
         // Only the user asks for a session: here, in a note.
-        if notes > 0
-            && let Some(session) = Prepared::read(&raw, &app.store.get(id)?)
-        {
+        if noted && let Some(session) = Prepared::read(&raw, &app.store.get(id)?) {
             prepare(app, id, session)?;
         }
         if reply::text(&raw, "status") == "blocked" {
@@ -226,16 +225,17 @@ fn refusal(c: &Conversation, piece: &Piece, raw: &Map<String, Value>) -> Option<
     })
 }
 
-/// What the agent is told for one attempt, and how many of the user's notes it holds.
-fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<(String, usize)> {
-    let c = app.store.update(id, |c| {
+/// What the agent is told for one attempt, the notes of the user with it.
+fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<String> {
+    let (c, notes) = app.store.update(id, |c| {
         let task = piece
             .task
             .as_ref()
             .and_then(|task| c.frame.as_mut()?.task_mut(task));
         task.into_iter()
             .for_each(|task| task.status = TaskStatus::Doing);
-        c.clone()
+        let notes = c.tell_notes();
+        (c.clone(), notes)
     })?;
     let step = piece.task.as_deref().unwrap_or_default();
     let member = c.job.as_ref().map(|job| job.brief(step, &whose(&c, piece)));
@@ -250,10 +250,10 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<(Stri
     } else {
         format!("Prove it with: {}\n", piece.check)
     };
-    let notes = if c.notes.is_empty() {
-        String::new()
+    let notes = if notes.is_empty() {
+        notes
     } else {
-        format!("Notes from the user:\n{}\n", c.notes.join("\n"))
+        format!("Notes from the user:\n{notes}\n")
     };
     let tasks: Vec<Value> = frame
         .tasks
@@ -271,7 +271,7 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<(Stri
         ("retry", retry),
         ("tasks", &Value::Array(tasks).to_string()),
     ];
-    Ok((prompts::fill(prompts::TASK, &values), c.notes.len()))
+    Ok(prompts::fill(prompts::TASK, &values))
 }
 
 /// Applies the changes the agent asks for in the list of tasks, and keeps a trace of them for the user.

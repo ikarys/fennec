@@ -1,4 +1,5 @@
 import type { Turn } from "../api/factory-types";
+import { WorkFold } from "../steps/WorkFold";
 import { Icon } from "../ui/Icon";
 import { took } from "../ui/text";
 import { Portrait } from "./Portrait";
@@ -9,7 +10,7 @@ export function Trail({ turns }: { turns: Turn[] }) {
   if (turns.length === 0) return <p className="trail__none">Nobody has finished their part yet.</p>;
   return (
     <ol className="trail">
-      {turns.map(({ face, ok, back, note, took: spent }, at) => (
+      {turns.map(({ face, ok, back, note, took: spent, work }, at) => (
         <li key={at} className={ok ? undefined : "trail__refused"}>
           <Portrait face={face} />
           <b title={face.role}>{face.name}</b>
@@ -23,6 +24,7 @@ export function Trail({ turns }: { turns: Turn[] }) {
             {note}
           </span>
           <small>{took(1, 1 + spent)}</small>
+          {work !== null && <WorkFold work={work} />}
         </li>
       ))}
     </ol>
