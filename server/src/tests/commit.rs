@@ -88,23 +88,44 @@ fn nothing_moves_when_the_commit_cannot_be_what_the_user_saw() {
     assert!(!place.project().join("b.txt").exists() && !place.show(&id)["busy"].as_bool().unwrap());
 }
 
+/// A check that formats `a.txt`, and refuses the commit when it had to.
+const FORMATS: &str =
+    "grep -q formatted a.txt && exit 0; echo formatted >> a.txt; echo 'lint failed' >&2; exit 1";
+
 #[test]
-fn a_refused_commit_leaves_the_files_in_place_and_says_why() {
+fn a_refused_commit_moves_nothing_and_can_be_tried_again() {
     let place = Place::new();
     let id = changed(&place);
-    hook(&place.project(), "echo 'lint failed' >&2; exit 1");
+    hook(&place.project(), FORMATS);
     let answer = commit(&place, &id, &Value::Null);
-    assert_eq!((answer.status, &answer.body["commit"]), (200, &Value::Null));
-    assert!(
-        answer.body["said"]
-            .as_str()
-            .unwrap()
-            .contains("Not committed: lint failed")
-    );
     assert_eq!(
-        git(&place.project(), &["status", "--porcelain"]),
-        " M a.txt\n?? b.txt\n"
+        (
+            answer.status,
+            &answer.body["commit"],
+            &answer.body["applied"]
+        ),
+        (200, &Value::Null, &json!([]))
     );
+    assert_eq!(answer.body["commit_error"], "lint failed");
+    assert_eq!(git(&place.project(), &["status", "--porcelain"]), "");
+    let c = place.show(&id);
+    assert_eq!(
+        (&c["approval"]["count"], &c["busy"]),
+        (&json!(2), &json!(false))
+    );
+    let last = c["messages"].as_array().unwrap().last().unwrap();
+    assert_eq!(
+        (&last["failed"], &last["offers"]),
+        (&json!(true), &json!([]))
+    );
+    assert!(last["text"].as_str().unwrap().ends_with("\nlint failed"));
+    // What the check wrote was not lost: this time it has nothing to say.
+    assert!(commit(&place, &id, &Value::Null).body["commit"].is_string());
+    assert_eq!(
+        git(&place.project(), &["show", "HEAD:a.txt"]),
+        "two\nformatted\n"
+    );
+    assert_eq!(place.show(&id)["approval"], Value::Null);
 }
 
 #[test]

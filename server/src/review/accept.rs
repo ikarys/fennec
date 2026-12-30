@@ -79,7 +79,7 @@ pub fn place(app: &Fennec, c: &Conversation) -> Place {
     }
 }
 
-/// Accepts files. With a commit, either everything it needs is there or nothing moves.
+/// Accepts files. With a commit, either it is made or nothing moves.
 pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
     let _hold = app.store.hold(id, "Putting the files in place")?;
     let c = app.store.get(id)?;
@@ -106,8 +106,9 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
         )));
     }
     let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S").to_string();
+    let replaced = copies.replaced().join(stamp);
     for change in &free {
-        put(&folder, &copies, &copies.replaced().join(&stamp), change)?;
+        put(&folder, &copies, &replaced, change)?;
     }
     done.applied = names(&free);
     if let Some((repo, commit)) = &commit {
@@ -116,7 +117,15 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
         let files = git::without(&done.applied, &done.left_out);
         match record(repo, &files, &commit.message, &app.store.stop(id)?) {
             Ok(name) => done.commit = Some(name),
-            Err(error) => done.commit_error = error.to_string(),
+            Err(error) => {
+                for change in &free {
+                    take_back(&folder, &copies, &replaced, change)?;
+                }
+                done = Accepted {
+                    commit_error: error.to_string(),
+                    ..Accepted::default()
+                };
+            }
         }
     }
     if done.commit.is_some() {
@@ -130,7 +139,11 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
     );
     let pending = copies.pending();
     app.store.update(id, |c| {
+        c.rest();
         c.set_pending(pending);
+        if !done.commit_error.is_empty() {
+            return c.fail(&done.said, now());
+        }
         c.accepted_at = now();
         if c.pending.is_empty() {
             c.accepted(now());
@@ -292,6 +305,24 @@ fn put(folder: &Path, copies: &Copies, replaced: &Path, change: &Change) -> io::
     Ok(())
 }
 
+/// Undoes `put` once the commit is refused: the file waits again.
+///
+/// What was written in it meanwhile, by a check that formats for example, goes to the agent's copy: nothing is lost, and
+/// the user reads it before the next try. Folders made for new files stay, empty: git does not see them.
+fn take_back(folder: &Path, copies: &Copies, replaced: &Path, change: &Change) -> io::Result<()> {
+    let path = &change.path;
+    let (target, work) = (folder.join(path), copies.work().join(path));
+    if exists(&target) && !same(&target, &work) {
+        remove(&work)?;
+        copy_entry(&target, &work)?;
+    }
+    for place in [&target, &copies.base().join(path)] {
+        remove(place)?;
+        copy_entry(&replaced.join(path), place)?;
+    }
+    Ok(())
+}
+
 /// Paths of some changes.
 fn names(changes: &[&Change]) -> Vec<String> {
     changes.iter().map(|change| change.path.clone()).collect()
@@ -299,13 +330,16 @@ fn names(changes: &[&Change]) -> Vec<String> {
 
 /// What happened, for the log.
 fn said(done: &Accepted, c: &Conversation, folder: &str, commit: Option<&Commit>) -> String {
+    if !done.commit_error.is_empty() {
+        return format!(
+            "Git refused the commit. Nothing moved, the files still wait.\n{}",
+            done.commit_error
+        );
+    }
     let mut said = format!("{} put in {folder}.", plural(done.applied.len(), "file"));
     if let (Some(name), Some(commit)) = (&done.commit, commit) {
         let subject = commit.message.lines().next().unwrap_or_default();
         said = format!("Committed on {}: {subject} ({name}).", commit.branch);
-    }
-    if !done.commit_error.is_empty() {
-        said += &format!(" Not committed: {}", done.commit_error);
     }
     if !done.left_out.is_empty() && done.commit.is_some() {
         said += &format!(

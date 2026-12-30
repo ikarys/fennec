@@ -32,20 +32,22 @@ export interface ApprovalCardProps {
 export function ApprovalCard(props: ApprovalCardProps) {
   const { id, approval, version, draft, onAccept, onDiscard, onPropose, onAutoCommit, onFiles } = props;
   const { place, tree, count, open, later, unproved, analysis } = approval;
-  const { out, setOut, said, setSaid, setMessage } = draft;
+  const { out, setOut, done, setDone, setMessage } = draft;
 
   const paths = tree.flatMap(leaves).filter((path) => !out.has(path));
   const message = draft.message ?? approval.message;
   const branch = place.git !== null && place.git.refusal === "" ? place.git.branch : null;
 
   const accept = async (commit: boolean): Promise<void> => {
-    const done = await onAccept(commit && branch !== null ? { paths, commit: { message, branch } } : { paths });
-    if (done === undefined) return;
-    setSaid(done.said);
-    setMessage(null);
+    const came = await onAccept(commit && branch !== null ? { paths, commit: { message, branch } } : { paths });
+    if (came === undefined) return;
+    setDone(came);
+    // After a refusal the same message is tried again.
+    setMessage(came.commit_error === "" ? null : message);
   };
   const anyway = unproved ? " anyway" : "";
   const name = branch === null ? "Changes to accept" : "Commit proposal";
+  const refused = done !== null && done.commit_error !== "";
   const none = !open || paths.length === 0;
 
   return (
@@ -100,7 +102,11 @@ export function ApprovalCard(props: ApprovalCardProps) {
         </>
       }
     >
-      {said !== "" && <p role="status">{said}</p>}
+      {done !== null && (
+        <p role={refused ? "alert" : "status"} className={refused ? "approval__refused" : undefined}>
+          {done.said}
+        </p>
+      )}
       {analysis !== "" && (
         <CardPart title="Analysis">
           <p className="approval__analysis">

@@ -46,6 +46,17 @@ textarea.approval__message {
   outline: none;
 }
 
+.approval__refused {
+  max-height: 14em;
+  padding: 8px 10px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--bad);
+  border-radius: 4px;
+}
+
 .approval__refusal {
   color: var(--soft);
 }

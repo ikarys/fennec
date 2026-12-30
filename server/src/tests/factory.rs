@@ -457,7 +457,7 @@ fn a_commit_that_failed_is_told_and_hides_no_other_commit() {
     place.until(&work, |c| {
         let told = log(c)
             .last()
-            .is_some_and(|said| said.contains("Not committed"));
+            .is_some_and(|said| said.starts_with("Git refused the commit"));
         told && c["busy"] == false
     });
     let seen = place.team(|team| team.agent(&id).unwrap().seen.clone());

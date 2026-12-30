@@ -111,6 +111,7 @@ impl Repository {
     /// When it is refused, by a check of the user for example, the files stay as they are, not committed.
     pub fn commit(&self, paths: &[String], message: &str, stop: &Stop) -> io::Result<String> {
         let message = format!("--message={message}");
+        let before = self.head();
         let made = self.must(&["add"], paths, stop, QUICK).and_then(|_| {
             self.must(
                 &["commit", "--quiet", "--only", &message],
@@ -119,7 +120,10 @@ impl Repository {
                 COMMIT,
             )
         });
-        if let Err(error) = made {
+        // What runs after a commit can be cut short: the commit is there all the same.
+        if let Err(error) = made
+            && self.head() == before
+        {
             // Best effort: the refusal is what matters to the user.
             let _ = self.run(&["reset", "--quiet"], paths, &Stop::default(), QUICK);
             return Err(error);

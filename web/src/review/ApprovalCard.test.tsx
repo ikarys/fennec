@@ -73,6 +73,17 @@ test("only the selected files are committed, with the message as the user left i
   expect(screen.getByRole("status").textContent).toBe("Committed on main.");
 });
 
+test("a refused commit says why and keeps the message for the next try", async () => {
+  onAccept.mockResolvedValue({ ...done, applied: [], commit: null, commit_error: "lint failed", said: "Git refused the commit.\nlint failed" });
+  const { rerender } = render(card());
+  await act(async () => fireEvent.click(button(/Confirm & commit/)));
+  expect(screen.getByRole("alert").textContent).toContain("lint failed");
+  // The proposal is dropped when a check changed the files.
+  rerender(card({ message: "" }));
+  expect(message().value).toBe("feat(cart): add a discount");
+  expect(button(/Confirm & commit/).disabled).toBe(false);
+});
+
 test("files can be put in place without a commit", async () => {
   render(card());
   await act(async () => fireEvent.click(button(/Accept without commit/)));
