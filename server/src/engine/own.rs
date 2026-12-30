@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use fennec_core::conversation::Usage;
 use fennec_engine::protocol::{Report, Request, Served, Work};
-use fennec_engine::session::tokens;
+use fennec_engine::session::{self, tokens};
 
 use crate::config::Config;
 use crate::engine::model::{Model, Status};
@@ -113,6 +113,10 @@ impl Engine for Own {
         tokens::total(memory, session)
     }
 
+    fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64> {
+        session::length(memory, session)
+    }
+
     fn reachable(&self, model: &Model) -> bool {
         model.reachable()
     }
@@ -136,6 +140,7 @@ fn request(ask: &Ask<'_>, rules: String, pictures: Option<String>) -> Request {
         },
         pictures,
         session: ask.session.map(Into::into),
+        session_length: ask.session_length,
         past: ask.past.map(Into::into),
         shell: ask.shell,
         work: WORK.into(),
@@ -259,6 +264,7 @@ mod tests {
             work: Path::new("/home/me/copy"),
             memory: Path::new("/home/me/engine"),
             session: Some("s-1"),
+            session_length: Some(7),
             past: Some("before"),
             throwaway: false,
             shell: false,
@@ -267,6 +273,7 @@ mod tests {
         let request = request(&ask, "rules".into(), Some("http://pictures".into()));
         assert_eq!(request.pictures.as_deref(), Some("http://pictures"));
         assert_eq!(request.past.as_deref(), Some("before"));
+        assert_eq!(request.session_length, Some(7));
         assert_eq!((request.prompt.as_str(), request.shell), ("hi", false));
         assert_eq!((request.work, request.memory), (WORK.into(), MEMORY.into()));
         assert_eq!(
@@ -299,6 +306,7 @@ mod tests {
             work: &work,
             memory: &memory,
             session: None,
+            session_length: None,
             past: None,
             throwaway: false,
             shell: true,

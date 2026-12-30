@@ -11,7 +11,7 @@ use crate::tools::Toolbox;
 use crate::turn::{Failed, Turn};
 
 /// Folder of the long outputs, in the memory: the model may want to read one again later.
-const OUTPUTS: &str = "outputs";
+pub(crate) const OUTPUTS: &str = "outputs";
 
 /// Runs the turn asked in this file. Fails only when the request cannot be read: all the rest is reported.
 pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
@@ -35,7 +35,11 @@ pub fn main(request: &Path, out: &mut dyn Write) -> io::Result<()> {
 
 /// Runs a turn with the real model and the real tools.
 fn turn(request: &Request, report: &mut dyn FnMut(Report)) -> Result<String, Failed> {
-    let mut session = Session::open(&request.memory, request.session.as_deref())?;
+    let mut session = Session::open(
+        &request.memory,
+        request.session.as_deref(),
+        request.session_length,
+    )?;
     if let Some(past) = &request.past {
         session.begin_from(past)?;
     }
@@ -72,6 +76,7 @@ mod tests {
             model: served,
             pictures: None,
             session: None,
+            session_length: None,
             past: Some("before".into()),
             shell: true,
             work: memory.into(),
@@ -106,7 +111,7 @@ mod tests {
         let Some(Report::Session { id }) = told.first() else {
             panic!("the session comes first: {told:?}");
         };
-        let session = Session::open(memory.path(), Some(id)).unwrap();
+        let session = Session::open(memory.path(), Some(id), None).unwrap();
         let [Entry::Compacted { text }, Entry::Asked { .. }, ..] = session.entries() else {
             panic!("the past, then the question: {:?}", session.entries());
         };
@@ -135,6 +140,7 @@ mod tests {
                 },
                 pictures: None,
                 session: None,
+                session_length: None,
                 past: None,
                 shell,
                 work: "/work".into(),

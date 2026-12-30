@@ -1,5 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, Ref } from "react";
+import "./Composer.css";
 
 /** The most a line grows, in pixels. */
 const TALLEST = 220;

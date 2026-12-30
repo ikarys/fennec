@@ -38,6 +38,8 @@ pub struct Script {
     prompts: Mutex<Vec<String>>,
     /// Sessions it was asked to go on with.
     sessions: Mutex<Vec<Option<String>>>,
+    /// How much of them still held, each time.
+    lengths: Mutex<Vec<Option<u64>>>,
     /// What it was told of the past, each time.
     pasts: Mutex<Vec<Option<String>>>,
     /// The model and the effort of each turn.
@@ -52,6 +54,7 @@ impl Engine for Script {
     fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply {
         lock(&self.prompts).push(ask.prompt.into());
         lock(&self.sessions).push(ask.session.map(Into::into));
+        lock(&self.lengths).push(ask.session_length);
         lock(&self.pasts).push(ask.past.map(Into::into));
         lock(&self.shells).push(ask.shell);
         lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
@@ -112,6 +115,11 @@ impl Engine for Script {
             output: 5,
             context: 15,
         })
+    }
+
+    fn session_length(&self, _: &Path, session: Option<&str>) -> Option<u64> {
+        // As long as the turns it went through, for a script that is asked by one conversation.
+        Some(session.map_or(0, |_| lock(&self.sessions).len() as u64))
     }
 
     fn reachable(&self, _: &Model) -> bool {
@@ -255,6 +263,11 @@ impl Place {
     /// The sessions it was asked to go on with.
     pub fn sessions(&self) -> Vec<Option<String>> {
         lock(&self.script.sessions).clone()
+    }
+
+    /// How much of these sessions still held, each time.
+    pub fn lengths(&self) -> Vec<Option<u64>> {
+        lock(&self.script.lengths).clone()
     }
 
     /// What it was told of the past, each time.

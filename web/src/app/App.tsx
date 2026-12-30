@@ -97,6 +97,7 @@ export function App() {
         item={of}
         model={fennec.model}
         act={act}
+        fork={fennec.fork}
         accept={fennec.accept}
         begin={(other) => attempt(() => api.act(other, "start"))}
       />

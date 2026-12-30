@@ -36,6 +36,8 @@ export interface Fennec {
   say: (text: string, folder: string, group: string) => Promise<boolean>;
   /** Starts a conversation in a folder. A refusal is thrown: the dialog shows it. */
   create: (folder: string) => Promise<void>;
+  /** Goes on another way from a message of the open conversation, in a new one. */
+  fork: (at: number) => Promise<unknown>;
 }
 
 /** Keeps the page in step with the server. */
@@ -149,8 +151,8 @@ export function useFennec(): Fennec {
     return next !== undefined;
   };
 
-  const create = async (folder: string): Promise<void> => {
-    const made = await api.createItem(folder, "");
+  /** Goes to a conversation that was just made. */
+  const enter = async (made: Item): Promise<void> => {
     wanted.current.id = made.id;
     keep(made);
     open(made.id);
@@ -171,7 +173,11 @@ export function useFennec(): Fennec {
     online,
     error,
     act,
-    create,
+    create: async (folder) => enter(await api.createItem(folder, "")),
+    fork: (at) =>
+      attempt(async () => {
+        if (item !== null) await enter(await api.fork(item.id, at));
+      }),
     accept: (decision) =>
       attempt(async () => {
         if (item === null) throw new Error("Open a conversation first");

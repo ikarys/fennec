@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::SystemTime;
 
 use fennec_core::conversation::{Conversation, Phase};
+use fennec_core::rewind::Kept;
 use serde::Serialize;
 
 use crate::error::{ApiError, Result};
@@ -112,14 +113,43 @@ impl Store {
                 "This folder is too big to copy (over 1 GB)",
             ));
         }
+        let folder = source.map(|path| path.display().to_string());
+        self.add(
+            |copies| copies.create(source),
+            |c| {
+                c.source = folder;
+                fill(c);
+            },
+        )
+    }
+
+    /// Creates a conversation beside another one, whose copies it takes with the files as they were. Nothing may run there meanwhile.
+    pub fn make_from(
+        &self,
+        other: &str,
+        files: &Kept,
+        fill: impl FnOnce(&mut Conversation),
+    ) -> Result<Conversation> {
+        let copy = |copies: &Copies| {
+            copies.create_from(&self.copies(other))?;
+            copies.put_back(files)
+        };
+        self.add(copy, fill)
+    }
+
+    /// Adds a conversation under a new name, once its copies are made.
+    fn add(
+        &self,
+        copy: impl FnOnce(&Copies) -> io::Result<()>,
+        fill: impl FnOnce(&mut Conversation),
+    ) -> Result<Conversation> {
         let mut bytes = [0; 4];
         getrandom::fill(&mut bytes).map_err(|error| ApiError::new(500, error.to_string()))?;
         let id = bytes
             .iter()
             .fold("c_".to_owned(), |id, byte| format!("{id}{byte:02x}"));
-        self.copies(&id).create(source)?;
-        let source = source.map(|path| path.display().to_string());
-        let mut conversation = Conversation::new(id, source, now());
+        copy(&self.copies(&id))?;
+        let mut conversation = Conversation::new(id, None, now());
         fill(&mut conversation);
         self.save(&conversation)?;
         self.insert(conversation.clone());

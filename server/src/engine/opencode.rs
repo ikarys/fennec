@@ -132,6 +132,10 @@ impl Engine for OpenCode {
         usage::read(memory, session)
     }
 
+    fn session_length(&self, _: &Path, _: Option<&str>) -> Option<u64> {
+        None
+    }
+
     fn reachable(&self, model: &Model) -> bool {
         model.reachable()
     }
@@ -294,6 +298,7 @@ mod tests {
             work: Path::new(""),
             memory: Path::new(""),
             session: None,
+            session_length: None,
             past: None,
             throwaway: false,
             shell,
@@ -382,6 +387,7 @@ mod tests {
             work: &work,
             memory: &memory,
             session: None,
+            session_length: None,
             past: None,
             throwaway: false,
             shell: true,

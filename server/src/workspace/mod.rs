@@ -2,5 +2,6 @@
 
 pub mod copies;
 pub mod folders;
+mod history;
 pub mod names;
 pub mod tree;

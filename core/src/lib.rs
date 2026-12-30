@@ -14,5 +14,6 @@ pub mod prepared;
 pub mod prompts;
 pub mod reply;
 pub mod report;
+pub mod rewind;
 pub mod text;
 pub mod view;

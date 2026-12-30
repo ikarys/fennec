@@ -80,6 +80,7 @@ pub fn wake(app: &Arc<Fennec>) {
                 work: &work,
                 memory: &memory,
                 session: None,
+                session_length: None,
                 past: None,
                 throwaway: false,
                 shell: true,

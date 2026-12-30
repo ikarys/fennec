@@ -34,11 +34,14 @@ export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`)
 export const createItem = (source: string, group: string): Promise<Item> => ask("conversations", { source, group });
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app";
+export type Action = "messages" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
   ask(`conversations/${id}/${action}`, body);
+
+/** Starts a session that holds all up to a message. Gives the new one. */
+export const fork = (id: string, at: number): Promise<Item> => ask(`conversations/${id}/fork`, { at });
 
 /** Where the app of a conversation stands, with the end of what it printed. */
 export const getApp = (id: string): Promise<AppView> => ask(`conversations/${id}/app`);

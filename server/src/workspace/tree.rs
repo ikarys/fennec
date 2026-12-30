@@ -176,12 +176,17 @@ fn differences(base: &BTreeMap<String, PathBuf>, work: &BTreeMap<String, PathBuf
 
 /// Brings what changed in `source` into every copy; the first copy tells what it was.
 pub fn follow(source: &Path, copies: &[&Path]) -> io::Result<()> {
+    let mut fresh = files(source);
+    fresh.retain(|path, _| !path.split('/').any(skipped));
+    bring(&fresh, copies)
+}
+
+/// Makes every copy hold these files and no other; the first copy tells what they held.
+pub fn bring(fresh: &BTreeMap<String, PathBuf>, copies: &[&Path]) -> io::Result<()> {
     let Some(first) = copies.first() else {
         return Ok(());
     };
-    let mut fresh = files(source);
-    fresh.retain(|path, _| !path.split('/').any(skipped));
-    let changes = differences(&files(first), &fresh);
+    let changes = differences(&files(first), fresh);
     for copy in copies {
         // Remove first: a former link to a folder must be gone before anything is written under its name.
         for change in changes

@@ -30,7 +30,9 @@ export interface ItemPageProps {
   /** `null` when it does not answer. */
   model: ModelStatus | null;
   /** Does something in this conversation. */
-  act: (action: Action, body?: object) => Promise<unknown>;
+  act: (action: Action, body?: object) => Promise<boolean>;
+  /** Goes on another way from a message, in a new session. */
+  fork: (at: number) => Promise<unknown>;
   accept: (decision: Decision) => Promise<Accepted | undefined>;
   /** Starts the session this one prepared. */
   begin: (id: string) => Promise<unknown>;
@@ -40,7 +42,7 @@ export interface ItemPageProps {
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, model, act, accept, begin }: ItemPageProps) {
+export function ItemPage({ item, model, act, fork, accept, begin }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
@@ -97,7 +99,7 @@ export function ItemPage({ item, model, act, accept, begin }: ItemPageProps) {
         </Card>
       ),
     workflow: () => item.job && <WorkflowPart job={item.job} />,
-    log: () => <Log messages={item.messages} />,
+    log: () => <Log messages={item.messages} goBack={{ fork, replay: (at, text) => act("replay", { at, text }) }} />,
   };
   const show = (path: string): void => {
     preview.show(path);

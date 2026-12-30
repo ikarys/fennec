@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::conversation::{Conversation, Message, Phase, Role, Usage};
+use crate::conversation::{Conversation, Phase, Role, Usage};
 use crate::plan::{CheckBefore, Frame, Question};
 use crate::prepared::Prepared;
 use crate::text::plural;
@@ -13,6 +13,7 @@ use crate::view::entry::Project;
 use crate::view::job::JobView;
 use crate::view::progress::{Now, Progress};
 use crate::view::report::ReportView;
+use crate::view::said::{self, Said};
 use crate::view::standing::Standing;
 use crate::view::tabs::{self, Part, Tab};
 
@@ -50,7 +51,7 @@ pub struct Item<'a> {
     /// The start of its last answer, for a user who looks at another part than the log.
     pub reply: Option<&'a str>,
     /// The log, oldest first.
-    pub messages: &'a [Message],
+    pub messages: Vec<Said<'a>>,
     /// The files that wait.
     pub approval: Option<Approval<'a>>,
     /// Who has it, and what each one did, for a work of the factory.
@@ -132,7 +133,7 @@ impl<'a> Item<'a> {
             reply: reply(c, front),
             questions: c.questions(),
             sheet,
-            messages: &c.messages,
+            messages: said::all(c),
             approval: Approval::of(c, place),
             job: JobView::of(c),
             composer: Composer::of(c),

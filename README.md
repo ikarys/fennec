@@ -47,6 +47,17 @@ first start.
 Ask for another session at any time ("open another session for X"): it is prepared in the same group, with what this
 one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
 
+## Going back to a message
+
+Point at a message, or reach it with Tab, to act on it:
+
+- **Copy** its text.
+- **Fork**: a new session of the same group holds all up to there, files included. The first one does not change.
+- **Edit** a request, or **ask again**: what is below is dropped, and the agent's files are as they were before. What
+  you accepted in your folder is never touched. The page asks first when other requests go with it.
+
+They need Fennec's own engine. A message from before, or a work of the factory, can only be copied.
+
 ## The model and its effort
 
 Pick them next to "Say": they hold for the session, from the next message on, and the next new session starts with

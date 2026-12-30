@@ -13,9 +13,9 @@ use crate::model::Tokens;
 use crate::session::entry::{Entry, Picture};
 
 /// Folder of the logs, in the memory.
-const LOGS: &str = "sessions";
+pub(crate) const LOGS: &str = "sessions";
 /// Folder of the pictures the model looked at, in the memory.
-const PICTURES: &str = "pictures";
+pub(crate) const PICTURES: &str = "pictures";
 /// What the model reads for a call whose tool never ended.
 const INTERRUPTED: &str =
     "Error: interrupted before the end. What it did, if anything, is not known: check first.";
@@ -35,18 +35,30 @@ pub struct Session {
 
 impl Session {
     /// Goes on with a session, or starts a new one when there is none of this name.
-    pub fn open(memory: &Path, id: Option<&str>) -> io::Result<Self> {
+    ///
+    /// With a length, starts a new one from that many bytes of it: the user went back, and may come back once more.
+    pub fn open(memory: &Path, id: Option<&str>, length: Option<u64>) -> io::Result<Self> {
         fs::create_dir_all(memory.join(LOGS))?;
         let known = id.filter(|id| is_name(id) && path(memory, id).is_file());
-        let id = known.map_or_else(new_name, str::to_owned);
-        let path = path(memory, &id);
-        let kept = if known.is_some() {
-            // A kill can cut a character in two.
-            String::from_utf8_lossy(&fs::read(&path)?).into_owned()
-        } else {
-            String::new()
+        let mut kept = match known {
+            Some(id) => fs::read(path(memory, id))?,
+            None => Vec::new(),
         };
-        let mut log = OpenOptions::new().create(true).append(true).open(&path)?;
+        if let Some(length) = length {
+            kept.truncate(usize::try_from(length).unwrap_or(usize::MAX));
+        }
+        let id = known
+            .filter(|_| length.is_none())
+            .map_or_else(new_name, str::to_owned);
+        let mut log = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path(memory, &id))?;
+        if length.is_some() {
+            log.write_all(&kept)?;
+        }
+        // A kill can cut a character in two.
+        let kept = String::from_utf8_lossy(&kept);
         if !kept.is_empty() && !kept.ends_with('\n') {
             // A kill in the middle of a line: the next one must not be glued to it.
             log.write_all(b"\n")?;
@@ -125,6 +137,18 @@ impl Session {
     }
 }
 
+/// How long the log of a session is, in bytes: 0 when there is none yet, `None` when something else took its place.
+pub fn length(memory: &Path, id: Option<&str>) -> Option<u64> {
+    let Some(id) = id.filter(|id| is_name(id)) else {
+        return Some(0);
+    };
+    // Asked from outside the sandbox: a link left there is not followed.
+    match fs::symlink_metadata(path(memory, id)) {
+        Ok(log) => log.is_file().then_some(log.len()),
+        Err(error) => (error.kind() == io::ErrorKind::NotFound).then_some(0),
+    }
+}
+
 /// The log of a session.
 fn path(memory: &Path, id: &str) -> PathBuf {
     memory.join(LOGS).join(format!("{id}.jsonl"))
@@ -166,10 +190,10 @@ mod tests {
     #[test]
     fn a_session_is_found_again_as_it_was_left() {
         let memory = tempfile::tempdir().unwrap();
-        let mut session = Session::open(memory.path(), None).unwrap();
+        let mut session = Session::open(memory.path(), None, None).unwrap();
         session.append(asked("hello")).unwrap();
         session.append(calling("a")).unwrap();
-        let again = Session::open(memory.path(), Some(session.id())).unwrap();
+        let again = Session::open(memory.path(), Some(session.id()), None).unwrap();
         assert_eq!(again.id(), session.id());
         assert_eq!(again.entries(), session.entries());
     }
@@ -178,16 +202,52 @@ mod tests {
     fn an_unknown_name_starts_a_new_session() {
         let memory = tempfile::tempdir().unwrap();
         for name in ["ses_of_another_engine", "../escape", ""] {
-            let session = Session::open(memory.path(), Some(name)).unwrap();
+            let session = Session::open(memory.path(), Some(name), None).unwrap();
             assert_ne!(session.id(), name);
             assert!(session.entries().is_empty());
         }
     }
 
     #[test]
+    fn going_back_starts_a_new_session_and_leaves_the_other() {
+        let memory = tempfile::tempdir().unwrap();
+        let mut first = Session::open(memory.path(), None, None).unwrap();
+        first.append(asked("one")).unwrap();
+        let id = Some(first.id());
+        let one = length(memory.path(), id);
+        first.append(asked("two")).unwrap();
+        let mut back = Session::open(memory.path(), Some(first.id()), one).unwrap();
+        assert_ne!(back.id(), first.id());
+        back.append(asked("other")).unwrap();
+        let read = |id| {
+            Session::open(memory.path(), Some(id), None)
+                .unwrap()
+                .entries
+        };
+        assert_eq!(read(back.id()), [asked("one"), asked("other")]);
+        assert_eq!(read(first.id()), [asked("one"), asked("two")]);
+        let none = Session::open(memory.path(), Some(first.id()), Some(0)).unwrap();
+        assert!(none.entries().is_empty());
+    }
+
+    #[test]
+    fn the_length_of_what_is_not_a_log_is_unknown() {
+        let memory = tempfile::tempdir().unwrap();
+        let session = Session::open(memory.path(), None, None).unwrap();
+        let long = |id| length(memory.path(), id);
+        assert_eq!(
+            [None, Some("ses_old"), Some("s-none"), Some(session.id())].map(long),
+            [Some(0); 4]
+        );
+        let link = path(memory.path(), "s-link");
+        std::os::unix::fs::symlink("/etc/passwd", link).unwrap();
+        assert_eq!(long(Some("s-link")), None);
+    }
+
+    #[test]
     fn only_a_new_session_begins_from_the_past() {
         let memory = tempfile::tempdir().unwrap();
-        let mut session = Session::open(memory.path(), Some("ses_other")).unwrap();
+        let mut session = Session::open(memory.path(), Some("ses_other"), None).unwrap();
         session.begin_from("before").unwrap();
         session.begin_from("again").unwrap();
         assert!(matches!(session.entries(), [Entry::Compacted { text }] if text == "before"));
@@ -196,22 +256,22 @@ mod tests {
     #[test]
     fn a_line_cut_by_a_kill_is_dropped_and_the_log_goes_on() {
         let memory = tempfile::tempdir().unwrap();
-        let mut session = Session::open(memory.path(), None).unwrap();
+        let mut session = Session::open(memory.path(), None, None).unwrap();
         session.append(asked("one")).unwrap();
         session
             .log
             .write_all(b"{\"kind\":\"asked\",\"text\":\"\xc3")
             .unwrap();
-        let mut again = Session::open(memory.path(), Some(session.id())).unwrap();
+        let mut again = Session::open(memory.path(), Some(session.id()), None).unwrap();
         again.append(asked("two")).unwrap();
-        let last = Session::open(memory.path(), Some(session.id())).unwrap();
+        let last = Session::open(memory.path(), Some(session.id()), None).unwrap();
         assert_eq!(last.entries(), [asked("one"), asked("two")]);
     }
 
     #[test]
     fn a_call_without_a_result_gets_one() {
         let memory = tempfile::tempdir().unwrap();
-        let mut session = Session::open(memory.path(), None).unwrap();
+        let mut session = Session::open(memory.path(), None, None).unwrap();
         session.append(calling("a")).unwrap();
         session.close_open_calls().unwrap();
         session.close_open_calls().unwrap();
@@ -224,7 +284,7 @@ mod tests {
     #[test]
     fn pictures_do_not_replace_each_other() {
         let memory = tempfile::tempdir().unwrap();
-        let mut session = Session::open(memory.path(), None).unwrap();
+        let mut session = Session::open(memory.path(), None, None).unwrap();
         let first = session.keep("image/png", b"1").unwrap();
         session.append(asked("next")).unwrap();
         let second = session.keep("image/png", b"2").unwrap();

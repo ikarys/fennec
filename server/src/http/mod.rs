@@ -36,6 +36,8 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/diff", get(conversations::diff))
         .route("/text", get(conversations::text))
         .route("/messages", post(conversations::say))
+        .route("/replay", post(conversations::replay))
+        .route("/fork", post(conversations::fork))
         .route("/handoff", post(conversations::hand_over))
         .route("/answers", post(conversations::answer))
         .route("/start", post(conversations::start))

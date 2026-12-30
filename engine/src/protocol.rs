@@ -18,6 +18,8 @@ pub struct Request {
     pub pictures: Option<String>,
     /// The session to go on with. An unknown one starts a new one.
     pub session: Option<String>,
+    /// How much of it still holds, in bytes, when the user went back. A new one then starts from that.
+    pub session_length: Option<u64>,
     /// What was said before, for a session that turns out to be unknown.
     pub past: Option<String>,
     /// It may run commands.

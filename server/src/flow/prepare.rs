@@ -4,7 +4,6 @@ use std::path::Path;
 
 use fennec_core::conversation::{Conversation, Role};
 use fennec_core::prepared::Prepared;
-use fennec_core::view::entry::key_of;
 use serde::Serialize;
 
 use crate::error::{ApiError, Result};
@@ -44,8 +43,7 @@ fn create(app: &Fennec, from: &Conversation, prepared: Prepared) -> Result<Strin
         c.prepare(prepared);
     };
     let id = app.store.make(source, fill)?.id;
-    let group = app.library.read().group_of(&from.id).to_owned();
-    library::file(app, &id, key_of(from), &group)?;
+    library::file_beside(app, &id, from)?;
     Ok(title)
 }
 

@@ -5,6 +5,7 @@ pub mod framing;
 pub mod judge;
 pub mod mission;
 pub mod prepare;
+pub mod rewind;
 pub mod turn;
 pub mod wake;
 pub mod worker;

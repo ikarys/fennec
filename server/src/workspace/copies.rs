@@ -52,6 +52,11 @@ impl Copies {
         self.root.join("replaced")
     }
 
+    /// The files the agent had changed, as they were at each message.
+    pub fn history(&self) -> PathBuf {
+        self.root.join("history")
+    }
+
     /// Where accepted files go when the conversation has no folder.
     pub fn result(&self) -> PathBuf {
         self.root.join("result")
@@ -76,6 +81,19 @@ impl Copies {
             }
             _ => Ok(()),
         }
+    }
+
+    /// Makes the copies of another conversation, with all it can go back to. Nothing may run there meanwhile.
+    pub fn create_from(&self, other: &Self) -> io::Result<()> {
+        self.create(None)?;
+        tree::copy_folder(&other.base(), &self.base(), false)?;
+        tree::copy_folder(&other.work(), &self.work(), true)?;
+        tree::copy_entry(&other.history(), &self.history())?;
+        // One by one: what the agent left in place of these folders, a link for one, is copied as it is, never followed.
+        for part in fennec_engine::KEPT {
+            tree::copy_entry(&other.engine().join(part), &self.engine().join(part))?;
+        }
+        Ok(())
     }
 
     /// Drops every change of the agent. The repository of the copy stays.

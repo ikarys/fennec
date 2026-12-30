@@ -161,12 +161,21 @@ export type Sheet =
   | { kind: "work"; progress: Progress; now: { title: string; gives: string; step: string }; started: number }
   | { kind: "report"; progress: Progress; report: Report; started: number; ended: number };
 
+/** Something to do with a message. */
+export interface Offer {
+  kind: "copy" | "fork" | "edit" | "replay";
+  /** What it costs, to read before. "" when nothing is lost. */
+  warning: string;
+}
+
 /** One entry of the log. */
 export interface Message {
   role: "user" | "agent" | "system";
   text: string;
   steps: string[];
+  /** When it was said. It names the message in what is asked. */
   at: number;
+  offers: Offer[];
 }
 
 /** A changed file, or a folder (`kind` null) that holds some. */

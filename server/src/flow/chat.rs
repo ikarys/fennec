@@ -11,14 +11,25 @@ use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::flow::framing::{self, Brief};
 use crate::flow::prepare::prepare;
-use crate::flow::spawn;
 use crate::flow::turn::{self, On};
+use crate::flow::{rewind, spawn};
 use crate::store::now;
 
 /// Takes a message: a note for the work, or something to answer.
 pub fn hear(app: &Arc<Fennec>, id: &str, text: &str) -> Result<()> {
+    hear_after(app, id, text, |_| Ok(()))
+}
+
+/// Takes a message once the conversation is made ready for it. A refusal of either changes nothing.
+pub fn hear_after(
+    app: &Arc<Fennec>,
+    id: &str,
+    text: &str,
+    ready: impl FnOnce(&mut Conversation) -> Result<()>,
+) -> Result<()> {
     let stop = app.store.stop(id)?;
     let heard = app.store.change(id, |c| {
+        ready(c)?;
         let heard = c.hear(text, now())?;
         if matches!(heard, Heard::Answer { .. }) {
             stop.clear();
@@ -57,7 +68,14 @@ pub fn settle(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
 /// Answers, then writes a plan when the work is big or when the message corrects the plan that waits.
 fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> {
     let copies = app.store.copies(id);
-    copies.refresh(app.store.get(id)?.source.as_deref())?;
+    let c = app.store.get(id)?;
+    copies.refresh(c.source.as_deref())?;
+    let before = rewind::mark(app, &c, &c.pending);
+    app.store.update(id, |c| {
+        if let Some(request) = c.messages.last_mut() {
+            request.mark = before;
+        }
+    })?;
     // While a plan waits, the turn runs on a copy: nothing can be built before the approval.
     let turn = if planned {
         turn::ask(
@@ -70,6 +88,7 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
         turn::ask(app, id, text, On::Work)?
     };
     let (pending, stopped) = (copies.pending(), app.store.stop(id)?.is_set());
+    let after = rewind::mark(app, &app.store.get(id)?, &pending);
     let (mut brief, mut session) = (None, None);
     app.store.update(id, |c| {
         c.rest();
@@ -81,6 +100,9 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                 let read = read(&said, c);
                 if !read.said.is_empty() {
                     c.answer(read.said, turn.steps, now());
+                    if let Some(answer) = c.messages.last_mut() {
+                        answer.mark = after;
+                    }
                 }
                 c.asked = read.asked;
                 c.next = read.next;

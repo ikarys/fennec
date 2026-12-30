@@ -69,7 +69,7 @@ impl Stage {
 
     /// Runs a turn. Gives its end, and the session as it is on disk.
     fn run(&mut self, session: Option<&str>) -> (Result<String, Failed>, Session) {
-        let mut session = Session::open(self.memory.path(), session).unwrap();
+        let mut session = Session::open(self.memory.path(), session, None).unwrap();
         let ended = Turn {
             model: &self.script,
             tools: &Toolbox::new(vec![Box::new(Echo)]),
@@ -79,7 +79,7 @@ impl Stage {
             report: &mut |report| self.reports.push(report),
         }
         .run("do it");
-        let kept = Session::open(self.memory.path(), Some(session.id())).unwrap();
+        let kept = Session::open(self.memory.path(), Some(session.id()), None).unwrap();
         (ended, kept)
     }
 

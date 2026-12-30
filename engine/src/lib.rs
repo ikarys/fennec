@@ -13,3 +13,6 @@ pub mod session;
 mod testing;
 pub mod tools;
 pub mod turn;
+
+/// The parts of its memory that sessions need, to go on with them elsewhere.
+pub const KEPT: [&str; 3] = [session::LOGS, session::PICTURES, run::OUTPUTS];

@@ -67,6 +67,7 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
         work: &work,
         memory: &memory,
         session,
+        session_length: c.session_length.filter(|_| on != On::Apart),
         past: past.as_deref(),
         throwaway: on != On::Work || may.is_some_and(|may| !may.write),
         shell: may.is_none_or(|may| may.run),
@@ -86,8 +87,8 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
         app.engine.ask(&ask, &mut on_step, &stop)
     };
     app.store.update(id, |c| {
-        if on != On::Apart && reply.session.is_some() {
-            c.session = reply.session;
+        if on != On::Apart && reply.session.is_some() && c.session != reply.session {
+            (c.session, c.session_length) = (reply.session, None);
         }
         count(app, &memory, c);
     })?;

@@ -33,6 +33,8 @@ pub struct Ask<'a> {
     pub memory: &'a Path,
     /// The session to go on with, a new one otherwise.
     pub session: Option<&'a str>,
+    /// How much of it still holds, when the user went back.
+    pub session_length: Option<u64>,
     /// What was said in it, for an engine that does not know this session.
     pub past: Option<&'a str>,
     /// It works on a copy, dropped afterwards.
@@ -86,6 +88,9 @@ pub trait Engine: Send + Sync {
 
     /// Tokens spent by the engine that keeps its memory here.
     fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage>;
+
+    /// How long a session is, to come back to it as it is now. `None` when this engine cannot.
+    fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64>;
 
     /// The model answers.
     fn reachable(&self, model: &Model) -> bool;

@@ -12,16 +12,16 @@ const report: Report = {
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
-const said = (role: Message["role"], text: string): Message => ({ role, text, steps: [], at: 1 });
+const said = (role: Message["role"], text: string): Message => ({ role, text, steps: [], at: 1, offers: [] });
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
 const LOG = tab("log", "Log");
 /** The page of a conversation; with a sheet, that is what opens. */
 const show = (changes: Partial<Item>) => {
-  const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(undefined);
+  const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(true);
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} model={null} act={doing} accept={async () => undefined} begin={begin} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} model={null} act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} />;
   };
   const shown = render(page(changes));
   return {

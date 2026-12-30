@@ -131,6 +131,7 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
     let pending = copies.pending();
     app.store.update(id, |c| {
         c.set_pending(pending);
+        c.accepted_at = now();
         if c.pending.is_empty() {
             c.accepted(now());
         }

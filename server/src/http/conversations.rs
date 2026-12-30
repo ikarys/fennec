@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::prepare::{self, Beside};
-use crate::flow::{self, chat, framing};
+use crate::flow::{self, chat, framing, rewind};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::machine::At;
@@ -87,6 +87,16 @@ pub struct Said {
     /// The message.
     #[serde(default)]
     text: String,
+}
+
+/// A message to go back to.
+#[derive(Debug, Deserialize)]
+pub struct Back {
+    /// When it was said: it names it.
+    at: f64,
+    /// What to say in its place, the same when absent.
+    #[serde(default)]
+    text: Option<String>,
 }
 
 /// Answers to the questions of a plan, in their order.
@@ -190,6 +200,38 @@ pub async fn say(
         return Err(ApiError::invalid("Write something first"));
     }
     act(app, id, move |app, id| chat::hear(app, id, &said.text)).await
+}
+
+/// Asks a request again, or something else in its place: what is below it is dropped.
+pub async fn replay(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(back): Body<Back>,
+) -> Result<Json<Value>> {
+    if back
+        .text
+        .as_ref()
+        .is_some_and(|text| text.trim().is_empty())
+    {
+        return Err(ApiError::invalid("Write something first"));
+    }
+    act(app, id, move |app, id| {
+        rewind::replay(app, id, back.at, back.text)
+    })
+    .await
+}
+
+/// Starts a session that holds all up to a message. Answers with the new one.
+pub async fn fork(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(back): Body<Back>,
+) -> Result<(StatusCode, Json<Value>)> {
+    let made = blocking(app, move |app| {
+        let made = rewind::fork(app, &id, back.at)?;
+        shown(app, &made)
+    });
+    Ok((StatusCode::CREATED, Json(made.await?)))
 }
 
 /// Hands the work over, with a last word or none: asks for a plan.

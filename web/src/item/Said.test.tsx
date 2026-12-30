@@ -1,0 +1,73 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import type { Message, Offer } from "../api/types";
+import { Said } from "./Said";
+import type { GoBack } from "./Said";
+
+/** A request with everything one can do with it. */
+const show = (warning = "") => {
+  const offers: Offer[] = [
+    { kind: "copy", warning: "" },
+    { kind: "fork", warning: "" },
+    { kind: "edit", warning },
+    { kind: "replay", warning },
+  ];
+  const message: Message = { role: "user", text: "Do it", steps: [], at: 7, offers };
+  const goBack = {
+    replay: vi.fn<GoBack["replay"]>().mockResolvedValue(true),
+    fork: vi.fn<GoBack["fork"]>().mockResolvedValue(undefined),
+  };
+  render(<Said message={message} goBack={goBack} />);
+  return goBack;
+};
+const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+const field = () => screen.getByRole("textbox", { name: "Edit the request" });
+
+test("a message is copied, and that is said", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  show();
+  await press("Copy");
+  expect(writeText).toHaveBeenCalledWith("Do it");
+  expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+  vi.unstubAllGlobals();
+});
+
+test("a fork and a replay name their message", async () => {
+  const { fork, replay } = show();
+  await press("Fork into a new session");
+  await press("Ask again");
+  expect(fork).toHaveBeenCalledWith(7);
+  expect(replay).toHaveBeenCalledWith(7);
+});
+
+test("what a replay drops is said before", async () => {
+  const { replay } = show("This drops the 2 requests below.");
+  await press("Ask again");
+  expect(replay).not.toHaveBeenCalled();
+  expect(screen.getByText("This drops the 2 requests below.")).toBeTruthy();
+  await press("Drop and ask again");
+  expect(replay).toHaveBeenCalledWith(7);
+});
+
+test("a request is written again in its place", async () => {
+  const { replay } = show("This drops the 2 requests below.");
+  await press("Edit and ask again");
+  expect(screen.getByText("This drops the 2 requests below.")).toBeTruthy();
+  fireEvent.change(field(), { target: { value: " Do that " } });
+  await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
+  expect(replay).toHaveBeenCalledWith(7, "Do that");
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("an edit that is refused keeps its words, and Escape leaves the request as it was", async () => {
+  const { replay } = show();
+  replay.mockResolvedValue(false);
+  await press("Edit and ask again");
+  fireEvent.change(field(), { target: { value: "Other" } });
+  await press("Send");
+  expect(field()).toHaveProperty("value", "Other");
+  fireEvent.keyDown(field(), { key: "Escape" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByText("Do it")).toBeTruthy();
+});

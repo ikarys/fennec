@@ -8,6 +8,7 @@ use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::prepared::Prepared;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
+use crate::rewind::Mark;
 use crate::text::shorten;
 
 /// Longest title taken from a first message.
@@ -78,6 +79,9 @@ pub struct Message {
     /// When, in Unix seconds.
     #[serde(default)]
     pub at: f64,
+    /// What it can go back to. `None` for what is not a request or its answer, and for old messages.
+    #[serde(default, rename = "_mark", skip_serializing_if = "Option::is_none")]
+    pub mark: Option<Mark>,
 }
 
 /// Tokens, as the engine counted them.
@@ -194,6 +198,12 @@ pub struct Conversation {
     /// The engine's session.
     #[serde(rename = "_session")]
     pub session: Option<String>,
+    /// Only this much of the session still holds, in bytes: the user went back. The next turn starts a new one from it.
+    #[serde(rename = "_session_length", skip_serializing_if = "Option::is_none")]
+    pub session_length: Option<u64>,
+    /// When files were last accepted, 0 before.
+    #[serde(rename = "_accepted_at")]
+    pub accepted_at: f64,
     /// What the user said that the agent has not read yet.
     #[serde(rename = "_notes")]
     pub notes: Vec<String>,
@@ -267,6 +277,7 @@ impl Conversation {
             text: text.into(),
             steps: Vec::new(),
             at: now,
+            mark: None,
         });
     }
 
@@ -277,6 +288,7 @@ impl Conversation {
             text,
             steps,
             at: now,
+            mark: None,
         });
     }
 
