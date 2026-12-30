@@ -4,6 +4,7 @@ import type { AppView, Page } from "../api/types";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { ago } from "../ui/text";
+import { useFlag } from "../ui/useFlag";
 import { AppOutput } from "./AppOutput";
 import { KINDS, nameOf } from "./kinds";
 import { Shelf } from "./Shelf";
@@ -29,17 +30,12 @@ export interface PreviewProps {
 
 /** What the agent made, one thing at a time, and beside it the list of all there is. */
 export function Preview({ id, view, pages, app, onPick, onReload, onRun }: PreviewProps) {
-  const [slim, setSlim] = useState(() => localStorage.getItem(SLIM) !== null);
+  const [slim, thin] = useFlag(SLIM);
   const [output, setOutput] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const known = pages.find((page) => page.path === view.path);
   const server = known?.kind === "app" ? app : null;
   const stopped = server?.state === "stopped";
-  const thin = (): void => {
-    if (slim) localStorage.removeItem(SLIM);
-    else localStorage.setItem(SLIM, "1");
-    setSlim(!slim);
-  };
   const restart = (): Promise<unknown> => onRun("restart").then(onReload);
   return (
     <section className={slim ? "preview preview--slim" : "preview"} aria-label="Preview">

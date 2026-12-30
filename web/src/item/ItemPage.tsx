@@ -32,6 +32,8 @@ export interface ItemPageProps {
   item: Item;
   /** `null` when it does not answer. */
   model: ModelStatus | null;
+  /** Pictures are shown in the text, not only linked. */
+  pictures: boolean;
   /** Does something in this conversation. */
   act: (action: Action, body?: object) => Promise<boolean>;
   /** Goes on another way from a message, in a new session. */
@@ -45,7 +47,7 @@ export interface ItemPageProps {
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, model, act, fork, accept, begin }: ItemPageProps) {
+export function ItemPage({ item, model, pictures, act, fork, accept, begin }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
@@ -117,7 +119,7 @@ export function ItemPage({ item, model, act, fork, accept, begin }: ItemPageProp
   };
   return (
     <SessionContext value={item.id}>
-      <FilesContext value={{ url: item.files_url, show }}>
+      <FilesContext value={{ url: item.files_url, show, pictures }}>
         <header className="item__head">
           <h2 className="item__title">{item.title || "Untitled"}</h2>
           <div className="item__meta">

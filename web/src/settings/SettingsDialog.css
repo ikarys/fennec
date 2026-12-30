@@ -1,0 +1,17 @@
+.setting {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  cursor: pointer;
+}
+
+.setting input {
+  flex: none;
+  translate: 0 2px;
+}
+
+.setting small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+}

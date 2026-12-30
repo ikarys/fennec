@@ -237,3 +237,16 @@ test("the model is chosen before the first words, then for the open session", as
   await pick("glimmer");
   expect(api.act).toHaveBeenCalledWith("c_1", "settings", { model: "glimmer" });
 });
+
+test("pictures leave the conversation when the settings say so, and that is remembered", async () => {
+  const messages = [{ role: "agent" as const, text: "![Two plates](plates.png)", work: null, time: "", speed: "", at: 1, failed: false, offers: [] }];
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", messages }));
+  window.location.hash = "c_1";
+  await start();
+  expect(screen.getByRole("img", { name: "Two plates" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Show pictures/ }));
+  expect(screen.queryByRole("img", { name: "Two plates" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Two plates" })).toBeTruthy();
+  expect(localStorage.getItem("linkedPictures")).toBe("yes");
+});

@@ -18,6 +18,10 @@
 }
 
 .markdown a,
+.markdown__link .icon {
+  vertical-align: -3px;
+}
+
 .markdown__link {
   color: var(--you);
   text-decoration: underline;

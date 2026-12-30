@@ -2,6 +2,7 @@ import { createContext, memo, useContext } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Icon } from "./Icon";
 import { Picture } from "./Picture";
 import "./Markdown.css";
 
@@ -9,6 +10,8 @@ import "./Markdown.css";
 export interface Files {
   url: string;
   show: (path: string) => void;
+  /** Pictures are in the text. Otherwise each one is a link that shows it beside. */
+  pictures: boolean;
 }
 
 /** The files the Markdown below it can speak of; without it, their names stay plain. */
@@ -46,7 +49,12 @@ function Image({ src = "", alt = "" }: { src?: string; alt?: string }) {
   const files = useContext(FilesContext);
   const path = own(src);
   if (path === null || files === null) return <Link href={src}>{alt || src}</Link>;
-  return <Picture url={files.url + path} caption={alt} />;
+  if (files.pictures) return <Picture url={files.url + path} caption={alt} />;
+  return (
+    <button type="button" className="markdown__link" onClick={() => files.show(decodeURI(path))}>
+      <Icon name="picture" /> {alt || path}
+    </button>
+  );
 }
 
 const COMPONENTS: Components = {

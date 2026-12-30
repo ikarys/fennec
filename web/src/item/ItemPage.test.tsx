@@ -21,7 +21,7 @@ const show = (changes: Partial<Item>) => {
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} model={null} act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} model={null} pictures act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} />;
   };
   const shown = render(page(changes));
   return {

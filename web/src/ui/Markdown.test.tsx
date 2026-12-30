@@ -3,9 +3,9 @@ import { expect, test, vi } from "vitest";
 import { FilesContext, Markdown } from "./Markdown";
 
 const show = vi.fn<(path: string) => void>();
-const view = (text: string) =>
+const view = (text: string, pictures = true) =>
   render(
-    <FilesContext value={{ url: "http://0a.localhost:4780/", show }}>
+    <FilesContext value={{ url: "http://0a.localhost:4780/", show, pictures }}>
       <Markdown text={text} />
     </FilesContext>,
   );
@@ -25,6 +25,13 @@ test("a picture of the conversation is framed with its caption", () => {
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.getByText("Two plates")).toBeTruthy();
   expect(screen.getByText(/cannot be shown/)).toBeTruthy();
+});
+
+test("a picture can be a link that shows it beside the conversation", () => {
+  view("![Two plates](.fennec/two%20plates.png)", false);
+  expect(screen.queryByRole("img")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Two plates" }));
+  expect(show).toHaveBeenCalledWith(".fennec/two plates.png");
 });
 
 test("a picture of the web is never loaded, and a script address leads nowhere", () => {

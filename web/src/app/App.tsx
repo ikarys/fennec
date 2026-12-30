@@ -11,10 +11,11 @@ import { useKeys, write } from "../keys/useKeys";
 import { UsageScreen } from "../profile/UsageScreen";
 import { Home } from "../request/Home";
 import { NewRequestDialog } from "../request/NewRequestDialog";
+import { SettingsDialog } from "../settings/SettingsDialog";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
-import { useFolded } from "../tree/useFolded";
+import { useFlag } from "../ui/useFlag";
 import { Icon } from "../ui/Icon";
 import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
@@ -52,7 +53,9 @@ export function App() {
   /** The session to go back to. */
   const left = useRef<string | null>(null);
   if (screen === "sessions" && (id === null || item?.id === id)) left.current = id;
-  const [folded, fold] = useFolded();
+  const [folded, fold] = useFlag("sideFolded");
+  const [linked, link] = useFlag("linkedPictures");
+  const [setting, setSetting] = useState(false);
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
 
@@ -99,6 +102,7 @@ export function App() {
         key={of.id}
         item={of}
         model={fennec.model}
+        pictures={!linked}
         act={act}
         fork={fennec.fork}
         accept={fennec.accept}
@@ -169,7 +173,7 @@ export function App() {
   return (
     <>
       <div className="app">
-        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} />
+        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} onSettings={() => setSetting(true)} />
         {screen === "usage" && <UsageScreen />}
         {/* Hidden, not removed: what is being typed stays. */}
         <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
@@ -190,6 +194,7 @@ export function App() {
           foot={model}
         />
       </div>
+      {setting && <SettingsDialog pictures={!linked} onPictures={link} onClose={() => setSetting(false)} />}
       {picking && (
         <NewRequestDialog
           initial={localStorage.getItem(LAST_FOLDER) ?? ""}
