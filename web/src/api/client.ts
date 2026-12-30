@@ -1,17 +1,21 @@
+import { HEADER, key, refuse } from "./key";
 import type { Factory } from "./factory-types";
 import type { Detail } from "./step-types";
 import type { Accepted, AppView, Brain, CommandMenu, Folders, Item, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 export async function ask<T>(path: string, body?: unknown): Promise<T> {
-  const options: RequestInit =
-    body === undefined
-      ? {}
-      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  const answer = await fetch(`/api/${path}`, options);
+  return send(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+/** Sends a request with the key of the page. */
+async function send<T>(path: string, options: RequestInit): Promise<T> {
+  const answer = await fetch(`/api/${path}`, { ...options, headers: { ...options.headers, [HEADER]: key() } });
   const data = (await answer.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!answer.ok || data === null) {
-    throw new Error(data?.error ?? `Request failed (${answer.status})`);
+    const why = data?.error ?? `Request failed (${answer.status})`;
+    if (answer.status === 401) refuse(why);
+    throw new Error(why);
   }
   return data;
 }
@@ -44,10 +48,7 @@ export const act = (id: string, action: Action, body: object = {}): Promise<Item
 /** Hands a file to the agent of a conversation; resolves to where it is kept there. */
 export const hand = async (id: string, file: File): Promise<string> => {
   const options: RequestInit = { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file };
-  const answer = await fetch(`/api/conversations/${id}/files?name=${encodeURIComponent(file.name)}`, options);
-  const data = (await answer.json().catch(() => null)) as { path?: string; error?: string } | null;
-  if (!answer.ok || data?.path === undefined) throw new Error(data?.error ?? `Request failed (${answer.status})`);
-  return data.path;
+  return (await send<{ path: string }>(`conversations/${id}/files?name=${encodeURIComponent(file.name)}`, options)).path;
 };
 
 /** Starts a session that holds all up to a message. Gives the new one. */

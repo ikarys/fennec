@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::SystemTime;
@@ -80,6 +81,8 @@ impl Store {
     /// Reads the conversations of a folder, and puts back on their feet those a restart cut.
     pub fn open(data: PathBuf) -> io::Result<Self> {
         fs::create_dir_all(&data)?;
+        // The key of the page and those of other servers are in there.
+        fs::set_permissions(&data, fs::Permissions::from_mode(0o700))?;
         let store = Self {
             data,
             slots: RwLock::default(),

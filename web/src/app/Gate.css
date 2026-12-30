@@ -1,0 +1,19 @@
+.gate {
+  max-width: 34rem;
+  padding: 24px 16px;
+}
+
+.gate p:last-child {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.gate .field {
+  width: 22rem;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 7px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}

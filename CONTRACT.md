@@ -3,6 +3,8 @@
 One backend, several interfaces. The backend owns every state and every rule: an interface draws what it receives and
 calls this API. The web page is the first one; a terminal can come later and needs nothing more.
 
+Every call gives the key of the page, in `x-fennec-key` or, where no header can be set, as `?key=`. Without it: 401.
+
 JSON in and out. A refusal is `{"error": str}` with a 4xx status, in words made to be shown. The shapes are the
 types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 

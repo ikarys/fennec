@@ -11,6 +11,7 @@ use crate::config::Config;
 use crate::engine::Engine;
 use crate::flow::wake::Idle;
 use crate::kept::Kept;
+use crate::key::Key;
 use crate::live::Lives;
 use crate::models::shelf::Shelf;
 use crate::preview::app::Apps;
@@ -21,6 +22,8 @@ use crate::store::Store;
 pub struct Fennec {
     /// Its settings.
     pub config: Config,
+    /// What the user's browser proves itself with.
+    pub key: Key,
     /// The conversations.
     pub store: Store,
     /// How they are arranged.
@@ -48,6 +51,7 @@ impl Fennec {
     pub fn open(config: Config, engine: Arc<dyn Engine>) -> io::Result<Arc<Self>> {
         Ok(Arc::new(Self {
             store: Store::open(config.data.clone())?,
+            key: Key::open(&config.data.join("key"))?,
             library: Kept::open(config.data.join("library.json"))?,
             factory: Kept::open(config.data.join("factory.json"))?,
             silenced: Kept::open(config.data.join("skills.json"))?,

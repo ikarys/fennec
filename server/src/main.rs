@@ -13,6 +13,7 @@ mod flow;
 mod http;
 mod http_json;
 mod kept;
+mod key;
 mod library;
 mod live;
 mod models;
@@ -57,8 +58,13 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     // Before anything is read or put back on its feet: a second Fennec must not touch the data of the first.
     let listener = TcpListener::bind(("127.0.0.1", config.port)).await?;
     let engine: Arc<dyn Engine> = Arc::new(Own::new(&config)?);
-    println!("http://127.0.0.1:{}", config.port);
     let app = Fennec::open(config, engine)?;
+    // The key goes after the `#`: a browser keeps that part for itself.
+    println!(
+        "http://127.0.0.1:{}/#key={}",
+        app.config.port,
+        app.key.text()
+    );
     app.start();
     let mut ended = signal(SignalKind::terminate())?;
     let mut asked = signal(SignalKind::interrupt())?;

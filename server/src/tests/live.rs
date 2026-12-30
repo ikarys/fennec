@@ -135,7 +135,11 @@ fn details_follow_their_message() {
 fn an_open_page_is_told_without_reading_again() {
     let place = Place::new();
     let id = place.conversation("");
-    let url = format!("http://127.0.0.1:{}/api/events", place.port);
+    let url = format!(
+        "http://127.0.0.1:{}/api/events?key={}",
+        place.port,
+        place.key()
+    );
     let mut answer = ureq::get(url).call().unwrap();
     let events = BufReader::new(answer.body_mut().as_reader());
     place.tells(|_, hear, stop| {

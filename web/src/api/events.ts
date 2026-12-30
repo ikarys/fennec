@@ -1,3 +1,4 @@
+import { key } from "./key";
 import type { Change } from "./types";
 
 /** Who listens to the server. */
@@ -11,7 +12,8 @@ export interface Listener {
 
 /** Listens to the changes of every conversation. Returns what ends it. */
 export function listen({ onOpen, onLost, onChange }: Listener): () => void {
-  const source = new EventSource("/api/events");
+  // It cannot send a header.
+  const source = new EventSource(`/api/events?key=${key()}`);
   source.onopen = onOpen;
   source.onerror = onLost;
   source.onmessage = (event: MessageEvent<string>) => onChange(JSON.parse(event.data) as Change);

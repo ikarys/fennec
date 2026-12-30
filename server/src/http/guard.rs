@@ -10,6 +10,7 @@ use axum::response::{IntoResponse, Response};
 use crate::error::ApiError;
 use crate::fennec::Fennec;
 use crate::http::own;
+use crate::workspace::folders::shown;
 
 /// What the page may load: itself, and what a conversation made. Text written by an agent can then call nobody,
 /// and a page it made cannot hold the tool in a frame.
@@ -31,7 +32,14 @@ enum Target {
 pub async fn sort(State(app): State<Arc<Fennec>>, request: Request, next: Next) -> Response {
     let mut response = match target(request.headers(), app.config.port) {
         Ok(Target::Tool) => {
-            let mut response = next.run(request).await;
+            // The page itself is for everyone: it is where the key is given.
+            let shut = request.uri().path().starts_with("/api/")
+                && !app.key.opens(request.headers(), request.uri());
+            let mut response = if shut {
+                stranger(&app).into_response()
+            } else {
+                next.run(request).await
+            };
             let policy = HeaderValue::from_static(POLICY);
             response
                 .headers_mut()
@@ -52,6 +60,17 @@ pub async fn sort(State(app): State<Arc<Fennec>>, request: Request, next: Next) 
         .entry(header::CACHE_CONTROL)
         .or_insert(HeaderValue::from_static("no-store"));
     response
+}
+
+/// What a browser without the key is told.
+fn stranger(app: &Fennec) -> ApiError {
+    let kept = shown(&app.config.data.join("key"), &app.config.home);
+    ApiError::new(
+        401,
+        format!(
+            "Fennec does not know this browser. Open the address it printed when it started, or paste the key kept in {kept}"
+        ),
+    )
 }
 
 /// Reads the address a request was sent to, and the site it comes from.

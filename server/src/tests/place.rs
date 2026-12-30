@@ -222,6 +222,11 @@ impl Place {
         }
     }
 
+    /// The key of its page.
+    pub fn key(&self) -> &str {
+        self.app.key.text()
+    }
+
     /// The user's folder.
     pub fn project(&self) -> PathBuf {
         self.dir.path().join("home/project")
@@ -403,8 +408,12 @@ impl Place {
         body: Option<String>,
     ) -> Answer {
         let url = format!("http://127.0.0.1:{}{path}", self.port);
+        let key = self.app.key.text();
         let request = headers.iter().fold(
-            ureq::http::Request::builder().method(method).uri(url),
+            ureq::http::Request::builder()
+                .method(method)
+                .uri(url)
+                .header("x-fennec-key", key),
             |request, (name, value)| request.header(*name, *value),
         );
         let agent: ureq::Agent = ureq::Agent::config_builder()

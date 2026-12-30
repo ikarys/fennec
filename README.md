@@ -11,7 +11,8 @@ Needed: Linux, Rust, Node, `bwrap`, `git` and a model server that speaks the Ope
 just dev
 ```
 
-Then open http://127.0.0.1:4780. `just check` runs the format, the lints and every test. `just release` builds
+Then open the address it prints. It ends with a key that each browser needs once: without it, what the agent runs could
+use the page in your place. The key stays the same, in `key` of the data folder. `just check` runs the format, the lints and every test. `just release` builds
 `target/release/fennec`, one file that holds the page too.
 
 To see the web pages it makes, the agent also needs a Playwright `chromium_headless_shell` in
@@ -214,7 +215,7 @@ When you are not writing. A key that changes something only selects its button: 
 
 - Web searches go through Exa, which receives the search terms. The agent is told to keep your files, names
   and secrets out of them, but nothing enforces it.
-- The network is open inside the sandbox, including the services on this machine.
+- The network is open inside the sandbox, including the services on this machine. Fennec itself asks for its key.
 - Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
   such as `node_modules`, are not copied: the agent does not see them.
 - A result with no command to prove it is judged by the same model, in a separate session. It can be wrong.

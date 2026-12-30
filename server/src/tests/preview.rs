@@ -53,6 +53,34 @@ fn the_tool_loads_nothing_from_elsewhere_and_a_page_is_not_held_to_it() {
 }
 
 #[test]
+fn what_the_agent_runs_cannot_use_the_tool() {
+    let place = Place::new();
+    let ask = |method: &str, path: &str| {
+        let url = format!("http://127.0.0.1:{}{path}", place.port);
+        let request = ureq::http::Request::builder().method(method).uri(url);
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .build()
+            .into();
+        let mut answer = agent.run(request.body("{}").unwrap()).unwrap();
+        let said = answer.body_mut().read_to_string().unwrap();
+        (answer.status().as_u16(), said)
+    };
+    for (method, path) in [
+        ("GET", "/api/conversations"),
+        ("GET", "/api/events"),
+        ("POST", "/api/conversations"),
+        ("GET", "/api/mind?key=0123"),
+    ] {
+        let (status, said) = ask(method, path);
+        assert!(status == 401 && said.contains("paste the key"), "{path}");
+        assert!(!said.contains(place.key()));
+    }
+    let (status, page) = ask("GET", "/");
+    assert!(status != 401 && !page.contains(place.key()));
+}
+
+#[test]
 fn a_text_is_read_in_passages() {
     let place = Place::new();
     let id = place.conversation("");
@@ -190,7 +218,8 @@ fn an_open_page_hears_about_changes() {
     let mut stream = TcpStream::connect(("127.0.0.1", place.port)).unwrap();
     write!(
         stream,
-        "GET /api/events HTTP/1.1\r\nHost: localhost:{}\r\n\r\n",
+        "GET /api/events?key={} HTTP/1.1\r\nHost: localhost:{}\r\n\r\n",
+        place.key(),
         place.port
     )
     .unwrap();
