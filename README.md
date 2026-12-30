@@ -79,7 +79,11 @@ first start.
    at a time.
 4. It calls you when it is finished, blocked or off track.
 5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
-   files to stage, what changed in each, and a message to correct. Elsewhere, you accept the files.
+   files to stage, what changed in each, and a message to correct. Elsewhere, you put the files in your folder.
+   In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The menu
+   beside the model spares you the question: "Files: auto in this session", or "always auto in this folder". Files
+   then go in place after each answer, without a commit. Still asked: a file you changed meanwhile, what other agents
+   obey (`AGENTS.md`, `CLAUDE.md`, `.claude/`), and the commit at the end of a planned work.
    A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
    all its changes, or those since your last request, are one choice away.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
@@ -203,7 +207,7 @@ to decide. "Start with a ready team" hires five of them and two workflows.
   approve before it goes on. After two refusals the work calls you.
 - **A work** opens on the same page as a session: the chat, what stands now, the files, and where it is on its workflow.
 - Works go one at a time, after your sessions: there is one model.
-- Your files do not change until you accept. The one exception is a right you give: an agent alone, with a proof
+- Your files do not change until you accept. The one exception for the factory is a right you give: an agent alone, with a proof
   command that passes, may commit by itself. A workflow never does.
 - An agent does not wake up again while a work of its own waits for you, and pauses after two failures in a row.
 - A work keeps the team and the workflow it started with: changing them never disturbs it.

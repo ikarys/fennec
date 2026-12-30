@@ -12,6 +12,7 @@ import { Preview } from "../preview/Preview";
 import { usePreview } from "../preview/usePreview";
 import { QuestionsCard } from "../questions/QuestionsCard";
 import { ApprovalCard } from "../review/ApprovalCard";
+import { ApprovalLine } from "../review/ApprovalLine";
 import { DiscardDialog } from "../review/DiscardDialog";
 import { useDraft } from "../review/useDraft";
 import { SessionContext } from "../steps/session";
@@ -72,7 +73,7 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
   // Something comes: the log stays at its end. Then the answer is read from its start.
   const awaits = live !== null || messages.at(-1)?.role === "user";
   const { view, following, onScroll, onClick, follow, goTo } = useFollow<HTMLDivElement>(part === "log" && awaits);
-  const answer = (): void => goTo(view.current?.querySelector<HTMLElement>(".said:last-child")?.offsetTop ?? 0);
+  const answer = (): void => goTo(view.current?.querySelector<HTMLElement>(".said:nth-last-child(1 of :not(.said--system))")?.offsetTop ?? 0);
   // What puts the view elsewhere: another part, another request in the log, another phase in the rest.
   const request = messages.findLast(({ role, note }) => role === "user" && note === "");
   const place = part === "log" ? `log ${request?.at}` : `${part} ${item.phase}`;
@@ -203,7 +204,7 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
               />
             )}
           </div>
-          {part === front ? approval?.later === false && review : views[part]()}
+          {part === front ? approval?.asks && !approval.brief && review : views[part]()}
         </div>
         {part === "log" && live !== null && !following && (
           <div className="item__follow">
@@ -228,6 +229,9 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
             </button>
             <Markdown text={item.reply} inline />
           </p>
+        )}
+        {approval?.asks && approval.brief && part === front && (
+          <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onDiscard={() => setDiscarding(true)} onSee={() => go("files")} />
         )}
         {item.beside !== null && <Beside session={item.beside} onStart={begin} />}
         {discarding && <DiscardDialog onDiscard={() => act("discard")} onClose={() => setDiscarding(false)} />}

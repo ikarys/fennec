@@ -1,13 +1,14 @@
 import { useId, useRef, useState } from "react";
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from "react";
 import type { Here } from "../api/client";
-import type { Brain, ComposerState, Handed, MindChange, Waiting } from "../api/types";
+import type { Brain, ComposerState, Handed, MindChange, Pick, Waiting } from "../api/types";
 import { CommandList, optionOf } from "../commands/CommandList";
 import { Expects } from "../commands/Expects";
 import { useCommands } from "../commands/useCommands";
 import { HandedFiles } from "../files/HandedFiles";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
+import { Choice } from "../ui/Choice";
 import { Icon } from "../ui/Icon";
 import { Line } from "./Line";
 import { useQuoted, withQuote } from "./quote";
@@ -26,6 +27,9 @@ export interface ComposerProps {
   brain: Brain | null;
   /** Nothing can be said here: only what went wrong shows. What was typed stays. */
   closed: boolean;
+  /** Who can put its files in its folder, empty when there is nothing to choose. */
+  filing: Pick[];
+  onFiling: (filing: string) => Promise<unknown>;
   /** Address of the files of the conversation, ended by `/`. */
   filesUrl: string;
   /** What went wrong last, "" when nothing did. */
@@ -49,7 +53,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, onMove } = props;
+  const { place, here, state, brain, filing, onFiling, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   const [sending, setSending] = useState(false);
@@ -184,6 +188,11 @@ export function Composer(props: ComposerProps) {
             {state.target}
           </label>
           {brain !== null && <MindMenus brain={brain} onChange={onMind} />}
+          {filing.length > 0 && (
+            <span className="composer__filing">
+              <Choice label="Who puts the files the agent makes in your folder" picks={filing} onPick={onFiling} />
+            </span>
+          )}
           <div className="composer__acts">
             {offers && (
               <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>

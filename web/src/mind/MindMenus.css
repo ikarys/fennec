@@ -1,12 +1,13 @@
 /* Quiet: read at a glance, changed once in a while. */
 .mind {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   gap: 2px;
   min-width: 0;
 }
 
-.mind select {
+:is(.mind, .composer__filing) select {
+  field-sizing: content;
   min-width: 0;
   max-width: 260px;
   height: 26px;
@@ -21,12 +22,12 @@
   cursor: pointer;
 }
 
-.mind select:hover {
+:is(.mind, .composer__filing) select:hover {
   color: var(--ink);
   background: var(--hover);
 }
 
-.mind option {
+:is(.mind, .composer__filing) option {
   color: var(--ink);
   background: var(--raised);
 }

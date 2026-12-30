@@ -14,6 +14,7 @@ use crate::flow::framing::{self, Brief};
 use crate::flow::prepare::prepare;
 use crate::flow::turn::{self, On};
 use crate::flow::{rewind, spawn};
+use crate::review::filing;
 use crate::store::now;
 use crate::workspace::commands;
 
@@ -99,7 +100,7 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     };
     let (pending, stop) = (copies.pending(), app.store.stop(id)?);
     let after = rewind::mark(app, &app.store.get(id)?, &pending);
-    let (mut brief, mut session, mut late) = (None, None, None);
+    let (mut brief, mut session, mut late, mut answered) = (None, None, None, false);
     app.lives.end(id);
     app.store.update(id, |c| {
         c.rest();
@@ -130,6 +131,7 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                 session = read.session;
                 // A plan is written first: they may correct it.
                 late = brief.is_none().then(|| c.hear_late(now())).flatten();
+                answered = brief.is_none() && late.is_none();
             }
         }
     })?;
@@ -138,6 +140,9 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     }
     if let Some(late) = late {
         go_on(app, id, late);
+    }
+    if answered {
+        filing::by_itself(app, id)?;
     }
     let Some(brief) = brief else { return Ok(()) };
     let correction = if planned {

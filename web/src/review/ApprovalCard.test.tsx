@@ -24,6 +24,8 @@ const approval: Approval = {
   tree: [file("a.py"), file("b.py")],
   count: 2,
   open: true,
+  asks: true,
+  brief: false,
   later: false,
   unproved: false,
   analysis: "The discount and its tests.",
@@ -103,7 +105,7 @@ test("a message written by the user is not replaced by a new proposal", () => {
 
 test("without a repository, or when it takes no commit, files are only accepted", () => {
   const { rerender } = render(card({ place: { folder: "~/shop", git: null } }));
-  expect(button(/^Accept$/)).toBeTruthy();
+  expect(button(/^Put in my folder$/)).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
   rerender(card({ place: { folder: "~/shop", git: { branch: "main", refusal: "a merge is not finished" } } }));
   expect(screen.getByText(/a merge is not finished/)).toBeTruthy();

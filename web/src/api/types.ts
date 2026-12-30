@@ -271,6 +271,10 @@ export interface Approval {
   tree: TreeNode[];
   count: number;
   open: boolean;
+  /** It is put in front of the user now. */
+  asks: boolean;
+  /** One line is enough to ask. */
+  brief: boolean;
   later: boolean;
   unproved: boolean;
   analysis: string;
@@ -428,6 +432,8 @@ export interface Item {
   guide: { path: string; note: string } | null;
   /** `null` for a work of the factory: each agent has its own. */
   brain: Brain | null;
+  /** Who can put its files in its folder. Empty when there is nothing to choose. */
+  filing: Pick[];
   phase: string;
   updated: number;
   standing: Standing;

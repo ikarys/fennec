@@ -15,15 +15,13 @@ use crate::store::now;
 
 /// Last messages of the user that tell what was asked, when there was no plan.
 const SAID_KEPT: usize = 4;
-/// What the page says meanwhile.
-const ACTIVITY: &str = "Writing the commit message";
 
 /// Writes the proposal at the end of a work, when it can be committed. Without one, the card asks for a message.
 pub fn prepare(app: &Fennec, id: &str, done: &str) -> Result<()> {
     let pending = app.store.copies(id).pending();
     let c = app.store.update(id, |c| {
         c.set_pending(pending);
-        c.activity = ACTIVITY.into();
+        c.activity = Proposal::WRITING.into();
         c.clone()
     })?;
     if let (Some(repo), false) = (repository(&c), c.pending.is_empty()) {
@@ -41,7 +39,7 @@ pub fn begin(app: &Arc<Fennec>, id: &str) -> Result<()> {
     if c.pending.is_empty() {
         return Err(ApiError::busy("No file waits"));
     }
-    app.store.claim(id, ACTIVITY)?;
+    app.store.claim(id, Proposal::WRITING)?;
     spawn(app, id, move |app, id| {
         let done = c
             .report

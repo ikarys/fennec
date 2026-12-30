@@ -34,6 +34,8 @@ pub struct Fennec {
     pub factory: Kept<Team>,
     /// The names of the skills the agent is not told of.
     pub silenced: Kept<BTreeSet<String>>,
+    /// The folders where files go without asking.
+    pub trusted: Kept<BTreeSet<String>>,
     /// The models it can use.
     pub models: Shelf,
     /// What sends the requests of the agent to the models that have a key.
@@ -61,6 +63,7 @@ impl Fennec {
             library: Kept::open(config.data.join("library.json"))?,
             factory: Kept::open(config.data.join("factory.json"))?,
             silenced: Kept::open(config.data.join("skills.json"))?,
+            trusted: Kept::open(config.data.join("trusted.json"))?,
             models: Shelf::open(&config)?,
             relayed: http::relay::client().map_err(io::Error::other)?,
             mcp: Hub::open(&config)?,

@@ -138,6 +138,8 @@ export function App() {
         state={of?.composer ?? fresh(place)}
         brain={of === null ? fennec.brain : of.brain}
         closed={of?.prepared != null}
+        filing={of?.filing ?? []}
+        onFiling={(filing) => act("settings", { filing })}
         filesUrl={of?.files_url ?? ""}
         error={fennec.error}
         onMind={fennec.think}

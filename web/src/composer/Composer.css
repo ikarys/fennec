@@ -39,11 +39,15 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px 6px;
+  margin-left: auto;
+}
+
+.composer__filing {
+  min-width: 0;
 }
 
 .composer__target {
   flex: 0 1 auto;
-  margin-right: auto;
   min-width: 0;
   overflow: hidden;
   color: var(--you);

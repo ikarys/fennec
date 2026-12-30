@@ -17,6 +17,13 @@ export function leaves(node: TreeNode): string[] {
 }
 
 /**
+ * Returns the paths of every file of a tree that is not in `out`.
+ */
+export function selected(tree: TreeNode[], out: Selection): string[] {
+  return tree.flatMap(leaves).filter((path) => !out.has(path));
+}
+
+/**
  * Counts how many files under `node` are not in `out`.
  */
 export function selectedCount(node: TreeNode, out: Selection): number {

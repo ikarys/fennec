@@ -16,7 +16,7 @@ use crate::fennec::Fennec;
 use crate::flow::judge::{self, Piece};
 use crate::flow::prepare::prepare;
 use crate::flow::turn::{self, On};
-use crate::review::{accept, proposal};
+use crate::review::{accept, filing, proposal};
 use crate::store::now;
 
 /// Attempts at one piece of work before it is called off track.
@@ -369,5 +369,5 @@ fn end(app: &Arc<Fennec>, id: &str, ending: Ending, summaries: &[String]) -> Res
             )
         })?;
     }
-    Ok(())
+    filing::by_itself(app, id)
 }

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::changes::{Change, ChangeKind};
-use crate::conversation::{Conversation, Phase};
+use crate::conversation::{Conversation, Phase, Proposal};
 use crate::reading::Seen;
 
 /// Where accepted files go.
@@ -37,6 +37,10 @@ pub struct Approval<'a> {
     pub count: usize,
     /// It can be decided now.
     pub open: bool,
+    /// It is put in front of the user: not while the agent works, nor once they decided.
+    pub asks: bool,
+    /// One line is enough to ask: this is a talk, not the end of a work.
+    pub brief: bool,
     /// The files are only shown: a plan or a work comes first, or there is no folder to put them in.
     pub later: bool,
     /// The work is not proved.
@@ -79,6 +83,8 @@ impl<'a> Approval<'a> {
             tree: tree(&c.pending, &|change| c.seen(change)),
             count: c.pending.len(),
             open: !c.busy && decides,
+            asks: decides && (!c.busy || c.activity == Proposal::WRITING),
+            brief: c.phase == Phase::Chat,
             later: !decides,
             unproved: matches!(c.phase, Phase::Blocked | Phase::OffTrack),
             analysis: c
@@ -249,11 +255,15 @@ mod tests {
         let card = Approval::of(&c, Place::default()).unwrap();
         assert_eq!(card.tree[0].seen, Some(Seen::Read));
         c.busy = true;
-        assert!(!Approval::of(&c, Place::default()).unwrap().open);
+        let card = Approval::of(&c, Place::default()).unwrap();
+        assert!(!card.open && !card.asks && !card.brief);
+        c.activity = Proposal::WRITING.into();
+        assert!(Approval::of(&c, Place::default()).unwrap().asks);
         c.phase = Phase::Working;
         assert!(Approval::of(&c, Place::default()).unwrap().later);
         (c.busy, c.phase, c.source) = (false, Phase::Chat, None);
         let shown = Approval::of(&c, Place::default()).unwrap();
+        assert!(shown.brief && !shown.asks);
         assert!(shown.later && !shown.open, "no folder: only shown");
     }
 }

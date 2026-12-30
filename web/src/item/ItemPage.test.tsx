@@ -19,13 +19,15 @@ const LOG = tab("log", "Chat");
 const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(true);
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
+  const accept = vi.fn<ItemPageProps["accept"]>().mockResolvedValue(undefined);
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} keep={keep} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} />;
   };
   const shown = render(page(changes));
   return {
     act: doing,
+    accept,
     begin,
     text: () => shown.container.textContent ?? "",
     change: (more: Partial<Item>) => shown.rerender(page({ ...changes, ...more })),
@@ -84,7 +86,7 @@ test("questions come first, and are answered together", async () => {
 const approval: Approval = {
   place: { folder: "~/shop", git: { branch: "main", refusal: "" } },
   tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, files: 1, children: [] }],
-  count: 1, open: true, later: false, unproved: false, analysis: "", message: "feat: a", auto_commit: false,
+  count: 1, open: true, asks: true, brief: false, later: false, unproved: false, analysis: "", message: "feat: a", auto_commit: false,
 };
 const result = { kind: "report", progress, report, started: 1, ended: 2 } as const;
 const decided: Partial<Item> = {
@@ -103,6 +105,21 @@ test("a result is decided right under it, its files are one tab away", async () 
   // What was prepared in a part is still there in the other.
   expect(page.text()).toContain("0 selected of 1");
   expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" }).value).toBe("feat: mine");
+});
+
+test("in a talk one line asks, until it is decided", async () => {
+  const brief: Approval = { ...approval, brief: true, place: { folder: "~/shop", git: null } };
+  const page = show({ approval: brief, tabs: [tab("files", "Files", 1), LOG], front: "log" });
+  expect(page.text()).toContain("1 changed file for ~/shop");
+  expect(screen.queryByText("Files for your folder")).toBeNull();
+  await press(/Put in my folder/);
+  expect(page.accept).toHaveBeenCalledWith({ paths: ["a.py"] });
+  await press(/^See$/);
+  expect(screen.getByText("Files for your folder")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Files that wait" })).toBeNull();
+  await press(/^Chat/);
+  page.change({ approval: { ...brief, open: false, asks: false } });
+  expect(screen.queryByRole("region", { name: "Files that wait" })).toBeNull();
 });
 
 test("a new phase puts what matters then in front", async () => {

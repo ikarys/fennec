@@ -7,6 +7,7 @@ pub mod changes;
 pub mod command;
 pub mod conversation;
 pub mod factory;
+pub mod filing;
 pub mod handed;
 pub mod library;
 pub mod live;

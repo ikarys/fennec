@@ -7,7 +7,7 @@ const DRAWN: Record<Sign, IconName> = {
   question: "question",
   plan: "tasks",
   start: "play",
-  decide: "commit",
+  decide: "files",
   stuck: "alert",
   work: "work",
   wait: "clock",

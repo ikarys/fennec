@@ -261,7 +261,7 @@ fn record(repo: &Repository, files: &[String], message: &str, stop: &Stop) -> io
 }
 
 /// Whether putting a file in place would lose something of the user, or write outside of their folder.
-fn conflicts(folder: &Path, copies: &Copies, change: &Change) -> bool {
+pub(super) fn conflicts(folder: &Path, copies: &Copies, change: &Change) -> bool {
     let target = folder.join(&change.path);
     let (base, work) = (
         copies.base().join(&change.path),

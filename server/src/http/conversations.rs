@@ -6,6 +6,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
+use fennec_core::filing::Filing;
 use fennec_core::mind::MindChange;
 use fennec_core::reading::Since;
 use fennec_core::step::Detail;
@@ -13,6 +14,7 @@ use fennec_core::view::care::Care;
 use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
+use fennec_core::view::pick::Pick;
 use fennec_core::view::steps::Doings;
 use fennec_core::view::tree::is_archived;
 use serde::{Deserialize, Serialize};
@@ -30,6 +32,7 @@ use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::profile::timing;
 use crate::review::accept::{self, Accepted, Decision};
+use crate::review::filing;
 use crate::review::proposal;
 use crate::review::reading::{self, Opened};
 use crate::store::now;
@@ -59,6 +62,8 @@ struct Shown<'a> {
     guide: Option<Guide>,
     /// The models and the efforts there are. An agent of the factory has them on its own page.
     brain: Option<MindView>,
+    /// Who can put its files in its folder. Empty when there is nothing to choose.
+    filing: Vec<Pick>,
     /// What it made.
     #[serde(flatten)]
     pages: Pages,
@@ -164,6 +169,8 @@ pub struct Revised {
 pub struct Settings {
     /// A proved work is accepted and committed without asking.
     auto_commit: Option<bool>,
+    /// Who puts its files in its folder.
+    filing: Option<Filing>,
     /// The group it goes in, "" for none.
     group: Option<String>,
     /// The session it goes under.
@@ -464,6 +471,9 @@ pub async fn settle(
                 Ok(())
             })?;
         }
+        if let Some(filing) = settings.filing {
+            filing::choose(app, id, filing)?;
+        }
         if !settings.mind.is_empty() {
             let known = app.models.known();
             let mind = app.store.change(id, |c| {
@@ -514,6 +524,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         heads: library::heads(app, &library, &c),
         guide: copies.guide(),
         brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
+        filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
         app: pages
             .pages
             .first()

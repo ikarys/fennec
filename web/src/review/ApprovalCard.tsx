@@ -6,7 +6,7 @@ import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { Diff } from "./Diff";
 import { FileTree } from "./FileTree";
-import { leaves } from "./selection";
+import { selected } from "./selection";
 import type { Draft } from "./useDraft";
 import "./ApprovalCard.css";
 
@@ -34,7 +34,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
   const { place, tree, count, open, later, unproved, analysis } = approval;
   const { out, setOut, done, setDone, setMessage } = draft;
 
-  const paths = tree.flatMap(leaves).filter((path) => !out.has(path));
+  const paths = selected(tree, out);
   const message = draft.message ?? approval.message;
   const branch = place.git !== null && place.git.refusal === "" ? place.git.branch : null;
 
@@ -46,13 +46,13 @@ export function ApprovalCard(props: ApprovalCardProps) {
     setMessage(came.commit_error === "" ? null : message);
   };
   const anyway = unproved ? " anyway" : "";
-  const name = branch === null ? "Changes to accept" : "Commit proposal";
+  const name = branch === null ? "Files for your folder" : "Commit proposal";
   const refused = done !== null && done.commit_error !== "";
   const none = !open || paths.length === 0;
 
   return (
     <Card
-      icon="commit"
+      icon={branch === null ? "folder" : "commit"}
       title={later ? "Changes so far" : name}
       calls={open && !unproved}
       aside={
@@ -80,7 +80,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
           {!later && (
             <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
               <Icon name="check" />
-              {branch === null ? `Accept${anyway}` : "Accept without commit"}
+              {branch === null ? `Put in my folder${anyway}` : "Accept without commit"}
             </Button>
           )}
           {!later && (

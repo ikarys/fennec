@@ -217,3 +217,85 @@ fn other_sites_and_bad_requests_are_refused() {
     assert_eq!(place.get("/api/status").body["model"], "script");
     assert!(place.get("/api/profile").body["timings"].is_array());
 }
+
+/// Makes the agent write a file at its next answer, and waits until no file waits.
+fn filed(place: &Place, id: &str, path: &'static str) -> serde_json::Value {
+    place.writes(path, "new\n", "ok");
+    place.act(id, "messages", &json!({ "text": "go" }));
+    place.until(id, |c| {
+        c["busy"] == false && c["approval"].is_null() && place.project().join(path).exists()
+    })
+}
+
+/// The choice that is made about the files of a conversation.
+fn filing(c: &serde_json::Value) -> Option<&str> {
+    let picks = c["filing"].as_array().unwrap();
+    let on = picks.iter().find(|pick| pick["on"] == true)?;
+    on["value"].as_str()
+}
+
+#[test]
+fn files_go_alone_in_a_session_once_the_user_said_so() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.writes("b.txt", "b\n", "ok");
+    let c = place.talk(&id, "go");
+    assert_eq!(
+        (filing(&c), &c["approval"]["brief"], &c["approval"]["asks"]),
+        (Some("ask"), &json!(true), &json!(true))
+    );
+    // What waits goes at once, then what comes.
+    let c = place.act(&id, "settings", &json!({ "filing": "session" }));
+    assert_eq!(
+        (filing(&c), c["approval"].is_null()),
+        (Some("session"), true)
+    );
+    assert!(place.project().join("b.txt").exists());
+    let c = filed(&place, &id, "c.txt");
+    assert_eq!(log(&c).last().unwrap(), &"1 file put in ~/project.");
+    // Another session asks.
+    assert_eq!(
+        filing(&place.show(&place.conversation("~/project"))),
+        Some("ask")
+    );
+    assert_eq!(filing(&place.show(&place.conversation(""))), None);
+}
+
+#[test]
+fn files_go_alone_in_every_session_of_a_folder_until_the_user_takes_it_back() {
+    let place = Place::new();
+    let first = place.conversation("~/project");
+    place.act(&first, "settings", &json!({ "filing": "always" }));
+    let place = place.restart();
+    let id = place.conversation("~/project");
+    assert_eq!(filing(&filed(&place, &id, "b.txt")), Some("always"));
+    place.act(&id, "settings", &json!({ "filing": "ask" }));
+    assert_eq!(filing(&place.show(&first)), Some("ask"));
+    place.writes("c.txt", "c\n", "ok");
+    assert_eq!(place.talk(&id, "go")["approval"]["count"], 1);
+}
+
+#[test]
+fn what_other_agents_obey_and_what_the_user_changed_still_wait() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.act(&id, "settings", &json!({ "filing": "session" }));
+    let project = place.project();
+    place.does(move |work, _| {
+        for path in ["a.txt", "b.txt", "AGENTS.md"] {
+            fs::write(work.join(path), "agent\n").unwrap();
+        }
+        fs::write(project.join("a.txt"), "mine\n").unwrap();
+        Ok("ok".into())
+    });
+    place.act(&id, "messages", &json!({ "text": "go" }));
+    let c = place.until(&id, |c| c["busy"] == false && c["approval"]["count"] == 2);
+    assert_eq!(
+        log(&c).last().unwrap(),
+        &"1 file put in ~/project. 2 files still waiting."
+    );
+    assert!(place.project().join("b.txt").exists());
+    assert!(!place.project().join("AGENTS.md").exists());
+    let mine = fs::read_to_string(place.project().join("a.txt")).unwrap();
+    assert_eq!(mine, "mine\n");
+}

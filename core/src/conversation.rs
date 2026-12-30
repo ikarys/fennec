@@ -154,6 +154,11 @@ pub struct Proposal {
     pub message: String,
 }
 
+impl Proposal {
+    /// What the page says while it is written.
+    pub const WRITING: &str = "Writing the commit message";
+}
+
 /// Why a move is refused now. The text is for the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
@@ -237,6 +242,8 @@ pub struct Conversation {
     pub proposal: Option<Proposal>,
     /// A proved work is accepted and committed without asking.
     pub auto_commit: bool,
+    /// Its files go in its folder without asking.
+    pub auto_file: bool,
     /// The model the user chose for it, and its effort. An agent of the factory has its own.
     pub mind: Mind,
     /// What the user will probably say next, in the agent's opinion. Until they speak.
@@ -693,6 +700,10 @@ impl Conversation {
 
     /// Everything was accepted: back to talking, the result staying in the log.
     pub fn accepted(&mut self, now: f64) {
+        if self.phase == Phase::Chat {
+            // It was said when the work was accepted.
+            return;
+        }
         self.phase = Phase::Chat;
         let summary = self
             .report
