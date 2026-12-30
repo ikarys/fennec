@@ -29,7 +29,8 @@ const isField = (target: Element): boolean => target.matches('input:not([type="r
 
 /**
  * Letters act when nothing is being written. A key that changes files or stops the work only selects its button
- * (`data-arm`): Enter confirms, any other key cancels.
+ * (`data-arm`): Enter confirms, any other key cancels. With Alt a letter presses its button from anywhere, at once: that is
+ * never text, nor a mistake.
  */
 export function useKeys(actions: KeyActions): void {
   const latest = useRef(actions);
@@ -42,6 +43,10 @@ export function useKeys(actions: KeyActions): void {
       if ((event.ctrlKey || event.metaKey) && key === "k") {
         event.preventDefault();
         write();
+        return;
+      }
+      if (event.altKey && !event.ctrlKey && !event.metaKey && key.length === 1 && !document.querySelector("dialog[open]")) {
+        if (hot(key, true)) event.preventDefault();
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) return;
@@ -90,14 +95,15 @@ function letter(key: string, { move, start }: KeyActions): boolean {
   return true;
 }
 
-/** Presses the button of this key, or only selects it when it needs a confirmation. */
-function hot(key: string): boolean {
+/** Presses the button of this key, or only selects it when it needs a confirmation and the user is not `sure`. */
+function hot(key: string, sure = false): boolean {
   const buttons = [...document.querySelectorAll<HTMLElement>(`[data-hot="${CSS.escape(key)}"]:enabled`)];
   // What is hidden is kept for later: a key never acts on it.
   const button = buttons.find((one) => one.closest("[hidden]") === null);
   if (button === undefined) return false;
-  button.focus();
-  if (!button.hasAttribute("data-arm")) button.click();
+  // Who is writing goes on writing.
+  if (!sure) button.focus();
+  if (sure || !button.hasAttribute("data-arm")) button.click();
   return true;
 }
 

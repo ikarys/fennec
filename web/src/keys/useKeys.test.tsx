@@ -79,3 +79,18 @@ test("a slash goes to the line, and is typed there when it is empty", () => {
   expect(press("/")).toBe(false);
   expect(document.activeElement).toBe(line);
 });
+
+test("with Alt a letter presses its button while one writes, which goes on", () => {
+  accept.mockClear();
+  render(<Page />);
+  press("i");
+  const line = document.activeElement;
+  press("a");
+  expect(accept).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(line ?? document.body, { key: "a", altKey: true })).toBe(false);
+  expect(accept).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(line);
+  // AltGr writes a character.
+  fireEvent.keyDown(line ?? document.body, { key: "a", altKey: true, ctrlKey: true });
+  expect(accept).toHaveBeenCalledOnce();
+});

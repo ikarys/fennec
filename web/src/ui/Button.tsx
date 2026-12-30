@@ -36,10 +36,10 @@ export function Button({ kind, onPress, children, hot, arm = false, disabled = f
       type="button"
       className={`button button--${kind}${bare ? " button--bare" : ""}`}
       data-hot={hot}
-      aria-keyshortcuts={hot === "↵" ? "Enter" : hot}
+      aria-keyshortcuts={hot === "↵" ? "Enter" : hot && `${hot} Alt+${hot}`}
       data-arm={arm || undefined}
       disabled={disabled || running}
-      title={bare && hot !== undefined ? `${title} (${hot.toUpperCase()})` : title}
+      title={bare && hot !== undefined ? `${title} (${hot.toUpperCase()}, or Alt+${hot.toUpperCase()} while writing)` : title}
       aria-label={bare ? title : undefined}
       onClick={() => void press()}
     >

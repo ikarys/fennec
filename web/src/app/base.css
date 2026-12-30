@@ -122,6 +122,16 @@ kbd {
   opacity: 0.8;
 }
 
+/* While one writes, a letter alone is text: the keys say what presses their button then. */
+body:has(:is(textarea, input:not([type="radio"], [type="checkbox"])):focus) :is(.button:not([data-hot="↵"]), .option) > kbd::before {
+  content: "Alt ";
+}
+
+/* The terminal takes every key. */
+body:has(.terminal :focus) :is(.button, .option) > kbd {
+  display: none;
+}
+
 :is(input[type="text"], input[type="search"], textarea, select) {
   font: inherit;
   color: var(--ink);
