@@ -17,25 +17,25 @@
   font-weight: 100 900;
 }
 
-/* One meaning each: --you is the user's turn, --run what works by itself, --bad what fails, stops or removes. */
+/* The colours of the first Fennec. One meaning each: --you is the user's turn, --run what works by itself, --bad what fails, stops or removes. */
 :root {
   color-scheme: dark;
-  --bg: #15171a;
-  --panel: #1c1f23;
-  --raised: #262a30;
-  --hover: #30353d;
-  --line: #31363e;
-  --ink: #f2f4f6;
-  --soft: #adb4be;
-  --faint: #858d99;
-  --you: #74a9ff;
+  --bg: #0e1013;
+  --panel: #15181d;
+  --raised: #20252d;
+  --hover: #2a313b;
+  --line: #272c34;
+  --ink: #e7e9ec;
+  --soft: #9aa2ae;
+  --faint: #7d848f;
+  --you: #f08a4b;
   --you-soft: color-mix(in srgb, var(--you) 15%, transparent);
-  --act: #2f6be6;
-  --on-you: #fff;
-  --run: #c0c8d3;
-  --ok: #5bd97f;
-  --bad: #ff6b70;
-  --talk: #c79bff;
+  --act: #f08a4b;
+  --on-you: #16110d;
+  --run: #c5cad2;
+  --ok: #4cc38a;
+  --bad: #f2555a;
+  --talk: #6aa6f2;
   --mono: "Geist Mono", ui-monospace, monospace;
 }
 
