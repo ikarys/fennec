@@ -33,6 +33,11 @@ impl Copies {
         tree::copy_folder(source, &self.base(), false)
     }
 
+    /// Bytes that all of it takes on the disk.
+    pub fn taken(&self) -> u64 {
+        tree::taken(&self.root)
+    }
+
     /// What the agent works in.
     pub fn work(&self) -> PathBuf {
         self.root.join("work")

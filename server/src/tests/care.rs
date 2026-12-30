@@ -102,3 +102,71 @@ fn one_that_works_is_neither_put_away_nor_deleted() {
     assert_eq!(place.rest(&id)["care"]["held"], "");
     place.act(&id, "settings", &away);
 }
+
+/// What the settings show of the sessions.
+const SESSIONS: &str = "/api/settings/sessions";
+
+#[test]
+fn the_sessions_are_weighed_the_largest_first() {
+    let place = Place::new();
+    let (small, large) = (place.conversation(""), place.conversation(""));
+    std::fs::write(place.copy(&large, "work").join("model"), vec![1; 3 << 20]).unwrap();
+    // The same file under a second name takes no more room.
+    let twice = place.copy(&large, "base").join("model");
+    std::fs::hard_link(place.copy(&large, "work").join("model"), twice).unwrap();
+    let view = place.get(SESSIONS).body;
+    assert_eq!(
+        (&view["count"], &view["archived"], &view["foot"]),
+        (&json!("2 sessions"), &json!("0 archived"), &json!(""))
+    );
+    let rows = view["rows"].as_array().unwrap();
+    assert_eq!(
+        (&rows[0]["id"], &rows[1]["id"]),
+        (&json!(large), &json!(small))
+    );
+    assert_eq!(rows[0]["size"], "3.0 MB");
+}
+
+#[test]
+fn several_sessions_go_at_once_and_one_that_works_stays() {
+    let place = Place::new();
+    let project = place.conversation("~/project");
+    let (gone, busy) = (place.conversation(""), place.conversation(""));
+    place.writes("b.txt", "new\n", "done");
+    place.talk(&project, "Paint the door");
+    let (go, wait) = mpsc::channel::<()>();
+    place.does(move |_, _| {
+        wait.recv().unwrap();
+        Ok("Done.".into())
+    });
+    place.act(&busy, "messages", &json!({ "text": "do it" }));
+
+    let all = json!({ "ids": [project, gone, busy, "c_nope"] });
+    let toll = place.post(&format!("{SESSIONS}/toll"), &all).body;
+    assert_eq!(toll["count"], "3 sessions");
+    assert!(toll["loss"].as_str().unwrap().contains("1 file"));
+
+    let files = || std::fs::read_dir(place.project()).unwrap().count();
+    let before = files();
+    let sweep = json!({ "do": "remove", "ids": all["ids"] });
+    let left = place.post(SESSIONS, &sweep).body;
+    assert_eq!(left["count"], "1 session");
+    assert_eq!(left["rows"][0]["id"], json!(busy));
+    assert_ne!(left["rows"][0]["held"], "");
+    let said = left["said"].as_str().unwrap();
+    assert!(
+        said.contains("do it") && said.contains("stop it first"),
+        "{said}"
+    );
+    assert!(!place.copy(&project, "").exists() && !place.copy(&gone, "").exists());
+    assert_eq!(files(), before);
+
+    go.send(()).unwrap();
+    place.rest(&busy);
+    let sweep = json!({ "do": "archive", "ids": [busy] });
+    let left = place.post(SESSIONS, &sweep).body;
+    assert_eq!(
+        (&left["archived"], &left["said"]),
+        (&json!("1 archived"), &json!(""))
+    );
+}

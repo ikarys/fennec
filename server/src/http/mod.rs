@@ -109,6 +109,11 @@ fn router(app: Arc<Fennec>) -> Router {
         )
         .route("/api/settings/skill", get(settings::skill))
         .route(
+            "/api/settings/sessions",
+            get(settings::sessions).post(settings::clean),
+        )
+        .route("/api/settings/sessions/toll", post(settings::toll))
+        .route(
             "/api/settings/mcp",
             get(settings::servers).post(settings::edit_mcp),
         )

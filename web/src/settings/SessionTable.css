@@ -1,0 +1,119 @@
+.weights {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.weights :is(th, td) {
+  height: 28px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+}
+
+.weights th {
+  color: var(--faint);
+  border-top: 0;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.weights th button:hover {
+  color: var(--ink);
+}
+
+.weights th .icon {
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  vertical-align: -2px;
+}
+
+.weights [aria-sort="ascending"] .icon {
+  rotate: 180deg;
+}
+
+.weights tbody tr:is(:hover, [aria-selected="true"]) {
+  background: var(--hover);
+}
+
+.weights td {
+  color: var(--soft);
+}
+
+.weights input {
+  display: block;
+}
+
+.weights td:nth-child(2) {
+  color: var(--ink);
+}
+
+.weights td:nth-child(2) button {
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.weights td:nth-child(2) button:hover {
+  text-decoration: underline;
+}
+
+.weights td .icon {
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  color: var(--faint);
+  vertical-align: middle;
+}
+
+.weights :is(th, td):nth-child(1) {
+  width: 30px;
+}
+
+.weights :is(th, td):nth-child(3) {
+  width: 120px;
+}
+
+.weights :is(th, td):nth-child(4) {
+  width: 110px;
+}
+
+.weights :is(th, td):nth-child(5) {
+  width: 170px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.weights__bar {
+  float: left;
+  width: 76px;
+  height: 8px;
+  margin-top: 6px;
+}
+
+.weights__bar i {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  background: var(--talk);
+  border-radius: 0 2px 2px 0;
+}
+
+/* Narrow: what tells them apart, and what they take. */
+@media (max-width: 720px) {
+  .weights :is(th, td):is(:nth-child(3), :nth-child(4)),
+  .weights__bar {
+    display: none;
+  }
+
+  .weights :is(th, td):nth-child(5) {
+    width: 80px;
+  }
+}

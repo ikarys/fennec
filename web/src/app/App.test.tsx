@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
@@ -269,7 +269,7 @@ test("pictures leave the conversation when the settings say so, and that is reme
   expect(screen.getByRole("img", { name: "Two plates" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("checkbox", { name: /Show pictures/ }));
-  fireEvent.click(screen.getByRole("button", { name: /^Sessions/ }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Fennec" })).getByRole("button", { name: /^Sessions/ }));
   expect(screen.queryByRole("img", { name: "Two plates" })).toBeNull();
   expect(screen.getByRole("button", { name: "Two plates" })).toBeTruthy();
   expect(localStorage.getItem("linkedPictures")).toBe("yes");

@@ -23,6 +23,7 @@ mod preview;
 mod profile;
 mod review;
 mod stop;
+mod storage;
 mod store;
 #[cfg(test)]
 mod tests;

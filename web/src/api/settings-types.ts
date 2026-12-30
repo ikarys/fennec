@@ -113,3 +113,39 @@ export type McpEdit =
   | { do: "remove" | "look" | "disconnect"; name: string }
   | { do: "turn"; name: string; on: boolean }
   | { do: "tick"; name: string; tool: string; on: boolean };
+
+/** What the sessions take on the disk. */
+export interface Storage {
+  /** "15 sessions". */
+  count: string;
+  /** "3 archived". */
+  archived: string;
+  size: string;
+  /** The largest first. */
+  rows: StorageRow[];
+  /** What else takes room, "" for nothing. */
+  foot: string;
+  /** What the last change could not do, "" for nothing. */
+  said: string;
+}
+
+/** One session, with what it takes. */
+export interface StorageRow {
+  id: string;
+  title: string;
+  project: string;
+  updated: number;
+  archived: boolean;
+  /** Why it can be neither put away nor deleted now, "" when it can. */
+  held: string;
+  size: string;
+  /** In hundredths of the longest bar. */
+  width: number;
+}
+
+/** What deleting some sessions does. */
+export interface Toll {
+  count: string;
+  size: string;
+  loss: string;
+}

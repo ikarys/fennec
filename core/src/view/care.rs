@@ -27,14 +27,18 @@ impl Care {
             } else {
                 ""
             },
-            loss: loss(c),
+            loss: loss(&[c]),
         }
     }
 }
 
-/// What is lost with a session, in words made to be read before it is deleted.
-fn loss(c: &Conversation) -> String {
-    let files = match c.pending.len() {
+/// What is lost with sessions, in words made to be read before they are deleted.
+pub fn loss(sessions: &[&Conversation]) -> String {
+    let (them, folder) = match sessions {
+        [_] => ("it", "folder is"),
+        _ => ("them", "folders are"),
+    };
+    let files = match sessions.iter().map(|c| c.pending.len()).sum() {
         0 => String::new(),
         count => {
             let those = if count == 1 { "it" } else { "them" };
@@ -44,12 +48,12 @@ fn loss(c: &Conversation) -> String {
             )
         }
     };
-    let kept = if c.source.is_some() {
-        " Your folder is not touched."
+    let kept = if sessions.iter().any(|c| c.source.is_some()) {
+        format!(" Your {folder} not touched.")
     } else {
-        ""
+        String::new()
     };
-    format!("All that was said in it goes{files}. It cannot be brought back.{kept}")
+    format!("All that was said in {them} goes{files}. It cannot be brought back.{kept}")
 }
 
 #[cfg(test)]

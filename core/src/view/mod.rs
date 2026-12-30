@@ -22,5 +22,6 @@ pub mod search;
 pub mod skills;
 pub mod standing;
 pub mod steps;
+pub mod storage;
 pub mod tabs;
 pub mod tree;

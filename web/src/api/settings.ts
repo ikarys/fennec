@@ -1,5 +1,5 @@
 import { ask } from "./client";
-import type { McpEdit, McpSettings, ModelEdit, ModelSettings, SkillGroup } from "./settings-types";
+import type { McpEdit, McpSettings, ModelEdit, ModelSettings, SkillGroup, Storage, Toll } from "./settings-types";
 
 /** The settings of the models. */
 export const getModels = (): Promise<ModelSettings> => ask("settings/models");
@@ -29,3 +29,12 @@ export const connectMcp = async (name: string): Promise<string> =>
 
 /** Ends a login with the address the browser came back to. */
 export const finishMcp = (address: string): Promise<McpSettings> => ask("settings/mcp/finish", { address });
+
+/** The sessions, with what each one takes on the disk. */
+export const getStorage = (): Promise<Storage> => ask("settings/sessions");
+
+/** Puts sessions away, or deletes them for good. Gives what is left. */
+export const cleanSessions = (what: "archive" | "remove", ids: string[]): Promise<Storage> => ask("settings/sessions", { do: what, ids });
+
+/** What deleting these sessions frees and loses. */
+export const getToll = (ids: string[]): Promise<Toll> => ask("settings/sessions/toll", { ids });

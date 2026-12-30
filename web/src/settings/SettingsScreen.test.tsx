@@ -18,7 +18,7 @@ beforeEach(() => {
   } as never;
 });
 
-const show = () => render(<SettingsScreen pictures onPictures={vi.fn<() => void>()} onChange={vi.fn<() => void>()} />);
+const show = () => render(<SettingsScreen pictures onPictures={vi.fn<() => void>()} onChange={vi.fn<() => void>()} onOpen={vi.fn<() => void>()} onRemoved={vi.fn<() => void>()} />);
 const type = (label: string, text: string): void => {
   const field = screen.getByRole("combobox", { name: label });
   fireEvent.change(field, { target: { value: text } });

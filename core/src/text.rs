@@ -34,6 +34,22 @@ pub fn plural(count: usize, word: &str) -> String {
     format!("{count} {word}{}", if count == 1 { "" } else { "s" })
 }
 
+/// "27.2 GB": a size on the disk, short.
+pub fn weight(bytes: u64) -> String {
+    const STEP: f64 = 1024.0;
+    let mut size = bytes as f64 / STEP / STEP;
+    let mut unit = "MB";
+    // What would be written 1024 goes to the next unit.
+    if size >= STEP - 0.5 {
+        (size, unit) = (size / STEP, "GB");
+    }
+    match size {
+        size if size < 0.1 => "< 0.1 MB".into(),
+        size if size < 9.95 || unit == "GB" => format!("{size:.1} {unit}"),
+        size => format!("{size:.0} {unit}"),
+    }
+}
+
 /// A text without capitals nor accents, to compare it. It has as many characters.
 pub fn plain(text: &str) -> String {
     // ponytail: the letters of western Europe, written as one character. A crate folds the others if they are needed.
@@ -196,6 +212,18 @@ mod tests {
     fn tokens_are_said_short() {
         let said = [999, 1000, 9_940, 10_000, 48_600].map(kilo);
         assert_eq!(said, ["999", "1.0k", "9.9k", "10k", "49k"]);
+    }
+
+    #[test]
+    fn a_size_is_said_in_the_unit_that_fits() {
+        const MB: u64 = 1024 * 1024;
+        let said = [0, MB / 2, 9 * MB, 122 * MB, 1023 * MB + MB / 2, 27_812 * MB].map(weight);
+        assert_eq!(
+            said,
+            [
+                "< 0.1 MB", "0.5 MB", "9.0 MB", "122 MB", "1.0 GB", "27.2 GB"
+            ]
+        );
     }
 
     #[test]

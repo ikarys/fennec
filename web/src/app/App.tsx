@@ -233,7 +233,18 @@ export function App() {
       <div className="app">
         <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} />
         {screen === "usage" && <UsageScreen />}
-        {screen === "settings" && <SettingsScreen pictures={!linked} onPictures={link} onChange={fennec.look} />}
+        {screen === "settings" && (
+          <SettingsScreen
+            pictures={!linked}
+            onPictures={link}
+            onChange={fennec.look}
+            onOpen={(one) => {
+              setOver(null);
+              openAt(one);
+            }}
+            onRemoved={(gone) => id !== null && gone.includes(id) && open(null)}
+          />
+        )}
         {/* Hidden, not removed: what is being typed stays. */}
         <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded", session !== null && shell.of === session && "app__sessions--terminal"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
           {sessions}

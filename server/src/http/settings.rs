@@ -9,6 +9,7 @@ use axum::extract::{Query, State};
 use fennec_core::view::mcp::McpView;
 use fennec_core::view::models::ModelsView;
 use fennec_core::view::skills::SkillGroup;
+use fennec_core::view::storage::{Storage, Toll};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -18,6 +19,7 @@ use crate::http::blocking;
 use crate::http::body::Body;
 use crate::mcp;
 use crate::models::edit::Edit;
+use crate::storage::{self, Sweep};
 use crate::workspace::{folders, skills};
 
 /// The models: their servers, which ones are offered, and what new sessions start with.
@@ -36,6 +38,40 @@ pub async fn edit_models(
         Ok(app.models.view())
     });
     changed.await.map(Json)
+}
+
+/// The sessions, with what each one takes on the disk.
+pub async fn sessions(State(app): State<Arc<Fennec>>) -> Result<Json<Storage>> {
+    let read = blocking(app, |app| Ok(storage::view(app, String::new())));
+    read.await.map(Json)
+}
+
+/// Puts several sessions away, or deletes them for good.
+pub async fn clean(
+    State(app): State<Arc<Fennec>>,
+    Body(sweep): Body<Sweep>,
+) -> Result<Json<Storage>> {
+    let done = blocking(app, move |app| {
+        let said = storage::clean(app, &sweep);
+        Ok(storage::view(app, said))
+    });
+    done.await.map(Json)
+}
+
+/// Sessions that are picked.
+#[derive(Debug, Deserialize)]
+pub struct Picked {
+    /// Their ids.
+    ids: Vec<String>,
+}
+
+/// What deleting these sessions would free, and lose.
+pub async fn toll(
+    State(app): State<Arc<Fennec>>,
+    Body(picked): Body<Picked>,
+) -> Result<Json<Toll>> {
+    let read = blocking(app, move |app| Ok(storage::toll(app, &picked.ids)));
+    read.await.map(Json)
 }
 
 /// The MCP servers, and what the agent can do with them.
