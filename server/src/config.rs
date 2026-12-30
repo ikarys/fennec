@@ -39,7 +39,7 @@ impl Config {
             tokens.ok_or(format!("FENNEC_CONTEXT is not a number of tokens: {given}"))
         });
         Ok(Self {
-            // Not `fennec`: the old Fennec, still in use, keeps its own data there.
+            // Not `fennec`: the first Fennec kept its data there, which this one does not read.
             data: path("FENNEC_DATA", home.join(".local/share/new-fennec")),
             port: port
                 .parse()

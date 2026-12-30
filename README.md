@@ -1,19 +1,46 @@
+<p align="center">
+  <img src="docs/images/brand/emblem.png" width="140" alt="">
+</p>
+
 # Fennec
+
+[![Vibecoding Convention](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ikarys/fennec/main/audit/status.json)](VIBECODING.md)
 
 Hand real work to an agent on the local model, leave, and come back to something worth keeping: it works on a
 private copy, proves what it did, and nothing reaches your files or your repository before you say so.
 
-## Run it
+Status: early, on Linux (on Windows, through WSL2). One Rust binary, AGPL-3.0. It is largely written with AI models,
+openly: [VIBECODING.md](VIBECODING.md) says which ones and [VERIFICATION.md](VERIFICATION.md) how to check the result.
 
-Needed: Linux, Rust, Node, `bwrap`, `git` and a model server that speaks the OpenAI API. From the root of the repository:
+## Install
+
+Needed: Linux, `bwrap`, `git` and a model server that speaks the OpenAI API.
+
+```
+curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
+```
+
+The script checks the latest release, puts it in `~/.local/bin` and starts it as a systemd user service. It then tells
+how to read the address to open. That address ends with a key that each browser needs once: without it, what the agent
+runs could use the page in your place. The key stays the same, in `key` of the data folder.
+
+**Coming from version 0.11 or before?** This is another program, written from scratch, on another port: 4780. It does
+not read the sessions and settings of the first one, which stay in `~/.local/share/fennec`. Its last state is on the
+branch [`legacy`](https://github.com/ikarys/fennec/tree/legacy), and `FENNEC_VERSION=v0.11.0` before `sh` installs it
+again.
+
+### From the sources
+
+With Rust, Node and [just](https://just.systems), from the root of the repository, then open the address it prints:
 
 ```
 just dev
 ```
 
-Then open the address it prints. It ends with a key that each browser needs once: without it, what the agent runs could
-use the page in your place. The key stays the same, in `key` of the data folder. `just check` runs the format, the lints and every test. `just release` builds
-`target/release/fennec`, one file that holds the page too.
+`just check` runs the format, the lints and every test. `just release` builds `target/release/fennec`, one file that
+holds the page too, and `just install` puts it in place of the one that is installed.
+
+### What it finds on the machine
 
 To see the web pages it makes, the agent also needs a Playwright `chromium_headless_shell` in
 `~/.cache/ms-playwright`, `playwright-core` in the npx cache (`npx playwright install chromium` once gives both), and
@@ -63,9 +90,6 @@ until then.
 - `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`. To change a picture
   and keep the rest of it ("the same, but as a photo"), the agent starts from the picture itself, on `/v1/images/edits`:
   a server without that call only makes new ones, and the agent says so.
-
-The conversations of the Python POC can be kept: copy the content of its `data/` folder into `FENNEC_DATA` before the
-first start.
 
 ## The flow
 
@@ -283,3 +307,5 @@ time and the tokens. Without arguments, every task is done once.
 
 Usage, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
 goes. The machine is only read while someone looks or while an agent works.
+
+[SECURITY.md](SECURITY.md) says what is protected and what is not, [CONTRIBUTING.md](CONTRIBUTING.md) how to take part.
