@@ -1,7 +1,16 @@
+/* In a low window the command gets shorter, and scrolls: the buttons stay in sight. */
 .errand {
-  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   padding: 7px 16px 8px;
   border-top: 1px solid var(--line);
+}
+
+/* As wide as the chat above and the line under. */
+.errand > * {
+  flex: none;
+  max-width: 860px;
 }
 
 .errand__why {
@@ -20,7 +29,9 @@
 }
 
 /* All of it can be read before it is allowed. */
-.errand pre {
+.errand > pre {
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: 30vh;
   overflow: auto;
   white-space: pre-wrap;
