@@ -254,7 +254,7 @@ mod tests {
             (Bucket::Needs, Tone::Bad, "Needs you — it failed".into())
         );
         assert_eq!(
-            label(|c| c.answer("done".into(), vec![], 2.0)).2,
+            label(|c| c.say(crate::conversation::Role::Agent, "done", 2.0)).2,
             "Finished — decide"
         );
     }

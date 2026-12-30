@@ -12,6 +12,13 @@ const NEXT: &str = "[[NEXT:";
 /// Longest next message worth offering: it has to be read at a glance.
 const NEXT_WIDTH: usize = 140;
 
+/// What opens an object, the way models write it.
+const JSON: &str = "```json";
+/// What delimits a block.
+const FENCE: &str = "```";
+/// What only an object written for Fennec holds.
+const OURS: [&str; 4] = ["questions", "goal", "session", "status"];
+
 /// Why a reply cannot be used. The text is sent back to the model for its next attempt.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ReplyError {
@@ -55,6 +62,50 @@ pub fn next_step(text: &str) -> (String, String) {
     (format!("{}{rest}", &text[..start]).trim().to_owned(), next)
 }
 
+/// The part of an answer still being written that is for the user. It stops before what is written for Fennec, even when
+/// only its beginning has come.
+pub fn showable(text: &str) -> &str {
+    let marks = [HANDOFF, NEXT]
+        .into_iter()
+        .filter_map(|mark| text.find(mark));
+    let end = marks.chain(for_us(text)).min().unwrap_or(text.len());
+    let text = &text[..end];
+    let begun = |mark: &str| {
+        let sizes = (1..mark.len()).rev();
+        sizes
+            .into_iter()
+            .find(|size| text.ends_with(&mark[..*size]))
+    };
+    let held = [HANDOFF, NEXT, JSON].into_iter().filter_map(begun).max();
+    text[..text.len() - held.unwrap_or_default()].trim()
+}
+
+/// Where the first object that is written for Fennec, or that may be, starts.
+fn for_us(text: &str) -> Option<usize> {
+    let (mut at, mut fenced) = (0, None);
+    for line in text.split_inclusive('\n') {
+        let start = line.trim_start();
+        match fenced {
+            None if start.starts_with(FENCE) => fenced = Some((at, start.starts_with(JSON))),
+            None if start.starts_with('{') => return Some(at),
+            Some((from, json)) if start.starts_with(FENCE) => {
+                // An example for the user is a block like another, once it is known to be one.
+                if json
+                    && OURS
+                        .iter()
+                        .any(|key| text[from..at].contains(&format!("\"{key}\"")))
+                {
+                    return Some(from);
+                }
+                fenced = None;
+            }
+            _ => {}
+        }
+        at += line.len();
+    }
+    fenced.filter(|(_, json)| *json).map(|(from, _)| from)
+}
+
 /// A next message on one line, "" when it is too long to be read at a glance.
 pub fn offered(next: &str) -> String {
     let line = next.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -75,15 +126,13 @@ fn locate(text: &str) -> Option<(Range<usize>, Range<usize>)> {
 
 /// The last closed ```json block, and its content.
 fn last_block(text: &str) -> Option<(Range<usize>, Range<usize>)> {
-    const OPEN: &str = "```json";
-    const CLOSE: &str = "```";
     let (mut from, mut found) = (0, None);
-    while let Some(at) = text[from..].find(OPEN).map(|at| from + at) {
-        let start = at + OPEN.len();
-        let Some(end) = text[start..].find(CLOSE).map(|end| start + end) else {
+    while let Some(at) = text[from..].find(JSON).map(|at| from + at) {
+        let start = at + JSON.len();
+        let Some(end) = text[start..].find(FENCE).map(|end| start + end) else {
             break;
         };
-        from = end + CLOSE.len();
+        from = end + FENCE.len();
         found = Some((at..from, start..end));
     }
     found
@@ -176,6 +225,41 @@ mod tests {
         assert_eq!(split("Done. [[NEXT:]]"), ["Done.", ""]);
         let long = format!("Done. [[NEXT: {}]]", "x".repeat(141));
         assert_eq!(split(&long), ["Done.", ""]);
+    }
+
+    #[test]
+    fn what_is_written_for_fennec_is_never_shown_even_half_arrived() {
+        let answers = [
+            "Done.\n[[NEXT: test it]]",
+            "Done.\n[[HANDOFF]]",
+            "Done.\n```json\n{\"questions\": []}\n```",
+            "Done.\n{\"goal\": \"g\"}",
+        ];
+        for answer in answers {
+            for end in 0..=answer.len() {
+                assert!(
+                    "Done.".starts_with(showable(&answer[..end])),
+                    "{end} of {answer}"
+                );
+            }
+            assert_eq!(showable(answer), "Done.");
+        }
+    }
+
+    #[test]
+    fn code_and_links_for_the_user_are_shown() {
+        for text in [
+            "A [link](a) then `x[0]`.",
+            "```js\n{ a: 1 }\n```\nThat is all.",
+            "```json\n{\"port\": 80}\n```\nPut this in it.",
+        ] {
+            assert_eq!(showable(text), text);
+        }
+        assert_eq!(
+            showable("See:\n```json\n{\"port\""),
+            "See:",
+            "not known yet"
+        );
     }
 
     #[test]

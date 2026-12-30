@@ -5,11 +5,14 @@ use std::time::Duration;
 
 use fennec_core::conversation::{Conversation, Phase};
 use fennec_core::factory::agent::Rights;
+use fennec_core::live::Live;
 use fennec_core::past;
+use fennec_core::step::{Step, Took};
 
 use crate::engine::Ask;
 use crate::error::Result;
 use crate::fennec::Fennec;
+use crate::live;
 use crate::models::take::take;
 use crate::store::now;
 
@@ -28,24 +31,46 @@ pub enum On {
 }
 
 /// What a turn gave.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Did {
+    /// What was done, line by line.
+    pub steps: Vec<Step>,
+    /// What it took.
+    pub took: Took,
+}
+
+impl Did {
+    /// Goes on with what another turn did.
+    pub fn add(&mut self, next: Self) {
+        self.steps.extend(next.steps);
+        self.took.ms += next.took.ms;
+        self.took.tokens += next.took.tokens;
+        self.took.writing += next.took.writing;
+    }
+}
+
+/// What a turn answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turn {
     /// The answer, or why there is none.
     pub text: std::result::Result<String, String>,
-    /// The tools it used.
-    pub steps: Vec<String>,
+    /// What it did, to be kept with what came of it.
+    pub did: Did,
     /// There is no answer because the model stopped answering.
     pub model_left: bool,
 }
 
-/// Asks the engine, once the model of the conversation answers.
-pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
+/// Asks the engine, once the model of the conversation answers. What it does is shown meanwhile, unless it is asked apart.
+/// It stays on the page until `app.lives.end`: who asks puts what came of it in its place. The words of a `silent` turn
+/// are not for the user.
+pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On, silent: bool) -> Result<Turn> {
+    let asked = now();
     let taken = match take(app, id)? {
         Ok(taken) => taken,
         Err(why) => {
             return Ok(Turn {
                 text: Err(why),
-                steps: Vec::new(),
+                did: Did::default(),
                 model_left: false,
             });
         }
@@ -73,29 +98,47 @@ pub fn ask(app: &Fennec, id: &str, prompt: &str, on: On) -> Result<Turn> {
         shell: may.is_none_or(|may| may.run),
         timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),
     };
-    let mut steps = Vec::new();
-    let mut on_step = |step: String| {
+    let shown = on != On::Apart;
+    if shown {
+        // Nothing depends on what stays of steps that are gone.
+        let _ = copies.details().tidy(&c.shown_steps());
+        app.lives.begin(id, Live::new(c.next_step, silent, asked));
+    }
+    let mut on_step = |step: &str| {
         // Missing one line about what it does is no reason to stop it.
         let _ = app.store.update(id, |c| {
-            c.activity.clone_from(&step);
+            c.activity = step.into();
             count(app, &memory, c);
         });
-        steps.push(step);
     };
     let reply = {
         let _use = app.idle.hold();
-        app.engine.ask(&ask, &mut on_step, &stop)
+        live::follow(app, id, &mut on_step, |hear| {
+            app.engine.ask(&ask, hear, &stop)
+        })
     };
+    // On a copy: the page goes on showing it until what came of it is there.
+    let mut live = app.lives.get(id).filter(|_| shown).unwrap_or_default();
+    let answered = reply.text.is_ok() && !stop.is_set();
+    if let Some((step, detail)) = live.close(answered, now()) {
+        let _ = copies.details().keep(step, &detail);
+    }
     app.store.update(id, |c| {
-        if on != On::Apart && reply.session.is_some() && c.session != reply.session {
-            (c.session, c.session_length) = (reply.session, None);
+        if shown {
+            c.next_step = live.next_step;
+            if reply.session.is_some() && c.session != reply.session {
+                (c.session, c.session_length) = (reply.session, None);
+            }
         }
         count(app, &memory, c);
     })?;
     Ok(Turn {
         model_left: reply.text.is_err() && !app.engine.reachable(&taken.model),
         text: reply.text,
-        steps,
+        did: Did {
+            steps: live.steps,
+            took: live.took,
+        },
     })
 }
 

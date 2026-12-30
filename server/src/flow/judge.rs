@@ -177,7 +177,7 @@ pub fn ask_apart(
     id: &str,
     prompt: &str,
 ) -> Result<std::result::Result<Map<String, Value>, String>> {
-    let said = turn::ask(app, id, prompt, On::Apart)?.text;
+    let said = turn::ask(app, id, prompt, On::Apart, true)?.text;
     Ok(said.and_then(|said| reply::object(&said).map_err(|error| error.to_string())))
 }
 

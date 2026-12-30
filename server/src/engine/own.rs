@@ -46,12 +46,7 @@ impl Own {
     }
 
     /// Runs one turn, for what can fail before it starts.
-    fn turn(
-        &self,
-        ask: &Ask<'_>,
-        on_step: &mut dyn FnMut(String),
-        stop: &Stop,
-    ) -> io::Result<Reply> {
+    fn turn(&self, ask: &Ask<'_>, hear: &mut dyn FnMut(Report), stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
         let rules = rules::standing(ask.model, &self.sandbox);
         let request = request(ask, rules, self.hominfer.pictures());
@@ -72,7 +67,7 @@ impl Own {
         };
         let ended = process::run(
             &mut command,
-            &mut |line| heard.line(&line, on_step),
+            &mut |line| heard.line(&line, hear),
             stop,
             ask.timeout,
         )?;
@@ -91,9 +86,9 @@ fn keep_program(data: &Path) -> io::Result<PathBuf> {
 }
 
 impl Engine for Own {
-    fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply {
+    fn ask(&self, ask: &Ask<'_>, hear: &mut dyn FnMut(Report), stop: &Stop) -> Reply {
         let _span = timing::span("engine turn");
-        self.turn(ask, on_step, stop).unwrap_or_else(|error| Reply {
+        self.turn(ask, hear, stop).unwrap_or_else(|error| Reply {
             text: Err(error.to_string()),
             session: ask.session.map(Into::into),
         })
@@ -169,15 +164,14 @@ struct Heard {
 
 impl Heard {
     /// Reads one report. A line that is not one is ignored.
-    fn line(&mut self, line: &str, on_step: &mut dyn FnMut(String)) {
+    fn line(&mut self, line: &str, hear: &mut dyn FnMut(Report)) {
         match serde_json::from_str(line) {
             Ok(Report::Session { id }) => self.session = Some(id),
-            Ok(Report::Step { text }) => on_step(text),
             Ok(Report::Spent { on, ms }) => timing::record(kind(on), Duration::from_millis(ms)),
             Ok(Report::Answer { text }) => self.end = Some(Ok(text)),
             Ok(Report::Failed { why }) => self.end = Some(Err(why)),
-            // What is told while it works is not shown yet.
-            Ok(_) | Err(_) => {}
+            Ok(report) => hear(report),
+            Err(_) => {}
         }
     }
 
@@ -212,18 +206,18 @@ mod tests {
 
     use super::*;
 
-    fn heard(reports: &[Report], code: Option<i32>, errors: &str) -> (Reply, Vec<String>) {
-        let (mut heard, mut steps) = (Heard::default(), Vec::new());
+    fn heard(reports: &[Report], code: Option<i32>, errors: &str) -> (Reply, Vec<Report>) {
+        let (mut heard, mut told) = (Heard::default(), Vec::new());
         heard.line("not a report", &mut |_| ());
         for report in reports {
             let line = serde_json::to_string(report).unwrap();
-            heard.line(&line, &mut |step| steps.push(step));
+            heard.line(&line, &mut |report| told.push(report));
         }
         let ended = Ended {
             code,
             errors: errors.into(),
         };
-        (heard.reply(&ended), steps)
+        (heard.reply(&ended), told)
     }
 
     #[test]
@@ -249,8 +243,8 @@ mod tests {
             },
             Report::Answer { text: "ok".into() },
         ];
-        let (reply, steps) = heard(&reports, Some(0), "");
-        assert_eq!(steps, ["read a"]);
+        let (reply, told) = heard(&reports, Some(0), "");
+        assert_eq!(told, reports[1..2], "the rest is not for the page");
         assert_eq!(
             (reply.text, reply.session.as_deref()),
             (Ok("ok".into()), Some("s-1"))

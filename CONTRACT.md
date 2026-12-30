@@ -25,6 +25,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `POST …/ID/settings {"auto_commit"?: bool, "group"?: str, "model"?: str, "effort"?: str}` | Commits a proved work without asking (refused for a work of the factory, unless its agent works alone and may commit; `approval.auto_commit` is then `null`); moves the session to a group of its project, "" for none; picks the model and the effort from the next message on, which the next new session takes too (refused for a work of the factory: each agent has its own) |
 | `POST …/ID/accept {"paths"?, "commit"?: {"message", "branch"}}` | Puts the files in the folder, all of them without `paths`, and commits them when asked. Returns `{applied, conflicts, commit, commit_error, left_out, said}`. When git refuses the commit, `commit_error` says why and nothing moves: the files still wait, with what the checks of the user wrote in them. `branch` is the one the user saw: the commit is refused when it changed. Refused in a session without a folder: its files are only shown |
 | `POST …/ID/discard {}` | Drops the changes |
+| `GET …/ID/steps/N` | What there is to see of a step: `{"title", "form": "plain" or "diff" or "output" or "thought", "text", "picture"?: {"mime", "data"}}`, the picture in base64. 64 KB of text at most: the middle of a longer one is hidden. A 404 once its message is gone |
 | `GET …/ID/diff?path=P` | `{"diff"}`: what changed in a file |
 | `GET …/ID/text?path=P` | A Markdown file in passages: same, new, gone |
 | `GET …/ID/app` | `{"state": "off" or "running" or "stopped", "port", "output"}`: the server of its app, with the last lines it wrote |
@@ -40,7 +41,13 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `POST /api/mind {"model"?, "effort"?}` | Changes what a new session takes |
 | `GET /api/profile` | CPU, memory and GPU over the last ten minutes, and where the time goes |
 | `POST /api/wake {}` | The user is there: wakes the model up |
-| `GET /api/events` | Server-sent events, one at each change: `{"id"?, "call"?: {"title", "body"}}`. Without `id`, everything may have changed. `call` when the user is wanted |
+| `GET /api/events` | Server-sent events, one at each change: `{"id"?, "call"?: {"title", "body"}, "live"?}`. Without `id`, everything may have changed. `call` when the user is wanted. With `live`, at most ten times a second, it is only what the agent does now: there is nothing to read again |
+
+What the agent did for an answer is in its message: `work` (`null` when it only spoke) is `{"summary", "rows"}`, with how
+long the answer took (`time`) and how fast the model wrote on average (`speed`), both "" when unknown. While it works,
+the conversation has the same rows in `live`, as `{"rows", "line"}`: `line` says what happens now in a few words, and
+`live` is `null` once the answer is in the log. A row is what it said (`words`) or a `step`, whose `id` asks for what
+there is to see of it, `null` when nothing was kept.
 
 ## The factory
 

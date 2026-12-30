@@ -7,9 +7,11 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
 use fennec_core::mind::MindChange;
+use fennec_core::step::Detail;
 use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
+use fennec_core::view::steps::Doings;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -51,6 +53,8 @@ struct Shown<'a> {
     app: Option<AppView>,
     /// The last session it prepared that waits to be started.
     beside: Option<Beside>,
+    /// What its agent does now.
+    live: Option<Doings>,
 }
 
 /// What to do with the app of a conversation.
@@ -186,6 +190,16 @@ pub async fn text(
     let read = blocking(app, move |app| {
         app.store.get(&id)?;
         pages::text(&app.store.copies(&id), &at.path)
+    });
+    read.await.map(Json)
+}
+
+/// What there is to see of a step.
+pub async fn step(State(app): App, Path((id, step)): Path<(String, u64)>) -> Result<Json<Detail>> {
+    let read = blocking(app, move |app| {
+        app.store.get(&id)?;
+        let detail = app.store.copies(&id).details().read(step);
+        detail.ok_or_else(|| ApiError::missing("What this step showed is gone"))
     });
     read.await.map(Json)
 }
@@ -443,6 +457,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
             .map(|_| app.apps.look(app, id)),
         pages,
         beside: prepare::beside(app, id),
+        live: app.lives.view(id),
     };
     serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))
 }

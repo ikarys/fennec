@@ -10,6 +10,7 @@ use crate::config::Config;
 use crate::engine::Engine;
 use crate::flow::wake::Idle;
 use crate::kept::Kept;
+use crate::live::Lives;
 use crate::models::shelf::Shelf;
 use crate::preview::app::Apps;
 use crate::profile::sampler::Sampler;
@@ -31,6 +32,8 @@ pub struct Fennec {
     pub engine: Arc<dyn Engine>,
     /// The app being shown.
     pub apps: Apps,
+    /// What the agents do now.
+    pub lives: Lives,
     /// How long the model has not been used.
     pub idle: Idle,
     /// What it costs.
@@ -48,6 +51,7 @@ impl Fennec {
             config,
             engine,
             apps: Apps::default(),
+            lives: Lives::default(),
             idle: Idle::default(),
             profile: Sampler::default(),
         }))

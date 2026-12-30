@@ -7,6 +7,7 @@ pub mod changes;
 pub mod conversation;
 pub mod factory;
 pub mod library;
+pub mod live;
 pub mod mind;
 pub mod past;
 pub mod plan;

@@ -12,6 +12,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use fennec_core::conversation::Usage;
+use fennec_engine::protocol::Report;
 
 use crate::engine::model::{Model, Status};
 use crate::stop::Stop;
@@ -63,8 +64,8 @@ pub struct Checked {
 
 /// Everything Fennec asks of the outside to get work done. Tests put a script in its place.
 pub trait Engine: Send + Sync {
-    /// Runs one turn. `on_step` hears each tool it uses.
-    fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply;
+    /// Runs one turn. `hear` hears what it does, as it happens.
+    fn ask(&self, ask: &Ask<'_>, hear: &mut dyn FnMut(Report), stop: &Stop) -> Reply;
 
     /// Runs a proof command on a copy of `work`.
     fn check(

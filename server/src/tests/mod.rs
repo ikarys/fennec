@@ -5,6 +5,7 @@ mod commit;
 mod factory;
 mod hominfer;
 mod library;
+mod live;
 mod mind;
 mod mission;
 mod place;

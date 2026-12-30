@@ -34,6 +34,7 @@ pub fn spawn(
             Ok(Err(error)) => error.message,
             Err(_) => "something broke in Fennec, see its terminal".into(),
         };
+        app.lives.end(&id);
         // An error here means that the state cannot be written at all: nothing is left to tell it with.
         let _ = app.store.update(&id, |c| {
             c.rest();

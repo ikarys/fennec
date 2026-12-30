@@ -191,7 +191,7 @@ fn a_stop_ends_the_work_and_one_in_line_goes_back_to_its_plan() {
     assert_eq!(place.act(&second, "stop", &json!({}))["phase"], "ready");
     place.act(&first, "stop", &json!({}));
     let c = place.rest(&first);
-    assert_eq!((&c["phase"], log(&c)[1]), (&json!("chat"), "Stopped."));
+    assert_eq!((&c["phase"], log(&c)[2]), (&json!("chat"), "Stopped."));
     let refused = place.post(&format!("/api/conversations/{first}/start"), &json!({}));
     assert_eq!(refused.status, 409);
 }

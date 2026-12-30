@@ -1,6 +1,7 @@
 //! Tells the open pages that something changed.
 
 use fennec_core::conversation::{Conversation, Phase};
+use fennec_core::view::steps::Doings;
 use serde::Serialize;
 use tokio::sync::broadcast;
 
@@ -8,7 +9,7 @@ use tokio::sync::broadcast;
 const BACKLOG: usize = 256;
 
 /// Something changed: a conversation, or how they are arranged.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Event {
     /// Which conversation, absent for the arrangement.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -16,6 +17,9 @@ pub struct Event {
     /// Set when it now calls the user back.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub call: Option<Call>,
+    /// What its agent does now. Nothing else changed then: there is nothing to read again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live: Option<Doings>,
 }
 
 /// What to tell a user who left.
@@ -62,6 +66,7 @@ impl Events {
         let _ = self.0.send(Event {
             id: Some(c.id.clone()),
             call: Call::of(before, c),
+            live: None,
         });
     }
 
@@ -69,8 +74,22 @@ impl Events {
     pub fn touched(&self, id: &str) {
         let _ = self.0.send(Event {
             id: Some(id.into()),
-            call: None,
+            ..Event::default()
         });
+    }
+
+    /// Tells what the agent of a conversation does now.
+    pub fn live(&self, id: &str, doings: Doings) {
+        let _ = self.0.send(Event {
+            id: Some(id.into()),
+            live: Some(doings),
+            ..Event::default()
+        });
+    }
+
+    /// Whether a page is open.
+    pub fn heard(&self) -> bool {
+        self.0.receiver_count() > 0
     }
 
     /// Tells that the sessions are arranged another way.

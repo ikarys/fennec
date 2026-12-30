@@ -170,7 +170,7 @@ fn work(place: &Place) -> Value {
     place.says(r#"{"removed": []}"#);
     place.says(r#"{"analysis": "One file.", "message": "feat: by itself"}"#);
     place.act(&id, "start", &json!({}));
-    place.until(&id, |c| c["busy"] == false && log(c).len() > 1)
+    place.until(&id, |c| c["busy"] == false && log(c).len() > 2)
 }
 
 #[test]

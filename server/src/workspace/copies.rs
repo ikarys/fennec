@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use fennec_core::changes::Change;
 
 use crate::review::diff;
+use crate::workspace::details::Details;
 use crate::workspace::tree;
 
 /// The folder of a conversation.
@@ -57,6 +58,11 @@ impl Copies {
         self.root.join("history")
     }
 
+    /// What there is to see of each step.
+    pub fn details(&self) -> Details {
+        Details(self.root.join("steps"))
+    }
+
     /// The files the agent changed, with their counts.
     pub fn pending(&self) -> Vec<Change> {
         let (base, work) = (self.base(), self.work());
@@ -84,6 +90,7 @@ impl Copies {
         tree::copy_folder(&other.base(), &self.base(), false)?;
         tree::copy_folder(&other.work(), &self.work(), true)?;
         tree::copy_entry(&other.history(), &self.history())?;
+        tree::copy_entry(&other.details().0, &self.details().0)?;
         // One by one: what the agent left in place of these folders, a link for one, is copied as it is, never followed.
         for part in fennec_engine::KEPT {
             tree::copy_entry(&other.engine().join(part), &self.engine().join(part))?;

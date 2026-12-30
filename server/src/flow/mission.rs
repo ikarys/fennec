@@ -141,7 +141,8 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
             return Ok(ItemResult::failed(&format!("It ran out of time. {retry}")));
         }
         let (prompt, notes) = hand_over(app, id, piece, &retry)?;
-        let turn = turn::ask(app, id, &prompt, On::Work)?;
+        let turn = turn::ask(app, id, &prompt, On::Work, false)?;
+        app.lives.end(id);
         let said = match turn.text {
             Ok(said) => said,
             // It is waited for, and this was not an attempt.

@@ -14,5 +14,6 @@ pub mod progress;
 pub mod report;
 pub mod said;
 pub mod standing;
+pub mod steps;
 pub mod tabs;
 pub mod tree;

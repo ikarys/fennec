@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use fennec_core::conversation::{Conversation, Role, Usage};
 use fennec_core::factory::team::Team;
+use fennec_core::step::{Detail, Form, Gave};
+use fennec_engine::protocol::Report;
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
@@ -27,7 +29,10 @@ use crate::store::{lock, now};
 const PATIENCE: Duration = Duration::from_secs(15);
 
 /// What the engine does for one turn, in the folder it is given.
-type Turn = Box<dyn FnOnce(&Path, &Stop) -> Result<String, String> + Send>;
+type Turn = Box<dyn FnOnce(&Path, &mut Hear, &Stop) -> Result<String, String> + Send>;
+
+/// Who hears what the engine does.
+pub type Hear<'a> = dyn FnMut(Report) + 'a;
 
 /// An engine that plays a script, and remembers what it was asked.
 #[derive(Default)]
@@ -51,7 +56,7 @@ pub struct Script {
 }
 
 impl Engine for Script {
-    fn ask(&self, ask: &Ask<'_>, on_step: &mut dyn FnMut(String), stop: &Stop) -> Reply {
+    fn ask(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> Reply {
         lock(&self.prompts).push(ask.prompt.into());
         lock(&self.sessions).push(ask.session.map(Into::into));
         lock(&self.lengths).push(ask.session_length);
@@ -59,11 +64,18 @@ impl Engine for Script {
         lock(&self.shells).push(ask.shell);
         lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
         let turn = lock(&self.turns).pop_front();
-        on_step("shell ls".into());
+        hear(Report::Step {
+            text: "shell ls".into(),
+        });
+        hear(Report::Done {
+            ms: 5,
+            gave: Gave::Exit { code: Some(0) },
+            detail: Detail::new(Form::Output, "a.txt"),
+        });
         let view = View::open(ask.work, ask.throwaway).unwrap();
         let text = turn.map_or_else(
             || Err("nothing left in the script".into()),
-            |turn| turn(view.path(), stop),
+            |turn| turn(view.path(), hear, stop),
         );
         Reply {
             text,
@@ -235,6 +247,14 @@ impl Place {
 
     /// The next turn does this.
     pub fn does(&self, turn: impl FnOnce(&Path, &Stop) -> Result<String, String> + Send + 'static) {
+        self.tells(move |work, _, stop| turn(work, stop));
+    }
+
+    /// The next turn does this, and tells what it does.
+    pub fn tells(
+        &self,
+        turn: impl FnOnce(&Path, &mut Hear, &Stop) -> Result<String, String> + Send + 'static,
+    ) {
         lock(&self.script.turns).push_back(Box::new(turn));
     }
 

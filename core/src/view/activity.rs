@@ -1,41 +1,151 @@
 //! Says in plain words what the engine is doing.
 
+use serde::Serialize;
+
 use crate::step::{COMPACT, THINK};
+use crate::text::shorten;
 
 /// Programs whose `test` command runs tests.
 const RUNNERS: [&str; 5] = ["npm", "cargo", "go", "just", "make"];
 /// Endings of the pictures an engine can look at.
 const PICTURES: [&str; 4] = [".png", ".jpg", ".jpeg", ".webp"];
 
-/// Turns a step of the engine, a tool then what it is used on, into a short sentence.
-pub fn plain(step: &str) -> String {
-    let (tool, what) = step.split_once(' ').unwrap_or((step, ""));
-    let name = what
-        .trim_end_matches('/')
-        .rsplit('/')
-        .next()
-        .unwrap_or_default();
-    match tool {
-        "shell" | "bash" => plain_command(what).into(),
-        "read" if is_picture(what) => "Looking at a picture".into(),
-        "read" if ["/work", ".", ""].contains(&what.trim_end_matches('/')) => {
-            "Looking around the folder".into()
+/// Longest command shown on the line of its step.
+const COMMAND_WIDTH: usize = 100;
+
+/// What a step is for: how it is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// The model thinks.
+    Think,
+    /// The conversation is summed up.
+    Compact,
+    /// A file, a folder or a page is read.
+    Read,
+    /// Something is looked for.
+    Search,
+    /// A file is written.
+    Write,
+    /// Tests run.
+    Test,
+    /// A command runs.
+    Run,
+    /// A page or a picture is looked at.
+    Look,
+    /// A picture is made.
+    Draw,
+}
+
+/// A step in words, while it runs and once it is over.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Doing<'a> {
+    /// What it is for.
+    pub kind: Kind,
+    /// While it runs: "Reading".
+    pub during: &'a str,
+    /// Once over: "Read".
+    pub after: &'a str,
+    /// What it is used on, as it was written. "" when the words say it all.
+    pub on: String,
+    /// All of it in a few words, for a line that stands alone, when it is not `during` and `on`.
+    brief: Option<String>,
+}
+
+impl<'a> Doing<'a> {
+    /// Words that say it all.
+    fn whole(kind: Kind, during: &'a str, after: &'a str) -> Self {
+        Self::on(kind, during, after, String::new())
+    }
+
+    /// Words about something.
+    fn on(kind: Kind, during: &'a str, after: &'a str, on: String) -> Self {
+        Self {
+            kind,
+            during,
+            after,
+            on,
+            brief: None,
         }
-        "read" => format!("Reading {name}"),
-        "write" | "edit" | "patch" if name.is_empty() => "Writing".into(),
-        "write" | "edit" | "patch" => format!("Writing {name}"),
-        "glob" | "grep" => "Searching the files".into(),
-        "draw" => "Making a picture".into(),
-        THINK => "Thinking".into(),
-        COMPACT => "Summing up the conversation".into(),
-        "web_fetch" => "Reading a web page".into(),
-        _ if tool.starts_with("web") => "Searching the web".into(),
-        _ => step.into(),
+    }
+
+    /// Another line for when it stands alone.
+    fn brief(self, words: impl Into<String>) -> Self {
+        Self {
+            brief: Some(words.into()),
+            ..self
+        }
+    }
+
+    /// Reads a step of the engine: a tool, then what it is used on.
+    pub fn of(step: &'a str) -> Self {
+        let (tool, what) = step.split_once(' ').unwrap_or((step, ""));
+        let path = what.trim_end_matches('/');
+        let name = path.rsplit('/').next().unwrap_or_default();
+        let here = path.strip_prefix("/work/").unwrap_or(path).to_owned();
+        match tool {
+            "shell" | "bash" => command(what),
+            "read" if is_picture(what) => {
+                Self::on(Kind::Look, "Looking at", "Looked at", here).brief("Looking at a picture")
+            }
+            "read" if ["/work", ".", ""].contains(&path) => Self::whole(
+                Kind::Read,
+                "Looking around the folder",
+                "Looked around the folder",
+            ),
+            "read" => {
+                Self::on(Kind::Read, "Reading", "Read", here).brief(format!("Reading {name}"))
+            }
+            "write" | "edit" | "patch" if name.is_empty() => {
+                Self::whole(Kind::Write, "Writing", "Wrote")
+            }
+            "write" | "edit" | "patch" => {
+                Self::on(Kind::Write, "Writing", "Wrote", here).brief(format!("Writing {name}"))
+            }
+            "glob" | "grep" => Self::on(Kind::Search, "Looking for", "Looked for", what.to_owned())
+                .brief("Searching the files"),
+            "draw" => Self::whole(Kind::Draw, "Making a picture", "Made a picture"),
+            THINK => Self::whole(Kind::Think, "Thinking", "Thought"),
+            COMPACT => Self::whole(
+                Kind::Compact,
+                "Summing up the conversation",
+                "Summed up the conversation",
+            ),
+            "web_fetch" => {
+                Self::on(Kind::Read, "Reading", "Read", what.to_owned()).brief("Reading a web page")
+            }
+            _ if tool.starts_with("web") => {
+                Self::on(Kind::Search, "Looking for", "Looked for", what.to_owned())
+                    .brief("Searching the web")
+            }
+            _ => Self::whole(Kind::Run, step, step),
+        }
+    }
+
+    /// All of it in one short sentence, while it runs.
+    pub fn alone(self) -> String {
+        self.brief.unwrap_or_else(|| self.during.to_owned())
+    }
+}
+
+/// Turns a step of the engine into a short sentence.
+pub fn plain(step: &str) -> String {
+    Doing::of(step).alone()
+}
+
+/// What the model is about to do, while it writes what a tool will be given.
+pub fn preparing(tool: &str) -> &'static str {
+    match tool {
+        "shell" => "Writing a command",
+        "write" => "Writing a file",
+        "edit" => "Writing a change",
+        "draw" => "Describing a picture",
+        _ => "Choosing what to do",
     }
 }
 
 /// What a shell command is for, from the programs it calls.
-fn plain_command(command: &str) -> &'static str {
+fn command(command: &str) -> Doing<'static> {
     let words: Vec<&str> = command
         .split(|c: char| c.is_whitespace() || ";&|()".contains(c))
         .filter(|word| !word.is_empty())
@@ -46,14 +156,19 @@ fn plain_command(command: &str) -> &'static str {
             .any(|word| word.rsplit('/').next() == Some(program))
     };
     if words.iter().rev().skip(1).any(|word| *word == "look") {
-        "Looking at the page"
-    } else if runs_tests(&words) {
-        "Running the tests"
-    } else if calls("curl") {
+        return Doing::whole(Kind::Look, "Looking at the page", "Looked at the page");
+    }
+    if runs_tests(&words) {
+        return Doing::whole(Kind::Test, "Running the tests", "Ran the tests");
+    }
+    let brief = if calls("curl") {
         "Trying it out"
     } else {
         "Running a command"
-    }
+    };
+    // It is already there: saying so only hides what follows.
+    let useful = command.trim().trim_start_matches("cd /work && ");
+    Doing::on(Kind::Run, "Running", "Ran", shorten(useful, COMMAND_WIDTH)).brief(brief)
 }
 
 /// Whether the words of a command run a test suite.
@@ -76,7 +191,7 @@ fn is_picture(path: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::plain;
+    use super::*;
 
     #[test]
     fn steps_read_like_sentences() {
@@ -103,6 +218,27 @@ mod tests {
             ("Preparing the frame", "Preparing the frame"),
         ] {
             assert_eq!(plain(step), said, "{step}");
+        }
+    }
+
+    #[test]
+    fn a_step_says_what_it_is_used_on() {
+        for (step, during, after, on) in [
+            (
+                "shell cd /work && ls  -la\nls b",
+                "Running",
+                "Ran",
+                "ls -la ls b",
+            ),
+            ("shell npm test", "Running the tests", "Ran the tests", ""),
+            ("read /work/a/b.rs", "Reading", "Read", "a/b.rs"),
+            ("write /tmp/b", "Writing", "Wrote", "/tmp/b"),
+            ("grep fn main", "Looking for", "Looked for", "fn main"),
+            ("think", "Thinking", "Thought", ""),
+        ] {
+            let doing = Doing::of(step);
+            assert_eq!((doing.during, doing.after), (during, after), "{step}");
+            assert_eq!(doing.on, on);
         }
     }
 }

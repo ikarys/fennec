@@ -13,6 +13,7 @@ mod http;
 mod http_json;
 mod kept;
 mod library;
+mod live;
 mod models;
 mod preview;
 mod profile;

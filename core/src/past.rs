@@ -15,6 +15,8 @@ pub fn told(messages: &[Message]) -> Option<String> {
     };
     let said: Vec<_> = before
         .iter()
+        // An answer that only led to a plan says nothing.
+        .filter(|message| !message.text.trim().is_empty())
         .map(|message| format!("{}: {}", speaker(message.role), message.text.trim()))
         .collect();
     let log = said.join("\n\n");
@@ -39,12 +41,14 @@ fn speaker(role: Role) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::step::Step;
 
     fn message(role: Role, text: &str) -> Message {
         Message {
             role,
             text: text.into(),
-            steps: vec!["read a".into()],
+            steps: vec![Step::Name("read a".into())],
+            took: None,
             at: 1.0,
             mark: None,
             failed: false,

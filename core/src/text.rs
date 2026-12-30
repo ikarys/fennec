@@ -34,6 +34,22 @@ pub fn plural(count: usize, word: &str) -> String {
     format!("{count} {word}{}", if count == 1 { "" } else { "s" })
 }
 
+/// How long something took: "0.4 s", "12 s", "3 min 5 s", "1 h 2 min".
+pub fn lasted(ms: u64) -> String {
+    if ms < 9950 {
+        let tenths = (ms + 50) / 100;
+        return format!("{}.{} s", tenths / 10, tenths % 10);
+    }
+    let seconds = (ms + 500) / 1000;
+    match (seconds / 3600, seconds / 60 % 60, seconds % 60) {
+        (0, 0, seconds) => format!("{seconds} s"),
+        (0, minutes, 0) => format!("{minutes} min"),
+        (0, minutes, seconds) => format!("{minutes} min {seconds} s"),
+        (hours, 0, _) => format!("{hours} h"),
+        (hours, minutes, _) => format!("{hours} h {minutes} min"),
+    }
+}
+
 /// The last `max` characters of a text.
 pub fn tail(text: &str, max: usize) -> &str {
     let skipped = text.chars().count().saturating_sub(max);
@@ -141,5 +157,21 @@ mod tests {
             (plural(1, "file"), plural(0, "file")),
             ("1 file".into(), "0 files".into())
         );
+    }
+
+    #[test]
+    fn a_time_is_said_with_what_matters_of_it() {
+        for (ms, said) in [
+            (0, "0.0 s"),
+            (380, "0.4 s"),
+            (9_949, "9.9 s"),
+            (9_950, "10 s"),
+            (59_600, "1 min"),
+            (185_000, "3 min 5 s"),
+            (3_600_000, "1 h"),
+            (3_725_000, "1 h 2 min"),
+        ] {
+            assert_eq!(lasted(ms), said);
+        }
     }
 }

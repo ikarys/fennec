@@ -10,7 +10,7 @@ use fennec_core::{prompts, reply};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::spawn;
-use crate::flow::turn::{self, On};
+use crate::flow::turn::{self, Did, On};
 use crate::store::now;
 
 /// Times a plan is asked for, when it cannot be read.
@@ -81,14 +81,15 @@ pub fn answers(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
 fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     let copies = app.store.copies(id);
     copies.refresh(app.store.get(id)?.source.as_deref())?;
-    let written = match brief.given {
-        Some(frame) => Ok(frame),
+    let (written, did) = match brief.given {
+        Some(frame) => (Ok(frame), Did::default()),
         None => write(app, id, &brief.extra)?,
     };
     let stop = app.store.stop(id)?;
     let mut frame = match written {
         Ok(frame) => frame,
         Err(reason) => {
+            app.lives.end(id);
             return app.store.update(id, |c| {
                 c.rest();
                 c.phase = Phase::Chat;
@@ -97,6 +98,7 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
                 } else {
                     c.fail(&reason, now());
                 }
+                c.attach(did.steps, did.took);
             });
         }
     };
@@ -114,29 +116,40 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
         };
     }
     let pending = copies.pending();
+    app.lives.end(id);
     app.store.update(id, |c| {
+        if !did.steps.is_empty() {
+            c.say(Role::Agent, "", now());
+            c.attach(did.steps, did.took);
+        }
         c.set_pending(pending);
         c.propose(frame, now());
     })
 }
 
+/// The plan or why there is none, and what was done to write it.
+type Written = (std::result::Result<Frame, String>, Did);
+
 /// Asks for the plan, again when it cannot be read.
-fn write(app: &Fennec, id: &str, extra: &str) -> Result<std::result::Result<Frame, String>> {
+fn write(app: &Fennec, id: &str, extra: &str) -> Result<Written> {
     let today = jiff::Zoned::now().strftime("%A %d %B %Y").to_string();
     let (mut extra, mut reason) = (extra.to_owned(), String::new());
+    let mut did = Did::default();
     for _ in 0..ATTEMPTS {
         let prompt = prompts::fill(prompts::FRAME, &[("today", &today), ("extra", &extra)]);
-        let said = match turn::ask(app, id, &prompt, On::Work)?.text {
+        let turn = turn::ask(app, id, &prompt, On::Work, true)?;
+        did.add(turn.did);
+        let said = match turn.text {
             Ok(said) => said,
-            Err(error) => return Ok(Err(format!("Engine error: {error}"))),
+            Err(error) => return Ok((Err(format!("Engine error: {error}")), did)),
         };
         match reply::object(&said) {
-            Ok(raw) => return Ok(Ok(Frame::read(&raw))),
+            Ok(raw) => return Ok((Ok(Frame::read(&raw)), did)),
             Err(error) => {
                 reason = error.to_string();
                 extra = format!("Your last reply was not valid JSON: {reason}\n{extra}");
             }
         }
     }
-    Ok(Err(format!("Could not prepare a frame: {reason}")))
+    Ok((Err(format!("Could not prepare a frame: {reason}")), did))
 }

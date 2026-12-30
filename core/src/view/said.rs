@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::conversation::{Conversation, Message, Role};
 use crate::text::plural;
+use crate::view::steps::{self, Work};
 
 /// One message.
 #[derive(Debug, PartialEq, Serialize)]
@@ -12,8 +13,12 @@ pub struct Said<'a> {
     pub role: Role,
     /// What is said, in Markdown for the agent.
     pub text: &'a str,
-    /// Tools the agent used before it answered.
-    pub steps: &'a [String],
+    /// What the agent did before it answered.
+    pub work: Option<Work>,
+    /// How long the answer took, "" when it is not known.
+    pub time: String,
+    /// How fast the model wrote, on average, "" when it is not known.
+    pub speed: String,
     /// When, in Unix seconds. It names the message in what the page asks.
     pub at: f64,
     /// It says what went wrong.
@@ -52,13 +57,18 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
     let offers = messages.clone().enumerate().map(said);
     messages
         .zip(offers)
-        .map(|(message, offers)| Said {
-            role: message.role,
-            text: &message.text,
-            steps: &message.steps,
-            at: message.at,
-            failed: message.failed,
-            offers,
+        .map(|(message, offers)| {
+            let (time, speed) = steps::took(message.took.as_ref());
+            Said {
+                role: message.role,
+                text: &message.text,
+                work: Work::of(&message.steps),
+                time,
+                speed,
+                at: message.at,
+                failed: message.failed,
+                offers,
+            }
         })
         .collect()
 }
@@ -69,7 +79,8 @@ impl Offer {
         let role = message.role;
         // What failed is only asked again when it was the answer.
         let unanswered = message.failed && at > 0 && c.messages[at - 1].role == Role::User;
-        if role == Role::System && !unanswered {
+        // Neither has what only led to a plan.
+        if role == Role::System && !unanswered || message.text.is_empty() {
             return Vec::new();
         }
         let free = |kind| Self {

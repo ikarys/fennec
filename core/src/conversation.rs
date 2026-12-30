@@ -1,5 +1,7 @@
 //! A conversation: what was said, the work it led to, and the moves from one phase to the next.
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::changes::Change;
@@ -9,6 +11,7 @@ use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::prepared::Prepared;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::rewind::Mark;
+use crate::step::{Step, Took};
 use crate::text::{complaint, shorten};
 
 /// Longest title taken from a first message.
@@ -73,9 +76,12 @@ pub struct Message {
     pub role: Role,
     /// What is said, in Markdown for the agent.
     pub text: String,
-    /// Tools the agent used before it answered.
+    /// What the agent did before it answered, or before it was stopped.
     #[serde(default)]
-    pub steps: Vec<String>,
+    pub steps: Vec<Step>,
+    /// What the answer took. `None` for what is not one, and for old messages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub took: Option<Took>,
     /// When, in Unix seconds.
     #[serde(default)]
     pub at: f64,
@@ -204,6 +210,9 @@ pub struct Conversation {
     /// Only this much of the session still holds, in bytes: the user went back. The next turn starts a new one from it.
     #[serde(rename = "_session_length", skip_serializing_if = "Option::is_none")]
     pub session_length: Option<u64>,
+    /// The number of its next step.
+    #[serde(rename = "_next_step")]
+    pub next_step: u64,
     /// When files were last accepted, 0 before.
     #[serde(rename = "_accepted_at")]
     pub accepted_at: f64,
@@ -279,6 +288,7 @@ impl Conversation {
             role,
             text: text.into(),
             steps: Vec::new(),
+            took: None,
             at: now,
             mark: None,
             failed: false,
@@ -298,16 +308,17 @@ impl Conversation {
         self.messages.last().is_some_and(|message| message.failed)
     }
 
-    /// Adds the agent's answer, with the tools it used.
-    pub fn answer(&mut self, text: String, steps: Vec<String>, now: f64) {
-        self.messages.push(Message {
-            role: Role::Agent,
-            text,
-            steps,
-            at: now,
-            mark: None,
-            failed: false,
-        });
+    /// Keeps what a turn did with the last thing said, which came of it.
+    pub fn attach(&mut self, steps: Vec<Step>, took: Took) {
+        if let Some(message) = self.messages.last_mut() {
+            (message.steps, message.took) = (steps, Some(took));
+        }
+    }
+
+    /// The numbers of the steps that have something to show.
+    pub fn shown_steps(&self) -> HashSet<u64> {
+        let steps = self.messages.iter().flat_map(|message| &message.steps);
+        steps.filter_map(Step::id).collect()
     }
 
     /// The questions that wait for the user: the ones of the discussion, else the ones of the plan.
@@ -605,7 +616,7 @@ impl Conversation {
             .map(|report| report.summary.clone())
             .unwrap_or_default();
         if !summary.is_empty() {
-            self.answer(summary, Vec::new(), now);
+            self.say(Role::Agent, summary, now);
         }
     }
 

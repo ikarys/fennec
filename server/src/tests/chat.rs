@@ -14,7 +14,11 @@ fn an_answer_keeps_its_session_and_what_it_made_waits() {
         (log(&c)[1], c["title"].as_str().unwrap()),
         ("hello", "make b")
     );
-    assert_eq!(c["messages"][1]["steps"], json!(["shell ls"]));
+    let did = &c["messages"][1]["work"];
+    assert_eq!(
+        (&did["summary"][0]["text"], &did["rows"][0]["on"]),
+        (&json!("1 step"), &json!("ls"))
+    );
     assert_eq!(c["composer"]["next"], "make c");
     assert_eq!(
         (&c["approval"]["count"], &c["approval"]["tree"][0]["path"]),

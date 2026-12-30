@@ -46,6 +46,56 @@ pub enum Gave {
     Stopped,
 }
 
+/// One thing the agent did, as the log keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Step {
+    /// It said something, then went on.
+    Said {
+        /// Its words.
+        said: String,
+    },
+    /// It used a tool, thought, or summed up the conversation.
+    Used(Used),
+    /// All that conversations kept of a step before its result was known: the tool, then what it was used on.
+    Name(String),
+}
+
+/// A step that is over. What there is to see of it is kept apart, under its number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Used {
+    /// Its number, never used twice in a conversation.
+    pub id: u64,
+    /// The tool, then what it was used on.
+    pub what: String,
+    /// How long it took, in milliseconds.
+    pub ms: u64,
+    /// What it came to.
+    #[serde(flatten)]
+    pub gave: Gave,
+}
+
+/// What an answer took.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Took {
+    /// From the request to the answer, in milliseconds.
+    pub ms: u64,
+    /// Tokens the model wrote, thoughts and calls included.
+    pub tokens: u64,
+    /// How long it wrote, in milliseconds: from the first token of each answer to its end.
+    pub writing: u64,
+}
+
+impl Step {
+    /// Its number, when it has something to show.
+    pub fn id(&self) -> Option<u64> {
+        match self {
+            Self::Used(used) => Some(used.id),
+            Self::Said { .. } | Self::Name(_) => None,
+        }
+    }
+}
+
 /// What a step shows once it is opened.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Detail {
@@ -92,5 +142,38 @@ impl Detail {
             text: clip(text, LONGEST),
             ..Self::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_are_read_back_as_they_were_written_old_names_included() {
+        let used = Used {
+            id: 3,
+            what: "edit /work/a".into(),
+            ms: 12,
+            gave: Gave::Changed {
+                path: "a".into(),
+                added: 1,
+                removed: 0,
+            },
+        };
+        let plain = Used {
+            gave: Gave::Nothing,
+            ..used.clone()
+        };
+        let steps = vec![
+            Step::Name("read a".into()),
+            Step::Said { said: "So.".into() },
+            Step::Used(used),
+            Step::Used(plain),
+        ];
+        let kept = serde_json::to_string(&steps).unwrap();
+        assert!(kept.starts_with(r#"["read a",{"said":"So."},{"id":3,"#));
+        assert_eq!(serde_json::from_str::<Vec<Step>>(&kept).unwrap(), steps);
+        assert_eq!(steps[2].id(), Some(3));
     }
 }

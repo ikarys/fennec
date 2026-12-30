@@ -83,23 +83,33 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
             id,
             &format!("{text}\n\n{}", prompts::PLAN_NOTE),
             On::Copy,
+            false,
         )?
     } else {
-        turn::ask(app, id, text, On::Work)?
+        turn::ask(app, id, text, On::Work, false)?
     };
     let (pending, stopped) = (copies.pending(), app.store.stop(id)?.is_set());
     let after = rewind::mark(app, &app.store.get(id)?, &pending);
     let (mut brief, mut session) = (None, None);
+    app.lives.end(id);
     app.store.update(id, |c| {
         c.rest();
         c.set_pending(pending);
         match turn.text {
-            _ if stopped => c.say(Role::System, "Stopped.", now()),
-            Err(error) => c.fail(&format!("Engine error: {error}"), now()),
+            _ if stopped => {
+                c.say(Role::System, "Stopped.", now());
+                c.attach(turn.did.steps, turn.did.took);
+            }
+            Err(error) => {
+                c.fail(&format!("Engine error: {error}"), now());
+                c.attach(turn.did.steps, turn.did.took);
+            }
             Ok(said) => {
                 let read = read(&said, c);
-                if !read.said.is_empty() {
-                    c.answer(read.said, turn.steps, now());
+                // What it did to come to a plan is worth seeing, even without a word.
+                if !read.said.is_empty() || !turn.did.steps.is_empty() {
+                    c.say(Role::Agent, read.said, now());
+                    c.attach(turn.did.steps, turn.did.took);
                     if let Some(answer) = c.messages.last_mut() {
                         answer.mark = after;
                     }
