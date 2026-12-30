@@ -1,0 +1,27 @@
+.give {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.give select {
+  min-width: 0;
+  max-width: 180px;
+  height: 26px;
+  padding: 0 4px;
+  color: var(--you);
+  font-weight: 600;
+  background: var(--hover);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.give :is(option, optgroup) {
+  color: var(--ink);
+  background: var(--raised);
+}

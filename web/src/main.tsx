@@ -1,14 +1,23 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import App from './App';
-import { applyTheme, getStoredTheme } from './lib/theme';
-import '@fontsource-variable/inter';
-import './styles/app.css';
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./app/base.css"; // First: the components refine it.
+import { takeKey } from "./api/key";
+import { takeLogin } from "./api/login";
+import { App } from "./app/App";
+import { Gate } from "./app/Gate";
+import { keptLooks, wear } from "./settings/looks";
 
-applyTheme(getStoredTheme());
+wear(keptLooks()); // Before anything is drawn.
+takeKey(); // Before anything is asked.
+takeLogin();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+const root = document.getElementById("root");
+if (root !== null) {
+  createRoot(root).render(
+    <StrictMode>
+      <Gate>
+        <App />
+      </Gate>
+    </StrictMode>,
+  );
+}

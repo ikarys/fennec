@@ -1,0 +1,309 @@
+/* Lines, not menu entries: edge to edge, one row each, the state is the only colour. */
+.tree {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0 20px;
+  overflow-y: auto;
+  font-size: 13.5px;
+  line-height: 28px;
+  user-select: none;
+}
+
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree__empty {
+  padding: 0 13px;
+  color: var(--faint);
+}
+
+.tree__project + .tree__project {
+  margin-top: 10px;
+}
+
+.tree__head {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding-right: 10px;
+}
+
+.tree__fold {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding-left: 10px;
+  text-align: left;
+}
+
+.tree__fold > span,
+.leaf__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree__fold > .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+
+.tree__fold > .icon:first-child {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.6;
+}
+
+.tree__fold[aria-expanded="true"] > .icon:first-child {
+  rotate: 90deg;
+}
+
+.tree__project > .tree__head {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tree__group > .tree__head {
+  color: var(--soft);
+  font-weight: 650;
+}
+
+.tree__group .tree__fold {
+  padding-left: 27px;
+}
+
+/* Hidden until the line is used. A finger cannot hover: there they stay. */
+@media (hover: hover) {
+  .tree__head:not(:hover, :focus-within) .act:not([aria-pressed="true"]) {
+    display: none;
+  }
+}
+
+/* What can be done with a session takes the place of its age. A finger has the same on the title line of the session. */
+.leafline {
+  position: relative;
+}
+
+.leafline__acts {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  display: none;
+  background: var(--raised);
+}
+
+.leaf[aria-current] + .leafline__acts {
+  background: var(--hover);
+}
+
+@media (hover: hover) {
+  .leafline:is(:hover, :focus-within) .leafline__acts {
+    display: flex;
+  }
+}
+
+.tree__sum {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 6px;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.tree__sum em {
+  color: var(--you);
+  font-style: normal;
+  font-weight: 700;
+}
+
+.tree__group {
+  position: relative;
+}
+
+.tree__group > ul::before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 3px;
+  left: 32px;
+  width: 1px;
+  background: var(--line);
+}
+
+.tree__naming {
+  padding: 1px 10px 1px 40px;
+}
+
+.leaf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 12px 0 27px;
+  color: var(--soft);
+  text-align: left;
+}
+
+.tree__group .leaf {
+  padding-left: 44px;
+}
+
+/* A session with others under it: folded from the column on its left, where branches have theirs. */
+.stem {
+  position: relative;
+}
+
+.stem__fold {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 28px;
+  color: var(--faint);
+}
+
+.stem__fold:hover {
+  color: var(--ink);
+}
+
+.stem__fold .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.6;
+}
+
+.stem__fold[aria-expanded="true"] .icon {
+  rotate: 90deg;
+}
+
+.tree__group .stem__fold {
+  left: 25px;
+}
+
+.stem > ul .leaf {
+  padding-left: 44px;
+}
+
+.tree__group .stem > ul .leaf {
+  padding-left: 61px;
+}
+
+.stem > ul::before {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 3px;
+  left: 33px;
+  width: 1px;
+  background: var(--line);
+}
+
+.tree__group .stem > ul::before {
+  left: 50px;
+}
+
+.leaf .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+
+.leaf small {
+  color: var(--faint);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaf--needs,
+.leaf--running {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.leaf--needs .icon {
+  color: var(--you);
+}
+
+.leaf--bad .icon {
+  color: var(--bad);
+}
+
+.leaf--running :is(.icon, small) {
+  color: var(--run);
+}
+
+.leaf--finished .icon {
+  color: var(--ok);
+}
+
+.leafline:hover .leaf:not([aria-current]),
+.tree__head:hover {
+  background: var(--raised);
+}
+
+.leaf[aria-current] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.tree :focus-visible {
+  outline-offset: -2px;
+}
+
+/* Under its title: the words that were looked for, in what was said. */
+.leaf:has(.leaf__found) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  height: auto;
+  padding-bottom: 4px;
+}
+
+.leaf:has(.leaf__found) .leaf__title {
+  /* From nothing up: the age stays on its line. */
+  flex-basis: 0;
+}
+
+.leaf__found {
+  flex: none;
+  width: 100%;
+  padding-left: 22px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaf__found mark {
+  color: var(--you);
+  background: none;
+}
+
+/* Where what is dragged would land. */
+[data-over="in"] {
+  background: color-mix(in srgb, var(--run) 14%, transparent);
+}
+
+[data-over="before"] {
+  box-shadow: 0 -2px var(--run);
+}
+
+[data-over="after"] {
+  box-shadow: 0 2px var(--run);
+}

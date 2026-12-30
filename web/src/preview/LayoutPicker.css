@@ -1,0 +1,22 @@
+.layouts {
+  display: flex;
+  margin: 0 4px;
+}
+
+.layouts button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  color: var(--faint);
+  border-radius: 4px;
+}
+
+.layouts button:hover {
+  color: var(--ink);
+}
+
+.layouts [aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--hover);
+}

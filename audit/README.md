@@ -8,6 +8,9 @@ the fact; decisions are appended to them. `status.json` is written by
 `evidence`; `just evidence` writes them and CI regenerates them on `main`,
 never edited by hand.
 
+The reports dated before 2026-12-31 are about the first Fennec, now on the branch
+`legacy`: they say nothing of the present one.
+
 | Date | Commit | Kind | Tool / model | Read by | Verdict | Open findings |
 |---|---|---|---|---|---|---|
 | 2026-11-10 | 6a32d7e9 | architecture | Claude Code / claude-opus-5-5, claude-sonnet-5-5 | bikarys | usable with listed gaps | 0 |

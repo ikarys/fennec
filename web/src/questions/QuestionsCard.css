@@ -1,0 +1,175 @@
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.question + .question {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.question__tag {
+  color: var(--you);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* A legend sits on the edge of its fieldset unless told to float in the flow. */
+.question__text {
+  float: left;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.question__why {
+  max-width: 70ch;
+  color: var(--soft);
+}
+
+.question__own {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.question__own:focus-visible {
+  border-color: var(--you);
+  outline: none;
+}
+
+.question__options {
+  margin: 6px 0;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.option + .option {
+  border-top: 1px solid var(--line);
+}
+
+.option:hover {
+  background: var(--raised);
+}
+
+.option:has(input:checked) {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--you);
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--you);
+  outline-offset: -2px;
+}
+
+.option input {
+  flex: none;
+  margin: 0;
+  outline: none;
+}
+
+.option__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.option__label {
+  font-weight: 650;
+}
+
+.option__note {
+  color: var(--faint);
+}
+
+.option__why {
+  display: block;
+  color: var(--soft);
+}
+
+.question__options--tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/* The answer without a picture takes a line of its own, under the others. */
+.tile--wide {
+  grid-column: 1 / -1;
+}
+
+.tile > .option {
+  flex: 1;
+}
+
+.option--tile {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 6px 8px;
+  padding: 0 10px 6px;
+}
+
+/* Whole, never cropped: what differs between two sketches may be at an edge. */
+.option__sketch {
+  display: block;
+  grid-column: 1 / -1;
+  width: calc(100% + 20px);
+  max-width: none;
+  margin: 0 -10px;
+  height: 200px;
+  object-fit: contain;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.option--tile input {
+  margin-top: 4px;
+}
+
+.option__enlarge {
+  align-self: flex-start;
+  margin: 0 10px 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--soft);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.option__enlarge:hover {
+  background: var(--hover);
+}
+
+.option__enlarge:focus-visible {
+  border-color: var(--you);
+  outline: none;
+}

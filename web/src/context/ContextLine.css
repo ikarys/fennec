@@ -1,0 +1,98 @@
+/* No box, as wide as the line one writes in. */
+.context {
+  position: relative;
+  margin: -3px 0 4px;
+}
+
+.context__line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 1px 2px;
+  color: var(--soft);
+  border-radius: 3px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.context__line:hover,
+.context__line[aria-expanded="true"] {
+  color: var(--ink);
+}
+
+.context__line b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.context__line .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.context__line > .icon {
+  transform: rotate(-90deg);
+  transition: transform 0.12s;
+}
+
+.context__line[aria-expanded="true"] > .icon {
+  transform: rotate(90deg);
+}
+
+.context__cost {
+  margin-left: auto;
+  color: var(--faint);
+}
+
+.context__said {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.context__said--tight {
+  color: var(--you);
+}
+
+.gauge {
+  position: relative;
+  flex: none;
+  width: 132px;
+  height: 6px;
+  background: var(--hover);
+  border-radius: 2px;
+}
+
+.gauge i {
+  display: block;
+  height: 100%;
+  background: var(--soft);
+  border-radius: 2px;
+  transition: width 0.5s;
+}
+
+.gauge[data-tight] i {
+  background: var(--you);
+}
+
+/* Where it sums up by itself. */
+.gauge u {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--bg);
+}
+
+@media (max-width: 720px) {
+  .context__cost {
+    display: none;
+  }
+
+  .context__line > .icon {
+    margin-left: auto;
+  }
+}

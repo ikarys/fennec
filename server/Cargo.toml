@@ -1,0 +1,50 @@
+[package]
+name = "fennec"
+description = "Fennec: hand work over to a local agent, come back to a result you can check."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+fennec-core.workspace = true
+fennec-engine.workspace = true
+futures-util = "0.3"
+getrandom = "0.3"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+jiff = "0.2"
+mime_guess = "2"
+percent-encoding = "2"
+# Opens the terminal of the user: the standard library cannot, and asking the system for one takes unsafe code.
+portable-pty = "0.9"
+# Asked by the trait that keeps the logins of rmcp, which brings it anyway.
+async-trait = "0.1"
+# Speaks MCP, over HTTP and to a local command: sessions, streams and versions of the protocol are not worth redoing.
+rmcp = { version = "3.17", default-features = false, features = ["auth", "client", "reqwest", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+# The client rmcp speaks with: it only makes one by itself for a server without a login. It also sends on what the agent
+# asks of a model that has a key.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+rust-embed = "8"
+rustix = { version = "1", features = ["fs", "process"] }
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+shlex = "2"
+tempfile = "3"
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
+ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+# Speaks to the terminal as a page does. axum brings it anyway.
+tungstenite = "0.29"
+
+# Tries the engine on known tasks, with a real model. Its checks are tested like the rest.
+[[example]]
+name = "trial"
+test = true
+
+[lints]
+workspace = true

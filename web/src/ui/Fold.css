@@ -1,0 +1,22 @@
+.fold > summary {
+  cursor: pointer;
+  color: var(--soft);
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary:hover {
+  color: var(--ink);
+}
+
+.fold > summary::after {
+  content: " +";
+  color: var(--faint);
+}
+
+.fold[open] > summary::after {
+  content: " −";
+}

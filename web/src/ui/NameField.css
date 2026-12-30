@@ -1,0 +1,21 @@
+.naming {
+  display: block;
+  min-width: 0;
+}
+
+.naming input {
+  width: 100%;
+  height: 26px;
+  padding: 0 7px;
+  background: var(--bg);
+  border: 1px solid var(--you);
+  border-radius: 4px;
+  outline: 0;
+}
+
+.naming [role="alert"] {
+  display: block;
+  color: var(--bad);
+  font-size: 13px;
+  line-height: 1.4;
+}

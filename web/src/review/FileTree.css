@@ -1,0 +1,127 @@
+.file-tree {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.file-tree__children {
+  margin: 0;
+  padding-left: 20px;
+  list-style: none;
+}
+
+.file-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 29px;
+  padding: 0 10px;
+}
+
+.file-tree__item + .file-tree__item > .file-tree__row {
+  box-shadow: 0 -1px var(--line);
+}
+
+.file-tree__row:hover {
+  background: var(--raised);
+}
+
+.file-tree__chevron {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--faint);
+}
+
+.file-tree__chevron--open {
+  rotate: 90deg;
+}
+
+.file-tree__spacer {
+  flex: none;
+  width: 16px;
+}
+
+.file-tree__checkbox {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.file-tree__checkbox:disabled {
+  cursor: default;
+}
+
+.file-tree__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-tree__name--read {
+  color: var(--soft);
+  font-weight: 450;
+}
+
+.file-tree__changed {
+  flex: none;
+  color: var(--you);
+  font-size: 13px;
+}
+
+.file-tree__name-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 29px;
+  text-align: left;
+}
+
+.file-tree__count,
+.file-tree__stats,
+.file-tree__kind {
+  flex: none;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-tree__count {
+  color: var(--faint);
+}
+
+.file-tree__kind {
+  color: var(--soft);
+}
+
+.file-tree__kind--added,
+.file-tree__added {
+  color: var(--ok);
+}
+
+.file-tree__kind--deleted,
+.file-tree__removed {
+  color: var(--bad);
+}
+
+.file-tree__stats {
+  display: flex;
+  gap: 8px;
+}
+
+.file-tree__detail {
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+}

@@ -1,0 +1,35 @@
+/* Black in both themes, as a terminal, whatever it stands in. Blue, orange and grey: told apart by who does not see red from green. */
+pre.code.code {
+  color-scheme: dark;
+  color: #fff;
+  background: #000;
+  border: 1px solid var(--line);
+}
+
+.code :is(.hljs-title, .hljs-built_in, .hljs-name, .hljs-section, .hljs-selector-tag) {
+  color: #79b8ff;
+}
+
+.code :is(.hljs-keyword, .hljs-type, .hljs-meta, .hljs-selector-class) {
+  color: #b9a5ff;
+}
+
+.code :is(.hljs-attr, .hljs-attribute, .hljs-params, .hljs-property) {
+  color: #9fe3f0;
+}
+
+.code :is(.hljs-string, .hljs-regexp, .hljs-addition) {
+  color: #ffb27a;
+}
+
+.code :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-variable, .hljs-template-variable, .hljs-subst) {
+  color: #ffe0b8;
+}
+
+.code :is(.hljs-comment, .hljs-quote, .hljs-deletion) {
+  color: #98a1ad;
+}
+
+.code .hljs-comment {
+  font-style: italic;
+}

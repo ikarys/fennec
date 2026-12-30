@@ -1,0 +1,46 @@
+import type { Decision } from "../api/client";
+import type { Approval } from "../api/types";
+import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
+import { plural } from "../ui/text";
+import { selected } from "./selection";
+import type { Selection } from "./selection";
+import "./ApprovalLine.css";
+
+/** Props for {@link ApprovalLine}. */
+export interface ApprovalLineProps {
+  approval: Approval;
+  /** Files left out, on the card. */
+  out: Selection;
+  onAccept: (decision: Decision) => Promise<unknown>;
+  /** Asks to drop every change. */
+  onDiscard: () => void;
+  /** Goes to the files, and to the commit. */
+  onSee: () => void;
+}
+
+/** The files that wait, in one line: a talk goes on around it. */
+export function ApprovalLine({ approval: { place, tree, count }, out, onAccept, onDiscard, onSee }: ApprovalLineProps) {
+  const paths = selected(tree, out);
+  const commits = place.git !== null && place.git.refusal === "";
+  return (
+    <div className="waits" role="region" aria-label="Files that wait">
+      <Icon name={commits ? "commit" : "folder"} />
+      <p title={place.folder}>
+        <b>{paths.length === count ? plural(count, "changed file") : `${paths.length} of ${plural(count, "changed file")}`}</b> for {place.folder}
+      </p>
+      <Button kind="quiet" onPress={onSee}>
+        <Icon name="files" />
+        {commits ? "Review & commit" : "See"}
+      </Button>
+      <Button kind="primary" hot="a" arm disabled={paths.length === 0} onPress={() => onAccept({ paths })}>
+        <Icon name="check" />
+        Put in my folder
+      </Button>
+      <Button kind="danger" hot="d" onPress={onDiscard}>
+        <Icon name="drop" />
+        Discard
+      </Button>
+    </div>
+  );
+}

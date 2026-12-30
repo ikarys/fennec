@@ -1,0 +1,261 @@
+import type { AgentSheet, Face, Factory, FlowSheet, Row, Step } from "./api/factory-types";
+import type { WorkRow } from "./api/step-types";
+import type { Keep } from "./care/SessionActs";
+import type { Brain, Branch, Care, Entry, Item, Page, Standing, Stem, Tree } from "./api/types";
+
+const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
+
+/** A session at rest. */
+const care: Care = { archived: false, held: "", loss: "All that was said in it goes." };
+
+/** Puts sessions in order, for who does not look at it. */
+export const keep: Keep = {
+  archive: async () => undefined,
+  remove: async () => undefined,
+  rename: async () => undefined,
+};
+
+/** Two models, the second one loaded. */
+export const brain: Brain = {
+  models: [
+    { value: "glimmer", label: "Glimmer", on: false, off_limits: false },
+    { value: "qwen", label: "Qwen4", on: true, off_limits: false },
+  ],
+  efforts: [{ value: "high", label: "high", on: true, off_limits: false }],
+  note: "",
+};
+
+/** A conversation for a test: only what matters there is given. */
+export const makeItem = (changes: Partial<Item> = {}): Item => ({
+  id: "c_0a",
+  title: "The site",
+  project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
+  group: "",
+  groups: [],
+  above: "",
+  heads: [],
+  guide: null,
+  brain: null,
+  filing: [],
+  phase: "chat",
+  updated: 1,
+  standing,
+  meta: "shop",
+  activity: null,
+  live: null,
+  questions: [],
+  sheet: null,
+  tabs: [{ part: "log", label: "Chat", count: null }],
+  front: "log",
+  prepared: null,
+  beside: null,
+  reply: null,
+  messages: [],
+  approval: null,
+  composer: { placeholder: "", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: false },
+  context: null,
+  pages: [],
+  app: null,
+  files_url: "http://0a.localhost/",
+  pages_at: 0,
+  job: null,
+  care,
+  ...changes,
+});
+
+/** A step that is over, with a detail to open. */
+export const makeLine = (changes: Partial<WorkRow & { row: "step" }> = {}): WorkRow => ({
+  row: "step",
+  id: 1,
+  kind: "run",
+  state: "done",
+  what: "Ran",
+  on: "make",
+  gives: [],
+  time: "1.2 s",
+  since: 0,
+  open: false,
+  printed: "",
+  ...changes,
+});
+
+/** Something the agent made. */
+export const makePage = (path: string, stays = true): Page => ({
+  path,
+  kind: "page",
+  stays,
+  at: 1,
+  url: `http://0a.localhost/${path}`,
+});
+
+/** A line of the tree. */
+export const makeEntry = (id: string, changes: Partial<Entry> = {}): Entry => ({
+  id,
+  title: `Title of ${id}`,
+  project: "shop",
+  standing,
+  hint: "",
+  count: "",
+  meta: "shop",
+  updated: 1,
+  found: null,
+  care,
+  ...changes,
+});
+
+/** What is inside a branch. */
+const holds = (all: number): Branch["holds"] => ({ all, you: 0, working: 0 });
+
+/** A session with others under it. */
+export const makeStem = (entry: Entry, under: Entry[] = [], changes: Partial<Branch["holds"]> = {}): Stem => ({
+  ...entry,
+  holds: { ...holds(under.length), ...changes },
+  under,
+});
+
+/** A project with its sessions, and one group when it is named. */
+export const makeBranch = (label: string, sessions: (Entry | Stem)[], group = "", inside: Entry[] = []): Branch => ({
+  key: `/home/me/${label}`,
+  folder: `/home/me/${label}`,
+  label,
+  pinned: false,
+  holds: holds(sessions.length + inside.length),
+  groups: group === "" ? [] : [{ name: group, holds: holds(inside.length), sessions: inside.map((entry) => makeStem(entry)) }],
+  sessions: sessions.map((one) => ("under" in one ? one : makeStem(one))),
+});
+
+/** A tree of these projects. */
+export const makeTree = (projects: Branch[], changes: Partial<Tree> = {}): Tree => ({
+  projects,
+  narrowed: false,
+  empty: projects.length === 0 ? "Nothing here now." : "",
+  you: 0,
+  working: 0,
+  next: null,
+  serving: null,
+  works: 0,
+  ...changes,
+});
+
+/** Someone on the team. */
+export const makeFace = (id: string, name: string, role = ""): Face => ({ id, name, role, face: "fox", hue: 1 });
+
+/** The factory: only what matters in the test is given. */
+export const makeFactory = (changes: Partial<Factory> = {}): Factory => ({
+  halted: false,
+  status: "Nothing under way",
+  you: 0,
+  blank: false,
+  agents: [{ face: makeFace("a1", "Sam", "Developer"), tone: "calm", paused: false, label: "At rest" }],
+  flows: [{ id: "w1", name: "Feature", tone: "calm", label: "2 steps" }],
+  lots: [],
+  agent: null,
+  flow: null,
+  give: {
+    hint: "Give work",
+    closed: "",
+    to: [
+      { id: "a1", label: "Sam", flow: false },
+      { id: "w1", label: "Feature", flow: true },
+    ],
+    projects: [
+      { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
+      { key: "", folder: "", label: "No folder" },
+    ],
+  },
+  ...changes,
+});
+
+/** An agent as its page shows it. */
+export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
+  ...makeFace("a1", "Sam", "Developer"),
+  mission: "Write code",
+  done: "The tests pass",
+  check: "",
+  on: true,
+  why: "",
+  hint: "",
+  can_start: false,
+  can_pause: true,
+  flows: [],
+  brain: {
+    models: [
+      { value: "", label: "The one already loaded", on: true, off_limits: false },
+      { value: "glimmer", label: "Glimmer", on: false, off_limits: false },
+    ],
+    efforts: [
+      { value: "", label: "usual", on: true, off_limits: false },
+      { value: "low", label: "low", on: false, off_limits: false },
+    ],
+    note: "",
+  },
+  wakes: [
+    { value: "work", label: "When you give it work", on: true, off_limits: false },
+    { value: "night", label: "Every night at 02:00", on: false, off_limits: false },
+  ],
+  limits: [{ value: "60", label: "1 h", on: true, off_limits: false }],
+  folders: [
+    { value: "/home/me/shop", label: "shop", on: true, off_limits: false },
+    { value: "/home/me/zoo", label: "zoo", on: false, off_limits: false },
+  ],
+  rights: [{ value: "write", label: "Write in a private copy", on: true, off_limits: false }],
+  faces: ["fox", "owl"],
+  ...changes,
+});
+
+/** A step of a workflow. Without a `face`, one of its two ends. */
+export const makeStep = (id: string, changes: Partial<Step> = {}): Step => ({
+  id,
+  who: "",
+  does: "",
+  x: 0,
+  y: 0,
+  wide: 154,
+  tall: 94,
+  face: null,
+  loose: "",
+  onward: [],
+  back: [],
+  mark: null,
+  ...changes,
+});
+
+/** The request, Sam who writes, Ada who may send it back, the decision. */
+export const makeFlow = (changes: Partial<FlowSheet> = {}): FlowSheet => ({
+  id: "w1",
+  name: "Feature",
+  canvas: {
+    steps: [
+      makeStep("start"),
+      makeStep("end", { x: 600 }),
+      makeStep("s1", { x: 160, who: "a1", does: "Writes it", face: makeFace("a1", "Sam", "Developer"), onward: ["end"] }),
+      makeStep("s2", { x: 380, who: "a2", does: "Tests it", face: makeFace("a2", "Ada", "Tests"), back: ["s1"] }),
+    ],
+    links: [
+      { from: "start", to: "s1", back: false, taken: 0 },
+      { from: "s1", to: "s2", back: false, taken: 0 },
+      { from: "s2", to: "end", back: false, taken: 0 },
+      { from: "s2", to: "s1", back: true, taken: 0 },
+    ],
+  },
+  people: [makeFace("a1", "Sam", "Developer"), makeFace("a2", "Ada", "Tests")],
+  ...changes,
+});
+
+/** A line of the works. */
+export const makeRow = (id: string, changes: Partial<Row> = {}): Row => ({
+  id,
+  opens: true,
+  title: `Title of ${id}`,
+  project: "shop",
+  face: makeFace("a1", "Sam"),
+  flow: "",
+  chain: [],
+  sign: null,
+  tone: null,
+  label: "",
+  since: 0,
+  at: 1,
+  can: [],
+  ...changes,
+});

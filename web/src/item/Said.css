@@ -1,0 +1,177 @@
+/* One block per message: a request stands out, what answers it sits right under. */
+.said {
+  margin: 0 0 4px;
+  padding: 5px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.said--user {
+  padding-block: 9px;
+  font-weight: 600;
+  background: var(--hover);
+  border-left: 3px solid var(--you);
+}
+
+.said__line {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.said__line > :is(p, .said__words) {
+  flex: 1;
+  min-width: 0;
+}
+
+.said__line p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.said__words p + .handed {
+  margin-top: 8px;
+}
+
+.said__words .handed {
+  margin-bottom: 0;
+}
+
+/* Large enough to be read without opening it. */
+.said__words .handed__item:has(img) {
+  height: 110px;
+}
+
+.said__words .handed__thumb {
+  max-width: 260px;
+}
+
+/* At the top of the block of an answer. */
+.said > .sum > .sum__line {
+  margin: -5px -14px 6px;
+  padding-block: 5px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Nothing was said after it: the line is all there is. */
+.said > .sum:last-child > .sum__line:last-child {
+  margin-bottom: -5px;
+  border-bottom: 0;
+}
+
+/* Beside the first line of a long request. */
+.said__line .acts {
+  align-self: flex-start;
+}
+
+.said__command {
+  color: var(--you);
+  font: 600 13.5px/1.5 var(--mono);
+}
+
+.said__note {
+  flex: none;
+  color: var(--you);
+  font-size: 12.5px;
+  font-weight: 450;
+}
+
+.said__at {
+  flex: none;
+  min-width: 4.5rem;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 450;
+  text-align: right;
+}
+
+/* Under an answer: what can be done with it, then what it took. */
+.said__foot {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 2px 0 0 -6px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.said:not(.said--user) + .said--user {
+  margin-top: 20px;
+}
+
+.said pre {
+  background: var(--bg);
+}
+
+.said--system {
+  color: var(--faint);
+  font-size: 13px;
+  background: none;
+  border-color: transparent;
+}
+
+/* The model starts again from a summary there: a line across the chat. */
+.said--summed {
+  padding-inline: 0;
+  color: var(--soft);
+}
+
+.said--summed > p {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+
+.said--summed > p::before,
+.said--summed > p::after {
+  flex: 1;
+  height: 1px;
+  content: "";
+  background: var(--line);
+}
+
+.said--failed {
+  border-left: 3px solid var(--bad);
+}
+
+.said--failed .said__line {
+  align-items: flex-start;
+  padding-block: 4px;
+}
+
+/* Where the words that were looked for are. It says it, then leaves the message as it is. */
+.said--found {
+  outline: 1px solid transparent;
+  animation: found 4s ease-out;
+}
+
+@keyframes found {
+  0%,
+  60% {
+    outline-color: var(--you);
+  }
+}
+
+/* Narrow: the words take the whole width, the rest goes under them. */
+@media (max-width: 720px) {
+  .said__line {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+
+  .said__line > :is(p, .said__words) {
+    flex-basis: 100%;
+  }
+
+  .said__line .acts {
+    margin-left: -6px;
+  }
+
+  .said__at {
+    margin-left: auto;
+  }
+}

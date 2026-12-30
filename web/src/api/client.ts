@@ -1,0 +1,129 @@
+import { HEADER, key, refuse } from "./key";
+import type { Factory } from "./factory-types";
+import type { Detail } from "./step-types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Item, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
+
+/** Asks the server. A refusal throws its own words, made to be shown. */
+export async function ask<T>(path: string, body?: unknown): Promise<T> {
+  return send(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+/** Sends a request with the key of the page. */
+async function send<T>(path: string, options: RequestInit): Promise<T> {
+  const answer = await fetch(`/api/${path}`, { ...options, headers: { ...options.headers, [HEADER]: key() } });
+  const data = (await answer.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!answer.ok || data === null) {
+    const why = data?.error ?? `Request failed (${answer.status})`;
+    if (answer.status === 401) refuse(why);
+    throw new Error(why);
+  }
+  return data;
+}
+
+const at = (path: string): string => `?path=${encodeURIComponent(path)}`;
+
+/** Every session under its project, narrowed to what is looked for. */
+export const getTree = ({ find, only }: Search): Promise<Tree> =>
+  ask(`conversations?${new URLSearchParams({ find, ...(only && { only }) })}`);
+
+/** How the user arranges the tree. */
+export type Arrangement = "projects/place" | "projects/pin" | "groups" | "groups/rename" | "groups/remove";
+
+/** Arranges the tree. */
+export const arrange = (what: Arrangement, body: object): Promise<unknown> => ask(what, body);
+
+/** One conversation. */
+export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`);
+
+/** Starts a conversation in a folder and in a group of its project, "" for none. Refused when `text` cannot be said there. */
+export const createItem = (source: string, group: string, text = ""): Promise<Item> => ask("conversations", { source, group, text });
+
+/** What fills the model of a conversation. */
+export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);
+
+/** What the user can do in a conversation, beside accepting files. */
+export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "proposal" | "settings" | "app" | "terminal" | "errand" | "compact" | "reveal";
+
+/** Does something in a conversation and returns what it became. */
+export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
+  ask(`conversations/${id}/${action}`, body);
+
+/** Where the terminal of a conversation is. A browser cannot send a header there. */
+export const terminalAddress = (id: string): string => `ws://${window.location.host}/api/conversations/${id}/terminal?key=${key()}`;
+
+/** Hands a file to the agent of a conversation; resolves to what the message that goes with it names. */
+export const hand = async (id: string, file: File): Promise<Handed> => {
+  const options: RequestInit = { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file };
+  return send(`conversations/${id}/files?name=${encodeURIComponent(file.name)}`, options);
+};
+
+/** Starts a session that holds all up to a message. Gives the new one. */
+export const fork = (id: string, at: number): Promise<Item> => ask(`conversations/${id}/fork`, { at });
+
+/** Where the app of a conversation stands, with the end of what it printed. */
+export const getApp = (id: string): Promise<AppView> => ask(`conversations/${id}/app`);
+
+/** What the user decided for the files that wait. */
+export interface Decision {
+  paths: string[];
+  commit?: { message: string; branch: string };
+}
+
+/** Puts files in the user's folder, and commits them when asked. */
+export const accept = (id: string, decision: Decision): Promise<Accepted> =>
+  ask(`conversations/${id}/accept`, decision);
+
+/** What a step of the agent showed. */
+export const getStep = (id: string, step: number): Promise<Detail> => ask(`conversations/${id}/steps/${step}`);
+
+/** What changed in a file, since the moment that was picked. Without one, the backend picks it. */
+export const getDiff = (id: string, path: string, since?: string): Promise<OpenedFile> =>
+  ask(`conversations/${id}/diff${at(path)}${since === undefined ? "" : `&since=${since}`}`);
+
+/** A Markdown file, with what changed in it. */
+export const getText = (id: string, path: string): Promise<Passage[]> => ask(`conversations/${id}/text${at(path)}`);
+
+/** What is looked at in the factory: an agent, a workflow, or everything. */
+export interface Look {
+  agent?: string;
+  flow?: string;
+}
+
+/** The screen of the factory. */
+export const getFactory = (look: Look): Promise<Factory> => ask(`factory?${new URLSearchParams({ ...look })}`);
+
+/** Does something in the factory. Gives the id of what was added, "" for nothing. */
+export const manage = async (what: string, body: object = {}): Promise<string> =>
+  (await ask<{ id?: string }>(`factory/${what}`, body)).id ?? "";
+
+/** Where one writes: in a session, else in the folder a new one starts in. "" for none. */
+export interface Here {
+  id: string;
+  folder: string;
+}
+
+/** What can be called for what is typed. */
+export const getCommands = (typed: string, here: Here): Promise<CommandMenu> =>
+  ask(`commands?${new URLSearchParams({ typed, ...here })}`);
+
+/** Keeps a command. Gives how to call it. */
+export const keepCommand = async (here: Here, command: NewCommand): Promise<string> =>
+  (await ask<{ call: string }>("commands", { ...here, ...command })).call;
+
+/** Folders to pick from. */
+export const listFolders = (path: string): Promise<Folders> => ask(`folders${at(path)}`);
+
+/** The model that answers in a session, "" for a new one. */
+export const getStatus = (session: string): Promise<ModelStatus> => ask(`status?${new URLSearchParams({ session })}`);
+
+/** What a new session thinks with. */
+export const getBrain = (): Promise<Brain> => ask("mind");
+
+/** Chooses what new sessions think with. */
+export const think = (change: MindChange): Promise<Brain> => ask("mind", change);
+
+/** What Fennec costs, and where the time goes. */
+export const getProfile = (): Promise<Profile> => ask("profile");
+
+/** Tells the model that the user is there: it wakes up meanwhile. */
+export const wake = (): Promise<unknown> => ask("wake", {}).catch(() => undefined);

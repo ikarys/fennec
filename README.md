@@ -1,284 +1,311 @@
 <p align="center">
-  <img src="docs/images/brand/emblem.png" width="180" alt="fennec">
+  <img src="docs/images/brand/emblem.png" width="140" alt="">
 </p>
 
-<h1 align="center">fennec</h1>
+# Fennec
 
-<p align="center">
-  <strong>AI-assisted development that keeps you the author of your software.</strong>
-</p>
+[![Vibecoding Convention](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ikarys/fennec/main/audit/status.json)](VIBECODING.md)
 
-<p align="center">
-  <em>AI-written code is abundant. Understanding, mastery and responsibility are rare.<br>fennec tools what is rare.</em>
-</p>
+Hand real work to an agent on the local model, leave, and come back to something worth keeping: it works on a
+private copy, proves what it did, and nothing reaches your files or your repository before you say so.
 
-<p align="center">
-  <a href="https://ikarys.github.io/fennec/">Website</a> &nbsp;·&nbsp; Linux, macOS &nbsp;·&nbsp; one Rust binary &nbsp;·&nbsp; local models first &nbsp;·&nbsp; AGPL-3.0
-</p>
-
-<p align="center">
-  <a href="VIBECODING.md"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ikarys/fennec/main/audit/status.json" alt="Vibecoding Convention"></a>
-</p>
-
----
-
-Most coding agents optimise for writing code fast. fennec is for professional developers who work with AI and want to stay the authors of their software: you frame the work, the agent loop runs the steps, then waits for your review. Nothing is integrated without a human decision.
-
-Status: early. Linux and macOS; on Windows, through WSL2.
-
-AI assistance: fennec is largely written with AI models, openly. What was used, how every change is reviewed and how to re-run the checks: [VIBECODING.md](VIBECODING.md) and [VERIFICATION.md](VERIFICATION.md).
+Status: early, on Linux (on Windows, through WSL2). One Rust binary, AGPL-3.0. It is largely written with AI models,
+openly: [VIBECODING.md](VIBECODING.md) says which ones and [VERIFICATION.md](VERIFICATION.md) how to check the result.
 
 ## Install
 
-```bash
+Needed: Linux, `bwrap`, `git` and a model server that speaks the OpenAI API.
+
+```
 curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
 ```
 
-The script installs the latest release (`x86_64`/`aarch64` Linux, Apple Silicon/Intel macOS) into `~/.local/bin` after
-checking its checksum; `FENNEC_VERSION` picks a tag, `FENNEC_INSTALL_DIR` the directory. With
-[mise](https://mise.jdx.dev): `mise use -g github:ikarys/fennec`. Or download a tarball from the
-[releases](../../releases) by hand.
+The script checks the latest release, puts it in `~/.local/bin` and starts it as a systemd user service. It then tells
+how to read the address to open. That address ends with a key that each browser needs once: without it, what the agent
+runs could use the page in your place. The key stays the same, in `key` of the data folder.
 
-Linux requirements: glibc 2.35 or later (Ubuntu 22.04, Debian 12 and newer) and `bwrap` (package `bubblewrap`) for the command sandbox. On Ubuntu 23.10 and later, AppArmor forbids the user namespaces bwrap needs; the Settings page says so and [docs/devs/releasing.md](docs/devs/releasing.md#installing-a-binary) gives the fix.
+**Coming from version 0.11 or before?** This is another program, written from scratch, on another port: 4780. It does
+not read the sessions and settings of the first one, which stay in `~/.local/share/fennec`. Its last state is on the
+branch [`legacy`](https://github.com/ikarys/fennec/tree/legacy), and `FENNEC_VERSION=v0.11.0` before `sh` installs it
+again.
 
-### From source
+### From the sources
 
-Needs Rust (stable), Node.js and [just](https://github.com/casey/just).
-
-```bash
-just            # build the UI, then run the release server on http://127.0.0.1:7777
-just check      # the contributor gate: formatting, clippy, tests, UI build
-```
-
-### Run as a service, update
-
-`install.sh` also writes a systemd user service (`~/.config/systemd/user/fennec.service`, never overwritten
-once there) and starts it; `FENNEC_SERVICE=none` skips that. Without a systemd user session, run `fennec serve`
-yourself. Put the model variables of "Configuration" in the unit as `Environment=` lines if you use them.
-
-Installed another way (mise, by hand)? `fennec service install` sets the service up, on Linux and macOS, and
-`fennec service start|stop|restart` controls it.
-
-```bash
-journalctl --user -u fennec -f         # its logs
-sudo loginctl enable-linger "$USER"    # start at boot, before any login
-fennec update --check                  # is a newer release out?
-fennec update                          # install it (the service restarts on it)
-```
-
-On macOS, `install.sh` writes a launchd user agent (`~/Library/LaunchAgents/dev.fennec.plist`, never overwritten, with the PATH of the shell that ran the installer) and starts it; `FENNEC_SERVICE=none` skips it. Logs go to `~/Library/Logs/fennec.log`; `launchctl kickstart -k gui/$(id -u)/dev.fennec` restarts it.
-
-The top bar shows an arrow when a newer release is out; a click installs it and the server restarts on it
-(refused while a turn runs). Under WSL, systemd must be on (`[boot]` `systemd=true` in `/etc/wsl.conf`).
-
-## Quick start
-
-```bash
-fennec doctor                   # what is missing: model, sandbox, git, a project, scanners
-fennec                          # web UI on http://127.0.0.1:7777
-cd ~/code/my-project && fennec run "add a --verbose flag"   # or the CLI
-```
-
-Point fennec at a model with `FENNEC_LLM_URL` (or add providers on the Settings page), open a
-project folder from the home page, describe the change and approve the plan.
-
-Port 7777 taken? `fennec --port 7788`, or set it for good in `~/.config/fennec/settings.yaml` (`port: 7788`),
-also editable on Settings > Security > Network.
-
-### Remote access
-
-fennec listens on 127.0.0.1 only, and needs no password there. To use it from another machine
-(fennec on a NAS, say), set a password and allow remote connections on Settings > Security > Network,
-then restart from there. Or, from a shell:
-
-```bash
-fennec remote enable      # asks for a password if none is set, then listens on 0.0.0.0
-fennec service restart    # or start fennec again; `fennec remote disable` goes back to 127.0.0.1
-```
-
-A remote browser gets a login page, then a session cookie (30 days, lost when fennec restarts).
-Local use stays password-free. fennec speaks plain HTTP: across an untrusted network, put it behind
-TLS, for example Tailscale, an SSH tunnel (`ssh -L 7777:127.0.0.1:7777 nas`, no password needed) or a
-reverse proxy. A reverse proxy must pass the original `Host` (Caddy does by default; nginx needs
-`proxy_set_header Host $host;`):
+With Rust, Node and [just](https://just.systems), from the root of the repository, then open the address it prints:
 
 ```
-fennec.example.lan {
-    reverse_proxy 127.0.0.1:7777
-}
+just dev
 ```
 
-The play button's servers and the preview still bind 127.0.0.1: open them through an SSH tunnel.
+`just check` runs the format, the lints and every test. `just release` builds `target/release/fennec`, one file that
+holds the page too, and `just install` puts it in place of the one that is installed.
 
-## Why fennec rather than Claude Code or Codex?
+### What it finds on the machine
 
-Claude Code and Codex optimise how fast an agent writes code. fennec optimises you staying the author of that code: a different job, not a better one.
+To see the web pages it makes, the agent also needs a Playwright `chromium_headless_shell` in
+`~/.cache/ms-playwright`, `playwright-core` in the npx cache (`npx playwright install chromium` once gives both), and
+a model that reads images. Without them it works, but it cannot look at its pages.
 
-- **No commit reaches your branch without you.** The model cannot commit: `.git` is read-only in its sandbox. Workflows and tasks run in their own `fennec/` worktree, and only your "Integrate" click, after the review gate, cherry-picks the work. In other tools the agent works in your checkout and permissions decide, and they can be switched off. A Direct session edits your files in place, but still cannot commit on its own.
-- **Checked, not trusted.** The approved plan's "Done when" criteria run as commands fennec executes itself, and fresh agents that did not write the code verify and review it. The review gate flags silenced lints or tests, removed assertions, protected files touched, and architecture rule violations.
-- **Provenance is shown.** Everything the UI shows is marked *verified* (computed by fennec) or *indicative* (written by a model).
-- **Local-first and frugal.** Any OpenAI-compatible endpoint, a local model included, is a first-class target. The prompt only grows, so the inference cache is reused turn after turn. A usage ledger and per-project monthly budgets keep paid models in check.
-- **Tasks and night runs leave a paper trail.** A queue runs your ready tasks unattended at night, within per-task caps on time and tokens. Every decision is recorded with its reason, a morning report follows, and integrating stays your click, one task at a time.
-- **Yours.** One Rust binary with an embedded web UI and SQLite, running on your machine, under AGPL-3.0.
+| Variable | Default |
+|---|---|
+| `FENNEC_PORT` | `4780` |
+| `FENNEC_DATA` | `~/.local/share/new-fennec` |
+| `FENNEC_MODEL_URL` | the usual ports of this machine, see below |
+| `FENNEC_IMAGE_MODEL` | none: the model whose server says it makes pictures |
+| `FENNEC_CONTEXT` | none: the number of tokens the server gives |
 
-**When to pick something else.** With a frontier model, Claude Code and Codex are more mature and more polished agents, with a larger ecosystem. For a quick change you want done now they are more direct; fennec has a Direct mode for that, the one a new session starts on, but its strength is framed, checked work. fennec is early, and runs on Windows only through WSL2.
+### The model servers
 
-## How it works
+Any server that speaks the OpenAI API will do: [llama-swap](https://github.com/mostlygeek/llama-swap),
+[llama.cpp](https://github.com/ggml-org/llama.cpp), vLLM, Ollama, LM Studio… On its usual port of this machine (8080,
+8000, 11434 or 1234), there is nothing to set. Otherwise give its address, or several between spaces:
 
-```mermaid
-flowchart LR
-  A["Task"] --> B["Frame (plan, read-only)"]
-  B --> C["Approve plan & criteria"]
-  C --> D["Build (worktree, sandbox)"]
-  D --> E["Checks & fresh-context review"]
-  E --> F["Human review gate"]
-  F --> G["Integrate (human click)"]
+```
+FENNEC_MODEL_URL="http://127.0.0.1:9000/v1 http://192.168.1.20:8080/v1"
 ```
 
-A task is framed in a read-only plan session, then the human approves the plan and its "Done when" criteria. The builder works in a dedicated worktree and sandbox. fennec runs the criterion checks, verifies the result in a fresh context, and presents findings at a review gate. Integration happens only on the human's "Integrate" click.
+Servers can also be added from the page, in Settings > Models, with an API key when they want one (OpenRouter, OpenAI,
+Mistral…). The ones of `FENNEC_MODEL_URL` come first and the ones of the page after. When two servers have a model of the
+same name, the first one answers.
 
-## Features
+A server of the Internet, or one with a key, starts with no model in the menus: tick the ones you want. Its models carry
+its name there, and Fennec never takes one by itself. What you ask, and the files the agent reads, then go to that
+server. The key does not: the agent works in a sandbox whose shell could read it, so it is given an address of Fennec
+that lasts one turn, and Fennec passes its requests on with the key.
 
-### Agent loop & sessions
+Fennec reads `/v1/models` on each and puts the lists together. A request names its model, and loading it is the business
+of its server: with one that swaps, like llama-swap or llama.cpp with several models, the agent can have a picture made
+by another model than its own, on a graphics card that only holds one.
 
-- Agent loop on the command line and in a web UI with session tabs, a command palette, home, and themes.
-- Human pause with `ask_user`; clean stop; open tool calls are closed after a stop or crash.
-- Automatic and manual compaction; the new window opens from the model's summary plus facts from the log.
-- One choice in the composer: Direct (the default: work in your folder, no plan), Ask (read-only answers), Build (a small change), Plan (plan, build, verify); Expert lists every agent and workflow. A workflow starts only when you pick one.
-- Agents (`*.agent.md`) with fixed plan and report formats.
-- Skills (`SKILL.md` packages), typed `/compact` and `/<skill>` commands, and a skills panel.
-- Vision: images attached to messages, `read_file` returns images, and a context panel shows what the model saw.
-- Replay of a typed message; the log stays append-only.
-- `!command` in the composer runs a shell command yourself, on your machine and without the model; the composer switches to a visible shell mode, and the output joins the thread for the model's next turn.
-- Web search through SearXNG and an embedded browser skill using Playwright.
+A model that holds less than 8,192 tokens is not offered: it could not even read the tools.
 
-### Workflows
+A server may say a lot of its models (`status`, `architecture`, `context_length`, `reasoning`) or only their names. What
+it does not say can be set:
 
-- Workflow graphs of agent, shell, human, condition, and parallel/join nodes wired by named ports.
-- A visual editor; loops are capped per edge; runs can pause on edges or step by step.
-- Fresh agents and parallel branches run in child sessions.
-- The default workflow runs criteria checks, verifies in a fresh context with `verify` and `review` sub-agents, and sends findings back to the builder.
-- A session that runs a workflow works in its own git worktree and branch; your checkout is never written.
-- `fennec run --workflow plan-build-verify "<task>"` runs a workflow from the terminal: steps print there and gates read your answer.
-- Preview: HTML and Markdown blocks of a message, and the `.html`/`.md` files an agent wrote, rendered in a sandboxed origin.
+What follows can be set from the page too, see [Settings](#settings). What is picked there wins, and the variable counts
+until then.
 
-### Review & integration
+- `FENNEC_CONTEXT`: how many tokens a model holds. Without it Fennec counts on 200,000 until the server refuses, and
+  some servers, instead of refusing, drop the start of the conversation without a word.
+- `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`. To change a picture
+  and keep the rest of it ("the same, but as a photo"), the agent starts from the picture itself, on `/v1/images/edits`:
+  a server without that call only makes new ones, and the agent says so.
 
-- Criteria: the approved plan's "Done when" list is the run's contract; a `criteria` node runs each `check:` command itself, and agent nodes with `verdicts` judge the others.
-- Protected files: fennec defaults and project `.agents/protected` are refused to file tools and mounted read-only in the sandbox.
-- Integration: one "Integrate" click runs a cherry-pick of a session's worktree branch into the human's repository after a review gate. Git hooks do not run on it (see "Security model").
-- The run shows what fennec verified (criteria, protected tests) and writes it into the integration commit.
-- Review gate blockers include commits, files, criteria, protected files touched, architecture violations, and bypass detection.
-- Bypass detection flags added lines that silence a lint, type check, or test, and tests or assertions removed on balance.
-- Architecture guard: `.agents/architecture` rules are checked on lines an integration adds; a violation is a blocker.
-- ADRs: MADR files in `docs/adr/` are listed and protected.
-- Protected tests: an unchecked "Protect the integrated tests" box in the integration dialog appends integrated test files to `.agents/protected`.
+## The flow
 
-### Tasks & night mode
+1. Talk normally. A greeting gets an answer, nothing else. When it needs you to pick, it asks on a card, with ready
+   answers and a picture when seeing helps to choose. A request that can be read in several ways that would look
+   different is made in each of them, three at most: click the picture of the version you want, it takes the place
+   of your files and the others are removed.
+2. Ask for something big, or press the cup under the line, "I leave you to it": it does not start yet. It asks what it
+   is missing, all at once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as
+   you like: nothing is built before you approve.
+3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
+   at a time.
+4. It calls you when it is finished, blocked or off track.
+5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
+   files to stage, what changed in each, and a message to correct. Elsewhere, you put the files in your folder.
+   In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The folder
+   under the line spares you the question: "Files: auto in this session", or "always auto in this folder". It is then
+   lit, and files go in place after each answer, without a commit. Still asked: a file you changed meanwhile, what other agents
+   obey (`AGENTS.md`, `CLAUDE.md`, `.claude/`), and the commit at the end of a planned work.
+   A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
+   all its changes, or those since your last request, are one choice away.
+   Without a folder nothing is asked: Preview and Files show them, and say where they are.
+   Preview lists what can be looked at by name, as icons or as large icons, as in a file explorer.
 
-![The Tasks tab after a night: the board, the queue bar and the night report](site/images/night-report.png)
+The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
+title line says so. What the agent writes in it counts once you accept it.
 
-- The project's **Tasks** board turns an idea into a task with a sheet: objective, context, constraints, out of scope, deliverable and "Done when" criteria; the agent can frame it with you and apply its plan to the sheet.
-- **Start the queue** runs the ready tasks one at a time, oldest first, each through the default workflow (plan, build, criteria checks, fresh-context verify and review) in its own session and git worktree.
-- Night mode: the queue runs with the human away; the agent answers its own questions and records each decision with its reason, changing the acceptance criteria is refused, and a task that would delete tests, publish, push or handle credentials is halted, not started.
-- Per-task caps on duration and tokens (Settings) halt a task; the queue goes on with the next one.
-- In the morning: a night report lists each task run with its duration, tokens, criteria passed, decisions taken and files changed, until marked read; integrating stays the human's click, one task at a time.
-- The board groups work by stage (to decide, ready, drafts, done) with one next action per task, computed by the server; a cross-project backlog and a counter in the top bar point to what needs the human's eye.
+### On your machine
 
-### Project understanding
+The agent works in a sandbox. For what only your machine can do, there are two ways out, and both need you:
 
-- Project page shows modules and dependencies read from imports, and writes them to `docs/map.md` on the human's click; the map is marked stale when the code moved.
-- ADRs from `docs/adr/` are listed as project documentation.
-- Project analysis opens a read-only `analyze` agent session that drafts AGENTS.md philosophy, layers, and rules with file:line sources.
+- **It asks.** The exact command shows above the line. Run lets it go, in your folder and with your rights, and the
+  agent reads the result. Refuse tells the agent no. You can allow the same command, to the letter, until the session
+  ends; not when it uses a file the agent can change.
+- **▶ on a block of commands** opens a terminal on the right and runs it there. The agent does not see this terminal.
+  A command with `sudo` only goes there: you type your password in it, and Fennec keeps nothing of what is typed.
 
-### Settings & models
+The terminal is bash, one by session, in your folder. Hidden, it goes on; it ends with `exit`, with the session or with
+Fennec. `/work`, the name of the private copy in the sandbox, is replaced by its real place.
 
-- Settings page stores per-model parameters, display defaults, and provider settings in SQLite.
-- Several providers; the model can be changed per session from the composer.
-- The SearXNG instance for web search, the sandbox and its network are set on the Settings page.
-- A usage ledger: calls, tokens and speeds per model, kept beyond sessions.
-- API keys are sealed at rest with `secret.key` next to the store.
+### Commands
 
-### Budgets and billed models
+Type `/` to call a prompt you use often. A command is a Markdown file, at the place and in the form Claude Code gives
+them, so the same files serve both:
 
-- A project can have a monthly cost budget, set from a tile in its project page's Health section.
-- The month's spend is the usage ledger priced at each model's price (Settings, Providers; per million tokens: input, cached, output).
-- At 80 % an alert shows, once exceeded a new turn is refused until the budget is raised or removed.
-- Only billed models count: a model on the local provider is not billed by default (its price is an estimate, kept for comparison), a paid provider's model is; the Billed checkbox of each model overrides it. Every price stays displayed either way.
+- `.claude/commands/NAME.md` in the folder of the session, for this project. It wins when both have the name;
+- `~/.claude/commands/NAME.md`, for all your projects.
 
-## Platforms
+`/NAME what follows` sends the text of the file, with what follows in the place of `$ARGUMENTS`, or at the end when the
+file does not have it. The message keeps what you typed, and shows what the model received. `description` and
+`argument-hint` are read at the top of the file. Not handled: `$1`, `` !`command` ``, `@file` and folders of commands: the
+text is sent as it is, nothing in it is run. A command that counts on the tools of Claude Code will not find them here.
 
-- Linux x86_64 and aarch64: full support; the command sandbox is bubblewrap.
-- macOS Apple Silicon and Intel: binaries and launchd service; the command sandbox is Seatbelt (`sandbox-exec`, part of macOS). It hides the same secrets and cuts the same network; commands write their own `TMPDIR`, not `/tmp`, and a protected file's parent directory can be renamed (the review gate still sees the file changed).
-- Windows: through WSL2 only, with the same `install.sh`, the browser on Windows opens http://127.0.0.1:7777.
+### Skills
 
-Why not native Windows: fennec's security model rests on the command sandbox: what a model writes runs with the system read-only, the human's secrets (`~/.ssh`, cloud credentials) hidden and no network by default. Linux has bubblewrap and macOS has Seatbelt for that; Windows has no equivalent that an unprivileged program can set up as simply (AppContainer and job objects cover only part of it). Shipping fennec on Windows without that wall would break the promise the review gate relies on; WSL2 gives Windows users the Linux sandbox today. Native Windows can come back if a sound sandbox does.
+A skill is a folder with a `SKILL.md`: a way of working for one kind of task, with scripts or models of documents beside
+it when it needs some. They are read where Claude Code keeps them, so the same folders serve both:
 
-## Configuration
+- `.claude/skills/NAME/` in the folder of the session, for this project. It wins when both have the name;
+- `~/.claude/skills/NAME/`, for all your projects. One that is a link is followed.
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `FENNEC_LLM_URL` | none, set in Settings otherwise | OpenAI-compatible endpoint of the `local` provider |
-| `FENNEC_MODEL` | first model the endpoint lists | Model of the `local` provider |
-| `FENNEC_API_KEY` | none | API key of the `local` provider |
-| `FENNEC_MAX_TOKENS` | `32000` | Output token limit of a model call |
-| `FENNEC_COMPACT_AT` | `0.85`; `0` disables | Context threshold for automatic compaction |
-| `FENNEC_DB` | `~/.local/share/fennec/fennec.db` | SQLite store |
-| `FENNEC_USAGE_DB` | `usage.db` next to the store | Usage ledger |
+The agent is only told the name and the `description` of each one, 300 characters at most: that is what decides when it
+is used, and what it costs in every request. When a task matches, it reads the `SKILL.md` by itself, says which skill
+it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it to use that one; they are in the list of
+`/` with the commands, which win over a skill of the same name. The folder of a skill is shown to the agent read-only,
+whole. A skill written for another tool may name tools the agent does not have: it does the same with its own, and
+says what it could not do. A hundred skills at most are told.
 
-These are defaults: the Settings page adds providers and overrides parameters per model, from the next turn on.
+"Make it a command", on any of your requests, writes such a file. Fennec has two of its own: `/model` and `/new`.
 
-## Security model
+Ask for another session at any time ("open another session for X"): it is prepared under this one, or beside it if you say
+so, with what this one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
 
-- The human owns the CLI/UI and configuration; fennec never blocks them.
-- The code that decides, such as integration, never runs what a model wrote.
-- The server answers local pages only (`Host`/`Origin` checked, JSON bodies); a remote caller needs the password set with `fennec remote enable` (see "Remote access").
-- **Git hooks do not run on fennec's own git commands.** Every git command fennec runs itself (the commit that saves each turn's work in its worktree, the integration's cherry-pick and commit, status and diffs) passes `-c core.hooksPath=/dev/null -c core.fsmonitor=false`: a hook or fsmonitor in a repository may have been written by a model, and fennec's kernel never executes one. Your hooks still run on your own `git commit`; if a check matters (a commit-message format, a linter), run it in your own workflow after integrating, or make it a criterion's `check:` command.
-- Git's metadata (`.git`) is read-only inside the command sandbox and refused to the file tools, with no waiver: an agent cannot change the repository's config, hooks or refs through them.
-- Model output is untrusted. Commands run in a sandbox (bubblewrap on Linux, Seatbelt on macOS) unless the human turns it off; protected files are refused to file tools and read-only in the sandbox. **What the sandbox blocks, and how to run the app, add a dependency or see the agent's work anyway: [docs/devs/sandbox.md](docs/devs/sandbox.md).**
-- The server only answers local pages: `Host` and `Origin` must be `127.0.0.1` or `localhost` and POST bodies must be JSON, so no web page can drive the agent.
-- Known gap: the file tools run in fennec's process behind a working-directory guard, and a command can create a new file matching a protected pattern where none existed; the review gate is there to catch it.
-- Every claim, the test that proves it, what is not protected and how to report a vulnerability: [SECURITY.md](SECURITY.md).
+## Going back to a message
 
-## Documentation
+Point at a message, or reach it with Tab, to act on it:
 
-- [User guide](https://ikarys.github.io/fennec/docs/) (source in [docs/users](docs/users)): install, sessions, plans, the review gate, workflows, the sandbox, settings, CLI
-- [docs/devs/sandbox.md](docs/devs/sandbox.md): the command sandbox: what it blocks, how to run, test and see the agent's work
-- [SECURITY.md](SECURITY.md): threat model, what is and is not protected, reporting a vulnerability
-- [VERIFICATION.md](VERIFICATION.md): how fennec is built and verified, and how to re-run the checks
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute, licence of contributions
-- [AGENTS.md](AGENTS.md): architecture, conventions
-- [docs/devs/api.md](docs/devs/api.md): HTTP API and event format
-- [docs/devs/workflows.md](docs/devs/workflows.md): workflow format and run semantics
-- [docs/devs/ui.md](docs/devs/ui.md): UI design rules
-- [docs/devs/releasing.md](docs/devs/releasing.md): branches, versions, binaries
-- [docs/devs/dogfooding.md](docs/devs/dogfooding.md): what fennec building fennec taught us
+- **Copy** its text.
+- **Fork**: a new session of the same group holds all up to there, files included. The first one does not change.
+- **Edit** a request, or **ask again**: what is below is dropped, and the agent's files are as they were before. What
+  you accepted in your folder is never touched. The page asks first when other requests go with it.
 
-## How fennec is written
+A message from before this existed, or a work of the factory, can only be copied.
 
-fennec is built with AI, under a human's direction and review: the human frames each change,
-reviews it and decides what is merged. The models that wrote code:
+Add files with **+**, paste a picture in the line, or drop any file on it. A picture shows as a thumbnail that opens
+large, any other file by its name; the cross takes it off the message. A file can go without a word. Files are kept
+in `.fennec/` of the agent's copy, at most 25 MB each. The agent reads them before it answers, and sees a picture
+when its model can. Adding one before the first message starts the session.
 
-- Claude (Anthropic): Opus 5.5, Fable 5.1, Sonnet 5.5;
-- Qwen3.8-27B, run locally, both through fennec itself and as an executor Claude delegated to.
+To answer one passage, select it in the chat and press **Reply**: it goes in the line as a quote, and you write
+under it. Do it again for each passage you answer.
 
-Each commit names the models that wrote it in `Assisted-by: <tool>:<model>` trailers, the format
-of the Linux kernel, Fedora and LLVM: a model is not an author, so it is never a `Co-Authored-By:`.
-Before 2026-10-27, fennec was written with openfox driving the same local Qwen3.8-27B; those commits
-carry no trailer, and no log is left to tell them apart one by one.
-After that, the record is incomplete before 2026-11-07: Claude's trailers are missing on part of the commits,
-and the local Qwen's on most of the work delegated to it. The history was rewritten twice, before
-fennec was published. On 2026-11-07, to add the trailers that could be proven: each commit fennec
-integrated (`Fennec-Session:`) got the models its session log or usage ledger recorded; twenty
-sessions deleted before the ledger existed were credited to Qwen3.8-27B, the only model fennec had
-ever been configured with. On 2026-11-08, to turn every `Co-Authored-By:` naming a model into
-`Assisted-by:` (code, dates and authors unchanged), and to drop some 600 duplicate commits that two
-merges had brought in twice (every branch's code unchanged).
-The trust does not rest on who wrote the code but on the checks anyone can re-run: [VERIFICATION.md](VERIFICATION.md).
-Contributors follow the same rule (`CONTRIBUTING.md`).
+## The model and its effort
 
-## License
+Pick them next to "Say": they hold for the session, from the next message on, and the next new session starts with
+them. An agent of the factory has its own, on its page.
 
-fennec is licensed under [AGPL-3.0-only](LICENSE).
+- The models are the ones of your [model servers](#the-model-servers). Without a choice, the one that is loaded answers,
+  else the first.
+- A model that is not loaded is loaded when its turn comes, not when you pick it. The page says so, when its server tells.
+- When the server of the model you chose stops, Fennec waits for it: no other model answers in its place.
+- The efforts are the ones its server tells, else the ones the model really tells apart, known once it has been loaded a
+  first time. A server that gives neither has no such menu.
 
-fennec started from [openfox](https://github.com/co-l/openfox), rewritten in Rust; the MIT notice is kept in [THIRD_PARTY.md](THIRD_PARTY.md).
+## Sessions
+
+Every session stands under its project, the folder it works in, and in a group when you make some. Drag a project to
+move it, a session to change its group or to put it under another one; the menu on the title line does the same from
+the keyboard. There is one level, inside one project, and it only sorts: a session under another one does not see what
+is said there. A pinned project stays at the top.
+
+Rename a session, archive it or delete it from its line in the tree, or beside its title:
+
+- The name you give stays: neither a message nor a plan replaces it.
+- An archived session leaves the tree and no longer calls you. "Archived" and any search still find it. It comes back
+  with the button, or by itself as soon as something is said in it.
+- Deleting is final. The question says what goes with the session, files you did not accept included. Your folder is not
+  touched.
+
+## Settings
+
+The last button of the bar on the left. Looks are kept on each browser: the theme (night, day, or the one of the
+computer), the size of everything, the font of the text and the font of the code (any font of the computer).
+
+The rest is kept by Fennec, in its data folder:
+
+- **Models** (`models.json`): the providers to ask, with their keys, which models the menus offer, the name of each and
+  how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with.
+  What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
+- **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
+  others cost in every request.
+- **Sessions**: how many there are, how many are archived and what each one takes on the disk. Tick several to archive
+  them or delete them for good. A session under way cannot be ticked.
+- **MCP** (`mcp.json`): programs that lend their tools to the agent, at an address or started by a command. The ones
+  of Claude Code are imported in one click. Tools that say they only read are ticked, the others wait for you. Fennec
+  calls them itself, outside of the sandbox: the agent sees neither the address nor the token, but what a ticked tool
+  does is real, and taking the files back does not undo it. A request that may not write and run commands only gets
+  the ones that read; who judges a work gets none. The screen says what they cost in every request.
+  A server is opened by an API key, by headers of your choice, or by OAuth: Connect opens its login page, which comes
+  back to Fennec. There is nothing to give, Fennec registers there by itself and renews the login. A client ID, with or
+  without a secret, is only for a server that refuses this. What is kept is never shown again: left empty in Edit, it
+  stays. All of it is in clear in `mcp.json`, which the agent cannot read.
+
+Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.css`: a theme only sets
+`color-scheme`.
+
+## The factory
+
+The second screen of the bar on the left: agents that work without a session. You set them up, leave, and come back
+to decide. "Start with a ready team" hires five of them and two workflows.
+
+- **An agent** has a mission, a way to know it is done, and rights: write in a private copy, run commands, commit
+  without you. It starts when you give it work, at each commit, every 15 minutes, every night or every Monday.
+- **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to
+  approve before it goes on. After two refusals the work calls you.
+- **A work** opens on the same page as a session: the chat, what stands now, the files, and where it is on its workflow.
+- Works go one at a time, after your sessions: there is one model.
+- Your files do not change until you accept. The one exception for the factory is a right you give: an agent alone, with a proof
+  command that passes, may commit by itself. A workflow never does.
+- An agent does not wake up again while a work of its own waits for you, and pauses after two failures in a row.
+- A work keeps the team and the workflow it started with: changing them never disturbs it.
+
+## Commits
+
+- Only the selected files are committed, on the branch shown on the card. What you had staged stays staged. Nothing
+  is ever pushed.
+- The proposal is written at the end of a planned work. In a talk, "Write it for me" asks for it.
+- "Auto-approve commits" commits a finished work by itself, only when its proof passed. It is refused in a repository
+  with git hooks: they would run what the agent wrote, outside of the sandbox, before you read it. When you confirm a
+  commit yourself, your hooks run.
+
+## Keys
+
+When you are not writing. A key that changes something only selects its button: `Enter` confirms.
+
+| Key | Does |
+|---|---|
+| `j` `k`, arrows | Next and previous item |
+| `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
+| `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
+| `n` | New request, in the folder of the open session |
+| `r` `p` `f` `t` `w` `l` | Parts of the session: what stands now, preview, files, tasks, workflow, log |
+| `g` `a` `c` `s` `h` | Go or Start, Accept, Commit, Stop, hand over |
+| `1` `2` `3` | A ready answer |
+| `d` | Discard, which asks first |
+
+## Limits to know
+
+- Web searches go through Exa, which receives the search terms. The agent is told to keep your files, names
+  and secrets out of them, but nothing enforces it.
+- A command you allow has all your rights, and nothing takes back what it did: read it first. The agent waits
+  15 minutes for your word, and a command stops after 10 minutes.
+- The network is open inside the sandbox, including the services on this machine. Fennec itself asks for its key.
+- Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
+  such as `node_modules`, are not copied: the agent does not see them.
+- A result with no command to prove it is judged by the same model, in a separate session. It can be wrong.
+- The pages it makes are kept away from the tool, not from the internet.
+- An app that needs a server is started by the `preview.sh` the agent writes, in the sandbox, on a throwaway copy.
+  One app runs at a time.
+
+## Code
+
+| Folder | Holds |
+|---|---|
+| `core/` | The rules, without any input or output: conversation, plan, report, changes, prompts, and what the page shows |
+| `engine/` | The agent engine: the loop with the model, its tools, the session it keeps. Run in the sandbox for one turn |
+| `server/` | What touches the world: sandbox, models, copies, git, previews, figures, HTTP |
+| `web/` | The page, in React. It draws what the server decides, nothing more |
+
+`server/assets/look.js` is the one script outside of the page: Playwright, which lets the agent see its pages, is
+driven in JavaScript. The API is in [CONTRACT.md](CONTRACT.md).
+
+`just trial 3 bug page` tries the engine on known tasks with the model that is loaded, and counts the checks passed, the
+time and the tokens. Without arguments, every task is done once.
+
+Usage, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
+goes. The machine is only read while someone looks or while an agent works.
+
+[SECURITY.md](SECURITY.md) says what is protected and what is not, [CONTRIBUTING.md](CONTRIBUTING.md) how to take part.

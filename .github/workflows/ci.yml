@@ -40,20 +40,19 @@ jobs:
           .githooks/commit-msg "$RUNNER_TEMP/title"
       # Documentation alone builds nothing and changes no test: the gate below
       # is skipped by a job condition, which a required check accepts, where a
-      # workflow-level paths-ignore would leave it pending forever. Not `**.md`:
-      # the agents and skills under crates/ are embedded in the binary.
+      # workflow-level paths-ignore would leave it pending forever.
       # The checkout is the PR's merge commit, so its first parent is the base.
       - name: Scope
         id: scope
         run: |
           files="$(git diff --name-only HEAD^1 HEAD)"
-          if grep -qvE '^(README\.md|AGENTS\.md|CLAUDE\.md|THIRD_PARTY\.md|CHANGELOG\.md|LICENSE|docs/.*)$' <<<"$files"; then
+          if grep -qvE '^(README\.md|CONTRACT\.md|SECURITY\.md|VERIFICATION\.md|AGENTS\.md|CLAUDE\.md|THIRD_PARTY\.md|CHANGELOG\.md|LICENSE|docs/.*)$' <<<"$files"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The conventions: the UI compiles and keeps its primitives, rustfmt, clippy.
+  # The conventions: the page compiles and passes its tests, rustfmt, clippy, licences.
   check:
     needs: guard
     if: needs.guard.outputs.code == 'true'
@@ -71,18 +70,16 @@ jobs:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
-      - name: Build the UI
+      - name: Build the page
         run: just web
-      - name: UI rules
-        run: node web/scripts/check-ui.mjs
       - name: Format
         run: cargo fmt --all --check
-      - name: Clippy
+      - name: Lints
         run: cargo clippy --all-targets -- -D warnings
       # A new dependency must come under a licence the AGPL can absorb.
       - name: Licenses
         run: just licenses
-      - name: UI tests
+      - name: Tests of the page
         run: just test-web
 
   # The unit tests, the sandbox's included (they need bwrap).

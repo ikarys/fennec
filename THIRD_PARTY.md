@@ -4,19 +4,23 @@ The dependencies the binary ships (Rust crates, the web UI's npm packages) and t
 licence texts are listed in `THIRD_PARTY_LICENSES.md`, generated into each release archive
 by `scripts/licenses.py`.
 
+## Drawings of the agents
+
+`web/src/factory/portraits.svg` holds drawings of Fluent Emoji (https://github.com/microsoft/fluentui-emoji),
+Copyright (c) Microsoft Corporation, under the MIT licence whose terms are at the end of this page.
+
+## Fonts
+
+Figtree and Geist Mono, in `web/src/fonts/`, are under the SIL Open Font License 1.1. Their licences are beside them.
+
 ## openfox
 
-Parts of fennec are ports to Rust of openfox
-(https://github.com/co-l/openfox, ported from commit
-`0694574dc1b1cf432ef5fa63c5429cbc89797b2c`, version 2.0.161).
-
-openfox declares the MIT licence (`package.json`, README) without shipping a
-licence file; the standard MIT terms follow.
+The first Fennec (0.11 and before, branch `legacy`) held parts ported from openfox
+(https://github.com/co-l/openfox, from commit `0694574dc1b1cf432ef5fa63c5429cbc89797b2c`, version 2.0.161),
+Copyright (c) the openfox authors, under the MIT licence. The present one was written from scratch.
 
 ```
 MIT License
-
-Copyright (c) the openfox authors (https://github.com/co-l/openfox)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

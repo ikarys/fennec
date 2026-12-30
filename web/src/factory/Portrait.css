@@ -1,0 +1,78 @@
+/* The portrait carries the character of a teammate, the rest stays a line of a list. */
+.face {
+  --hue: var(--faint);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: color-mix(in srgb, var(--hue) 14%, var(--bg));
+  border: 1px solid var(--hue);
+  border-radius: 3px;
+}
+
+.face > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ink);
+}
+
+.face--middle {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+}
+
+.face--middle > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.face--large {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+}
+
+.face--large > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.face[data-hue="0"] {
+  --hue: #5aa2ff;
+}
+
+.face[data-hue="1"] {
+  --hue: #2fc4c0;
+}
+
+.face[data-hue="2"] {
+  --hue: #3ecf8e;
+}
+
+.face[data-hue="3"] {
+  --hue: #a78bfa;
+}
+
+.face[data-hue="4"] {
+  --hue: #ff9a56;
+}
+
+.face[data-hue="5"] {
+  --hue: #f07ab0;
+}
+
+/* Where their part of a work is: ahead is faded, now has a second edge. */
+.face--todo {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.face:is(.face--now, .face--needs) {
+  outline: 2px solid var(--ink);
+}
+
+.face--bad {
+  outline: 2px solid var(--bad);
+}

@@ -1,0 +1,439 @@
+//! Puts the files the user accepts in their folder, and commits them when asked. Nothing of theirs is ever lost.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use fennec_core::changes::{Change, ChangeKind};
+use fennec_core::conversation::{Conversation, Phase, Refused, Role};
+use fennec_core::text::plural;
+use fennec_core::view::approval::Place;
+use serde::{Deserialize, Serialize};
+
+use crate::error::{ApiError, Result};
+use crate::factory::after;
+use crate::fennec::Fennec;
+use crate::review::git::{self, Repository};
+use crate::stop::Stop;
+use crate::store::now;
+use crate::workspace::copies::Copies;
+use crate::workspace::folders;
+use crate::workspace::tree::{copy_entry, exists, remove, same};
+
+/// A session without a folder keeps its files.
+const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
+
+/// What the user decided.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Decision {
+    /// The files, all of them when not given. The others keep waiting.
+    pub paths: Option<Vec<String>>,
+    /// Also commit them, with this message.
+    pub commit: Option<Commit>,
+}
+
+/// The commit to make of accepted files.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Commit {
+    /// Its message.
+    pub message: String,
+    /// The branch the user saw when they decided.
+    pub branch: String,
+}
+
+/// What came of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Accepted {
+    /// Files put in place.
+    pub applied: Vec<String>,
+    /// Files left alone, because the user changed them meanwhile.
+    pub conflicts: Vec<String>,
+    /// Name of the commit, when one was made.
+    pub commit: Option<String>,
+    /// Why there is no commit although one was asked.
+    pub commit_error: String,
+    /// Files in place but not in the commit: git ignores them.
+    pub left_out: Vec<String>,
+    /// All of this, in words.
+    pub said: String,
+}
+
+/// Where the files that wait go, for the card: without a folder they stay where the agent made them. Nothing is looked up while no file waits.
+pub fn place(app: &Fennec, c: &Conversation) -> Place {
+    if c.pending.is_empty() {
+        return Place::default();
+    }
+    let repo = c
+        .source
+        .as_deref()
+        .and_then(|source| Repository::of(Path::new(source)));
+    let folder = c
+        .source
+        .as_ref()
+        .map_or_else(|| app.store.copies(&c.id).work(), PathBuf::from);
+    Place {
+        folder: folders::shown(&folder, &app.config.home),
+        git: repo.map(|repo| repo.state()),
+    }
+}
+
+/// Accepts files. With a commit, either it is made or nothing moves.
+pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
+    let _hold = app.store.hold(id, "Putting the files in place")?;
+    let c = app.store.get(id)?;
+    let folder = c.source.as_ref().map(PathBuf::from).ok_or(NO_FOLDER)?;
+    let copies = app.store.copies(id);
+    let wanted = select(&c.pending, decision.paths.as_deref())?;
+    let paths: Vec<String> = wanted.iter().map(|change| change.path.clone()).collect();
+    let commit = match &decision.commit {
+        Some(commit) => Some((ready(&folder, commit, &paths)?, commit)),
+        None => None,
+    };
+    fs::create_dir_all(&folder)?;
+    let (free, conflicts): (Vec<&Change>, Vec<&Change>) = wanted
+        .into_iter()
+        .partition(|change| !conflicts(&folder, &copies, change));
+    let mut done = Accepted {
+        conflicts: names(&conflicts),
+        ..Accepted::default()
+    };
+    if commit.is_some() && !done.conflicts.is_empty() {
+        let list = done.conflicts.join(", ");
+        return Err(ApiError::busy(format!(
+            "You changed {list} meanwhile. Nothing was committed: leave it out, or look at both versions first."
+        )));
+    }
+    let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S").to_string();
+    let replaced = copies.replaced().join(stamp);
+    for change in &free {
+        put(&folder, &copies, &replaced, change)?;
+    }
+    done.applied = names(&free);
+    if let Some((repo, commit)) = &commit {
+        app.store.update(id, |c| c.activity = "Committing".into())?;
+        done.left_out = repo.ignored(&done.applied);
+        let files = git::without(&done.applied, &done.left_out);
+        match record(repo, &files, &commit.message, &app.store.stop(id)?) {
+            Ok(name) => done.commit = Some(name),
+            Err(error) => {
+                for change in &free {
+                    take_back(&folder, &copies, &replaced, change)?;
+                }
+                done = Accepted {
+                    commit_error: error.to_string(),
+                    ..Accepted::default()
+                };
+            }
+        }
+    }
+    if done.commit.is_some() {
+        after::committed(app, &c, true)?;
+    }
+    done.said = said(
+        &done,
+        &c,
+        &folders::shown(&folder, &app.config.home),
+        decision.commit.as_ref(),
+    );
+    let pending = copies.pending();
+    app.store.update(id, |c| {
+        c.rest();
+        c.set_pending(pending);
+        if !done.commit_error.is_empty() {
+            return c.fail(&done.said, now());
+        }
+        c.accepted_at = now();
+        if c.pending.is_empty() {
+            c.accepted(now());
+        }
+        c.say(Role::System, done.said.clone(), now());
+    })?;
+    Ok(done)
+}
+
+/// Accepts and commits a proved work without asking, when the user chose so and nothing stands in the way.
+pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
+    let c = app.store.get(id)?;
+    let proved = c.phase == Phase::Done && c.report.as_ref().is_some_and(|report| report.proof_ok);
+    let repo = c
+        .source
+        .as_deref()
+        .and_then(|source| Repository::of(Path::new(source)));
+    let (Some(repo), Some(proposal)) = (repo, &c.proposal) else {
+        return Ok(());
+    };
+    if !c.auto_commit || !proved || c.pending.is_empty() {
+        return Ok(());
+    }
+    if repo.has_hooks() {
+        // They would run what the agent wrote, outside of the sandbox, before anyone read it.
+        return Err(ApiError::busy(
+            "this repository runs programs at each commit, outside of the sandbox. Look at the files, then confirm.",
+        ));
+    }
+    let commit = Commit {
+        message: proposal.message.clone(),
+        branch: repo.state().branch,
+    };
+    let decision = Decision {
+        paths: None,
+        commit: Some(commit),
+    };
+    if accept(app, id, &decision)?.commit.is_none() {
+        // The log already says why.
+        return Ok(());
+    }
+    after::committed(app, &c, false)
+}
+
+/// Drops every change that waits.
+pub fn discard(app: &Fennec, id: &str) -> Result<()> {
+    let _hold = app.store.hold(id, "Dropping its changes")?;
+    let copies = app.store.copies(id);
+    app.apps.stop(id);
+    copies.reset()?;
+    let pending = copies.pending();
+    app.store.update(id, |c| {
+        c.discarded(now());
+        c.set_pending(pending);
+    })
+}
+
+/// The changes the user chose. A path that does not wait is an error: what they saw is no longer true.
+fn select<'a>(pending: &'a [Change], paths: Option<&[String]>) -> Result<Vec<&'a Change>> {
+    let Some(paths) = paths else {
+        return Ok(pending.iter().collect());
+    };
+    if paths.is_empty() {
+        return Err(ApiError::invalid("Choose at least one file"));
+    }
+    let find = |path: &String| pending.iter().find(|change| change.path == *path);
+    paths
+        .iter()
+        .map(|path| {
+            find(path).ok_or_else(|| ApiError::busy(format!("{path} is no longer waiting")))
+        })
+        .collect()
+}
+
+/// The repository to commit in, once everything a commit needs is there.
+fn ready(folder: &Path, commit: &Commit, paths: &[String]) -> Result<Repository> {
+    if commit.message.trim().is_empty() {
+        return Err(ApiError::invalid("Write a commit message"));
+    }
+    let repo = Repository::of(folder)
+        .ok_or_else(|| ApiError::busy("This folder is not in a git repository"))?;
+    let state = repo.state();
+    if !state.refusal.is_empty() {
+        return Err(ApiError::busy(state.refusal));
+    }
+    if state.branch != commit.branch {
+        let (now, seen) = (state.branch, &commit.branch);
+        return Err(ApiError::busy(format!(
+            "The repository is now on {now}, not on {seen}. Nothing was committed."
+        )));
+    }
+    let own = repo.changed(paths)?;
+    if !own.is_empty() {
+        let list = own.join(", ");
+        return Err(ApiError::busy(format!(
+            "You have changes of your own in {list}, not committed. Commit them first, or accept without a commit."
+        )));
+    }
+    Ok(repo)
+}
+
+/// Commits the files that differ from the last commit.
+fn record(repo: &Repository, files: &[String], message: &str, stop: &Stop) -> io::Result<String> {
+    let changed = if files.is_empty() {
+        Vec::new()
+    } else {
+        repo.changed(files)?
+    };
+    if changed.is_empty() {
+        return Err(io::Error::other(
+            "nothing to commit, git ignores these files or already has them",
+        ));
+    }
+    repo.commit(&changed, message, stop)
+}
+
+/// Whether putting a file in place would lose something of the user, or write outside of their folder.
+pub(super) fn conflicts(folder: &Path, copies: &Copies, change: &Change) -> bool {
+    let target = folder.join(&change.path);
+    let (base, work) = (
+        copies.base().join(&change.path),
+        copies.work().join(&change.path),
+    );
+    if leaves(folder, &target) || (target.is_dir() && !target.is_symlink()) {
+        return true;
+    }
+    if !exists(&target) {
+        // They removed what the agent only changed.
+        return change.kind == ChangeKind::Modified && exists(&base);
+    }
+    !same(&target, &base) && !same(&target, &work)
+}
+
+/// Whether a path goes through a link out of the folder.
+fn leaves(folder: &Path, target: &Path) -> bool {
+    let Ok(root) = folder.canonicalize() else {
+        return true;
+    };
+    let outside = |path: &Path| {
+        path.canonicalize()
+            .is_ok_and(|path| !path.starts_with(&root))
+    };
+    // The closest folder that exists: the others are still to be made.
+    let parent = target.ancestors().skip(1).find(|path| exists(path));
+    parent.is_none_or(outside) || (target.is_symlink() && outside(target))
+}
+
+/// Puts one file in place, after a copy of the one it replaces. The base follows: it no longer waits.
+fn put(folder: &Path, copies: &Copies, replaced: &Path, change: &Change) -> io::Result<()> {
+    let path = &change.path;
+    let (target, work) = (folder.join(path), copies.work().join(path));
+    copy_entry(&target, &replaced.join(path))?;
+    for place in [&target, &copies.base().join(path)] {
+        remove(place)?;
+        if change.kind != ChangeKind::Deleted {
+            copy_entry(&work, place)?;
+        }
+    }
+    Ok(())
+}
+
+/// Undoes `put` once the commit is refused: the file waits again.
+///
+/// What was written in it meanwhile, by a check that formats for example, goes to the agent's copy: nothing is lost, and
+/// the user reads it before the next try. Folders made for new files stay, empty: git does not see them.
+fn take_back(folder: &Path, copies: &Copies, replaced: &Path, change: &Change) -> io::Result<()> {
+    let path = &change.path;
+    let (target, work) = (folder.join(path), copies.work().join(path));
+    if exists(&target) && !same(&target, &work) {
+        remove(&work)?;
+        copy_entry(&target, &work)?;
+    }
+    for place in [&target, &copies.base().join(path)] {
+        remove(place)?;
+        copy_entry(&replaced.join(path), place)?;
+    }
+    Ok(())
+}
+
+/// Paths of some changes.
+fn names(changes: &[&Change]) -> Vec<String> {
+    changes.iter().map(|change| change.path.clone()).collect()
+}
+
+/// What happened, for the log.
+fn said(done: &Accepted, c: &Conversation, folder: &str, commit: Option<&Commit>) -> String {
+    if !done.commit_error.is_empty() {
+        return format!(
+            "Git refused the commit. Nothing moved, the files still wait.\n{}",
+            done.commit_error
+        );
+    }
+    let mut said = format!("{} put in {folder}.", plural(done.applied.len(), "file"));
+    if let (Some(name), Some(commit)) = (&done.commit, commit) {
+        let subject = commit.message.lines().next().unwrap_or_default();
+        said = format!("Committed on {}: {subject} ({name}).", commit.branch);
+    }
+    if !done.left_out.is_empty() && done.commit.is_some() {
+        said += &format!(
+            " Not in the commit, because git ignores it: {}.",
+            done.left_out.join(", ")
+        );
+    }
+    if !done.conflicts.is_empty() {
+        said += &format!(
+            " Not replaced, because you changed it meanwhile: {}.",
+            done.conflicts.join(", ")
+        );
+    }
+    let left = c.pending.len() - done.applied.len() - done.conflicts.len();
+    if left > 0 {
+        said += &format!(" {} still waiting.", plural(left, "file"));
+    }
+    said
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A folder and its copies, with `a.txt` in each.
+    fn setup() -> (tempfile::TempDir, PathBuf, Copies) {
+        let dir = tempfile::tempdir().unwrap();
+        let (source, copies) = (dir.path().join("source"), Copies::new(dir.path().join("c")));
+        fs::create_dir(&source).unwrap();
+        fs::write(source.join("a.txt"), "one").unwrap();
+        copies.create(Some(&source)).unwrap();
+        (dir, source, copies)
+    }
+
+    #[test]
+    fn a_file_the_user_changed_or_removed_meanwhile_is_a_conflict() {
+        let (_dir, source, copies) = setup();
+        fs::write(copies.work().join("a.txt"), "two").unwrap();
+        let change = Change::new("a.txt", ChangeKind::Modified);
+        assert!(!conflicts(&source, &copies, &change));
+        fs::write(source.join("a.txt"), "two").unwrap();
+        assert!(
+            !conflicts(&source, &copies, &change),
+            "the same change on both sides"
+        );
+        fs::write(source.join("a.txt"), "mine").unwrap();
+        assert!(conflicts(&source, &copies, &change));
+        fs::remove_file(source.join("a.txt")).unwrap();
+        assert!(conflicts(&source, &copies, &change));
+        fs::create_dir(source.join("a.txt")).unwrap();
+        assert!(conflicts(&source, &copies, &change));
+    }
+
+    #[test]
+    fn nothing_is_written_through_a_link_out_of_the_folder() {
+        let (dir, source, copies) = setup();
+        let outside = dir.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, source.join("link")).unwrap();
+        assert!(conflicts(
+            &source,
+            &copies,
+            &Change::new("link/new/x.txt", ChangeKind::Added)
+        ));
+        assert!(!conflicts(
+            &source,
+            &copies,
+            &Change::new("new/folder/x.txt", ChangeKind::Added)
+        ));
+    }
+
+    #[test]
+    fn what_a_file_replaces_is_kept() {
+        let (_dir, source, copies) = setup();
+        fs::write(copies.work().join("a.txt"), "two").unwrap();
+        let replaced = copies.replaced().join("now");
+        put(
+            &source,
+            &copies,
+            &replaced,
+            &Change::new("a.txt", ChangeKind::Modified),
+        )
+        .unwrap();
+        assert_eq!(fs::read_to_string(source.join("a.txt")).unwrap(), "two");
+        assert_eq!(fs::read_to_string(replaced.join("a.txt")).unwrap(), "one");
+        assert!(copies.pending().is_empty());
+        fs::remove_file(copies.work().join("a.txt")).unwrap();
+        put(
+            &source,
+            &copies,
+            &replaced.join("2"),
+            &Change::new("a.txt", ChangeKind::Deleted),
+        )
+        .unwrap();
+        assert!(!source.join("a.txt").exists() && copies.pending().is_empty());
+    }
+}

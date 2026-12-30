@@ -1,0 +1,52 @@
+import type { ComponentProps, ReactNode } from "react";
+import type { Entry } from "../api/types";
+import { Icon } from "../ui/Icon";
+import { StateIcon } from "../ui/StateIcon";
+import { age, ago } from "../ui/text";
+
+/** Props for {@link Leaf}. */
+export interface LeafProps {
+  entry: Entry;
+  current: boolean;
+  /** Its app runs. */
+  serves: boolean;
+  /** Opens it, at a message when words were found there. */
+  onOpen: (id: string, at?: number) => void;
+  /** What lets it be moved. */
+  handle: ComponentProps<"button">;
+  /** What is said of the sessions under it. */
+  children?: ReactNode;
+}
+
+/** One session, on one line, and what was found in it under. Its drawing says its state, its colour repeats it. */
+export function Leaf({ entry, current, serves, onOpen, handle, children }: LeafProps) {
+  const { found } = entry;
+  const { bucket, tone, sign, label } = entry.standing;
+  const about = [label, entry.hint, entry.meta, ago(entry.updated)].filter((part) => part !== "").join(" · ");
+  return (
+    <button
+      type="button"
+      className={`leaf leaf--${bucket} leaf--${tone}`}
+      title={`${entry.title}\n${about}`}
+      aria-current={current || undefined}
+      data-id={entry.id}
+      data-at={found?.at}
+      onClick={() => onOpen(entry.id, found?.at)}
+      {...handle}
+    >
+      <StateIcon sign={sign} label={label} />
+      <span className="leaf__title">{entry.title || "Untitled"}</span>
+      {serves && <Icon name="app" label="Its app runs" />}
+      {entry.care.archived && <Icon name="archive" label="Archived" />}
+      {children}
+      <small>{(bucket === "running" && entry.count) || age(entry.updated)}</small>
+      {found !== null && (
+        <span className="leaf__found">
+          {found.before}
+          <mark>{found.word}</mark>
+          {found.after}
+        </span>
+      )}
+    </button>
+  );
+}

@@ -1,0 +1,259 @@
+//! The models there are, with what was learned of each, what the user set about them, and the last one they chose.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::sync::Mutex;
+
+use fennec_core::mind::{Efforts, Known, Mind};
+use fennec_core::view::mind::MindView;
+use fennec_core::view::models::{self, ModelLine, ModelsView, ServerLine};
+use fennec_core::view::pick::Pick;
+
+use crate::config::Config;
+use crate::engine::model::{Model, Status};
+use crate::error::{ApiError, Result};
+use crate::kept::Kept;
+use crate::models::chosen::{self, Chosen, Given};
+use crate::models::edit::Edit;
+use crate::models::efforts;
+use crate::models::listed::Served;
+use crate::models::provider::Provider;
+use crate::models::relay::Relay;
+use crate::models::servers::{self, Servers, Shown};
+use crate::store::lock;
+
+/// Everything Fennec knows of the models.
+pub struct Shelf {
+    /// What the environment decides.
+    config: Config,
+    /// What the user set.
+    chosen: Kept<Chosen>,
+    /// Where they are.
+    servers: Servers,
+    /// The efforts of each one, by name: a model that is not loaded cannot always tell.
+    seen: Kept<BTreeMap<String, Efforts>>,
+    /// The ones asked since the start: a model can be replaced under the same name.
+    asked: Mutex<BTreeSet<String>>,
+    /// What a new session starts with.
+    pub last: Kept<Mind>,
+    /// How the agent reaches the ones that have a key.
+    pub relay: Relay,
+}
+
+impl Shelf {
+    /// Opens what was kept.
+    pub fn open(config: &Config) -> io::Result<Self> {
+        Ok(Self {
+            config: config.clone(),
+            chosen: Kept::open(config.data.join("models.json"))?,
+            servers: Servers::default(),
+            seen: Kept::open(config.data.join("efforts.json"))?,
+            asked: Mutex::default(),
+            last: Kept::open(config.data.join("mind.json"))?,
+            relay: Relay::new(config.port),
+        })
+    }
+
+    /// Every model that can be talked to.
+    // ponytail: read at each look, one local request of 2 ms by server; keep it a second if pages ever get slow
+    pub fn list(&self) -> Vec<Served> {
+        self.talking(self.all())
+    }
+
+    /// The ones that can be talked to, with how long they can think.
+    fn talking(&self, mut served: Vec<Served>) -> Vec<Served> {
+        served.retain(|one| one.talks);
+        for one in &mut served {
+            one.known.efforts = self.efforts(one);
+        }
+        served
+    }
+
+    /// What the user reads of them.
+    pub fn known(&self) -> Vec<Known> {
+        self.list().into_iter().map(|one| one.known).collect()
+    }
+
+    /// The model that answers for a choice.
+    pub fn answering(&self, mind: &Mind) -> Option<Served> {
+        let mut served = self.all();
+        served.retain(|one| one.talks);
+        let known: Vec<_> = served.iter().map(|one| one.known.clone()).collect();
+        let id = &mind.of(&known)?.id;
+        let at = served.iter().position(|one| one.known.id == *id)?;
+        Some(served.swap_remove(at))
+    }
+
+    /// What its server says of it.
+    pub fn status(&self, mind: &Mind) -> Status {
+        let answering = self.answering(mind);
+        answering.map_or_else(Status::default, |one| self.told(&one.model))
+    }
+
+    /// How many tokens a model holds.
+    pub fn context(&self, model: &Model) -> Option<u64> {
+        self.told(model).context
+    }
+
+    /// The model that makes pictures: one that is loaded, else one that can be. One of the Internet only does when the
+    /// user says so.
+    pub fn drawing(&self) -> Option<Model> {
+        let chosen = self.given().image_model;
+        let mut models = self.all();
+        models.retain(|one| one.draws && (!one.known.away || one.known.id == chosen));
+        let up = models.iter().position(|one| one.known.up);
+        (!models.is_empty()).then(|| models.swap_remove(up.unwrap_or(0)).model)
+    }
+
+    /// A session chose its model: new ones start with it, unless the user keeps that apart.
+    pub fn follow(&self, mind: Mind) -> Result<()> {
+        if self.chosen.read().apart {
+            return Ok(());
+        }
+        self.last.change(|last| {
+            *last = mind;
+            Ok(())
+        })
+    }
+
+    /// Changes a setting. One model at least stays offered.
+    pub fn edit(&self, edit: Edit) -> Result<()> {
+        if let Edit::Offer { id, on: false, .. } = &edit
+            && !self.known().iter().any(|one| !one.hidden && one.id != *id)
+        {
+            return Err(ApiError::busy("One model must stay offered"));
+        }
+        if let Edit::Look { url } = &edit {
+            self.servers.ask_again(url);
+        }
+        self.chosen.change(|chosen| edit.make(chosen, &self.config))
+    }
+
+    /// The settings, as the page shows them.
+    pub fn view(&self) -> ModelsView {
+        let (chosen, given) = (self.chosen.read(), self.given());
+        let shown = self.shown();
+        let mut all = servers::together(&shown);
+        // The ones of the Internet can be hundreds: only the ones that are offered count.
+        let known: Vec<_> = self
+            .talking(all.clone())
+            .into_iter()
+            .map(|one| one.known)
+            .collect();
+        all.retain(|one| !one.known.away || !one.known.hidden);
+        let picture = |one: &Served| {
+            let on = one.known.id == chosen.image_model;
+            Pick::new(&one.known.id, one.known.title(), on)
+        };
+        let addresses: Vec<_> = given.servers.iter().map(|one| one.url.as_str()).collect();
+        let started = self.config.image_model.as_str();
+        let name = all.iter().find(|one| one.known.id == started);
+        let name = name.map(|one| one.known.title());
+        let usual = models::usual_pictures(started, name.as_deref());
+        let usual = Pick::new("", usual, chosen.image_model.is_empty());
+        ModelsView {
+            start: MindView::of_session(&self.last.read(), &known),
+            apart: chosen.apart,
+            servers: self.lines(&given.servers, &shown),
+            public: models::public(&addresses),
+            pictures: std::iter::once(usual)
+                .chain(all.iter().map(picture))
+                .collect(),
+            context: chosen.context,
+            usual_context: models::usual_context(self.config.context),
+        }
+    }
+
+    /// The servers with their models, as the page shows them.
+    fn lines(&self, servers: &[Provider], shown: &[Shown]) -> Vec<ServerLine> {
+        let givers = servers::givers(shown);
+        let line = |(at, (server, gives)): (usize, (&Provider, &Shown))| {
+            let model = |one: &Served| {
+                let known = &one.known;
+                let giver = givers.get(known.id.as_str()).copied().unwrap_or(at);
+                let other = (giver != at && !known.hidden).then(|| servers[giver].title());
+                let own = server.models.get(&known.id).cloned().unwrap_or_default();
+                let mut line = ModelLine::of(known, other.unwrap_or_default());
+                if own.added && other.is_none() {
+                    line.standing = "Added by hand".into();
+                }
+                ModelLine {
+                    added: own.added,
+                    named: own.label,
+                    tokens: own.tokens,
+                    holds: one.model.holds,
+                    ..line
+                }
+            };
+            let line = ServerLine {
+                url: server.url.clone(),
+                name: server.name.clone(),
+                standing: String::new(),
+                trouble: false,
+                has_key: !server.key.is_empty(),
+                fixed: chosen::held(&self.config, &server.url),
+                models: gives
+                    .models
+                    .iter()
+                    .filter(|one| one.talks)
+                    .map(model)
+                    .collect(),
+            };
+            line.standing(gives.trouble)
+        };
+        servers.iter().zip(shown).enumerate().map(line).collect()
+    }
+
+    /// What counts now.
+    fn given(&self) -> Given {
+        Given::of(&self.config, &self.chosen.read())
+    }
+
+    /// What each server gives.
+    fn shown(&self) -> Vec<Shown> {
+        self.servers
+            .shown(&self.given(), &self.chosen.read().hidden)
+    }
+
+    /// Every model the servers give, once each.
+    fn all(&self) -> Vec<Served> {
+        servers::together(&self.shown())
+    }
+
+    /// What the server of a model says of it, completed by the settings.
+    fn told(&self, model: &Model) -> Status {
+        let status = model.status();
+        let context = status.context.or(self.given().context);
+        status.holding(context)
+    }
+
+    /// The efforts of a model: the ones its server tells, else asked once it is loaded, and remembered for when it is not.
+    /// One that is not offered is not asked: a provider can have hundreds.
+    fn efforts(&self, one: &Served) -> Efforts {
+        let (name, told) = (&one.known.id, &one.known.efforts);
+        if one.known.away {
+            // There is no template to read there.
+            return told.clone();
+        }
+        let seen = self.seen.read().get(name).cloned().unwrap_or_default();
+        let read = if !told.levels.is_empty() {
+            Some(told.clone())
+        } else if one.known.up && !one.known.hidden && !lock(&self.asked).contains(name) {
+            efforts::read(&one.model)
+        } else {
+            None
+        };
+        let Some(read) = read else {
+            return seen;
+        };
+        lock(&self.asked).insert(name.clone());
+        if read != seen {
+            // One that is not written is asked again at the next start.
+            let _ = self.seen.change(|seen| {
+                seen.insert(name.clone(), read.clone());
+                Ok(())
+            });
+        }
+        read
+    }
+}

@@ -1,0 +1,303 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import * as api from "../api/client";
+import type { Listener } from "../api/events";
+import { listen } from "../api/events";
+import { brain, makeBranch, makeEntry, makeItem, makeTree } from "../testing-items";
+import { App } from "./App";
+
+vi.mock("../api/client");
+vi.mock("../api/events");
+vi.mock("../terminal/screen", () => ({ showTerminal }));
+
+const shop = makeTree([makeBranch("shop", [makeEntry("c_1"), makeEntry("c_2")])]);
+
+/** Stands for the terminal itself: what it links to, and what it was told. */
+const { showTerminal, focus, leave } = vi.hoisted(() => {
+  const [focus, leave] = [vi.fn<() => void>(), vi.fn<() => void>()];
+  return { focus, leave, showTerminal: vi.fn<(box: HTMLElement, session: string, onEnd: () => void) => object>(() => ({ focus, leave })) };
+});
+
+let server: Listener;
+beforeEach(() => {
+  vi.mocked(listen).mockImplementation((listener) => {
+    server = listener;
+    return () => undefined;
+  });
+  vi.mocked(api.wake).mockResolvedValue(undefined);
+  vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, tight: 80, reachable: true });
+  vi.mocked(api.getBrain).mockResolvedValue(brain);
+  vi.mocked(api.getTree).mockResolvedValue(shop);
+  vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}` }));
+});
+const start = () => act(async () => void render(<App />));
+const heading = () => screen.queryByRole("heading", { level: 2 })?.textContent;
+
+test("it opens on what waits for the user, else on a new request", async () => {
+  await start();
+  expect(heading()).toBe("New request");
+});
+
+test("it opens on what waits for the user", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 1, next: "c_1" });
+  await start();
+  await act(() => vi.waitFor(() => expect(heading()).toBe("Title of c_1")));
+});
+
+test("the first words of a new request make its conversation", async () => {
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9", title: "Hello" }));
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_9", title: "Hello" }));
+  await start();
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  fireEvent.change(line, { target: { value: "Hello" } });
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(api.createItem).toHaveBeenCalledWith("", "", "Hello");
+  expect(api.act).toHaveBeenCalledWith("c_9", "messages", { text: "Hello", files: [] });
+  expect([heading(), line.value, window.location.hash]).toEqual(["Hello", "", "#c_9"]);
+});
+
+test("words sent to a session that is still being read are for it", async () => {
+  window.location.hash = "c_1";
+  vi.mocked(api.getItem).mockReturnValue(new Promise(() => undefined));
+  vi.mocked(api.act).mockRejectedValueOnce(new Error("no link"));
+  await start();
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  fireEvent.change(line, { target: { value: "Hello" } });
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(line.value).toBe("Hello");
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_1", title: "Hello" }));
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(api.act).toHaveBeenLastCalledWith("c_1", "messages", { text: "Hello", files: [] });
+  expect(heading()).toBe("Hello");
+  expect(api.createItem).not.toHaveBeenCalled();
+});
+
+test("a change of the server is read again, an answer that comes too late is not shown", async () => {
+  window.location.hash = "c_1";
+  await start();
+  expect(heading()).toBe("Title of c_1");
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", title: "Newer", updated: 5 }));
+  await act(async () => server.onChange({ id: "c_1" }));
+  expect(heading()).toBe("Newer");
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", title: "Older", updated: 4 }));
+  await act(async () => server.onChange({ id: "c_1" }));
+  expect(heading()).toBe("Newer");
+});
+
+test("what the agent does now is shown as it comes, without reading anything again", async () => {
+  window.location.hash = "c_1";
+  await start();
+  const read = vi.mocked(api.getItem).mock.calls.length;
+  const live = { rows: [{ row: "words", text: "I look at it" } as const], line: "Writing", asks: null };
+  await act(async () => server.onChange({ id: "c_1", live }));
+  expect(screen.getByText("I look at it")).toBeTruthy();
+  await act(async () => server.onChange({ id: "c_2", live: { rows: [], line: "Other", asks: null } }));
+  expect(screen.getByText("I look at it")).toBeTruthy();
+  expect(vi.mocked(api.getItem).mock.calls).toHaveLength(read);
+});
+
+test("a refusal is said in the words of the server", async () => {
+  window.location.hash = "c_1";
+  await start();
+  vi.mocked(api.act).mockRejectedValue(new Error("conversation is busy"));
+  const line = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(line, { target: { value: "Hello" } });
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(screen.getByRole("alert").textContent).toBe("conversation is busy");
+});
+
+test("an open session has a way back to the tree, and says how many wait", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2, serving: "c_2" });
+  window.location.hash = "c_1";
+  await start();
+  expect(screen.getByRole("button", { name: "Sessions, 2 for you" })).toBeTruthy();
+  expect(screen.getAllByRole("img", { name: "Its app runs" })).toHaveLength(1);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Sessions 2" }));
+    await vi.waitFor(() => expect(heading()).toBe("New request"));
+  });
+});
+
+test("the edge of the tree moves with the arrows and is remembered", async () => {
+  await start();
+  const edge = screen.getByRole("separator");
+  fireEvent.keyDown(edge, { key: "ArrowRight" });
+  expect([edge.getAttribute("aria-valuenow"), localStorage.getItem("treeWidth")]).toEqual(["304", "304"]);
+  fireEvent.doubleClick(edge);
+  expect(edge.getAttribute("aria-valuenow")).toBe("288");
+});
+
+test("the bar of the sessions folds with its button or a key, and stays so", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2 });
+  window.location.hash = "c_1";
+  await start();
+  const dock = screen.getByRole("button", { name: "Sessions, 2 for you" });
+  const seen = () => [dock.getAttribute("aria-expanded"), dock.textContent, localStorage.getItem("sideFolded")];
+  fireEvent.click(screen.getByRole("button", { name: "Hide the sessions (B)" }));
+  // What waits for the user is out of sight: it is said there.
+  expect(seen()).toEqual(["false", "2", "yes"]);
+  fireEvent.keyDown(document.body, { key: "b" });
+  expect(seen()).toEqual(["true", "", null]);
+});
+
+test("a lost server is said until it is back", async () => {
+  await start();
+  act(() => server.onLost());
+  expect(screen.getByText("Fennec is not running")).toBeTruthy();
+  await act(async () => server.onOpen());
+  expect(screen.queryByText("Fennec is not running")).toBeNull();
+});
+
+test("the keys follow the tree as it is shown", async () => {
+  vi.mocked(api.getTree).mockResolvedValue(
+    makeTree([makeBranch("shop", [makeEntry("c_1")], "UI", [makeEntry("c_2")]), makeBranch("zoo", [makeEntry("c_3")])]),
+  );
+  window.location.hash = "c_1";
+  await start();
+  const press = (key: string) => act(async () => void fireEvent.keyDown(document.body, { key }));
+  await press("j");
+  expect(window.location.hash).toBe("#c_2");
+  await press("k");
+  fireEvent.click(screen.getByRole("button", { name: "UI" }));
+  await press("j");
+  expect(window.location.hash).toBe("#c_3");
+});
+
+test("what is looked for is asked to the server", async () => {
+  await start();
+  await act(async () => void fireEvent.change(screen.getByRole("textbox", { name: "Find a session" }), { target: { value: "ui" } }));
+  expect(api.getTree).toHaveBeenLastCalledWith({ find: "ui", only: null });
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Your turn" })));
+  expect(api.getTree).toHaveBeenLastCalledWith({ find: "ui", only: "you" });
+});
+
+test("a new request starts in the project and the group it is asked in", async () => {
+  vi.mocked(api.getTree).mockResolvedValue(makeTree([makeBranch("shop", [makeEntry("c_1")], "UI")]));
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9" }));
+  window.location.hash = "c_1";
+  await start();
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "New session in UI" })));
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  await act(() => vi.waitFor(() => expect(heading()).toBe("New request")));
+  expect(document.activeElement).toBe(line);
+  fireEvent.change(line, { target: { value: "Hello" } });
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(api.createItem).toHaveBeenCalledWith("/home/me/shop", "UI", "Hello");
+});
+
+test("the figures take the place of the sessions, and what waits is still said", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2 });
+  vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
+  await start();
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Usage" })));
+  expect(heading()).toBe("Usage");
+  expect(screen.getByRole("button", { name: /^Sessions/ }).textContent).toBe("2");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Sessions/ })));
+  expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
+});
+
+test("a request in a picked folder is written right away", async () => {
+  vi.mocked(api.listFolders).mockResolvedValue({ path: "", parent: null, exact: true, folders: [] });
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  await start();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pick a folder" })));
+  fireEvent.change(screen.getByLabelText("Folder to work in"), { target: { value: "~/shop" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
+  expect(api.createItem).toHaveBeenCalledWith("~/shop", "");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement?.className).toBe("composer__input");
+});
+
+test("nothing is said to a prepared session, and a new request is ready to be typed from it", async () => {
+  const prepared = { request: "Add a card", knows: [], from: "c_1", from_title: "The shop" };
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_2", prepared, tabs: [{ part: "now", label: "Request", count: null }], front: "now" }));
+  window.location.hash = "c_2";
+  await start();
+  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  const request = screen.getByRole("textbox", { name: "Request" });
+  await act(async () => void fireEvent.keyDown(document.body, { key: "/" }));
+  expect(document.activeElement).toBe(request);
+  act(() => request.blur());
+  await act(async () => void fireEvent.keyDown(document.body, { key: "n" }));
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Message" }));
+});
+
+test("what is being typed is still there after a look at the figures, and no key acts on what is hidden", async () => {
+  vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
+  const frame = { goal: "A site", proof: "It opens", check: "", limits: [], tasks: [] };
+  vi.mocked(api.getItem).mockResolvedValue(
+    makeItem({ sheet: { kind: "plan", frame, proves_nothing: false }, tabs: [{ part: "now", label: "Plan", count: null }], front: "now" }),
+  );
+  window.location.hash = "c_0a";
+  await start();
+  const line = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  fireEvent.change(line(), { target: { value: "a long message" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Usage" })));
+  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  vi.mocked(api.act).mockClear();
+  await act(async () => void fireEvent.keyDown(document.body, { key: "g" }));
+  expect(api.act).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Sessions/ })));
+  expect(line().value).toBe("a long message");
+});
+
+test("the model is chosen before the first words, then for the open session", async () => {
+  vi.mocked(api.think).mockResolvedValue({ ...brain, note: "Glimmer is not loaded: it loads first." });
+  await start();
+  const pick = (value: string) => act(async () => void fireEvent.change(screen.getByRole("combobox", { name: "Model" }), { target: { value } }));
+  await pick("glimmer");
+  expect(api.think).toHaveBeenCalledWith({ model: "glimmer" });
+  expect(screen.getByText(/loads first/)).toBeTruthy();
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", brain }));
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_1", brain }));
+  await act(async () => {
+    window.location.hash = "c_1";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(screen.queryByText(/loads first/)).toBeNull();
+  await pick("glimmer");
+  expect(api.act).toHaveBeenCalledWith("c_1", "settings", { model: "glimmer" });
+});
+
+test("pictures leave the conversation when the settings say so, and that is remembered", async () => {
+  const messages = [{ role: "agent" as const, text: "![Two plates](plates.png)", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [] }];
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", messages }));
+  window.location.hash = "c_1";
+  await start();
+  expect(screen.getByRole("img", { name: "Two plates" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Show pictures/ }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Fennec" })).getByRole("button", { name: /^Sessions/ }));
+  expect(screen.queryByRole("img", { name: "Two plates" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Two plates" })).toBeTruthy();
+  expect(localStorage.getItem("linkedPictures")).toBe("yes");
+});
+
+const answered = "```bash\nbash /work/install.sh\n```\n```json\n{}\n```";
+
+test("a block of commands runs in the terminal, which opens beside and stays until it ends or is hidden", async () => {
+  window.location.hash = "c_1";
+  const said = { role: "agent", text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [] } as const;
+  const item = makeItem({ id: "c_1", messages: [{ ...said, files: [], prompt: [], offers: [] }] });
+  vi.mocked(api.getItem).mockResolvedValue(item);
+  vi.mocked(api.act).mockResolvedValue(item);
+  await start();
+  // Only commands have the button.
+  const button = screen.getByRole("button", { name: "Run in the terminal" });
+  await act(async () => fireEvent.click(button));
+  expect(api.act).toHaveBeenCalledWith("c_1", "terminal", { text: "bash /work/install.sh\n" });
+  await screen.findByRole("complementary", { name: "Terminal" });
+  expect(showTerminal.mock.lastCall?.[1]).toBe("c_1");
+  focus.mockClear();
+  await act(async () => fireEvent.click(button));
+  expect(focus).toHaveBeenCalled();
+  expect(showTerminal).toHaveBeenCalledOnce();
+  act(() => showTerminal.mock.lastCall?.[2]());
+  expect(screen.queryByRole("complementary", { name: "Terminal" })).toBeNull();
+  expect(leave).toHaveBeenCalledOnce();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open a terminal" })));
+  fireEvent.click(screen.getByRole("button", { name: "Hide the terminal" }));
+  expect(screen.queryByRole("complementary", { name: "Terminal" })).toBeNull();
+});

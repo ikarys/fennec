@@ -1,0 +1,26 @@
+.act {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--soft);
+  border-radius: 4px;
+}
+
+.act:hover:enabled {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.act--removes:hover:enabled {
+  color: var(--bad);
+}
+
+.act[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.act[aria-pressed="true"] .icon {
+  fill: currentColor;
+}

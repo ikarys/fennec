@@ -1,0 +1,15 @@
+<!doctype html>
+<title>Split the bill</title>
+<input id="bill" type="number"><input id="people" type="number" value="1">
+<select id="tip"><option value="0">0%</option><option value="10">10%</option><option value="15">15%</option></select>
+<output id="each"></output>
+<script>
+  const at = (id) => document.getElementById(id);
+  const show = () => {
+    const [bill, people, tip] = ["bill", "people", "tip"].map((id) => parseFloat(at(id).value));
+    const right = bill >= 0 && Number.isInteger(people) && people > 0;
+    at("each").textContent = right ? ((bill * (1 + tip / 100)) / people).toFixed(2) : "-";
+  };
+  for (const id of ["bill", "people", "tip"]) at(id).addEventListener("input", show);
+  show();
+</script>

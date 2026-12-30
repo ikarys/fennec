@@ -1,0 +1,19 @@
+.grip {
+  position: absolute;
+  z-index: 1;
+  inset: 0 -4px 0 auto;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.grip:is(:hover, :active, :focus-visible) {
+  background: linear-gradient(var(--you), var(--you)) center / 2px 100% no-repeat;
+  outline: 0;
+}
+
+@media (max-width: 720px) {
+  .grip {
+    display: none;
+  }
+}

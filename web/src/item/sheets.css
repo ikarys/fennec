@@ -1,0 +1,102 @@
+.sheet h3 {
+  margin: 14px 0 2px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.sheet :is(p, ul, ol) {
+  max-width: 76ch;
+}
+
+.sheet p {
+  margin: 4px 0;
+}
+
+.sheet :is(ul, ol) {
+  margin: 2px 0 2px 20px;
+  padding: 0;
+  color: var(--soft);
+}
+
+.sheet li::marker {
+  color: var(--faint);
+}
+
+.sheet .plan {
+  color: var(--ink);
+}
+
+.sheet .plan li {
+  padding: 1px 0 1px 4px;
+}
+
+.sheet__soft {
+  color: var(--soft);
+}
+
+.sheet__warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.now__gives {
+  max-width: 76ch;
+  color: var(--soft);
+}
+
+.now__step {
+  overflow: hidden;
+  color: var(--run);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proofs {
+  margin: 12px 0;
+}
+
+.proof {
+  display: flex;
+  gap: 9px;
+  margin: 6px 0;
+}
+
+.proof > .icon {
+  margin-top: 3px;
+}
+
+.proof dl,
+.proof dd {
+  margin: 0;
+}
+
+.proof dt {
+  font-weight: 650;
+}
+
+.proof dd {
+  color: var(--soft);
+}
+
+.proof--verified > .icon {
+  color: var(--ok);
+}
+
+.proof--judged > .icon {
+  color: var(--talk);
+}
+
+.proof--failed > .icon {
+  color: var(--bad);
+}
+
+.sheet > :first-child {
+  margin-top: 0;
+}
+
+.sheet > :last-child {
+  margin-bottom: 0;
+}

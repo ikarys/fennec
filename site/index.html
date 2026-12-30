@@ -3,1248 +3,190 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>fennec: stay the author of the software your AI writes</title>
-  <meta name="description" content="AI-written code is abundant. Understanding, mastery and responsibility are rare. fennec tools what is rare.">
+  <title>Fennec: hand real work to a local agent, and decide what you keep</title>
+  <meta name="description" content="An agent that runs on your own model, works on a private copy of your folder, and changes nothing of yours before you say so. Linux, one Rust binary, AGPL-3.0.">
   <link rel="icon" href="images/emblem.png">
   <link rel="canonical" href="https://ikarys.github.io/fennec/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="fennec">
+  <meta property="og:site_name" content="Fennec">
   <meta property="og:url" content="https://ikarys.github.io/fennec/">
-  <meta property="og:title" content="fennec: stay the author of the software your AI writes">
-  <meta property="og:description" content="AI-assisted development that keeps you the author of your software: you frame, agents run, nothing is integrated without your decision.">
+  <meta property="og:title" content="Fennec: hand real work to a local agent, and decide what you keep">
+  <meta property="og:description" content="It works on a private copy, and nothing reaches your files or your repository before you say so.">
   <meta property="og:image" content="https://ikarys.github.io/fennec/images/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="fennec: AI-assisted development that keeps you the author of your software">
+  <meta property="og:image:alt" content="Fennec: AI-assisted development that keeps you the author of your software">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
   <style>
     :root {
       --night: #161925;
       --dusk: #20253A;
       --rule: #2E3450;
       --sand: #EADBC0;
-      --dune: #9A917F;
+      --dune: #B0A691;
       --fox: #F08A4B;
       --fox-ink: #1A120C;
-      --ok: #7FC8A0;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      background: var(--night);
-      color: var(--sand);
       color-scheme: dark;
-      overflow-x: hidden;
     }
+
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
       background: var(--night);
       color: var(--sand);
-      font-family: "Bricolage Grotesque", sans-serif;
-      font-size: 18px;
-      line-height: 1.6;
-      overflow-x: hidden;
+      font: 18px/1.6 "Bricolage Grotesque", system-ui, sans-serif;
     }
 
-    a {
-      color: var(--fox);
-      text-decoration: none;
-    }
-
-    a:hover {
-      text-decoration: underline;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--fox);
-      outline-offset: 3px;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 1200px;
-      margin-inline: auto;
-      padding-inline: clamp(20px, 5vw, 48px);
-    }
-
-    .site-header {
-      background: transparent;
-    }
-
-    .header-inner {
-      min-height: 72px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-    }
-
-    .wordmark {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--sand);
-    }
-
-    .wordmark:hover {
-      text-decoration: none;
-    }
-
-    .wordmark img {
-      display: block;
-    }
-
-    .header-nav {
-      display: flex;
-      gap: 24px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-    }
-
-    .header-nav a {
-      font-size: 15px;
-    }
-
-    .header-nav a.nav-guide {
-      color: var(--fox-ink);
-      background: var(--fox);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .header-nav a.nav-guide:hover {
-      background: #FFA36B;
-    }
-
-    .modes {
-      padding-top: clamp(96px, 12vw, 160px);
-    }
-
-    .modes h2 {
-      margin-bottom: 16px;
-    }
-
-    .modes-lede {
-      color: var(--dune);
-      max-width: 36em;
-      margin: 0 0 48px;
-    }
-
-    .modes-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1.3fr;
-      gap: 24px;
-    }
-
-    .mode {
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-      background: var(--dusk);
-      padding: 28px;
-    }
-
-    .mode-workflow {
-      border-color: var(--fox);
-      box-shadow: 0 0 0 1px var(--fox) inset;
-    }
-
-    .mode h3 {
-      margin: 0 0 4px;
-      font-size: 22px;
-      color: var(--sand);
-    }
-
-    .mode-where {
-      margin: 0 0 16px;
-      font-size: 14px;
-      color: var(--fox);
-    }
-
-    .mode p {
-      color: var(--dune);
-      font-size: 16px;
-      margin: 0 0 12px;
-    }
-
-    .mode ul {
-      margin: 0 0 12px;
-      padding-left: 18px;
-      color: var(--dune);
-      font-size: 15px;
-    }
-
-    .mode a {
-      color: var(--fox);
-    }
-
-    h1 {
-      margin: 0 0 24px;
-      font-size: clamp(44px, 7.2vw, 96px);
-      font-weight: 800;
-      letter-spacing: -0.022em;
-      line-height: 0.98;
-      max-width: 12ch;
-      font-variation-settings: "opsz" 96;
-    }
-
-    h2 {
-      margin: 0 0 24px;
-      font-size: clamp(30px, 3.6vw, 46px);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      line-height: 1.05;
-    }
-
-    p {
-      margin: 0 0 16px;
-      max-width: 60ch;
-    }
-
-    .hero {
-      padding-top: clamp(72px, 10vw, 120px);
-    }
-
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
-      gap: clamp(40px, 6vw, 80px);
-      align-items: center;
-    }
-
-    .hero-copy,
-    .gate-wrap {
-      min-width: 0;
-    }
-
-    /* The gate reads as a small piece of the product: a panel, like a run in the app. */
-    .gate-wrap {
-      background: var(--dusk);
-      border: 1px solid var(--rule);
-      border-radius: 16px;
-      padding: clamp(20px, 3vw, 32px);
-    }
-
-    .hero-lede {
-      color: var(--dune);
-      font-size: 21px;
-      margin: 0 0 32px;
-    }
-
-    .install {
-      margin-bottom: 32px;
-    }
-
-    .codebox {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      background: var(--dusk);
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-      padding: 14px 16px;
-      min-width: 0;
-    }
-
-    .code-scroll {
-      min-width: 0;
-      overflow-x: auto;
-      white-space: nowrap;
-    }
-
-    .cmd {
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 15px;
-      line-height: 1.6;
-      white-space: nowrap;
-      color: var(--sand);
-    }
-
-    .prompt {
-      user-select: none;
-      -webkit-user-select: none;
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 15px;
-      color: var(--dune);
-    }
-
-    .copy {
-      flex: 0 0 auto;
-      background: transparent;
-      border: 1px solid var(--rule);
-      border-radius: 8px;
-      color: var(--sand);
-      font-family: "Bricolage Grotesque", sans-serif;
-      font-size: 14px;
-      line-height: 1.4;
-      padding: 6px 12px;
-      cursor: pointer;
-    }
-
-    .copy:hover {
-      border-color: var(--sand);
-    }
-
-    .install-note {
-      color: var(--dune);
-      font-size: 15px;
-      margin: 10px 0 0;
-    }
-
-    .install-note code {
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 14px;
-    }
-
-    .gate {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .gate li {
-      position: relative;
-      display: grid;
-      grid-template-columns: 22px minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 16px;
-      padding: 14px 0;
-    }
-
-    .gate li:not(:last-child)::after {
-      content: "";
-      position: absolute;
-      left: 10px;
-      top: 50%;
-      bottom: -50%;
-      width: 1px;
-      background: var(--rule);
-    }
-
-    .marker {
-      position: relative;
-      z-index: 1;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      border: 1px solid var(--rule);
-      background: var(--night);
-    }
-
-    .human.done .marker::after {
-      content: "";
-      position: absolute;
-      left: 7px;
-      top: 4px;
-      width: 5px;
-      height: 9px;
-      border-right: 2px solid var(--night);
-      border-bottom: 2px solid var(--night);
-      transform: rotate(45deg);
-    }
-
-    .human.done .marker {
-      background: var(--ok);
-      border-color: var(--ok);
-    }
-
-    .human .marker {
-      border-color: var(--fox);
-    }
-
-    .step.done .marker {
-      background: var(--ok);
-      border-color: var(--ok);
-    }
-
-    .step.done .marker::after {
-      content: "";
-      position: absolute;
-      left: 7px;
-      top: 4px;
-      width: 5px;
-      height: 9px;
-      border-right: 2px solid var(--night);
-      border-bottom: 2px solid var(--night);
-      transform: rotate(45deg);
-    }
-
-    .gate-label {
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--sand);
-      overflow-wrap: break-word;
-    }
-
-    .gate-detail {
-      font-size: 14px;
-      color: var(--dune);
-      text-align: right;
-      overflow-wrap: break-word;
-    }
-
-    .integrate {
-      grid-column: 2;
-      justify-self: start;
-      background: var(--fox);
-      color: var(--fox-ink);
-      font-family: inherit;
-      font-size: 15px;
-      font-weight: 600;
-      border: 0;
-      border-radius: 10px;
-      padding: 14px 26px;
-      opacity: 0.5;
-      transition: opacity 0.3s ease, box-shadow 0.45s ease, background-color 0.2s ease;
-    }
-
-    .integrate:not(:disabled) {
-      cursor: pointer;
-    }
+    a { color: var(--fox); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--fox); outline-offset: 3px; }
+    img { display: block; max-width: 100%; height: auto; }
+    code { font: 0.86em/1.6 "IBM Plex Mono", monospace; }
 
-    .integrate:disabled {
-      cursor: default;
-    }
-
-    .integrate.ready {
-      opacity: 1;
-      box-shadow: 0 0 0 8px rgba(240, 138, 75, 0.18);
-    }
-
-    .integrate.integrated {
-      background: var(--ok);
-      opacity: 1;
-      box-shadow: none;
-    }
-
-    .gate-status {
-      margin: 16px 0 0;
-      font-size: 15px;
-      color: var(--dune);
-      min-height: 1.6em;
-    }
-
-    .hero-below {
-      margin-top: clamp(48px, 6vw, 72px);
-    }
-
-    .theme-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      justify-content: center;
-      margin: 16px 0 0;
-      font-size: 14px;
-    }
-
-    .theme-label {
-      color: var(--dune);
-      font-size: 15px;
-    }
-
-    .theme-group {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .theme-radio {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: transparent;
-      border: 1px solid var(--rule);
-      border-radius: 999px;
-      padding: 4px 12px 4px 8px;
-      font-family: inherit;
-      font-size: 14px;
-      line-height: 1.4;
-      color: var(--dune);
-      cursor: pointer;
-    }
-
-    .theme-radio[aria-checked="true"] {
-      border-color: var(--fox);
-      color: var(--sand);
-    }
-
-    .chip {
-      position: relative;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: var(--chip-accent);
-      overflow: hidden;
-    }
-
-    .chip::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: var(--chip-bg);
-      clip-path: polygon(0 0, 100% 0, 0 100%);
-    }
-
-    .window {
-      background: var(--dusk);
-      border: 1px solid var(--rule);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.7);
-    }
-
-    .window-bar {
-      height: 34px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 0 14px;
-      background: var(--dusk);
-      border-bottom: 1px solid var(--rule);
-    }
-
-    .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--rule);
-    }
-
-    .window img {
-      display: block;
-      width: 100%;
-      height: auto;
-      transition: opacity 150ms;
-    }
-
-    .features,
-    .details,
-    .story,
-    .get-started {
-      padding-top: clamp(96px, 12vw, 160px);
-    }
-
-    .feature {
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      gap: 64px;
-      align-items: center;
-    }
-
-    .feature + .feature {
-      margin-top: 120px;
-    }
-
-    .feature-text h2 {
-      margin-bottom: 16px;
-    }
-
-    .feature-text p {
-      color: var(--dune);
-      margin: 0;
-    }
-
-    .feature-media {
-      min-width: 0;
-    }
-
-    .feature-media .window {
-      margin-right: 0;
-    }
-
-    .sandbox {
-      padding-top: clamp(96px, 12vw, 160px);
-    }
-
-    .sandbox-grid {
-      display: grid;
-      grid-template-columns: 340px 1fr;
-      gap: 64px;
-      align-items: start;
-    }
-
-    .sandbox-text h2 {
-      margin-bottom: 16px;
-    }
-
-    .sandbox-text p {
-      color: var(--dune);
-      margin: 0 0 16px;
-    }
+    h1, h2, h3 { line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance; margin: 0; }
+    h1 { font-size: clamp(38px, 6vw, 72px); font-weight: 700; max-width: 15ch; }
+    h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; }
+    h3 { font-size: 22px; font-weight: 650; }
+    p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 
-    .walls {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 0;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      border: 1px solid var(--rule);
-      border-radius: 12px;
-      background: var(--dusk);
-      overflow: hidden;
-    }
-
-    .walls li {
-      padding: 22px 24px;
-      border-top: 1px solid var(--rule);
-    }
-
-    .walls li:nth-child(-n+2) {
-      border-top: 0;
-    }
-
-    .walls li:nth-child(odd) {
-      border-right: 1px solid var(--rule);
-    }
-
-    .walls strong {
-      display: block;
-      color: var(--sand);
-      font-size: 17px;
-      margin-bottom: 6px;
-    }
-
-    .walls span {
-      color: var(--dune);
-      font-size: 15px;
-      line-height: 1.55;
-    }
-
-    .walls code {
-      font-family: "IBM Plex Mono", monospace;
-      font-size: 0.9em;
-      color: var(--sand);
-    }
-
-    .details h2 {
-      margin-bottom: 40px;
-    }
-
-    .details dl {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 48px;
-      margin: 0;
-    }
-
-    .details dt {
-      position: relative;
-      padding-top: 16px;
-      font-size: 19px;
-      font-weight: 700;
-      color: var(--sand);
-      margin: 0;
-    }
-
-    .details dt::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 24px;
-      height: 3px;
-      background: var(--fox);
-    }
-
-    .details dd {
-      margin: 8px 0 0;
-      color: var(--dune);
-      font-size: 16px;
-    }
-
-    .story-large {
-      font-size: 28px;
-      line-height: 1.35;
-      font-weight: 500;
-      color: var(--sand);
-      max-width: 30em;
-      margin: 0 0 24px;
-    }
-
-    .story .walls {
-      margin-bottom: 24px;
-    }
+    .page { max-width: 1160px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 48px); }
 
-    .story p:last-child {
-      color: var(--dune);
-    }
-
-    .get-started > .container > p {
-      color: var(--dune);
-      margin-bottom: 32px;
-    }
-
-    .code-block {
-      margin-bottom: 24px;
-    }
-
-    .code-caption {
-      color: var(--dune);
-      font-size: 14px;
-      margin: 0 0 8px;
-    }
-
-    .get-started .links {
-      color: var(--dune);
-      margin: 32px 0 0;
-    }
-
-    .site-footer {
-      margin-top: clamp(96px, 12vw, 160px);
-      border-top: 1px solid var(--rule);
-      padding: 32px 0;
-      color: var(--dune);
-      font-size: 14px;
-    }
-
-    .footer-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
+    header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 20px 0; }
+    .name { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--sand); font-size: 20px; font-weight: 700; text-decoration: none; }
 
-    .footer-nav {
-      display: flex;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
-
-    @media (min-width: 1201px) {
-      .feature-media .window {
-        margin-right: -6vw;
-      }
-    }
-
-    @media (max-width: 900px) {
-      .hero-grid {
-        grid-template-columns: 1fr;
-        align-items: start;
-      }
-
-      .feature {
-        grid-template-columns: 1fr;
-      }
-
-      .feature-media .window {
-        margin-right: 0;
-      }
-
-      .details dl {
-        grid-template-columns: repeat(2, 1fr);
-      }
+    .hero { padding: clamp(40px, 7vw, 88px) 0 40px; }
+    .hero > p { margin: 24px 0 32px; font-size: 21px; }
 
-      .sandbox-grid {
-        grid-template-columns: 1fr;
-        gap: 40px;
-      }
+    .install { display: flex; max-width: 880px; background: var(--dusk); border: 1px solid var(--rule); border-radius: 4px; }
+    .install code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 13px 16px; }
+    .install button { border: 0; border-radius: 0 3px 3px 0; background: var(--fox); color: var(--fox-ink); font: inherit; font-size: 16px; font-weight: 650; padding: 0 20px; cursor: pointer; }
+    .install button:hover { background: #FFA36B; }
+    .small { margin-top: 12px; font-size: 16px; color: var(--dune); }
 
-      .modes-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    @media (max-width: 560px) {
-      .header-nav {
-        gap: 16px;
-      }
-
-      .nav-releases,
-      .nav-security {
-        display: none;
-      }
+    section { padding: clamp(48px, 7vw, 88px) 0 0; }
 
-      .details dl {
-        grid-template-columns: 1fr;
-      }
+    .shot { border: 1px solid var(--rule); border-radius: 4px; }
 
-      .walls {
-        grid-template-columns: 1fr;
-      }
+    .moments { list-style: none; margin: 40px 0 0; padding: 0; display: grid; gap: clamp(48px, 7vw, 80px); }
+    .moments li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 9fr); gap: 20px 40px; align-items: start; }
+    .moments p { margin-top: 12px; }
 
-      .walls li:nth-child(odd) {
-        border-right: 0;
-      }
+    /* The wall: what the agent has on the left, what is yours on the right, and you in between. */
+    .wall { width: 100%; margin-top: 32px; border-collapse: collapse; text-align: left; }
+    .wall th { font-weight: 650; padding: 0 20px 12px 0; }
+    .wall td { padding: 14px 20px 14px 0; border-top: 1px solid var(--rule); vertical-align: top; }
+    .wall th:nth-child(2), .wall td:nth-child(2) { padding-left: 20px; border-left: 3px solid var(--fox); }
+    .wall td:nth-child(2) { width: 58%; }
 
-      .walls li:nth-child(2) {
-        border-top: 1px solid var(--rule);
-      }
+    .limits { margin: 24px 0 0; padding: 0 0 0 20px; display: grid; gap: 12px; max-width: 68ch; }
+    .limits li::marker { color: var(--fox); }
 
-      .gate li {
-        grid-template-columns: 22px minmax(0, 1fr);
-        row-gap: 6px;
-      }
-
-      .gate-detail {
-        grid-column: 2;
-        text-align: left;
-      }
-
-      .human .integrate {
-        grid-column: 2;
-        grid-row: 1;
-        width: 100%;
-      }
-
-      .human .gate-detail {
-        grid-column: 2;
-        grid-row: 2;
-      }
-    }
+    .more { margin-top: 24px; display: grid; gap: 14px; }
 
-    @media (prefers-reduced-motion: reduce) {
-      .window img {
-        transition: none;
-      }
+    footer { margin-top: clamp(56px, 8vw, 96px); padding: 24px 0 40px; border-top: 1px solid var(--rule); color: var(--dune); font-size: 16px; }
 
-      .integrate {
-        transition: none;
-      }
+    @media (max-width: 760px) {
+      .moments li { grid-template-columns: minmax(0, 1fr); }
+      .hero > p { font-size: 19px; }
+      .wall td, .wall th { padding-right: 12px; }
+      .wall th:nth-child(2), .wall td:nth-child(2) { padding-left: 12px; }
     }
   </style>
 </head>
 <body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="wordmark" href="#"><img src="images/emblem.png" width="28" height="28" alt=""> fennec</a>
-      <nav class="header-nav" aria-label="Primary">
-        <a class="nav-security" href="#sandbox">Security</a>
-        <a class="nav-guide" href="docs/">User guide</a>
-        <a class="nav-releases" href="https://github.com/ikarys/fennec/releases">Releases</a>
-        <a href="https://github.com/ikarys/fennec">GitHub</a>
-      </nav>
-    </div>
-  </header>
+  <div class="page">
+    <header>
+      <a class="name" href="#top"><img src="images/emblem.png" width="32" height="32" alt="">Fennec</a>
+      <a href="https://github.com/ikarys/fennec#readme">Read the guide</a>
+      <a href="https://github.com/ikarys/fennec/releases">Releases</a>
+      <a href="https://github.com/ikarys/fennec">Source code</a>
+    </header>
 
-  <main>
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="container">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1 id="hero-title">Stay the author of the software your AI writes.</h1>
-            <p class="hero-lede">AI-written code is abundant. Understanding, mastery and responsibility are rare. fennec tools what is rare.</p>
-
-            <div class="install">
-              <div class="codebox">
-                <div class="code-scroll">
-                  <span class="prompt" aria-hidden="true">$ </span><code class="cmd">curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh</code>
-                </div>
-                <button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh">Copy</button>
-              </div>
-              <p class="install-note">Linux or macOS, one Rust binary. Windows through WSL2. Then open <code>http://127.0.0.1:7777</code> and follow the <a href="docs/install.html">install guide</a>.</p>
-            </div>
-          </div>
-
-          <div class="gate-wrap">
-            <ol class="gate">
-              <li class="step">
-                <span class="marker" aria-hidden="true"></span>
-                <span class="gate-label">Plan approved</span>
-                <span class="gate-detail">read-only</span>
-              </li>
-              <li class="step">
-                <span class="marker" aria-hidden="true"></span>
-                <span class="gate-label">Built in its own worktree</span>
-                <span class="gate-detail">sandboxed</span>
-              </li>
-              <li class="step">
-                <span class="marker" aria-hidden="true"></span>
-                <span class="gate-label">Criteria checks 10/10</span>
-                <span class="gate-detail">run by fennec</span>
-              </li>
-              <li class="step">
-                <span class="marker" aria-hidden="true"></span>
-                <span class="gate-label">Fresh-context review</span>
-                <span class="gate-detail">agents that did not write it</span>
-              </li>
-              <li class="human">
-                <span class="marker" aria-hidden="true"></span>
-                <button class="integrate" type="button" disabled>Integrate</button>
-                <span class="gate-detail">your click</span>
-              </li>
-            </ol>
-            <p class="gate-status" aria-live="polite"></p>
-          </div>
+    <main id="top">
+      <div class="hero">
+        <h1>Hand over the work. Keep the last word.</h1>
+        <p>Fennec runs an agent on your own model. It works on a private copy of your folder, checks what it made, and waits: your files change when you say yes.</p>
+        <div class="install">
+          <code id="command" tabindex="0">curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh</code>
+          <button type="button" id="copy">Copy</button>
         </div>
-
-        <div class="hero-below">
-          <figure class="window">
-            <div class="window-bar" aria-hidden="true">
-              <span class="dot"></span>
-              <span class="dot"></span>
-              <span class="dot"></span>
-            </div>
-            <img id="hero-img" src="images/workflow-nuit.png" alt="A fennec workflow run: plan, build, criteria checks, fresh-context review, Night theme" width="1600" height="1000" fetchpriority="high">
-          </figure>
-          <div class="theme-row">
-            <span class="theme-label">The same screen in another theme:</span>
-            <div class="theme-group" role="radiogroup" aria-label="Theme">
-              <button class="theme-radio" type="button" role="radio" aria-checked="true" data-theme="nuit" style="--chip-bg:#0E1013;--chip-accent:#F08A4B"><span class="chip" aria-hidden="true"></span>Night</button>
-              <button class="theme-radio" type="button" role="radio" aria-checked="false" data-theme="jour" style="--chip-bg:#F6F6F3;--chip-accent:#A8440F"><span class="chip" aria-hidden="true"></span>Day</button>
-              <button class="theme-radio" type="button" role="radio" aria-checked="false" data-theme="ardoise" style="--chip-bg:#1E2332;--chip-accent:#82AAFF"><span class="chip" aria-hidden="true"></span>Slate</button>
-              <button class="theme-radio" type="button" role="radio" aria-checked="false" data-theme="cyber" style="--chip-bg:#000300;--chip-accent:#00FF41"><span class="chip" aria-hidden="true"></span>Cyber</button>
-            </div>
-          </div>
-
-        </div>
+        <p class="small">For Linux, or Windows through WSL2. You need <code>git</code>, <code>bwrap</code> and a model server that speaks the OpenAI API, such as llama.cpp, vLLM, Ollama or LM Studio.</p>
       </div>
-    </section>
 
-    <section class="modes" id="modes" aria-labelledby="modes-title">
-      <div class="container">
-        <h2 id="modes-title">One choice in the composer.</h2>
-        <p class="modes-lede">Say what you want, fennec picks the agents and the steps. The further right, the more fennec runs for you, and the more it checks before anything reaches your branch.</p>
-        <div class="modes-grid">
-          <article class="mode">
-            <h3>Ask</h3>
-            <p class="mode-where">Changes nothing</p>
-            <p>Answers about the project, read-only, each claim sourced.</p>
-            <p>A <strong>Chat</strong>, from the home page or the top bar, is the same with no project, folder or git: the model works in a scratch folder deleted with the chat.</p>
-            <p><a href="docs/sessions.html">Sessions and chats in the guide</a></p>
-          </article>
-          <article class="mode">
-            <h3>Build</h3>
-            <p class="mode-where">A small change, no plan</p>
-            <p>The agent changes the code and fennec checks it. The work still waits for your review and your click.</p>
-            <p><a href="docs/first-session.html">Your first change in the guide</a></p>
-          </article>
-          <article class="mode mode-workflow">
-            <h3>Plan</h3>
-            <p class="mode-where">Plan, build, verify</p>
-            <p>You describe the task once, and a graph runs it: it plans with you, writes the tests you validate, builds in its own worktree, runs the criteria checks and has a fresh agent review the diff, then stops at the review gate.</p>
-            <p>The hero screenshot above is one such run. <strong>Expert</strong> lists every agent and workflow, and the visual editor draws your own: agent, shell, human, condition and parallel nodes.</p>
-            <p><a href="docs/workflows.html">Workflows in the guide</a></p>
-          </article>
+      <img class="shot" src="images/preview.png" width="1440" height="860" fetchpriority="high" alt="A session in Fennec. The agent made the home page of a teahouse, which is shown in the Preview tab. The session is marked Finished, decide.">
+
+      <section aria-labelledby="day">
+        <h2 id="day">Ask, leave, come back and decide</h2>
+        <ol class="moments">
+          <li>
+            <div>
+              <h3>It asks before it leaves its copy</h3>
+              <p>The agent lives in a sandbox. When something can only be done on your machine, the exact command waits above the line. Run it, refuse it, or open it in a terminal when it wants your password.</p>
+            </div>
+            <img class="shot" src="images/machine.png" width="1440" height="860" loading="lazy" alt="Fennec asks: Run this on your machine? It shows the command git log, with the buttons Run, Terminal and Refuse.">
+          </li>
+          <li>
+            <div>
+              <h3>You read, then you accept</h3>
+              <p>In a git repository the work comes as a commit proposal: the files to stage, what changed in each, and a message to correct. Only what you tick is committed, and nothing is ever pushed.</p>
+            </div>
+            <img class="shot" src="images/files.png" width="1440" height="860" loading="lazy" alt="A commit proposal in Fennec: one file to stage, index.html, with its added lines.">
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="big">
+        <h2 id="big">For the big ones, a plan first</h2>
+        <div class="more">
+          <p>Say “I leave you to it”. It asks what it is missing, all at once, then shows the goal, the limits, the tasks and the command that will prove the result. It starts when you approve, survives a restart, and calls you when it is finished, blocked or off track.</p>
+          <p>The factory goes further: agents with a mission, which start at each commit or every night, work one after the other and check each other. What they make waits for you too, unless you gave one of them the right to commit what its proof passed.</p>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="features" aria-labelledby="feature-a-title">
-      <div class="container">
-        <article class="feature">
-          <div class="feature-text">
-            <h2 id="feature-a-title">The plan is the contract.</h2>
-            <p>Turn an idea into a task and frame it with a sheet you edit like a ticket: objective, context, constraints, out of scope, deliverable, and "Done when" criteria with optional checks. A model can suggest a field or a framing session can draft the plan; each field it wrote stays marked, and you accept or reject.</p>
-            <p>Once approved, the "Done when" criteria are checked by commands fennec runs, then fresh agents that did not write the code review the diff. Integration stays your click after a review gate.</p>
-            <p><a href="docs/tasks.html">Tasks in the guide</a></p>
-          </div>
-          <div class="feature-media">
-            <figure class="window">
-              <div class="window-bar" aria-hidden="true">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-              </div>
-              <img src="images/task-sheet.png" alt="A task open in the drawer: its sheet with objective, context, constraints and Done when criteria" width="1600" height="1000" loading="lazy">
-            </figure>
-          </div>
-        </article>
+      <section aria-labelledby="wall">
+        <h2 id="wall">What it has, what is yours</h2>
+        <table class="wall">
+          <thead><tr><th scope="col">The agent has</th><th scope="col">To reach what is yours</th></tr></thead>
+          <tbody>
+            <tr><td>A copy of your folder</td><td>You accept its files. One that you changed meanwhile is a conflict, never overwritten.</td></tr>
+            <tr><td>A shell in a sandbox</td><td>You allow each command that runs on your machine.</td></tr>
+            <tr><td>Its own commits, as proposals</td><td>You choose the files and the message.</td></tr>
+            <tr><td>An address for the model that lasts one turn</td><td>It never sees the key of your provider.</td></tr>
+          </tbody>
+        </table>
+        <p class="small">You can let files go in without being asked, for a session or for a folder. <a href="https://github.com/ikarys/fennec/blob/main/SECURITY.md">SECURITY.md</a> names the test behind each of these.</p>
+      </section>
 
-        <article class="feature">
-          <div class="feature-text">
-            <h2>Read the code, commit what you choose.</h2>
-            <p>Each project has its own editor tab: a file explorer, syntax highlighting, images, and a file that opens for reading until you choose to edit it, then saves itself as you type. The changes panel lists what differs from your last commit; tick files, new ones included, and make one commit on your branch.</p>
-            <p>A terminal and your IDE open from the project and editor pages. They are your tools, outside the sandbox.</p>
-            <p><a href="docs/files.html">Files and the editor in the guide</a></p>
-          </div>
-          <div class="feature-media">
-            <figure class="window">
-              <div class="window-bar" aria-hidden="true">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-              </div>
-              <img src="images/editor.png" alt="The editor page: the file tree, a file being edited, and the changes panel ready to commit" width="1600" height="1000" loading="lazy">
-            </figure>
-          </div>
-        </article>
-
-        <article class="feature">
-          <div class="feature-text">
-            <h2>See where the risk is.</h2>
-            <p>Risk zones from git: lines from AI commits never reviewed, files with no test of their own, files changed often. Verified, computed by fennec, not a model.</p>
-            <p><a href="docs/understanding.html">Understanding a project in the guide</a></p>
-          </div>
-          <div class="feature-media">
-            <figure class="window">
-              <div class="window-bar" aria-hidden="true">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-              </div>
-              <img src="images/risks.png" alt="Risk zones per module" width="1600" height="1000" loading="lazy">
-            </figure>
-          </div>
-        </article>
-
-        <article class="feature">
-          <div class="feature-text">
-            <h2>Tasks run at night, you decide in the morning.</h2>
-            <p>Night mode runs your ready tasks unattended, within per-task caps on time and tokens. ask_user answers itself, the agent records each decision with its reason, and changing the acceptance criteria is refused. In the morning a report lists each task with its duration, tokens, criteria passed and files changed. Integrating stays your click, one task at a time.</p>
-            <p><a href="docs/tasks.html">The queue and night mode in the guide</a></p>
-          </div>
-          <div class="feature-media">
-            <figure class="window">
-              <div class="window-bar" aria-hidden="true">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-              </div>
-              <img src="images/night-report.png" alt="The Tasks tab after a night: the board, the queue bar and the night report" width="1600" height="1000" loading="lazy">
-            </figure>
-          </div>
-        </article>
-
-        <article class="feature">
-          <div class="feature-text">
-            <h2>Frugal with tokens.</h2>
-            <p>The prompt only grows, so the inference cache is reused turn after turn. Any OpenAI-compatible endpoint works, a local model included. A usage ledger tracks calls and tokens, and budgets cap the month's spend.</p>
-            <p><a href="docs/insight.html">Insight in the guide</a></p>
-          </div>
-          <div class="feature-media">
-            <figure class="window">
-              <div class="window-bar" aria-hidden="true">
-                <span class="dot"></span>
-                <span class="dot"></span>
-                <span class="dot"></span>
-              </div>
-              <img src="images/insight.png" alt="Insight: calls, cache hit rate, estimated cost, what consumes the input" width="1600" height="1000" loading="lazy">
-            </figure>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section class="sandbox" id="sandbox" aria-labelledby="sandbox-title">
-      <div class="container sandbox-grid">
-        <div class="sandbox-text">
-          <h2 id="sandbox-title">The model works in a box. You don't.</h2>
-          <p>A prompt injection in a README, a dependency or a web page can make a model run anything. So every command it runs, and every shell step of a workflow, runs isolated: bubblewrap on Linux, Seatbelt on macOS.</p>
-          <p>You are never sandboxed. Your terminal, your editor, the servers you start and your own git keep your normal rights.</p>
-          <p><a href="docs/sandbox.html">What the sandbox blocks, and how to work with it</a></p>
-        </div>
-        <ul class="walls">
-          <li><strong>Its own folder</strong><span>The system is read-only. A workflow or a task writes only its git worktree, on its own branch, and your checkout stays untouched until you integrate. A direct session writes your project folder, never <code>.git</code>.</span></li>
-          <li><strong>Secrets hidden</strong><span><code>~/.ssh</code>, <code>~/.aws</code>, <code>~/.config/gh</code>, credentials and fennec's own database are invisible to commands.</span></li>
-          <li><strong>No network by default</strong><span>Builds and tests run offline from your caches. You turn the network on when a step needs it.</span></li>
-          <li><strong>Protected files</strong><span>Lockfiles, CI config, <code>AGENTS.md</code>, accepted ADRs and <code>.git</code> are read-only. Changing one takes your waiver.</span></li>
-          <li><strong>No push, ever</strong><span>The kernel refuses <code>git push</code>, branch moves and PR merges before they run. Pushing is your action.</span></li>
-          <li><strong>Hooks never run</strong><span>fennec's own git commands disable hooks and fsmonitor, so code a model planted in a repository never executes.</span></li>
+      <section aria-labelledby="limits">
+        <h2 id="limits">Know before you install</h2>
+        <ul class="limits">
+          <li>It is early, and it runs on Linux only. The last version for macOS is 0.11.0, of the first Fennec.</li>
+          <li>The network is open inside the sandbox. Web searches go through Exa, which receives the search terms.</li>
+          <li>With a model server of the Internet, what you ask and the files the agent reads go to that server.</li>
+          <li>A result without a command to prove it is judged by the same model, which can be wrong.</li>
+          <li>It is largely written with AI models, openly. <a href="https://github.com/ikarys/fennec/blob/main/VIBECODING.md">VIBECODING.md</a> says which ones, and <a href="https://github.com/ikarys/fennec/blob/main/VERIFICATION.md">VERIFICATION.md</a> how to check the result.</li>
         </ul>
-      </div>
-    </section>
+      </section>
+    </main>
 
-    <section class="details" aria-labelledby="details-title">
-      <div class="container">
-        <h2 id="details-title">The rest of the day-to-day.</h2>
-        <dl>
-          <div>
-            <dt>Your rules</dt>
-            <dd>Command and path rules that allow, ask or block, for a session, a project or everywhere. A block always wins.</dd>
-          </div>
-          <div>
-            <dt>Provenance shown</dt>
-            <dd>Every number is marked verified (computed by fennec) or indicative (from a model), so you know what to trust.</dd>
-          </div>
-          <div>
-            <dt>Guards against gaming the gate</dt>
-            <dd>Protected files, silenced lints and tests, removed assertions, architecture rules and ADRs can block integration.</dd>
-          </div>
-          <div>
-            <dt>Usage and budgets</dt>
-            <dd>Tokens, cache hits, speed and cost per model and per project, and a monthly budget that alerts at 80 %.</dd>
-          </div>
-          <div>
-            <dt>Project understanding</dt>
-            <dd>A module map read from imports, written to docs/map.md, plus the ADRs in docs/adr/.</dd>
-          </div>
-          <div>
-            <dt>Decisions at hand</dt>
-            <dd>The plan waiting for you, the model's question, a rule approval or a protected-file waiver sit in one bar above the composer, each with its primary action.</dd>
-          </div>
-          <div>
-            <dt>Remote access, opt-in</dt>
-            <dd>Local by default with no password. <code>fennec remote enable</code> opens it to your network, and never without a password.</dd>
-          </div>
-          <div>
-            <dt>Skills and agents</dt>
-            <dd>SKILL.md packages, *.agent.md agents in plan and builder modes, and MCP servers.</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="story" aria-labelledby="story-title">
-      <div class="container">
-        <h2 id="story-title">Why fennec rather than Claude Code or Codex?</h2>
-        <p class="story-large">Claude Code and Codex optimise how fast an agent writes code. fennec optimises you staying the author of that code: a different job, not a better one.</p>
-        <ul class="walls">
-          <li><strong>Nothing lands without you</strong><span>The model cannot commit: <code>.git</code> is read-only. Workflows and tasks work in their own worktree, and only your "Integrate" click, after the review gate, brings the work to your branch. Elsewhere, permissions decide, and they can be switched off.</span></li>
-          <li><strong>Checked, not trusted</strong><span>The plan's "Done when" checks run as commands fennec executes itself. Fresh agents that did not write the code review it, and the gate flags silenced tests and removed assertions.</span></li>
-          <li><strong>You know what to trust</strong><span>Everything the UI shows is marked verified, computed by fennec, or indicative, written by a model.</span></li>
-          <li><strong>Built for local models</strong><span>Any OpenAI-compatible endpoint, a local model included, is first-class. The prompt only grows, so the inference cache is reused turn after turn; budgets cap paid models.</span></li>
-          <li><strong>Night runs with a paper trail</strong><span>The queue runs ready tasks at night within time and token caps. Every decision is recorded with its reason, and you integrate one task at a time in the morning.</span></li>
-          <li><strong>Yours, on your machine</strong><span>One Rust binary with an embedded web UI and SQLite, under AGPL-3.0.</span></li>
-        </ul>
-        <p>With a frontier model, Claude Code and Codex are more mature and polished, with a larger ecosystem, and more direct for a quick change. fennec has a direct Build mode for that, but its strength is framed, checked work. It is early, and runs on Windows only through WSL2.</p>
-        <p>fennec is built with AI assistance itself, in the open. Each commit names the models that wrote it, and the checks are ones anyone can re-run.</p>
-      </div>
-    </section>
-
-    <section class="get-started" aria-labelledby="get-started-title">
-      <div class="container">
-        <h2 id="get-started-title">Install in one line.</h2>
-        <p>The script installs the latest release into ~/.local/bin after checking its checksum, and writes a systemd user service on Linux.</p>
-
-        <div class="code-block">
-          <p class="code-caption">The binary and its service</p>
-          <div class="codebox">
-            <div class="code-scroll">
-              <span class="prompt" aria-hidden="true">$ </span><code class="cmd">curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh</code>
-            </div>
-            <button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh">Copy</button>
-          </div>
-        </div>
-
-        <div class="code-block">
-          <p class="code-caption">With mise</p>
-          <div class="codebox">
-            <div class="code-scroll">
-              <span class="prompt" aria-hidden="true">$ </span><code class="cmd">mise use -g github:ikarys/fennec</code>
-            </div>
-            <button class="copy" type="button" data-copy="mise use -g github:ikarys/fennec">Copy</button>
-          </div>
-        </div>
-
-        <p class="links">Read the <a href="https://github.com/ikarys/fennec#readme">README</a> or the <a href="docs/">user guide</a>.</p>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>fennec, AGPL-3.0 license</span>
-      <nav class="footer-nav" aria-label="Footer">
-        <a href="https://github.com/ikarys/fennec">GitHub</a>
-        <a href="docs/">Docs</a>
-        <a href="https://github.com/ikarys/fennec/releases">Releases</a>
-      </nav>
-    </div>
-  </footer>
+    <footer>Free software, under the AGPL-3.0 licence. <a href="https://github.com/ikarys/fennec/issues">Report a problem</a></footer>
+  </div>
 
   <script>
-    (function () {
-      const themes = { nuit: "Night", jour: "Day", ardoise: "Slate", cyber: "Cyber" };
-      const shot = (t) => `images/workflow-${t}.png`;
-      const hero = document.getElementById("hero-img");
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-      const state = { theme: "nuit" };
-
-      const render = (instant) => {
-        document.querySelectorAll("[data-theme].theme-radio").forEach((r) => {
-          r.setAttribute("aria-checked", r.dataset.theme === state.theme ? "true" : "false");
-        });
-        try { localStorage.setItem("fennec-site-theme", state.theme); } catch (e) {}
-        const src = shot(state.theme);
-        const alt = `A fennec workflow run: plan, build, criteria checks, fresh-context review, ${themes[state.theme]} theme`;
-        if (instant || reduce.matches) { hero.src = src; hero.alt = alt; return; }
-        hero.style.opacity = "0";
-        const img = new Image();
-        img.src = src;
-        img.onload = () => { hero.src = src; hero.alt = alt; hero.style.opacity = "1"; };
-        img.onerror = () => { hero.alt = alt; hero.style.opacity = "1"; };
-      };
-
+    const button = document.getElementById("copy");
+    button.addEventListener("click", async () => {
       try {
-        const saved = localStorage.getItem("fennec-site-theme");
-        if (themes[saved]) state.theme = saved;
-      } catch (e) {}
-      render(true);
-
-      document.querySelectorAll('[role="radiogroup"]').forEach((group) => {
-        const radios = [...group.querySelectorAll('[role="radio"]')];
-        const pick = (r) => {
-          state.theme = r.dataset.theme;
-          render(false);
-        };
-        radios.forEach((r, i) => {
-          r.addEventListener("click", () => pick(r));
-          r.addEventListener("keydown", (e) => {
-            let n = i;
-            if (e.key === "ArrowRight" || e.key === "ArrowDown") n = (i + 1) % radios.length;
-            else if (e.key === "ArrowLeft" || e.key === "ArrowUp") n = (i - 1 + radios.length) % radios.length;
-            else if (e.key === "Home") n = 0;
-            else if (e.key === "End") n = radios.length - 1;
-            else return;
-            e.preventDefault();
-            radios[n].focus();
-            pick(radios[n]);
-          });
-        });
-      });
-
-      addEventListener("load", () => Object.keys(themes).forEach((t) => { new Image().src = shot(t); }));
-
-      document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", () => {
-        const text = b.dataset.copy;
-        if (!navigator.clipboard || !text) return;
-        navigator.clipboard.writeText(text).then(() => {
-          const original = b.textContent;
-          b.textContent = "Copied";
-          setTimeout(() => { b.textContent = original; }, 1500);
-        });
-      }));
-
-      const steps = document.querySelectorAll(".gate .step");
-      const integrate = document.querySelector(".integrate");
-      const status = document.querySelector(".gate-status");
-
-      const enableGate = () => {
-        integrate.disabled = false;
-        integrate.classList.add("ready");
-      };
-
-      if (reduce.matches) {
-        steps.forEach((s) => s.classList.add("done"));
-        enableGate();
-      } else {
-        setTimeout(() => {
-          let i = 0;
-          const tick = setInterval(() => {
-            if (i < steps.length) {
-              steps[i].classList.add("done");
-              i++;
-            }
-            if (i >= steps.length) {
-              clearInterval(tick);
-              enableGate();
-            }
-          }, 450);
-        }, 400);
+        await navigator.clipboard.writeText(document.getElementById("command").textContent);
+        button.textContent = "Copied";
+      } catch {
+        getSelection().selectAllChildren(document.getElementById("command"));
+        button.textContent = "Press Ctrl C";
       }
-
-      integrate.addEventListener("click", () => {
-        integrate.textContent = "Integrated by you";
-        integrate.classList.add("integrated");
-        integrate.disabled = true;
-        integrate.closest("li").classList.add("done");
-        status.textContent = "Integrated by you. Nothing went in before that click.";
-      });
-    })();
+      setTimeout(() => { button.textContent = "Copy"; }, 2000);
+    });
   </script>
 </body>
 </html>

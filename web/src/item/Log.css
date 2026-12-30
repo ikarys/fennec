@@ -1,0 +1,9 @@
+.log {
+  max-width: 860px;
+  margin-bottom: 12px;
+}
+
+/* The button of a selected passage is placed in it. */
+.log {
+  position: relative;
+}

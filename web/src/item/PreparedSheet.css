@@ -1,0 +1,77 @@
+/* A prepared session: the same block as a plan, with a field for the request. */
+.prepared__from {
+  color: var(--soft);
+}
+
+.prepared__from button {
+  color: var(--you);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prepared__request {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  line-height: 1.5;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.prepared__request:focus-visible {
+  border-color: var(--you);
+  outline: none;
+}
+
+.prepared__facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prepared__facts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--soft);
+}
+
+.prepared__facts li > :first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+/* The same session, seen from the one that prepared it. */
+.beside {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 13px 3px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.beside > .icon {
+  color: var(--you);
+}
+
+.beside p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.beside b {
+  margin-left: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}

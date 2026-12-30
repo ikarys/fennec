@@ -39,16 +39,17 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
         with:
           tool: cargo-llvm-cov,cargo-audit,cargo-outdated
+      # The binary embeds the page, and the outdated dependencies are read from node_modules.
+      - name: Build the page
+        run: just web
       - name: Coverage
         run: TMPDIR="$RUNNER_TEMP" cargo llvm-cov --workspace --summary-only > audit/evidence/coverage.txt
       - name: Advisories
         run: cargo audit --json > audit/evidence/audit.json
       - name: Outdated dependencies
-        run: |
-          (cd web && npm ci)
-          python3 scripts/outdated.py > audit/evidence/outdated.txt
+        run: python3 scripts/outdated.py > audit/evidence/outdated.txt
       - name: Duplication
-        run: npx -y jscpd@4.3.0 crates web/src --silent --reporters json --output audit/evidence
+        run: npx -y jscpd@4.3.0 core engine server web/src --silent --reporters json --output audit/evidence
       - name: vibecheck
         run: |
           cargo install --locked --git https://github.com/ikarys/vibecoding-convention --rev c327f8483102cf6ea06e8cd02a49d3c78372cf00 vibecheck

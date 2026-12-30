@@ -1,0 +1,136 @@
+.track {
+  display: flex;
+  gap: 5px;
+  margin: 2px 0 6px;
+}
+
+.track__step {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  background: var(--hover);
+  border-radius: 2px;
+}
+
+.track__step--done {
+  background: var(--ok);
+}
+
+.track__step--needs {
+  background: var(--you);
+}
+
+.track__step--bad {
+  background: var(--bad);
+}
+
+.track__step--now {
+  background: color-mix(in srgb, var(--run) 30%, var(--hover));
+}
+
+.track__step--now::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: var(--run);
+  border-radius: 2px;
+  animation: sweep 3.8s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  50% {
+    left: 55%;
+  }
+}
+
+.track__where {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task__line {
+  display: flex;
+  gap: 9px;
+  padding: 3px 0;
+}
+
+/* Under its title. */
+.task > .sum > .sum__line {
+  padding-left: 37px;
+}
+
+.task__line > .icon {
+  margin-top: 3px;
+  color: var(--faint);
+}
+
+.task--done > .task__line > .icon {
+  color: var(--ok);
+}
+
+.task--doing > .task__line > .icon {
+  color: var(--run);
+}
+
+.task--blocked > .task__line > .icon {
+  color: var(--you);
+}
+
+.task--failed > .task__line > .icon {
+  color: var(--bad);
+}
+
+.task__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.task[aria-current] .task__title,
+.task[aria-current] .fold > summary {
+  font-weight: 650;
+}
+
+.task .fold > summary,
+.plan .fold > summary {
+  color: var(--ink);
+}
+
+.task__more {
+  max-width: 64ch;
+  margin: 1px 0 4px;
+  color: var(--soft);
+  font-weight: 450;
+}
+
+.task__state {
+  flex: none;
+  color: var(--you);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.task--failed .task__state {
+  color: var(--bad);
+}
+
+.task--dropped .task__state {
+  color: var(--soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track__step--now::after {
+    animation: none;
+  }
+}

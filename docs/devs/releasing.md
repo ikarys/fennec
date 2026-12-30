@@ -36,9 +36,6 @@ Run `just setup` once per clone. Two hooks, both bypassed by `--no-verify` (the 
   (`wip` included): the PR is squashed under its title, and CI runs the same script on that title,
   so the rule lives in one place.
 
-An integration lands on the branch the human has checked out, so integrate on a feature branch,
-not on `develop`.
-
 ## Repo settings
 
 One-time, done with `gh api`:
@@ -70,7 +67,7 @@ curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
 `install.sh` resolves the latest release (or `FENNEC_VERSION`, a tag), checks the
 `.sha256`, and installs `fennec` into `FENNEC_INSTALL_DIR` (default `~/.local/bin`). It only needs
 `curl`, `tar` and `sha256sum`, and warns when glibc is too old, `bwrap` is missing or the directory
-is not in `PATH`. The repo's `.agents/protected` keeps it out of fennec's agents' reach.
+is not in `PATH`.
 
 With [mise](https://mise.jdx.dev): `mise use -g github:ikarys/fennec`. Its GitHub backend picks the
 asset from the target in its name, so the release names must keep `<arch>-unknown-linux-gnu`.

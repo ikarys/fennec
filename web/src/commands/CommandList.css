@@ -1,0 +1,68 @@
+/* It grows out of the line: same width, no gap. */
+.commands {
+  max-height: min(330px, 45vh);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--you);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
+
+.commands + .composer__box {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.commands > li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.commands > li[aria-selected="true"] {
+  background: var(--hover);
+}
+
+.commands__name {
+  flex: none;
+  min-width: 9.5rem;
+  font: 550 13px/1.5 var(--mono);
+}
+
+.commands__name b {
+  color: var(--you);
+  font-weight: 650;
+}
+
+.commands__what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commands__from {
+  flex: none;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+@media (max-width: 720px) {
+  .commands__name {
+    min-width: 0;
+  }
+
+  .commands__from {
+    display: none;
+  }
+}

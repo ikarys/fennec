@@ -1,0 +1,67 @@
+.pane {
+  margin: 0 14px 8px 37px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.pane__head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 3px 4px 3px 12px;
+  color: var(--soft);
+  border-bottom: 1px solid var(--line);
+  font: 450 12.5px/1.75 var(--mono);
+}
+
+/* A long command is whole, but never hides what it gave. */
+.pane__head > span {
+  flex: 1;
+  min-width: 0;
+  max-height: 7em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.pane__head .button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+
+.pane__scroll {
+  max-height: 300px;
+  overflow: auto;
+}
+
+.pane__scroll .diff {
+  overflow: visible;
+}
+
+.pane__scroll .picture {
+  margin: 0;
+  border: 0;
+}
+
+.pane__text {
+  margin: 0;
+  padding: 6px 12px 8px;
+  font: 450 12.5px/1.65 var(--mono);
+}
+
+.pane__text--thought {
+  color: var(--soft);
+  font: inherit;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .pane {
+    margin-left: 14px;
+  }
+}
