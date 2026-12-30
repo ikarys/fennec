@@ -20,7 +20,8 @@ use crate::live;
 use crate::machine;
 use crate::models::take::take;
 use crate::store::now;
-use crate::workspace::skills;
+use crate::workspace::copies::Copies;
+use crate::workspace::skills::{self, Found};
 
 /// Longest turn.
 const LONGEST: Duration = Duration::from_secs(1800);
@@ -66,6 +67,17 @@ pub struct Turn {
     pub model_left: bool,
 }
 
+impl Turn {
+    /// The one that could not even start.
+    fn refused(why: String) -> Self {
+        Self {
+            text: Err(why),
+            did: Did::default(),
+            model_left: false,
+        }
+    }
+}
+
 /// Asks the engine, once the model of the conversation answers. What it does is shown meanwhile, unless it is asked apart.
 /// It stays on the page until `app.lives.end`: who asks puts what came of it in its place. The words of a `silent` turn
 /// are not for the user.
@@ -84,13 +96,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     let asked = now();
     let taken = match take(app, id)? {
         Ok(taken) => taken,
-        Err(why) => {
-            return Ok(Turn {
-                text: Err(why),
-                did: Did::default(),
-                model_left: false,
-            });
-        }
+        Err(why) => return Ok(Turn::refused(why)),
     };
     let (copies, stop) = (app.store.copies(id), app.store.stop(id)?);
     let (work, memory) = (copies.work(), copies.engine());
@@ -103,9 +109,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     // Without a session it starts afresh on purpose: an agent of the factory that just sat down, for one.
     let past = session.and_then(|_| past::told(&c.messages));
     let guide = copies.guide();
-    // The user's version of the project, as for its instructions: what the agent writes there counts once accepted.
-    let mut skills = skills::known(&app.config.home, Some(&copies.base()));
-    skills::tell(&mut skills, &app.silenced.read());
+    let skills = skills_told(app, &copies);
     // A reader is asked about the work, nothing else. What acts on the world does so for good, whatever happens to the copy.
     let acts = on == On::Work && may.is_none_or(|may| may.write && may.run);
     let loans = if on == On::Apart {
@@ -169,12 +173,12 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
             app.engine.ask(&ask, &mut hear, &stop)
         })
     };
-    // On a copy: the page goes on showing it until what came of it is there.
-    let mut live = app.lives.get(id).filter(|_| shown).unwrap_or_default();
     let answered = reply.text.is_ok() && !stop.is_set();
-    if let Some((step, detail)) = live.close(answered, now()) {
-        let _ = copies.details().keep(step, &detail);
-    }
+    let live = if shown {
+        close(app, id, answered)
+    } else {
+        Live::default()
+    };
     app.store.update(id, |c| {
         if shown {
             c.next_step = live.next_step;
@@ -192,6 +196,25 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
             took: live.took,
         },
     })
+}
+
+/// The skills the agent is told of. The user's version of the project, as for its instructions: what the agent writes there
+/// counts once accepted.
+fn skills_told(app: &Fennec, copies: &Copies) -> Vec<Found> {
+    let mut skills = skills::known(&app.config.home, Some(&copies.base()));
+    skills::tell(&mut skills, &app.silenced.read());
+    skills
+}
+
+/// Ends a turn that was shown, and gives what it did. The page goes on showing it until what came of it is there: this is
+/// done on a copy.
+fn close(app: &Fennec, id: &str, answered: bool) -> Live {
+    let mut live = app.lives.get(id).unwrap_or_default();
+    if let Some((step, detail)) = live.close(answered, now()) {
+        // A step that cannot be opened is no reason to lose the answer.
+        let _ = app.store.copies(id).details().keep(step, &detail);
+    }
+    live
 }
 
 /// What is left of the time an agent was given for its step. `None` for a session, or once its work is over.
