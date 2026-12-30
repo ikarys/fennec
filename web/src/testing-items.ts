@@ -82,6 +82,7 @@ export const makeEntry = (id: string, changes: Partial<Entry> = {}): Entry => ({
   count: "",
   meta: "shop",
   updated: 1,
+  found: null,
   ...changes,
 });
 

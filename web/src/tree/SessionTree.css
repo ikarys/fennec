@@ -212,6 +212,37 @@
   outline-offset: -2px;
 }
 
+/* Under its title: the words that were looked for, in what was said. */
+.leaf:has(.leaf__found) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  height: auto;
+  padding-bottom: 4px;
+}
+
+.leaf:has(.leaf__found) .leaf__title {
+  /* From nothing up: the age stays on its line. */
+  flex-basis: 0;
+}
+
+.leaf__found {
+  flex: none;
+  width: 100%;
+  padding-left: 22px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaf__found mark {
+  color: var(--you);
+  background: none;
+}
+
 /* Where what is dragged would land. */
 [data-over="in"] {
   background: color-mix(in srgb, var(--run) 14%, transparent);

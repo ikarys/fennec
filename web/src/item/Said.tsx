@@ -23,10 +23,12 @@ export interface GoBack {
 export interface SaidProps {
   message: Message;
   goBack: GoBack;
+  /** It is the one that was looked for. */
+  found?: boolean;
 }
 
 /** One message, with what can be done with it. */
-export function Said({ message, goBack }: SaidProps) {
+export function Said({ message, goBack, found = false }: SaidProps) {
   const { role, text, work, at, failed, offers } = message;
   /** What was picked and waits for a word of the user. */
   const [open, setOpen] = useState<Offer | null>(null);
@@ -37,10 +39,11 @@ export function Said({ message, goBack }: SaidProps) {
     if (offer.kind === "replay" && offer.warning === "") return goBack.replay(at);
     setOpen(offer);
   };
+  const look = (kind: string): string => ["said", kind, found && "said--found"].filter(Boolean).join(" ");
   const editing = open?.kind === "edit";
   if (failed) {
     return (
-      <div className="said said--failed">
+      <div className={look("said--failed")}>
         {work !== null && <WorkFold work={work} />}
         <div className="said__line">
           <p role="alert">{text}</p>
@@ -56,7 +59,7 @@ export function Said({ message, goBack }: SaidProps) {
   }
   const actions = offers.length > 0 && <MessageActions offers={offers} onPick={pick} />;
   return (
-    <div className={role === "agent" ? "said" : `said said--${role}`}>
+    <div className={look(role === "agent" ? "" : `said--${role}`)}>
       {work !== null && <WorkFold work={work} />}
       {editing ? (
         <EditField text={text} warning={open.warning} onSend={(other) => goBack.replay(at, other)} onClose={close} />

@@ -38,6 +38,7 @@ export function Side({ tree, search, onSearch, onNew, onFold, children, foot }: 
             type="text"
             autoComplete="off"
             placeholder="Find a session"
+            title="Words of a title or of what was said, and days: today, yesterday, 28/12"
             aria-label="Find a session"
             value={search.find}
             onChange={(event) => onSearch({ ...search, find: event.target.value })}

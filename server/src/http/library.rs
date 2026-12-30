@@ -8,10 +8,12 @@ use fennec_core::conversation::Conversation;
 use fennec_core::library::Library;
 use fennec_core::view::entry::key_of;
 use fennec_core::view::factory::calls;
-use fennec_core::view::tree::{self, Search, Tree};
+use fennec_core::view::search::Search;
+use fennec_core::view::tree::{self, Tree};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::days;
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::http::blocking;
@@ -55,6 +57,7 @@ pub struct Named {
 /// Every session under its project, narrowed to what is looked for.
 pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<Tree>> {
     let built = blocking(app, move |app| {
+        let search = days::read(search, &jiff::Zoned::now());
         Ok(Tree {
             serving: app.apps.running(),
             works: calls(&app.store.works()),

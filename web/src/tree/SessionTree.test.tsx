@@ -34,7 +34,7 @@ function drag(from: HTMLElement, to: HTMLElement, clientY = 0): void {
 test("a line opens its session and says its state in words", () => {
   show();
   fireEvent.click(line(/Finished.*Title of c_1/));
-  expect(does.onOpen).toHaveBeenCalledWith("c_1");
+  expect(does.onOpen).toHaveBeenCalledWith("c_1", undefined);
   expect(document.querySelector("[aria-current]")?.textContent).toContain("Title of c_2");
 });
 
@@ -104,4 +104,13 @@ test("a branch is pinned, a group removed, a session started in it", () => {
   expect(does.onArrange).toHaveBeenLastCalledWith("groups/remove", { project: "/home/me/shop", name: "UI" });
   fireEvent.click(line("New session in UI"));
   expect(does.onNew).toHaveBeenCalledWith({ folder: "/home/me/shop", label: "shop", group: "UI" });
+});
+
+test("a line shows the words that were found, and opens its session there", () => {
+  const found = { at: 12.5, before: "…une recette de ", word: "Crêpes", after: " au sucre" };
+  show(makeTree([makeBranch("shop", [makeEntry("c_1", { found })])]));
+  expect(document.querySelector(".leaf__found")?.textContent).toBe("…une recette de Crêpes au sucre");
+  expect(document.querySelector("mark")?.textContent).toBe("Crêpes");
+  fireEvent.click(line(/Title of c_1/));
+  expect(does.onOpen).toHaveBeenCalledWith("c_1", 12.5);
 });

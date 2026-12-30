@@ -168,6 +168,14 @@ fn the_tree_keeps_what_is_looked_for() {
     let door = [format!("project[{id}]")];
     assert_eq!(found("find=DOOR%20project"), door);
     assert_eq!(found("only=you"), door);
+    assert_eq!(found("find=the%20today"), door);
+    assert_eq!(found("find=the%2028/12/2001"), Vec::<String>::new());
+    let said = place.get("/api/conversations?find=done").body;
+    let line = &said["projects"][0]["sessions"][0]["found"];
+    assert_eq!(
+        (&line["word"], &line["before"]),
+        (&json!("done"), &json!(""))
+    );
     assert_eq!(found("find=window"), Vec::<String>::new());
     assert_eq!(
         found("find="),

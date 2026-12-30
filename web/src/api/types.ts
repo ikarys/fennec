@@ -36,6 +36,17 @@ export interface Entry {
   count: string;
   meta: string;
   updated: number;
+  /** Where the words the user looks for are, when they are in a message. */
+  found: Found | null;
+}
+
+/** A word in a message. */
+export interface Found {
+  /** The time of the message: it names it. */
+  at: number;
+  before: string;
+  word: string;
+  after: string;
 }
 
 /** What is inside a branch, to say it when it is folded. */

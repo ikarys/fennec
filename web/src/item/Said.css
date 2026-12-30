@@ -97,6 +97,19 @@
   padding-block: 4px;
 }
 
+/* Where the words that were looked for are. It says it, then leaves the message as it is. */
+.said--found {
+  outline: 1px solid transparent;
+  animation: found 4s ease-out;
+}
+
+@keyframes found {
+  0%,
+  60% {
+    outline-color: var(--you);
+  }
+}
+
 /* Narrow: the words take the whole width, the rest goes under them. */
 @media (max-width: 720px) {
   .said__line {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { arrange } from "../api/client";
 import type { Action, Decision } from "../api/client";
@@ -30,6 +30,8 @@ import "./ItemPage.css";
 /** Props for {@link ItemPage}. */
 export interface ItemPageProps {
   item: Item;
+  /** The message to go to, named by its time. Another object goes there again. */
+  aim?: { at: number } | null;
   /** `null` when it does not answer. */
   model: ModelStatus | null;
   /** Pictures are shown in the text, not only linked. */
@@ -47,7 +49,7 @@ export interface ItemPageProps {
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, model, pictures, act, fork, accept, begin }: ItemPageProps) {
+export function ItemPage({ item, aim = null, model, pictures, act, fork, accept, begin }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
@@ -76,6 +78,18 @@ export function ItemPage({ item, model, pictures, act, fork, accept, begin }: It
     // Who went up is reading something else.
     if (part === "log" && !awaits && following) answer();
   }, [awaits]);
+  // Last: it wins over the two above.
+  const reached = useRef<typeof aim>(null);
+  useLayoutEffect(() => {
+    if (aim === null || reached.current === aim) return;
+    if (part !== "log") {
+      go("log");
+      return;
+    }
+    reached.current = aim;
+    const message = view.current?.querySelector<HTMLElement>(".said--found");
+    if (message) goTo(message.offsetTop);
+  }, [aim, part]);
 
   const review = approval !== null && (
     <ApprovalCard
@@ -112,7 +126,7 @@ export function ItemPage({ item, model, pictures, act, fork, accept, begin }: It
         </Card>
       ),
     workflow: () => item.job && <WorkflowPart job={item.job} />,
-    log: () => <Log messages={messages} live={live} goBack={{ fork, replay: (at, text) => act("replay", { at, text }) }} />,
+    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text) => act("replay", { at, text }) }} />,
   };
   const show = (path: string): void => {
     preview.show(path);

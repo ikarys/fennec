@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::conversation::{Conversation, Phase};
 use crate::text::plural;
+use crate::view::search::Found;
 use crate::view::standing::{Bucket, Standing};
 
 /// Key of the conversations that work in no folder.
@@ -35,7 +36,7 @@ impl Project {
 }
 
 /// One line of the tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Entry {
     /// Its conversation.
     pub id: String,
@@ -53,6 +54,8 @@ pub struct Entry {
     pub meta: String,
     /// Last change, in whole seconds.
     pub updated: u64,
+    /// Where the words the user looks for are, when they are in a message.
+    pub found: Option<Found>,
 }
 
 impl Entry {
@@ -102,6 +105,7 @@ impl Entry {
                 .as_secs(),
             project,
             standing,
+            found: None,
         }
     }
 }

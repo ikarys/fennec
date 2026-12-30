@@ -34,6 +34,24 @@ pub fn plural(count: usize, word: &str) -> String {
     format!("{count} {word}{}", if count == 1 { "" } else { "s" })
 }
 
+/// A text without capitals nor accents, to compare it. It has as many characters.
+pub fn plain(text: &str) -> String {
+    // ponytail: the letters of western Europe, written as one character. A crate folds the others if they are needed.
+    let letter = |c: char| match c.to_lowercase().next().unwrap_or(c) {
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+        'ç' => 'c',
+        'è' | 'é' | 'ê' | 'ë' => 'e',
+        'ì' | 'í' | 'î' | 'ï' => 'i',
+        'ñ' => 'n',
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
+        'ù' | 'ú' | 'û' | 'ü' => 'u',
+        'ÿ' => 'y',
+        '’' => '\'',
+        lower => lower,
+    };
+    text.chars().map(letter).collect()
+}
+
 /// How long something took: "0.4 s", "12 s", "3 min 5 s", "1 h 2 min".
 pub fn lasted(ms: u64) -> String {
     if ms < 9950 {
@@ -102,6 +120,11 @@ pub fn complaint(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_text_has_no_capital_nor_accent_and_the_same_length() {
+        assert_eq!(plain("Où ÇA, l’Été ? İ"), "ou ca, l'ete ? i");
+    }
 
     #[test]
     fn clip_keeps_both_ends_at_whole_lines() {

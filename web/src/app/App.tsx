@@ -58,6 +58,12 @@ export function App() {
   const [setting, setSetting] = useState(false);
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
+  /** The message to open a session at: where the words looked for were found. */
+  const [aim, setAim] = useState<{ id: string; at: number } | null>(null);
+  const openAt = (id: string, at?: number): void => {
+    setAim(at === undefined ? null : { id, at });
+    open(id);
+  };
 
   const start = (where: Place): void => {
     // The line must be there to be written in.
@@ -73,10 +79,10 @@ export function App() {
   const move = (step: 1 | -1): void => {
     if (screen !== "sessions") return;
     // Only what is shown: folded branches are skipped. The address is ahead of the page: two quick presses move twice.
-    const ids = [...document.querySelectorAll<HTMLElement>(".leaf")].map((line) => line.dataset.id ?? "");
-    const at = ids.indexOf(window.location.hash.slice(1));
-    const next = ids[at < 0 ? (step > 0 ? 0 : ids.length - 1) : Math.max(0, Math.min(ids.length - 1, at + step))];
-    if (next !== undefined) open(next);
+    const lines = [...document.querySelectorAll<HTMLElement>(".leaf")].map((line) => line.dataset);
+    const now = lines.findIndex(({ id }) => id === window.location.hash.slice(1));
+    const next = lines[now < 0 ? (step > 0 ? 0 : lines.length - 1) : Math.max(0, Math.min(lines.length - 1, now + step))];
+    if (next?.id !== undefined) openAt(next.id, next.at === undefined ? undefined : Number(next.at));
   };
   useKeys({ move, start: startHere });
 
@@ -101,6 +107,7 @@ export function App() {
       <ItemPage
         key={of.id}
         item={of}
+        aim={aim?.id === of.id ? aim : null}
         model={fennec.model}
         pictures={!linked}
         act={act}
@@ -144,7 +151,7 @@ export function App() {
           <SessionTree
             tree={tree}
             current={session}
-            onOpen={open}
+            onOpen={openAt}
             onNew={start}
             onArrange={(what, body) => attempt(() => api.arrange(what, body))}
             onName={api.arrange}

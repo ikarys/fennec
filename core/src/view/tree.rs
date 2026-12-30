@@ -3,42 +3,13 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::conversation::Conversation;
 use crate::library::Library;
 use crate::view::entry::{Entry, NO_FOLDER, Project, key_of, urgency};
+use crate::view::search::Search;
 use crate::view::standing::Bucket;
-
-/// Sessions the user can ask to see alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Only {
-    /// The ones that wait for them.
-    You,
-    /// The ones being worked on.
-    Working,
-}
-
-impl Only {
-    /// Where these sessions stand.
-    fn bucket(self) -> Bucket {
-        match self {
-            Self::You => Bucket::Needs,
-            Self::Working => Bucket::Running,
-        }
-    }
-}
-
-/// What the user looks for. Nothing in it keeps everything.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct Search {
-    /// Words of the title, the project or the group, in any order.
-    pub find: String,
-    /// Sessions that stand somewhere.
-    pub only: Option<Only>,
-}
 
 /// Every project, with what it holds.
 #[derive(Debug, Serialize)]
@@ -115,30 +86,25 @@ impl Holds {
 impl Tree {
     /// Builds the tree, narrowed to what the user looks for.
     pub fn of(conversations: &[Conversation], library: &Library, search: &Search) -> Self {
-        let words: Vec<String> = search
-            .find
-            .split_whitespace()
-            .map(str::to_lowercase)
-            .collect();
-        let narrowed = !words.is_empty() || search.only.is_some();
+        let narrowed = search.narrows();
         let mut all: Vec<(&Conversation, Entry)> =
             conversations.iter().map(|c| (c, Entry::of(c))).collect();
         // By what was said last: a session at work changes all the time, and must not jump about for it.
         all.sort_by(|(a, _), (b, _)| spoke(b).total_cmp(&spoke(a)).then(a.id.cmp(&b.id)));
-        let wanted = |c: &Conversation, entry: &Entry| {
-            let place = format!("{} {} {}", c.title, entry.project, library.group_of(&c.id));
-            let place = place.to_lowercase();
-            search
-                .only
-                .is_none_or(|only| only.bucket() == entry.standing.bucket)
-                && words.iter().all(|word| place.contains(word))
-        };
+        let found: Vec<(&Conversation, Entry)> = all
+            .iter()
+            .filter_map(|(c, entry)| {
+                let mut entry = entry.clone();
+                let kept = search.finds(c, library.group_of(&c.id), &mut entry);
+                kept.then_some((*c, entry))
+            })
+            .collect();
         let projects: Vec<Branch> = projects(conversations, library)
             .into_iter()
             .map(|project| {
-                let inside = all
+                let inside = found
                     .iter()
-                    .filter(|(c, entry)| key_of(c) == project.key && wanted(c, entry))
+                    .filter(|(c, _)| key_of(c) == project.key)
                     .map(|(_, entry)| entry.clone())
                     .collect();
                 Branch::of(project, inside, library, narrowed)
@@ -151,10 +117,10 @@ impl Tree {
             .filter(|(_, entry)| entry.standing.bucket == Bucket::Needs)
             .min_by_key(|(c, entry)| (urgency(c.phase), Reverse(entry.updated)));
         Self {
-            empty: match (projects.is_empty(), words.is_empty()) {
-                (false, _) => "",
-                (true, false) => "No session with these words.",
-                (true, true) => "Nothing here now.",
+            empty: if projects.is_empty() {
+                search.nothing()
+            } else {
+                ""
             },
             narrowed,
             you: holds.you,
@@ -222,6 +188,7 @@ fn spoke(c: &Conversation) -> f64 {
 mod tests {
     use super::*;
     use crate::conversation::{Phase, Role};
+    use crate::view::search::Only;
 
     fn session(id: &str, source: Option<&str>, phase: Phase, at: f64) -> Conversation {
         let mut c = Conversation::new(id.into(), source.map(Into::into), 0.0);
@@ -291,6 +258,7 @@ mod tests {
             let search = Search {
                 find: find.into(),
                 only,
+                ..Search::default()
             };
             Tree::of(&all(), &library(), &search)
         };
@@ -306,9 +274,7 @@ mod tests {
         assert_eq!((tree.you, tree.working), (2, 1));
         let tree = look("", Some(Only::Working));
         assert_eq!(ids(&tree.projects[0].sessions), ["work"]);
-        assert_eq!(
-            look("work", Some(Only::You)).empty,
-            "No session with these words."
-        );
+        let nothing = look("work", Some(Only::You)).empty;
+        assert!(nothing.starts_with("No session with these words."));
     }
 }

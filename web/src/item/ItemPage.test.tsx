@@ -16,12 +16,12 @@ const said = (role: Message["role"], text: string): Message => ({ role, text, wo
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
 const LOG = tab("log", "Chat");
 /** The page of a conversation; with a sheet, that is what opens. */
-const show = (changes: Partial<Item>) => {
+const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(true);
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} model={null} pictures act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} model={null} pictures act={doing} fork={async () => undefined} accept={async () => undefined} begin={begin} />;
   };
   const shown = render(page(changes));
   return {
@@ -280,6 +280,20 @@ test("an answer is read from its start, unless the user reads something else", (
     expect(view.scrollTop).toBe(then);
     cleanup();
   }
+});
+
+test("a message that was looked for is opened once, whatever is in front", async () => {
+  const at = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("said--found") ? 120 : 0;
+  });
+  const messages = [said("user", "Do it"), { ...said("agent", "Done"), at: 12.5 }, said("user", "Thanks")];
+  const page = show({ messages, tabs: [tab("now", "Result"), LOG], front: "now" }, { at: 12.5 });
+  expect(document.querySelector(".said--found")?.textContent).toContain("Done");
+  expect(document.querySelector(".item__body")?.scrollTop).toBe(120);
+  await press(/^Result/);
+  page.change({ updated: 2 });
+  expect(document.querySelector(".said--found")).toBeNull();
+  at.mockRestore();
 });
 
 test("opening a step stops following: what comes next does not push it away", () => {

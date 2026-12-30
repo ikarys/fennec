@@ -24,7 +24,8 @@ export interface SessionTreeProps {
   tree: Tree;
   /** The open session. */
   current: string | null;
-  onOpen: (id: string) => void;
+  /** Opens a session, at a message when words were found there. */
+  onOpen: (id: string, at?: number) => void;
   onNew: (place: Place) => void;
   onArrange: (what: Arrangement, body: object) => Promise<unknown>;
   /** The same for a name being typed. A refusal is thrown: its field shows it. */
