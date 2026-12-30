@@ -1,6 +1,7 @@
 import { createContext, isValidElement, useContext } from "react";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
+import { Code } from "./Code";
 import { Icon } from "./Icon";
 import "./CodeBlock.css";
 
@@ -8,15 +9,17 @@ import "./CodeBlock.css";
 export const RunContext = createContext<((text: string) => Promise<unknown>) | null>(null);
 
 /** Blocks that are commands, for the shell of the terminal. */
-const COMMANDS = /\blanguage-(bash|sh|shell|zsh|console|shellsession)\b/;
+const COMMANDS = ["bash", "sh", "shell", "zsh", "console", "shellsession"];
 
 /** A block of code. Commands have a button that runs them. */
 export function CodeBlock({ children }: { children?: ReactNode }) {
   const run = useContext(RunContext);
   const code = isValidElement<{ className?: string; children?: ReactNode }>(children) ? children.props : {};
   const text = typeof code.children === "string" ? code.children : "";
-  const block = <pre>{children}</pre>;
-  if (run === null || text.trim() === "" || !COMMANDS.test(code.className ?? "")) return block;
+  const language = /\blanguage-(\S+)/.exec(code.className ?? "")?.[1] ?? "";
+  // The end of its last line is no line of its own.
+  const block = <Code text={text.replace(/\n$/, "")} language={language} />;
+  if (run === null || text.trim() === "" || !COMMANDS.includes(language)) return block;
   return (
     <div className="codeblock">
       {block}

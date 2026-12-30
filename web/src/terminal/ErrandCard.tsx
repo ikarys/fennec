@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Errand, Word } from "../api/step-types";
 import { Button } from "../ui/Button";
+import { Code } from "../ui/Code";
 import { Icon } from "../ui/Icon";
 import "./ErrandCard.css";
 
@@ -20,7 +21,7 @@ export function ErrandCard({ errand: { command, why, by_hand, repeats }, onWord 
         <b>Run this on your machine?</b>
         {why}
       </p>
-      <pre>{command}</pre>
+      <Code text={command} language="bash" />
       <div className="errand__acts">
         {!by_hand && (
           <Button kind="primary" hot="a" arm onPress={() => onWord(again ? "session" : "run")}>

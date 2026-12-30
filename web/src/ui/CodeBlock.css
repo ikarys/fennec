@@ -1,5 +1,6 @@
 .codeblock {
   position: relative;
+  color-scheme: dark;
 }
 
 /* The button never covers the end of a line. */
