@@ -34,6 +34,8 @@ pub fn read(url: &str, line: &Value) -> Option<Served> {
     let gives = line["architecture"]["output_modalities"].as_array();
     let gives = gives.filter(|gives| !gives.is_empty());
     let makes = |what: &str| gives.map(|gives| gives.iter().any(|one| one == what));
+    // A name llama-swap gives to one of its other models: it is in the list already, and nothing is told of this one.
+    let shortcut = line["meta"]["llamaswap"]["type"] == "profile";
     let name = line["name"].as_str().filter(|name| !name.is_empty());
     Some(Served {
         known: Known {
@@ -47,7 +49,8 @@ pub fn read(url: &str, line: &Value) -> Option<Served> {
             url: url.into(),
             id: id.into(),
         },
-        talks: makes("text").unwrap_or(true)
+        talks: !shortcut
+            && makes("text").unwrap_or(true)
             && model::window(line).is_none_or(|window| window >= SMALLEST),
         draws: makes("image").unwrap_or(false),
     })
@@ -89,6 +92,13 @@ mod tests {
         };
         assert!(!talks(2048) && talks(8192));
         assert!(talks(0), "it was not told");
+    }
+
+    #[test]
+    fn a_shortcut_to_another_model_is_not_offered() {
+        let line = |kind: &str| json!({ "id": "llm", "meta": { "llamaswap": { "type": kind } } });
+        assert!(!of(&line("profile")).talks);
+        assert!(of(&line("model")).talks);
     }
 
     #[test]
