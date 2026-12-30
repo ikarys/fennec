@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::command::{self, Piece};
 use crate::conversation::{Conversation, Message, Role};
+use crate::handed::{self, Handed};
 use crate::text::plural;
 use crate::view::steps::{self, Work};
 
@@ -14,6 +15,8 @@ pub struct Said<'a> {
     pub role: Role,
     /// What is said, in Markdown for the agent.
     pub text: &'a str,
+    /// The files the user handed with it.
+    pub files: Vec<Handed>,
     /// How it starts when it calls a command, like `/fix`. "" when it does not.
     pub command: &'a str,
     /// What the model got in its place. Empty when it got the same.
@@ -67,10 +70,15 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
     messages
         .zip(offers)
         .map(|(message, offers)| {
+            let (text, files) = match message.role {
+                Role::User => handed::split(&message.text),
+                _ => (message.text.as_str(), Vec::new()),
+            };
             let (time, speed) = steps::took(message.took.as_ref());
             Said {
                 role: message.role,
-                text: &message.text,
+                text,
+                files,
                 command: call(message),
                 prompt: &message.prompt,
                 work: Work::of(&message.steps),
@@ -218,6 +226,20 @@ mod tests {
         assert_eq!(kinds(&c)[2], [Kind::Copy]);
         let notes: Vec<_> = all(&c).iter().map(|said| said.note).collect();
         assert_eq!(notes[1..3], ["", "read while it worked"]);
+    }
+
+    #[test]
+    fn the_files_of_a_request_are_shown_apart_from_its_words() {
+        let mut c = talked();
+        for at in [0, 1] {
+            c.messages[at].text = "Look\n\n.fennec/a.png".into();
+        }
+        let shown = all(&c);
+        assert_eq!(
+            (shown[0].text, shown[0].files[0].name.as_str()),
+            ("Look", "a.png")
+        );
+        assert!(shown[1].files.is_empty() && shown[1].text.ends_with(".png"));
     }
 
     #[test]

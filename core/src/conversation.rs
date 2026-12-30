@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::changes::Change;
 use crate::command::{self, Piece, Words};
 use crate::factory::job::Job;
+use crate::handed;
 use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, TaskStatus};
 use crate::prepared::Prepared;
@@ -442,7 +443,7 @@ impl Conversation {
                     self.waiting.push(Waiting { text, prompt, at });
                     return Ok(Heard::Noted);
                 }
-                let title = shorten(&words.text, TITLE_WIDTH);
+                let title = shorten(&handed::title(&words.text), TITLE_WIDTH);
                 self.messages.push(Message::heard(words, now));
                 self.asked.clear();
                 self.waiting.clear();

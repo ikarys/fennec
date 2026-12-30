@@ -1,6 +1,6 @@
 //! Talking, and the plan that comes out of it.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::place::{Place, log, plan};
 
@@ -170,4 +170,50 @@ fn the_instructions_of_the_project_go_with_each_message_as_the_user_has_them() {
     let given = ["Use tabs.", "Use spaces.", "Use spaces."].map(|text| Some(text.to_owned()));
     assert_eq!(place.guides(), given, "what the agent wrote waits");
     assert_eq!(place.show(&place.conversation(""))["guide"], json!(null));
+}
+
+/// Hands a file to the agent of a conversation: what the page gets.
+fn hand(place: &Place, id: &str, name: &str) -> Value {
+    let bytes = [("Content-Type", "application/octet-stream")];
+    let path = format!("/api/conversations/{id}/files?name={name}");
+    place
+        .request("POST", &path, &bytes, Some("bytes".into()))
+        .body
+}
+
+#[test]
+fn a_file_goes_with_a_message_and_is_shown_apart_from_its_words() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    let shot = hand(&place, &id, "shot.PNG");
+    let path = ".fennec/shot.PNG";
+    assert_eq!(
+        shot,
+        json!({ "path": path, "name": "shot.PNG", "kind": "picture" })
+    );
+    place.says("Seen.");
+    let said = json!({ "text": "", "files": [path] });
+    place.act(&id, "messages", &said);
+    let c = place.rest(&id);
+    assert_eq!(place.prompts(), [path]);
+    assert_eq!((&c["title"], log(&c)[0]), (&json!("shot.PNG"), ""));
+    assert_eq!(c["messages"][0]["files"], json!([shot]));
+
+    let at = &c["messages"][0]["at"];
+    let again = |files: Value| {
+        let body = json!({ "at": at, "text": "Look", "files": files });
+        place.post(&format!("/api/conversations/{id}/replay"), &body)
+    };
+    assert_eq!(again(json!([".fennec/gone.png"])).status, 400);
+    place.says("Looked.");
+    assert_eq!(again(json!([path])).status, 200);
+    let c = place.rest(&id);
+    assert_eq!(
+        (log(&c)[0], &c["messages"][0]["files"]),
+        ("Look", &json!([shot]))
+    );
+    assert_eq!(place.prompts()[1], format!("Look\n\n{path}"));
+    let nothing = json!({ "text": " ", "files": [] });
+    let refused = place.post(&format!("/api/conversations/{id}/messages"), &nothing);
+    assert_eq!(refused.status, 400);
 }

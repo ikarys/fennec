@@ -214,9 +214,19 @@ export interface Piece {
 }
 
 /** One entry of the log. */
+export interface Handed {
+  /** Where it is kept: it names the file in what is sent. */
+  path: string;
+  name: string;
+  kind: "picture" | "file";
+}
+
+/** One message of the log. */
 export interface Message {
   role: "user" | "agent" | "system";
   text: string;
+  /** The files the user handed with it. */
+  files: Handed[];
   /** How it starts when it calls a command, like `/fix`. "" when it does not. */
   command: string;
   /** What the model got in its place. Empty when it got the same. */
@@ -272,6 +282,7 @@ export interface Approval {
 /** A message that waits to be read. */
 export interface Waiting {
   text: string;
+  files: Handed[];
   /** When it was said. It names the message in what is asked. */
   at: number;
   /** When it will be read. */
@@ -283,6 +294,7 @@ export interface ComposerState {
   target: string;
   placeholder: string;
   next: string;
+  next_files: Handed[];
   leave: string;
   /** What was said while it works, and not read yet. */
   waiting: Waiting[];

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../api/client";
 import { listen } from "../api/events";
-import type { Accepted, Brain, Change, Item, MindChange, ModelStatus, Search, Tree } from "../api/types";
+import type { Accepted, Brain, Change, Handed, Item, MindChange, ModelStatus, Search, Tree } from "../api/types";
 import { call } from "./call";
 import { isBlank, open, useAddress } from "./useAddress";
 import { useAttempt } from "./useAttempt";
@@ -35,7 +35,7 @@ export interface Fennec {
   act: (action: api.Action, body?: object) => Promise<boolean>;
   accept: (decision: api.Decision) => Promise<Accepted | undefined>;
   /** Says something, in a new conversation when none is open. */
-  say: (text: string, folder: string, group: string) => Promise<boolean>;
+  say: (text: string, files: string[], folder: string, group: string) => Promise<boolean>;
   /** Hands a file to the agent, in a new conversation when none is open. Resolves to where it went, `null` when it did not. */
   give: (file: File, folder: string, group: string) => Promise<Given | null>;
   /** Starts a conversation in a folder. A refusal is thrown: the dialog shows it. */
@@ -48,8 +48,7 @@ export interface Fennec {
 export interface Given {
   /** The conversation it is in: what is typed about it is for that one. */
   place: string;
-  /** Where it is kept there. */
-  path: string;
+  file: Handed;
 }
 
 /** Keeps the page in step with the server. */
@@ -219,21 +218,21 @@ export function useFennec(): Fennec {
           place = made.id;
           await enter(made);
         }
-        return { place, path: await api.hand(place, file) };
+        return { place, file: await api.hand(place, file) };
       });
       return given ?? null;
     },
-    say: async (text, folder, group) => {
-      if (item !== null) return act("messages", { text });
+    say: async (text, files, folder, group) => {
+      if (item !== null) return act("messages", { text, files });
       const sent = await attempt(async () => {
         // Open, but not read yet: the words are for it, not for a new one.
         if (id !== null) {
-          keep(await api.act(id, "messages", { text }));
+          keep(await api.act(id, "messages", { text, files }));
           return true;
         }
         const made = await api.createItem(folder, group, text);
         wanted.current.id = made.id;
-        keep(await api.act(made.id, "messages", { text }));
+        keep(await api.act(made.id, "messages", { text, files }));
         open(made.id);
         return true;
       });

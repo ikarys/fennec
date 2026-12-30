@@ -1,34 +1,56 @@
 import { useReducer } from "react";
+import type { Handed } from "../api/types";
+
+/** What is prepared in one place and not sent yet. */
+export interface Kept {
+  text: string;
+  /** The files that go with it. */
+  files: Handed[];
+}
 
 const nameOf = (place: string): string => `draft ${place}`;
+const filesOf = (place: string): string => `files ${place}`;
 
-/** Writes what is typed in one place, "" for nothing. */
-function write(place: string, text: string): void {
-  if (text === "") localStorage.removeItem(nameOf(place));
-  else localStorage.setItem(nameOf(place), text);
+/** Keeps a text under a name, "" for nothing. */
+function keep(name: string, text: string): void {
+  if (text === "") localStorage.removeItem(name);
+  else localStorage.setItem(name, text);
+}
+
+function write(place: string, { text, files }: Kept): void {
+  keep(nameOf(place), text);
+  keep(filesOf(place), files.length === 0 ? "" : JSON.stringify(files));
+}
+
+function read(place: string): Kept {
+  const files = JSON.parse(localStorage.getItem(filesOf(place)) ?? "[]") as Handed[];
+  return { text: localStorage.getItem(nameOf(place)) ?? "", files };
+}
+
+/** Two of them as one, the second under the first. */
+export function together(first: Kept, second: Kept): Kept {
+  const text = [first.text, second.text].filter((one) => one.trim() !== "").join("\n");
+  return { text, files: [...first.files, ...second.files] };
+}
+
+/** Moves what is prepared in one place under what is in another: a session that starts takes what was typed before it. */
+export function moveKept(from: string, to: string): void {
+  const moved = together(read(to), read(from));
+  write(from, { text: "", files: [] });
+  write(to, moved);
 }
 
 /**
- * Moves what is typed in one place under what is typed in another, changed on the way: a session that starts takes
- * the words typed before it.
- */
-export function moveKept(from: string, to: string, change: (now: string) => string): void {
-  const typed = [to, from].map((place) => localStorage.getItem(nameOf(place)) ?? "").filter((text) => text !== "");
-  write(from, "");
-  write(to, change(typed.join("\n")));
-}
-
-/**
- * What is typed in one place and not sent yet. It stays there, through a reload too.
+ * What is prepared in one place and not sent yet. It stays there, through a reload too.
  *
- * The changes made with a setter go to the place it was given for, even when another one is shown since.
+ * The changes are made to the place they are given for, even when another one is shown since.
  */
-export function useKept(place: string): [string, (change: (now: string) => string) => void] {
+export function useKept(place: string): [Kept, (change: (now: Kept) => Partial<Kept>, at?: string) => void] {
   const [, redraw] = useReducer((times: number) => times + 1, 0);
-  const read = (): string => localStorage.getItem(nameOf(place)) ?? "";
-  const change = (to: (now: string) => string): void => {
-    write(place, to(read()));
+  const change = (to: (now: Kept) => Partial<Kept>, at = place): void => {
+    const now = read(at);
+    write(at, { ...now, ...to(now) });
     redraw();
   };
-  return [read(), change];
+  return [read(place), change];
 }

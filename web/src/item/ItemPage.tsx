@@ -137,7 +137,7 @@ export function ItemPage({ item, aim = null, model, pictures, act, fork, accept,
         </Card>
       ),
     workflow: () => item.job && <WorkflowPart job={item.job} />,
-    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text) => act("replay", { at, text }) }} keeping={keeping} />,
+    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text, files) => act("replay", { at, text, files }) }} keeping={keeping} />,
   };
   const show = (path: string): void => {
     preview.show(path);

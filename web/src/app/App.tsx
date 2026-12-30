@@ -36,6 +36,7 @@ const fresh = ({ label, group }: Place): ComposerState => ({
   target: ["New", ...(label === "" ? [] : ["in", label]), ...(group === "" ? [] : ["/", group])].join(" "),
   placeholder: "Say what you want",
   next: "",
+  next_files: [],
   leave: "",
   waiting: [],
   can_stop: false,
@@ -137,12 +138,13 @@ export function App() {
         state={of?.composer ?? fresh(place)}
         brain={of === null ? fennec.brain : of.brain}
         closed={of?.prepared != null}
+        filesUrl={of?.files_url ?? ""}
         error={fennec.error}
         onMind={fennec.think}
-        onSend={(text) => fennec.say(text, place.folder, place.group)}
+        onSend={(text, files) => fennec.say(text, files, place.folder, place.group)}
         onStop={() => act("stop")}
         onUnsay={(at) => act("unsay", { at })}
-        onHandOver={(text) => act("handoff", { text })}
+        onHandOver={(text, files) => act("handoff", { text, files })}
         onGive={(file) => fennec.give(file, place.folder, place.group)}
         onNew={startHere}
         onMove={move}

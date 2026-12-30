@@ -1,17 +1,18 @@
 import { useId, useRef, useState } from "react";
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from "react";
 import type { Here } from "../api/client";
-import type { Brain, ComposerState, MindChange, Waiting } from "../api/types";
+import type { Brain, ComposerState, Handed, MindChange, Waiting } from "../api/types";
 import { CommandList, optionOf } from "../commands/CommandList";
 import { Expects } from "../commands/Expects";
 import { useCommands } from "../commands/useCommands";
+import { HandedFiles } from "../files/HandedFiles";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Line } from "./Line";
-import { useQuoted, withFile, withQuote } from "./quote";
+import { useQuoted, withQuote } from "./quote";
 import { WaitingRow } from "./WaitingRow";
-import { moveKept, useKept } from "./useKept";
+import { moveKept, together, useKept } from "./useKept";
 import "./Composer.css";
 
 /** Props for {@link Composer}. */
@@ -25,19 +26,21 @@ export interface ComposerProps {
   brain: Brain | null;
   /** Nothing can be said here: only what went wrong shows. What was typed stays. */
   closed: boolean;
+  /** Address of the files of the conversation, ended by `/`. */
+  filesUrl: string;
   /** What went wrong last, "" when nothing did. */
   error: string;
   /** Chooses who answers, from the next message on. */
   onMind: (change: MindChange) => Promise<unknown>;
-  /** Sends; resolves to whether it went. */
-  onSend: (text: string) => Promise<boolean>;
+  /** Sends, with the files at these paths; resolves to whether it went. */
+  onSend: (text: string, files: string[]) => Promise<boolean>;
   onStop: () => Promise<unknown>;
   /** Takes back a message that waits, named by its time; resolves to whether it was still time. */
   onUnsay: (at: number) => Promise<boolean>;
   /** Hands the work over, with what is written; resolves to whether it went. */
-  onHandOver: (text: string) => Promise<boolean>;
-  /** Hands a file to the agent; resolves to the place it went and its path there, `null` when it did not go. */
-  onGive: (file: File) => Promise<{ place: string; path: string } | null>;
+  onHandOver: (text: string, files: string[]) => Promise<boolean>;
+  /** Hands a file to the agent; resolves to the place it went and what it is there, `null` when it did not go. */
+  onGive: (file: File) => Promise<{ place: string; file: Handed } | null>;
   /** Starts another session. */
   onNew: () => void;
   /** Moves in the tree, from an empty line. */
@@ -46,54 +49,60 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, closed, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, onMove } = props;
-  const [text, setText] = useKept(place);
+  const { place, here, state, brain, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, onMove } = props;
+  const [{ text, files }, change] = useKept(place);
+  const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   const [sending, setSending] = useState(false);
+  /** Files are on their way: a message sent now would leave without them. */
+  const [taking, setTaking] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
 
-  const give = async (to: (text: string) => Promise<boolean>): Promise<void> => {
+  const give = async (to: ComposerProps["onSend"]): Promise<void> => {
     const said = text.trim();
-    if (sending) return;
+    if (sending || taking) return;
     setSending(true);
-    const sent = await to(said);
+    const paths = files.map((file) => file.path);
+    const sent = await to(said, paths);
     setSending(false);
-    // What was typed meanwhile stays.
-    if (sent) setText((now) => (now.trim() === said ? "" : now));
+    // What was typed or added meanwhile stays.
+    if (sent) change((now) => ({ text: now.text.trim() === said ? "" : now.text, files: now.files.filter((file) => !paths.includes(file.path)) }));
   };
   const send = async (): Promise<void> => {
-    if (text.trim() !== "") await give(onSend);
+    if (text.trim() !== "" || files.length > 0) await give(onSend);
   };
   const takeNext = (): void => {
-    setText(() => state.next);
+    change(() => ({ text: state.next, files: state.next_files }));
     field.current?.focus();
   };
   /** Puts a message that waits back in the line, before what is being typed. */
-  const change = async ({ text: said, at }: Waiting): Promise<void> => {
+  const takeBack = async ({ text: said, files: given, at }: Waiting): Promise<void> => {
     if (!(await onUnsay(at))) return;
-    setText((now) => (now.trim() === "" ? said : `${said}\n${now}`));
+    change((now) => together({ text: said, files: given }, now));
     field.current?.focus();
   };
   useQuoted((passage) => {
     setText((now) => withQuote(now, passage));
     field.current?.focus();
   });
-  /** Hands over the files pasted or dropped, and names each in the line. Resolves once all went. */
-  const take = async (files: FileList): Promise<void> => {
-    for (const file of files) {
+  /** Hands over the files picked, pasted or dropped: they show above the words. Resolves once all went. */
+  const take = async (picked: File[]): Promise<void> => {
+    setTaking(true);
+    for (const file of picked) {
       const given = await onGive(file);
-      if (given === null) return;
-      const name = (now: string): string => withFile(now, given.path);
+      if (given === null) break;
       // A session that this file started takes what was typed before it.
-      if (given.place === place) setText(name);
-      else moveKept(place, given.place, name);
+      if (given.place !== place) moveKept(place, given.place);
+      change((now) => ({ files: [...now.files, given.file] }), given.place);
     }
+    setTaking(false);
     field.current?.focus();
   };
-  const carried = (event: ClipboardEvent | DragEvent, files: FileList | undefined): void => {
-    if (closed || files === undefined || files.length === 0) return;
+  const carried = (event: ClipboardEvent | DragEvent, given: FileList | undefined): void => {
+    if (closed || given === undefined || given.length === 0) return;
     event.preventDefault();
-    void take(files);
+    void take([...given]);
   };
   const commands = useCommands(text, here, (picked) => {
     setText(() => (picked.do === "write" ? picked.text : ""));
@@ -102,7 +111,7 @@ export function Composer(props: ComposerProps) {
     if (picked.do === "new") onNew();
   });
   const list = `${id}-commands`;
-  const offers = text === "" && state.next !== "";
+  const offers = text === "" && files.length === 0 && (state.next !== "" || state.next_files.length > 0);
   const press = (event: KeyboardEvent): void => {
     if (commands.press(event)) return;
     if (offers && event.key === "Tab" && !event.shiftKey) {
@@ -131,7 +140,7 @@ export function Composer(props: ComposerProps) {
         </p>
       )}
       {state.waiting.map((message) => (
-        <WaitingRow key={message.at} message={message} onChange={() => change(message)} onRemove={() => onUnsay(message.at)} />
+        <WaitingRow key={message.at} message={message} filesUrl={filesUrl} onChange={() => takeBack(message)} onRemove={() => onUnsay(message.at)} />
       ))}
       {!closed && <CommandList id={list} picks={commands.picks} chosen={commands.chosen} onPoint={commands.point} onPick={commands.pick} />}
       {!closed && commands.picks.length === 0 && commands.command !== null && <Expects command={commands.command} />}
@@ -142,6 +151,7 @@ export function Composer(props: ComposerProps) {
         onDragOver={(event) => event.dataTransfer.types.includes("Files") && event.preventDefault()}
         onDrop={(event) => carried(event, event.dataTransfer.files)}
       >
+        <HandedFiles files={files} url={filesUrl} onRemove={(path) => change((now) => ({ files: now.files.filter((file) => file.path !== path) }))} />
         <Line
           id={id}
           ref={field}
@@ -154,6 +164,22 @@ export function Composer(props: ComposerProps) {
           list={commands.picks.length > 0 ? { id: list, chosen: optionOf(list, commands.chosen) } : undefined}
         />
         <div className="composer__bar">
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            aria-label="Files to add"
+            onChange={(event) => {
+              const picked = [...(event.target.files ?? [])];
+              // The same file can be picked again.
+              event.target.value = "";
+              void take(picked);
+            }}
+          />
+          <Button kind="icon" title="Add files or pictures" disabled={taking} onPress={() => picker.current?.click()}>
+            <Icon name="plus" />
+          </Button>
           <label className="composer__target" htmlFor={id}>
             {state.target}
           </label>
@@ -175,7 +201,7 @@ export function Composer(props: ComposerProps) {
                 I leave you to it
               </Button>
             )}
-            <Button kind="primary" title="Enter sends, Shift+Enter starts a line" onPress={send}>
+            <Button kind="primary" title="Enter sends, Shift+Enter starts a line" disabled={taking} onPress={send}>
               <Icon name="send" />
               Send
             </Button>

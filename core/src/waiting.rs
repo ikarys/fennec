@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::{Piece, Words};
 use crate::conversation::{Conversation, Heard, Message, Phase, Refused, Role};
+use crate::handed;
 use crate::prompts::{self, fill};
 use crate::step::Step;
 
@@ -128,7 +129,15 @@ fn joined(waiting: &[Waiting]) -> Option<Words> {
             prompt.extend(said.prompt.iter().cloned());
         }
     }
-    let text = texts.join("\n\n");
+    // The files of all go at the end, where they are read apart from the words.
+    let (words, files): (Vec<&str>, Vec<_>) = texts.iter().map(|text| handed::split(text)).unzip();
+    let words: Vec<&str> = words.into_iter().filter(|text| !text.is_empty()).collect();
+    let paths: Vec<&str> = files
+        .iter()
+        .flatten()
+        .map(|file| file.path.as_str())
+        .collect();
+    let text = handed::join(&words.join("\n\n"), &paths);
     (!texts.is_empty()).then_some(Words { text, prompt })
 }
 
@@ -205,6 +214,17 @@ mod tests {
         );
         assert!(c.busy && c.waiting.is_empty() && !c.messages[1].midway);
         assert_eq!(c.hear_late(5.0), None);
+    }
+
+    #[test]
+    fn several_messages_read_at_once_name_their_files_together() {
+        let said = |text: &str| Waiting {
+            text: text.into(),
+            ..Waiting::default()
+        };
+        let waiting = [".fennec/a.png", "in blue\n\n.fennec/b.md", "and big"].map(said);
+        let text = joined(&waiting).unwrap().text;
+        assert_eq!(text, "in blue\n\nand big\n\n.fennec/a.png .fennec/b.md");
     }
 
     #[test]

@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::conversation::{Conversation, Phase};
+use crate::handed::{self, Handed};
 use crate::plan::TaskStatus;
 use crate::waiting::Waiting;
 
@@ -15,6 +16,8 @@ pub struct Composer<'a> {
     pub placeholder: &'static str,
     /// What they will probably say next, one key away. "" when nothing is worth offering.
     pub next: String,
+    /// The files that go with it.
+    pub next_files: Vec<Handed>,
     /// What happens if the user leaves now, "" when it depends on them.
     pub leave: &'static str,
     /// What was said while it works, and not read yet.
@@ -30,6 +33,8 @@ pub struct Composer<'a> {
 pub struct Wait<'a> {
     /// What it says.
     pub text: &'a str,
+    /// The files handed with it.
+    pub files: Vec<Handed>,
     /// When it was said, in Unix seconds. It names it in what the page asks.
     pub at: f64,
     /// When it will be read.
@@ -83,21 +88,28 @@ impl<'a> Composer<'a> {
         };
         let talks = matches!(c.phase, Phase::Chat | Phase::Done) && c.questions().is_empty();
         let unread = c.unread();
+        let offered = if unread.is_empty() && talks && !runs {
+            &c.next
+        } else {
+            &unread
+        };
+        let (next, next_files) = handed::split(offered);
         let waiting = c.waiting.iter().filter(|_| runs);
         Self {
             target,
             placeholder,
-            next: if unread.is_empty() && talks && !runs {
-                c.next.clone()
-            } else {
-                unread
-            },
+            next: next.into(),
+            next_files,
             leave,
             waiting: waiting
-                .map(|Waiting { text, at, .. }| Wait {
-                    text,
-                    at: *at,
-                    when,
+                .map(|Waiting { text, at, .. }| {
+                    let (text, files) = handed::split(text);
+                    Wait {
+                        text,
+                        files,
+                        at: *at,
+                        when,
+                    }
                 })
                 .collect(),
             can_stop: runs,

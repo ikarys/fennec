@@ -17,7 +17,7 @@ const show = (warning = "") => {
     { kind: "edit", warning },
     { kind: "replay", warning },
   ];
-  const message: Message = { role: "user", text: "Do it", command: "", prompt: [], work: null, time: "", speed: "", at: 7, failed: false, note: "", offers };
+  const message: Message = { role: "user", text: "Do it", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 7, failed: false, note: "", offers };
   const goBack = {
     replay: vi.fn<GoBack["replay"]>().mockResolvedValue(true),
     fork: vi.fn<GoBack["fork"]>().mockResolvedValue(undefined),
@@ -61,7 +61,7 @@ test("a request is written again in its place", async () => {
   expect(screen.getByText("This drops the 2 requests below.")).toBeTruthy();
   fireEvent.change(field(), { target: { value: " Do that " } });
   await act(async () => fireEvent.keyDown(field(), { key: "Enter" }));
-  expect(replay).toHaveBeenCalledWith(7, "Do that");
+  expect(replay).toHaveBeenCalledWith(7, "Do that", []);
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
@@ -79,7 +79,7 @@ test("an edit that is refused keeps its words, and Escape leaves the request as 
 
 test("a failure shows how to ask again, without pointing at it", async () => {
   const replay = vi.fn<GoBack["replay"]>().mockResolvedValue(true);
-  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", command: "", prompt: [], work: null, time: "", speed: "", at: 8, failed: true, note: "", offers });
+  const failure = (offers: Offer[]): Message => ({ role: "system", text: "no memory", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 8, failed: true, note: "", offers });
   const goBack: GoBack = { replay, fork: async () => undefined };
   const { rerender } = render(<Said message={failure([{ kind: "replay", warning: "" }])} goBack={goBack} keeping={keeping} />);
   expect(screen.getByRole("alert").textContent).toContain("no memory");
@@ -92,7 +92,7 @@ test("a failure shows how to ask again, without pointing at it", async () => {
 
 test("an answer says what was done, how long it took and how fast it was written", () => {
   const work = { summary: [{ text: "1 step", tone: "plain" } as const], rows: [makeLine()] };
-  const answer: Message = { role: "agent", text: "Done.", command: "", prompt: [], work, time: "12 s", speed: "80 tokens/s", at: 9, failed: false, note: "", offers: [] };
+  const answer: Message = { role: "agent", text: "Done.", files: [], command: "", prompt: [], work, time: "12 s", speed: "80 tokens/s", at: 9, failed: false, note: "", offers: [] };
   const goBack: GoBack = { replay: async () => true, fork: async () => undefined };
   const { container, rerender } = render(<Said message={answer} goBack={goBack} keeping={keeping} />);
   expect(container.textContent).toBe("1 stepDone.12 s80 tokens/s");
@@ -104,7 +104,7 @@ test("an answer says what was done, how long it took and how fast it was written
 });
 
 test("what was read on the way says so", () => {
-  const message: Message = { role: "user", text: "in blue", command: "", prompt: [], work: null, time: "", speed: "", at: 9, failed: false, note: "read while it worked", offers: [] };
+  const message: Message = { role: "user", text: "in blue", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 9, failed: false, note: "read while it worked", offers: [] };
   render(<Said message={message} goBack={{ replay: async () => true, fork: async () => undefined }} keeping={keeping} />);
   expect(screen.getByText("read while it worked")).toBeTruthy();
 });
@@ -121,10 +121,23 @@ test("a request becomes a command", async () => {
 
 test("a command shows its name, and what the model received", () => {
   const prompt = [{ text: "Find the cause of: ", typed: false }, { text: "the total", typed: true }];
-  const message: Message = { role: "user", text: "/fix the total", command: "/fix", prompt, work: null, time: "", speed: "", at: 7, failed: false, note: "", offers: [] };
+  const message: Message = { role: "user", text: "/fix the total", files: [], command: "/fix", prompt, work: null, time: "", speed: "", at: 7, failed: false, note: "", offers: [] };
   const { container } = render(<Said message={message} goBack={{ replay: async () => true, fork: async () => undefined }} keeping={keeping} />);
   expect(container.querySelector(".said__line p")?.textContent).toBe("/fix the total");
   expect(container.querySelector(".said__command")?.textContent).toBe("/fix");
   expect(container.querySelector("details")?.textContent).toContain("Find the cause of: the total");
   expect(container.querySelector("mark")?.textContent).toBe("the total");
+});
+
+test("the files of a request show with it, and go or not with its new words", async () => {
+  const handed = (name: string) => ({ path: `.fennec/${name}`, name, kind: "file" as const });
+  const offers: Offer[] = [{ kind: "edit", warning: "" }];
+  const message: Message = { role: "user", text: "", files: [handed("a.csv"), handed("b.csv")], command: "", prompt: [], work: null, time: "", speed: "", at: 7, failed: false, note: "", offers };
+  const replay = vi.fn<GoBack["replay"]>().mockResolvedValue(true);
+  render(<Said message={message} goBack={{ replay, fork: async () => undefined }} keeping={keeping} />);
+  expect(screen.getByText("a.csv")).toBeTruthy();
+  await press("Edit and ask again");
+  await press("Remove a.csv");
+  await press("Send");
+  expect(replay).toHaveBeenCalledWith(7, "", [".fennec/b.csv"]);
 });

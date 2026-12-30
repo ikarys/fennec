@@ -12,7 +12,7 @@ const report: Report = {
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
-const said = (role: Message["role"], text: string): Message => ({ role, text, command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, note: "", offers: [] });
+const said = (role: Message["role"], text: string): Message => ({ role, text, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, note: "", offers: [] });
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
 const LOG = tab("log", "Chat");
 /** The page of a conversation; with a sheet, that is what opens. */

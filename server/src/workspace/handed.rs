@@ -3,6 +3,8 @@
 use std::fs;
 use std::path::Path;
 
+use fennec_core::handed::{self, Handed};
+
 use crate::error::{ApiError, Result};
 use crate::workspace::names::{PICTURES, skipped};
 
@@ -25,6 +27,20 @@ pub fn keep(work: &Path, name: &str, bytes: &[u8]) -> Result<String> {
     let name = free(&folder, &name);
     fs::write(folder.join(&name), bytes)?;
     Ok(format!("{PICTURES}/{name}"))
+}
+
+/// The text of a message, from its words and the files that go with it, which must be there.
+pub fn named(work: &Path, words: &str, files: &[String]) -> Result<String> {
+    let kept = |path: &str| Handed::at(path).is_some() && work.join(path).is_file();
+    if let Some(path) = files.iter().find(|path| !kept(path)) {
+        return Err(ApiError::invalid(format!(
+            "{path} is no longer there: add it again"
+        )));
+    }
+    if words.trim().is_empty() && files.is_empty() {
+        return Err(ApiError::invalid("Write something first"));
+    }
+    Ok(handed::join(words, files))
 }
 
 /// A name without the folders it was in.
@@ -92,6 +108,20 @@ mod tests {
                 ".fennec/notes-2"
             ]
         );
+    }
+
+    #[test]
+    fn a_message_only_names_files_that_were_handed_over() {
+        let work = tempfile::tempdir().unwrap();
+        let path = keep(work.path(), "a.png", b"png").unwrap();
+        fs::write(work.path().join("b.png"), "own").unwrap();
+        let named = |words: &str, path: &str| named(work.path(), words, &[path.to_owned()]);
+        assert_eq!(named("Look", &path).unwrap(), "Look\n\n.fennec/a.png");
+        assert_eq!(named(" ", &path).unwrap(), ".fennec/a.png");
+        for other in [".fennec/gone.png", "b.png", ".fennec/../b.png"] {
+            assert_eq!(named("Look", other).unwrap_err().status, 400, "{other}");
+        }
+        assert!(super::named(work.path(), " ", &[]).is_err());
     }
 
     #[test]

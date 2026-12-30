@@ -21,12 +21,32 @@
   justify-content: space-between;
 }
 
-.said__line > p {
+.said__line > :is(p, .said__words) {
   flex: 1;
   min-width: 0;
+}
+
+.said__line p {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.said__words p + .handed {
+  margin-top: 8px;
+}
+
+.said__words .handed {
+  margin-bottom: 0;
+}
+
+/* Large enough to be read without opening it. */
+.said__words .handed__item:has(img) {
+  height: 110px;
+}
+
+.said__words .handed__thumb {
+  max-width: 260px;
 }
 
 /* At the top of the block of an answer. */
@@ -122,7 +142,7 @@
     gap: 6px 14px;
   }
 
-  .said__line > p {
+  .said__line > :is(p, .said__words) {
     flex-basis: 100%;
   }
 

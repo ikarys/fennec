@@ -7,8 +7,8 @@ use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, header};
+use fennec_core::handed::Handed;
 use serde::Deserialize;
-use serde_json::{Value, json};
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
@@ -22,19 +22,19 @@ const BYTES: &str = "application/octet-stream";
 
 /// A file that comes.
 #[derive(Debug, Deserialize)]
-pub struct Handed {
+pub struct Named {
     /// Its name, as the user has it.
     name: String,
 }
 
-/// Keeps a file where the agent of a conversation works, and says where: the message that goes with it names it.
+/// Keeps a file where the agent of a conversation works, and says where, and how to show it: the message that goes with it names it.
 pub async fn take(
     State(app): State<Arc<Fennec>>,
     Path(id): Path<String>,
-    Query(file): Query<Handed>,
+    Query(file): Query<Named>,
     headers: HeaderMap,
     bytes: std::result::Result<Bytes, BytesRejection>,
-) -> Result<Json<Value>> {
+) -> Result<Json<Option<Handed>>> {
     if headers
         .get(header::CONTENT_TYPE)
         .is_none_or(|kind| kind != BYTES)
@@ -50,5 +50,5 @@ pub async fn take(
         app.store.get(&id)?;
         handed::keep(&app.store.copies(&id).work(), &file.name, &bytes)
     });
-    Ok(Json(json!({ "path": kept.await? })))
+    Ok(Json(Handed::at(&kept.await?)))
 }

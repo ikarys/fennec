@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { ReactNode } from "react";
 import type { Message, Offer } from "../api/types";
 import { KeepDialog } from "../commands/KeepDialog";
 import type { Keeping } from "../commands/KeepDialog";
 import { Received } from "../commands/Received";
+import { HandedFiles } from "../files/HandedFiles";
 import { WorkFold } from "../steps/WorkFold";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Icon } from "../ui/Icon";
-import { Markdown } from "../ui/Markdown";
+import { FilesContext, Markdown } from "../ui/Markdown";
 import { ago } from "../ui/text";
 import { EditField } from "./EditField";
 import { MessageActions } from "./MessageActions";
@@ -17,7 +18,7 @@ import "./Said.css";
 /** How to go back to a message. It is named by the time it was said. */
 export interface GoBack {
   /** Asks its request again, or this text in its place; resolves to whether it went. */
-  replay: (at: number, text?: string) => Promise<boolean>;
+  replay: (at: number, text?: string, files?: string[]) => Promise<boolean>;
   /** Goes on another way from it, in a new session. */
   fork: (at: number) => Promise<unknown>;
 }
@@ -66,7 +67,7 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
     <div className={look(role === "agent" ? "" : `said--${role}`)}>
       {work !== null && <WorkFold work={work} />}
       {editing ? (
-        <EditField text={text} warning={open.warning} onSend={(other) => goBack.replay(at, other)} onClose={close} />
+        <EditField text={text} files={message.files} warning={open.warning} onSend={(other, files) => goBack.replay(at, other, files)} onClose={close} />
       ) : (
         <Words message={message} actions={actions} />
       )}
@@ -89,14 +90,20 @@ interface WordsProps {
 }
 
 /** What a message says. */
-function Words({ message: { role, text, command, time, speed, at, note }, actions }: WordsProps) {
+function Words({ message: { role, text, files, command, time, speed, at, note }, actions }: WordsProps) {
+  const url = useContext(FilesContext)?.url ?? "";
   if (role !== "agent") {
     return (
       <div className="said__line">
-        <p>
-          {command !== "" && <span className="said__command">{command}</span>}
-          {text.slice(command.length)}
-        </p>
+        <div className="said__words">
+          {text !== "" && (
+            <p>
+              {command !== "" && <span className="said__command">{command}</span>}
+              {text.slice(command.length)}
+            </p>
+          )}
+          <HandedFiles files={files} url={url} />
+        </div>
         {actions}
         {note !== "" && <span className="said__note">{note}</span>}
         {role === "user" && <time className="said__at">{ago(at)}</time>}

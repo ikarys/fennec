@@ -26,6 +26,16 @@
   white-space: nowrap;
 }
 
+.waiting .handed {
+  flex: none;
+  max-width: 50%;
+  margin: 0;
+}
+
+.waiting .handed__item {
+  height: 26px;
+}
+
 .waiting small {
   flex: none;
   color: var(--soft);

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import * as api from "../api/client";
-import type { Brain, CommandChoice, CommandMenu, ComposerState, MindChange } from "../api/types";
+import type { Brain, CommandChoice, CommandMenu, ComposerState, Handed, MindChange } from "../api/types";
 import { Composer } from "./Composer";
 import { quote } from "./quote";
 
@@ -9,16 +9,18 @@ vi.mock("../api/client");
 
 const here = { id: "c_0a", folder: "" };
 const state: ComposerState = {
-  target: "Say", placeholder: "Say what you want", next: "", leave: "", waiting: [], can_stop: false, can_hand_over: true,
+  target: "Say", placeholder: "Say what you want", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: true,
 };
+/** A file as the agent was handed it. */
+const handed = (name: string): Handed => ({ path: `.fennec/${name}`, name, kind: name.endsWith(".png") ? "picture" : "file" });
 const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain | null = null) => {
   const onMind = vi.fn<(change: MindChange) => Promise<unknown>>().mockResolvedValue(undefined);
-  const onSend = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
+  const onSend = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
   const onMove = vi.fn<(step: 1 | -1) => void>();
   const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
-  const onHandOver = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
+  const onHandOver = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
   const onNew = vi.fn<() => void>();
-  const onGive = vi.fn<(file: File) => Promise<{ place: string; path: string } | null>>(async (file) => ({ place: "c_0a", path: `.fennec/${file.name}` }));
+  const onGive = vi.fn<(file: File) => Promise<{ place: string; file: Handed } | null>>(async (file) => ({ place: "c_0a", file: handed(file.name) }));
   render(
     <Composer
       place="c_0a"
@@ -27,6 +29,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       brain={brain}
       onMind={onMind}
       closed={false}
+      filesUrl="/f/"
       error=""
       onSend={onSend}
       onNew={onNew}
@@ -46,7 +49,7 @@ test("Enter sends and empties the line, Shift+Enter does not", async () => {
   fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
   expect(onSend).not.toHaveBeenCalled();
   await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
-  expect(onSend).toHaveBeenCalledWith("hello");
+  expect(onSend).toHaveBeenCalledWith("hello", []);
   expect(field.value).toBe("");
 });
 
@@ -61,14 +64,14 @@ test("what is written goes with the work handed over", async () => {
   const { onHandOver, field } = setup();
   fireEvent.change(field, { target: { value: "a loyalty card" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: /leave you/ })));
-  expect(onHandOver).toHaveBeenCalledWith("a loyalty card");
+  expect(onHandOver).toHaveBeenCalledWith("a loyalty card", []);
   expect(field.value).toBe("");
 });
 
 test("what waits can be changed in the line, or removed, unless it was read", async () => {
   const waiting = [
-    { text: "in red", at: 2, when: "read after this step" },
-    { text: "and big", at: 3, when: "read after this step" },
+    { text: "in red", files: [handed("red.png")], at: 2, when: "read after this step" },
+    { text: "and big", files: [], at: 3, when: "read after this step" },
   ];
   const { onUnsay, field } = setup({ waiting });
   expect(screen.getAllByText("read after this step")).toHaveLength(2);
@@ -76,7 +79,9 @@ test("what waits can be changed in the line, or removed, unless it was read", as
   fireEvent.change(field, { target: { value: "please" } });
   await press(/change it/, 0);
   expect(field.value).toBe("in red\nplease");
-  await press(/Remove/, 1);
+  // What went with it comes back too.
+  await press(/Remove red.png/, 0);
+  await press(/Remove this message|Remove$/, 1);
   expect(onUnsay.mock.calls).toEqual([[2], [3]]);
   onUnsay.mockResolvedValue(false);
   await press(/change it/, 1);
@@ -103,7 +108,7 @@ test("Tab takes the next step into the line, Enter alone sends nothing", async (
   expect(field.value).toBe("add the tests");
   expect(fireEvent.keyDown(field, { key: "Tab" })).toBe(true);
   await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
-  expect(onSend).toHaveBeenCalledWith("add the tests");
+  expect(onSend).toHaveBeenCalledWith("add the tests", []);
 });
 
 test("the next step can be taken with the mouse", () => {
@@ -146,6 +151,7 @@ test("what is typed stays in its session, through a reload too", async () => {
       state={state}
       brain={null}
       closed={false}
+      filesUrl="/f/"
       error=""
       onGive={async () => null}
       onMind={async () => undefined}
@@ -241,7 +247,7 @@ test("a command written in full is sent by Enter, unless another one was chosen"
   await key(field, "ArrowDown");
   await key(field, "ArrowUp");
   await key(field, "Enter");
-  expect(onSend).toHaveBeenCalledWith("/fix");
+  expect(onSend).toHaveBeenCalledWith("/fix", []);
 });
 
 test("words that were not looked at yet are sent as they are", async () => {
@@ -249,7 +255,7 @@ test("words that were not looked at yet are sent as they are", async () => {
   vi.mocked(api.getCommands).mockReturnValue(new Promise(() => undefined));
   await act(async () => fireEvent.change(field, { target: { value: "/fi" } }));
   await key(field, "Enter");
-  expect(onSend).toHaveBeenCalledWith("/fi");
+  expect(onSend).toHaveBeenCalledWith("/fi", []);
 });
 
 test("it says what the command being written expects, and what it says", async () => {
@@ -271,16 +277,39 @@ test("a passage to answer is added under what is typed, as a quote", () => {
   fireEvent.change(field, { target: { value: "" } });
 });
 
-test("a file pasted or dropped is handed to the agent and named in the line", async () => {
-  const { field, onGive } = setup();
+test("files picked, pasted or dropped show above the words, and go with them", async () => {
+  const { field, onGive, onSend } = setup();
   fireEvent.change(field, { target: { value: "Look at" } });
   const shot = new File(["png"], "shot.png", { type: "image/png" });
   await act(async () => fireEvent.paste(field, { clipboardData: { files: [shot] } }));
   expect(onGive).toHaveBeenCalledWith(shot);
-  expect(field.value).toBe("Look at .fennec/shot.png ");
   await act(async () => fireEvent.drop(field, { dataTransfer: { files: [new File(["a"], "notes.md")], types: ["Files"] } }));
-  expect(field.value).toBe("Look at .fennec/shot.png .fennec/notes.md ");
-  fireEvent.change(field, { target: { value: "" } });
+  await act(async () => fireEvent.change(screen.getByLabelText("Files to add"), { target: { files: [new File(["a"], "a.csv"), new File(["b"], "b.csv")] } }));
+  expect(field.value).toBe("Look at");
+  expect(screen.getByRole("button", { name: "Enlarge shot.png" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Remove a.csv" }));
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("Look at", [".fennec/shot.png", ".fennec/notes.md", ".fennec/b.csv"]);
+  expect(screen.queryByRole("list", { name: "Files handed over" })).toBeNull();
+});
+
+test("a file goes alone, once it arrived", async () => {
+  const { field, onGive, onSend } = setup();
+  let arrive = (): void => undefined;
+  onGive.mockReturnValue(new Promise((done) => { arrive = () => done({ place: "c_0a", file: handed("shot.png") }); }));
+  await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["png"], "shot.png")] } }));
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).not.toHaveBeenCalled();
+  await act(async () => arrive());
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("", [".fennec/shot.png"]);
+});
+
+test("a proposed request brings its files", async () => {
+  const { field, onSend } = setup({ next: "Look", next_files: [handed("shot.png")] });
+  await act(async () => fireEvent.keyDown(field, { key: "Tab" }));
+  await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+  expect(onSend).toHaveBeenCalledWith("Look", [".fennec/shot.png"]);
 });
 
 test("pasted words are left to the line", async () => {
@@ -292,10 +321,12 @@ test("pasted words are left to the line", async () => {
 
 test("a file that starts a session takes what was typed before it there", async () => {
   const { field, onGive } = setup();
-  onGive.mockResolvedValue({ place: "c_new", path: ".fennec/shot.png" });
+  onGive.mockResolvedValue({ place: "c_new", file: handed("shot.png") });
   fireEvent.change(field, { target: { value: "Look at" } });
   await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["png"], "shot.png")] } }));
-  expect(localStorage.getItem("draft c_new")).toBe("Look at .fennec/shot.png ");
+  expect(localStorage.getItem("draft c_new")).toBe("Look at");
+  expect(JSON.parse(localStorage.getItem("files c_new") ?? "")).toEqual([handed("shot.png")]);
   expect(localStorage.getItem("draft c_0a")).toBeNull();
   localStorage.removeItem("draft c_new");
+  localStorage.removeItem("files c_new");
 });

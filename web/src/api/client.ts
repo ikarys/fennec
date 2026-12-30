@@ -1,7 +1,7 @@
 import { HEADER, key, refuse } from "./key";
 import type { Factory } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, CommandMenu, Folders, Item, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Item, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 export async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -45,10 +45,10 @@ export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
   ask(`conversations/${id}/${action}`, body);
 
-/** Hands a file to the agent of a conversation; resolves to where it is kept there. */
-export const hand = async (id: string, file: File): Promise<string> => {
+/** Hands a file to the agent of a conversation; resolves to what the message that goes with it names. */
+export const hand = async (id: string, file: File): Promise<Handed> => {
   const options: RequestInit = { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file };
-  return (await send<{ path: string }>(`conversations/${id}/files?name=${encodeURIComponent(file.name)}`, options)).path;
+  return send(`conversations/${id}/files?name=${encodeURIComponent(file.name)}`, options);
 };
 
 /** Starts a session that holds all up to a message. Gives the new one. */

@@ -36,6 +36,7 @@ use crate::store::now;
 use crate::workspace::commands;
 use crate::workspace::folders;
 use crate::workspace::guide::Guide;
+use crate::workspace::handed;
 
 /// The program, as handlers get it.
 type App = State<Arc<Fennec>>;
@@ -116,6 +117,9 @@ pub struct Said {
     /// The message.
     #[serde(default)]
     text: String,
+    /// Where the files that go with it are kept.
+    #[serde(default)]
+    files: Vec<String>,
 }
 
 /// A message that waits.
@@ -133,6 +137,9 @@ pub struct Back {
     /// What to say in its place, the same when absent.
     #[serde(default)]
     text: Option<String>,
+    /// Where the files that go with this text are kept.
+    #[serde(default)]
+    files: Vec<String>,
 }
 
 /// Answers to the questions of a plan, in their order.
@@ -240,10 +247,10 @@ pub async fn say(
     Path(id): Path<String>,
     Body(said): Body<Said>,
 ) -> Result<Json<Value>> {
-    if said.text.trim().is_empty() {
-        return Err(ApiError::invalid("Write something first"));
-    }
-    act(app, id, move |app, id| chat::hear(app, id, &said.text)).await
+    act(app, id, move |app, id| {
+        chat::hear(app, id, &named(app, id, &said.text, &said.files)?)
+    })
+    .await
 }
 
 /// Takes back a message the agent has not read.
@@ -264,15 +271,9 @@ pub async fn replay(
     Path(id): Path<String>,
     Body(back): Body<Back>,
 ) -> Result<Json<Value>> {
-    if back
-        .text
-        .as_ref()
-        .is_some_and(|text| text.trim().is_empty())
-    {
-        return Err(ApiError::invalid("Write something first"));
-    }
     act(app, id, move |app, id| {
-        rewind::replay(app, id, back.at, back.text)
+        let text = back.text.map(|text| named(app, id, &text, &back.files));
+        rewind::replay(app, id, back.at, text.transpose()?)
     })
     .await
 }
@@ -297,7 +298,11 @@ pub async fn hand_over(
     Body(last): Body<Said>,
 ) -> Result<Json<Value>> {
     act(app, id, move |app, id| {
-        framing::hand_over(app, id, last.text.trim())
+        let text = last.text.trim();
+        if text.is_empty() && last.files.is_empty() {
+            return framing::hand_over(app, id, "");
+        }
+        framing::hand_over(app, id, &named(app, id, text, &last.files)?)
     })
     .await
 }
@@ -473,6 +478,13 @@ pub async fn settle(
         Ok(())
     })
     .await
+}
+
+/// The text of a message of a conversation, with the files that go with it.
+fn named(app: &Fennec, id: &str, words: &str, files: &[String]) -> Result<String> {
+    // Only for a conversation there is.
+    app.store.get(id)?;
+    handed::named(&app.store.copies(id).work(), words, files)
 }
 
 /// Does something in a conversation, then answers with what it became.

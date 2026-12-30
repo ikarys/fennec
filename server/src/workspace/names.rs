@@ -1,7 +1,7 @@
 //! Names that are never copied: secrets, and heavy folders anyone can rebuild.
 
 /// Where the agent leaves pictures for the conversation: shown, never offered as a change.
-pub const PICTURES: &str = ".fennec";
+pub const PICTURES: &str = fennec_core::handed::FOLDER;
 /// Folders that a tool writes and can write again.
 const HEAVY: [&str; 5] = [
     "node_modules",

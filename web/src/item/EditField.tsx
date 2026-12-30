@@ -1,22 +1,30 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import type { Handed } from "../api/types";
 import { Line } from "../composer/Line";
+import { HandedFiles } from "../files/HandedFiles";
 import { Button } from "../ui/Button";
+import { FilesContext } from "../ui/Markdown";
 import "./EditField.css";
 
 /** Props for {@link EditField}. */
 export interface EditFieldProps {
   /** The words to start from. */
   text: string;
+  /** The files that go with them. */
+  files: Handed[];
   /** What sending costs, "" for nothing. */
   warning: string;
   /** Asks this instead; resolves to whether it went. */
-  onSend: (text: string) => Promise<boolean>;
+  onSend: (text: string, files: string[]) => Promise<boolean>;
   onClose: () => void;
 }
 
 /** A request being written again, in its place. */
-export function EditField({ text: before, warning, onSend, onClose }: EditFieldProps) {
+export function EditField({ text: before, files: given, warning, onSend, onClose }: EditFieldProps) {
   const [text, setText] = useState(before);
+  const [files, setFiles] = useState(given);
+  const url = useContext(FilesContext)?.url ?? "";
+  const nothing = text.trim() === "" && files.length === 0;
   const sending = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -26,14 +34,15 @@ export function EditField({ text: before, warning, onSend, onClose }: EditFieldP
   }, [before]);
 
   const send = async (): Promise<void> => {
-    if (text.trim() === "" || sending.current) return;
+    if (nothing || sending.current) return;
     sending.current = true;
-    const sent = await onSend(text.trim());
+    const sent = await onSend(text.trim(), files.map((file) => file.path));
     sending.current = false;
     if (sent) onClose();
   };
   return (
     <div className="edit">
+      <HandedFiles files={files} url={url} onRemove={(path) => setFiles(files.filter((file) => file.path !== path))} />
       <Line
         id={id}
         ref={field}
@@ -54,7 +63,7 @@ export function EditField({ text: before, warning, onSend, onClose }: EditFieldP
         <Button kind="quiet" onPress={onClose}>
           Cancel
         </Button>
-        <Button kind="primary" onPress={send} disabled={text.trim() === ""}>
+        <Button kind="primary" onPress={send} disabled={nothing}>
           Send
         </Button>
       </div>
