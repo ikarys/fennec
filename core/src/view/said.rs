@@ -108,9 +108,13 @@ impl Offer {
             offers.push(free(Kind::Fork));
         }
         if let Some(request) = c.request_of(at) {
-            let kinds = [Kind::Edit, Kind::Replay].into_iter();
-            let kinds = kinds.filter(|kind| role == Role::User || *kind == Kind::Replay);
-            offers.extend(kinds.map(|kind| Self {
+            // An answer is asked again from its request, right above: twice the same button would say nothing more.
+            let kinds: &[Kind] = match role {
+                Role::User => &[Kind::Edit, Kind::Replay],
+                _ if unanswered => &[Kind::Replay],
+                _ => &[],
+            };
+            offers.extend(kinds.iter().map(|&kind| Self {
                 kind,
                 warning: warning(c, request),
             }));
@@ -167,9 +171,9 @@ mod tests {
     }
 
     #[test]
-    fn a_request_can_be_changed_and_an_answer_only_asked_again() {
+    fn a_request_can_be_changed_or_asked_again_and_not_its_answer() {
         let request = vec![Kind::Copy, Kind::Fork, Kind::Edit, Kind::Replay];
-        let answer = vec![Kind::Copy, Kind::Fork, Kind::Replay];
+        let answer = vec![Kind::Copy, Kind::Fork];
         assert_eq!(
             kinds(&talked()),
             [request.clone(), answer.clone(), request, answer, vec![]]
@@ -221,7 +225,7 @@ mod tests {
             "",
             "its answer is what one wants to replace"
         );
-        assert!(warning(&c, 1).contains("the request below") && !warning(&c, 0).contains("folder"));
+        assert!(warning(&c, 0).contains("the request below") && !warning(&c, 0).contains("folder"));
         c.accepted_at = 1.5;
         assert!(warning(&c, 0).contains("stay in your folder"));
     }
