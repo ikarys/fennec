@@ -1,3 +1,6 @@
+# The settings of this machine, FENNEC_MODEL_URL for one, can stand in .env
+set dotenv-load
+
 # Fennec: http://127.0.0.1:4780, or `just` alone
 dev: web
     cargo run --release -p fennec
