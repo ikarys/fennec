@@ -18,6 +18,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
   const onHandOver = vi.fn<(text: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onNew = vi.fn<() => void>();
+  const onGive = vi.fn<(file: File) => Promise<{ place: string; path: string } | null>>(async (file) => ({ place: "c_0a", path: `.fennec/${file.name}` }));
   render(
     <Composer
       place="c_0a"
@@ -33,9 +34,10 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       onStop={async () => undefined}
       onUnsay={onUnsay}
       onHandOver={onHandOver}
+      onGive={onGive}
     />,
   );
-  return { onMind, onNew, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onMind, onNew, onGive, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
@@ -145,6 +147,7 @@ test("what is typed stays in its session, through a reload too", async () => {
       brain={null}
       closed={false}
       error=""
+      onGive={async () => null}
       onMind={async () => undefined}
       onSend={() => new Promise((done) => (arrive = done))}
       onStop={async () => undefined}
@@ -266,4 +269,33 @@ test("a passage to answer is added under what is typed, as a quote", () => {
   act(() => quote(" alone "));
   expect(field.value).toBe("> alone\n");
   fireEvent.change(field, { target: { value: "" } });
+});
+
+test("a file pasted or dropped is handed to the agent and named in the line", async () => {
+  const { field, onGive } = setup();
+  fireEvent.change(field, { target: { value: "Look at" } });
+  const shot = new File(["png"], "shot.png", { type: "image/png" });
+  await act(async () => fireEvent.paste(field, { clipboardData: { files: [shot] } }));
+  expect(onGive).toHaveBeenCalledWith(shot);
+  expect(field.value).toBe("Look at .fennec/shot.png ");
+  await act(async () => fireEvent.drop(field, { dataTransfer: { files: [new File(["a"], "notes.md")], types: ["Files"] } }));
+  expect(field.value).toBe("Look at .fennec/shot.png .fennec/notes.md ");
+  fireEvent.change(field, { target: { value: "" } });
+});
+
+test("pasted words are left to the line", async () => {
+  const { field, onGive } = setup();
+  const pasted = fireEvent.paste(field, { clipboardData: { files: [] } });
+  expect(pasted).toBe(true);
+  expect(onGive).not.toHaveBeenCalled();
+});
+
+test("a file that starts a session takes what was typed before it there", async () => {
+  const { field, onGive } = setup();
+  onGive.mockResolvedValue({ place: "c_new", path: ".fennec/shot.png" });
+  fireEvent.change(field, { target: { value: "Look at" } });
+  await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["png"], "shot.png")] } }));
+  expect(localStorage.getItem("draft c_new")).toBe("Look at .fennec/shot.png ");
+  expect(localStorage.getItem("draft c_0a")).toBeNull();
+  localStorage.removeItem("draft c_new");
 });

@@ -41,6 +41,15 @@ export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
   ask(`conversations/${id}/${action}`, body);
 
+/** Hands a file to the agent of a conversation; resolves to where it is kept there. */
+export const hand = async (id: string, file: File): Promise<string> => {
+  const options: RequestInit = { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file };
+  const answer = await fetch(`/api/conversations/${id}/files?name=${encodeURIComponent(file.name)}`, options);
+  const data = (await answer.json().catch(() => null)) as { path?: string; error?: string } | null;
+  if (!answer.ok || data?.path === undefined) throw new Error(data?.error ?? `Request failed (${answer.status})`);
+  return data.path;
+};
+
 /** Starts a session that holds all up to a message. Gives the new one. */
 export const fork = (id: string, at: number): Promise<Item> => ask(`conversations/${id}/fork`, { at });
 

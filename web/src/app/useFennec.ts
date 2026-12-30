@@ -34,10 +34,20 @@ export interface Fennec {
   accept: (decision: api.Decision) => Promise<Accepted | undefined>;
   /** Says something, in a new conversation when none is open. */
   say: (text: string, folder: string, group: string) => Promise<boolean>;
+  /** Hands a file to the agent, in a new conversation when none is open. Resolves to where it went, `null` when it did not. */
+  give: (file: File, folder: string, group: string) => Promise<Given | null>;
   /** Starts a conversation in a folder. A refusal is thrown: the dialog shows it. */
   create: (folder: string) => Promise<void>;
   /** Goes on another way from a message of the open conversation, in a new one. */
   fork: (at: number) => Promise<unknown>;
+}
+
+/** A file the agent was handed. */
+export interface Given {
+  /** The conversation it is in: what is typed about it is for that one. */
+  place: string;
+  /** Where it is kept there. */
+  path: string;
 }
 
 /** Keeps the page in step with the server. */
@@ -191,6 +201,19 @@ export function useFennec(): Fennec {
         keep(await api.getItem(item.id));
         return done;
       }),
+    give: async (file, folder, group) => {
+      const given = await attempt(async () => {
+        // The one that is wanted, read or not: a second file follows the first into the conversation it made.
+        let place = item?.id ?? wanted.current.id;
+        if (place === null) {
+          const made = await api.createItem(folder, group);
+          place = made.id;
+          await enter(made);
+        }
+        return { place, path: await api.hand(place, file) };
+      });
+      return given ?? null;
+    },
     say: async (text, folder, group) => {
       if (item !== null) return act("messages", { text });
       const sent = await attempt(async () => {

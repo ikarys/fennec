@@ -5,6 +5,7 @@ pub mod copies;
 pub mod details;
 pub mod folders;
 pub mod guide;
+pub mod handed;
 mod history;
 pub mod names;
 mod readings;

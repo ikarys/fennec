@@ -131,6 +131,7 @@ export function App() {
         onStop={() => act("stop")}
         onUnsay={(at) => act("unsay", { at })}
         onHandOver={(text) => act("handoff", { text })}
+        onGive={(file) => fennec.give(file, place.folder, place.group)}
         onNew={startHere}
         onMove={move}
       />

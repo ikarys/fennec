@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { ClipboardEvent, DragEvent, KeyboardEvent } from "react";
 import type { Here } from "../api/client";
 import type { Brain, ComposerState, MindChange, Waiting } from "../api/types";
 import { CommandList, optionOf } from "../commands/CommandList";
@@ -9,9 +9,9 @@ import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Line } from "./Line";
-import { useQuoted, withQuote } from "./quote";
+import { useQuoted, withFile, withQuote } from "./quote";
 import { WaitingRow } from "./WaitingRow";
-import { useKept } from "./useKept";
+import { moveKept, useKept } from "./useKept";
 import "./Composer.css";
 
 /** Props for {@link Composer}. */
@@ -36,6 +36,8 @@ export interface ComposerProps {
   onUnsay: (at: number) => Promise<boolean>;
   /** Hands the work over, with what is written; resolves to whether it went. */
   onHandOver: (text: string) => Promise<boolean>;
+  /** Hands a file to the agent; resolves to the place it went and its path there, `null` when it did not go. */
+  onGive: (file: File) => Promise<{ place: string; path: string } | null>;
   /** Starts another session. */
   onNew: () => void;
   /** Moves in the tree, from an empty line. */
@@ -44,7 +46,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, closed, error, onMind, onSend, onStop, onUnsay, onHandOver, onNew, onMove } = props;
+  const { place, here, state, brain, closed, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, onMove } = props;
   const [text, setText] = useKept(place);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -76,6 +78,23 @@ export function Composer(props: ComposerProps) {
     setText((now) => withQuote(now, passage));
     field.current?.focus();
   });
+  /** Hands over the files pasted or dropped, and names each in the line. Resolves once all went. */
+  const take = async (files: FileList): Promise<void> => {
+    for (const file of files) {
+      const given = await onGive(file);
+      if (given === null) return;
+      const name = (now: string): string => withFile(now, given.path);
+      // A session that this file started takes what was typed before it.
+      if (given.place === place) setText(name);
+      else moveKept(place, given.place, name);
+    }
+    field.current?.focus();
+  };
+  const carried = (event: ClipboardEvent | DragEvent, files: FileList | undefined): void => {
+    if (closed || files === undefined || files.length === 0) return;
+    event.preventDefault();
+    void take(files);
+  };
   const commands = useCommands(text, here, (picked) => {
     setText(() => (picked.do === "write" ? picked.text : ""));
     field.current?.focus();
@@ -116,7 +135,13 @@ export function Composer(props: ComposerProps) {
       ))}
       {!closed && <CommandList id={list} picks={commands.picks} chosen={commands.chosen} onPoint={commands.point} onPick={commands.pick} />}
       {!closed && commands.picks.length === 0 && commands.command !== null && <Expects command={commands.command} />}
-      <div className="composer__box" hidden={closed}>
+      <div
+        className="composer__box"
+        hidden={closed}
+        onPaste={(event) => carried(event, event.clipboardData.files)}
+        onDragOver={(event) => event.dataTransfer.types.includes("Files") && event.preventDefault()}
+        onDrop={(event) => carried(event, event.dataTransfer.files)}
+      >
         <Line
           id={id}
           ref={field}
