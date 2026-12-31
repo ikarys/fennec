@@ -1,0 +1,297 @@
+/* Ember, the colours of the first Fennec: orange for what is on, what is yours and what can be pressed.
+   The other themes start from it. */
+:is([data-look="ember"], [data-look="role"], [data-look="desert"]) {
+  --you-strong: light-dark(#8a3609, #f6a876);
+  --you-soft: color-mix(in srgb, var(--you) 15%, var(--panel));
+  --you-line: color-mix(in srgb, var(--you) 42%, var(--panel));
+  --on-soft: light-dark(#6f4a38, #c9a890);
+  --bad-line: color-mix(in srgb, var(--bad) 45%, var(--panel));
+  --run: var(--talk);
+  --hue: var(--you);
+  --ok: light-dark(#0a7148, #4cc38a);
+  --bad: light-dark(#b81f3a, #f2555a);
+  /* The band on top of an answer. */
+  --band: var(--raised);
+  --band-line: var(--line);
+  --code-ink: var(--you-strong);
+
+  /* Tabs, as in the first Fennec: the open one is cut out of the bar, its colour on top. */
+  .item__head {
+    background: var(--panel);
+  }
+
+  .tabs {
+    background: var(--panel);
+    border-bottom: 0;
+    box-shadow: inset 0 -1px var(--line);
+  }
+
+  .tabs button {
+    padding: 4px 9px 8px;
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+  }
+
+  .tabs button:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--hue) 12%, transparent);
+  }
+
+  .tabs button:hover .icon {
+    color: var(--hue);
+  }
+
+  .tabs [aria-current] {
+    color: var(--ink);
+    background: var(--bg);
+    box-shadow: inset 0 2px var(--hue), inset 1px 0 var(--line), inset -1px 0 var(--line);
+  }
+
+  .tabs [aria-current]:hover {
+    background: var(--bg);
+  }
+
+  .tabs [aria-current] .icon {
+    color: var(--hue);
+  }
+
+  .tabs em {
+    padding: 0 5px;
+    color: var(--soft);
+    background: var(--raised);
+    border-radius: 3px;
+    font-size: 12px;
+    line-height: 17px;
+  }
+
+  .tabs [aria-current] em {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--hue) 26%, var(--panel));
+  }
+
+  /* Buttons: a plain one is tinted, and fills when pointed at. */
+  .button {
+    transition: background-color 0.12s, color 0.12s;
+  }
+
+  .button--plain {
+    color: var(--you-strong);
+    background: var(--you-soft);
+  }
+
+  .button--plain:hover:enabled {
+    color: var(--on-you);
+    background: var(--you);
+  }
+
+  .button--primary:hover:enabled {
+    background: var(--you-strong);
+  }
+
+  .button--danger {
+    background: color-mix(in srgb, var(--bad) 13%, var(--panel));
+    box-shadow: inset 0 0 0 1px var(--bad-line);
+  }
+
+  :is(.button--quiet, .button--icon):hover:enabled {
+    color: var(--you-strong);
+    background: var(--you-soft);
+  }
+
+  .act:hover:enabled {
+    color: var(--you-strong);
+    background: var(--you-soft);
+  }
+
+  .act--removes:hover:enabled {
+    color: var(--bad);
+    background: color-mix(in srgb, var(--bad) 15%, var(--panel));
+  }
+
+  /* What the user said. */
+  .said--user {
+    background: var(--you-soft);
+    border: 1px solid var(--you-line);
+  }
+
+  .said--user :is(.said__at, .acts .button, summary) {
+    color: var(--on-soft);
+  }
+
+  .said--user .acts .button:hover {
+    color: var(--on-you);
+    background: var(--you);
+  }
+
+  .said .prompt {
+    background: color-mix(in srgb, var(--you) 5%, light-dark(#ffffff, #0e1013));
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px var(--you-line);
+  }
+
+  .said .prompt mark {
+    color: var(--you-strong);
+    font-weight: 650;
+  }
+
+  /* What the agent answered. */
+  .said:not(.said--user, .said--system, .said--failed) {
+    border-color: var(--band-line);
+  }
+
+  .said > .sum > .sum__line {
+    background: var(--band);
+    border-color: var(--band-line);
+  }
+
+  .sum__line .icon {
+    color: var(--you);
+  }
+
+  .sum__line:hover {
+    background: var(--hover);
+  }
+
+  .sum__line .bit--new {
+    color: light-dark(#086540, #4cc38a);
+  }
+
+  .sum__line .bit--gone {
+    color: light-dark(#a81c35, #ff989c);
+  }
+
+  .markdown code:not(pre code) {
+    color: var(--code-ink);
+  }
+
+  .markdown th {
+    background: var(--raised);
+  }
+
+  .did.did--bad {
+    --step: var(--bad);
+  }
+
+  .did__row > .icon:first-child {
+    color: var(--step, var(--soft));
+  }
+
+  /* The other screens: what is open is lit as a session is. */
+  .settings > nav > [aria-current] {
+    border-color: var(--you);
+  }
+
+  .mate[aria-current] {
+    background: var(--you-soft);
+  }
+
+  .mate > .icon {
+    color: var(--you);
+  }
+
+  /* The bars around. */
+  .dock button:hover {
+    color: var(--you-strong);
+  }
+
+  .dock [aria-current] {
+    color: var(--you);
+    background: var(--you-soft);
+  }
+
+  .only [aria-pressed="true"] {
+    color: var(--you-strong);
+  }
+
+  .only .only__count--you {
+    padding: 0 5px;
+    color: var(--on-you);
+    background: var(--you);
+    border-radius: 3px;
+    font-size: 12px;
+  }
+
+  .tree__project > .tree__head .tree__fold > .icon:nth-child(2) {
+    color: var(--you);
+  }
+
+  .leaf[aria-current] {
+    background: var(--you-soft);
+    font-weight: 600;
+  }
+
+  .leaf[aria-current] small {
+    color: var(--on-soft);
+  }
+
+  .leaf[aria-current] + .leafline__acts {
+    background: var(--you-soft);
+  }
+
+  /* A badge is tinted with the colour of what it says. */
+  .item__badge {
+    padding: 0 6px;
+    background: color-mix(in srgb, currentColor 15%, transparent);
+    border-radius: 3px;
+  }
+
+  .item__badge.tone--needs {
+    color: var(--you-strong);
+  }
+
+  .side__top .button--icon:first-of-type {
+    color: var(--you-strong);
+    background: var(--you-soft);
+  }
+
+  .side__top .button--icon:first-of-type:hover {
+    color: var(--on-you);
+    background: var(--you);
+  }
+
+  .waits {
+    background: var(--you-soft);
+    border-top-color: var(--you-line);
+  }
+
+  .waits p {
+    color: var(--on-soft);
+  }
+
+  .waits .button--quiet {
+    color: var(--you-strong);
+  }
+
+  .waits .button--quiet:hover:enabled {
+    color: var(--on-you);
+    background: var(--you);
+  }
+
+  .gauge:not([data-tight]) i {
+    background: var(--ok);
+  }
+
+  .composer__box {
+    background: var(--panel);
+    border-color: var(--you-line);
+  }
+
+  .composer__box:focus-within {
+    border-color: var(--you);
+    box-shadow: 0 0 0 3px var(--you-soft);
+  }
+
+  .composer__bar > .button--icon {
+    color: var(--you);
+  }
+
+  .mind select:hover {
+    color: var(--you-strong);
+    background: var(--you-soft);
+  }
+
+  ::selection {
+    color: var(--on-you);
+    background: var(--you);
+  }
+}

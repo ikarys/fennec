@@ -1,5 +1,6 @@
 import type { Brain, MindChange } from "../api/types";
 import { Choice } from "../ui/Choice";
+import { FlairIcon } from "../ui/Flair";
 import "./MindMenus.css";
 
 /** Props for {@link MindMenus}. */
@@ -12,6 +13,7 @@ export interface MindMenusProps {
 export function MindMenus({ brain: { models, efforts }, onChange }: MindMenusProps) {
   return (
     <span className="mind">
+      <FlairIcon hue="violet" name="model" />
       {models.length > 0 && <Choice label="Model" picks={models} onPick={(model) => onChange({ model })} />}
       {efforts.length > 0 && <Choice label="Effort: how long it thinks" picks={efforts} onPick={(effort) => onChange({ effort })} />}
     </span>

@@ -19,6 +19,7 @@ import { SessionContext } from "../steps/session";
 import { ErrandCard } from "../terminal/ErrandCard";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { FlairIcon, ProjectMark } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
 import { FilesContext, Markdown } from "../ui/Markdown";
 import { NameField } from "../ui/NameField";
@@ -148,8 +149,9 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   return (
     <SessionContext value={item.id}>
       <FilesContext value={{ url: item.files_url, show, pictures }}>
-        <header className="item__head">
+        <header className="item__head" data-hue={item.project.mark.hue}>
           <div className="item__name">
+            <ProjectMark mark={item.project.mark} />
             {naming ? (
               <NameField label="Session name" initial={item.title} onName={(name) => keep.rename(item.id, name)} onClose={() => setNaming(false)} />
             ) : (
@@ -169,7 +171,10 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
           <div className="item__meta">
             {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}
             {item.care?.archived && <span className="item__badge tone--calm">Archived</span>}
-            <span>{[item.meta, ago(item.updated)].join(" · ")}</span>
+            <span>
+              <FlairIcon hue="teal" name="folder" />
+              {[item.meta, ago(item.updated)].join(" · ")}
+            </span>
             {item.guide !== null && (
               <button type="button" className="item__guide" title={item.guide.note} onClick={() => item.guide && show(item.guide.path)}>
                 {item.guide.path}

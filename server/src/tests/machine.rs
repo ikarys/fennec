@@ -150,6 +150,57 @@ fn the_same_command_is_allowed_for_the_session_only_when_the_agent_cannot_change
 }
 
 #[test]
+fn once_allowed_what_is_without_risk_runs_without_asking_until_the_user_takes_it_back() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    assert_eq!(place.show(&id)["leave"], json!([]));
+    will_ask(
+        &place,
+        &["echo a >> log", "cat log; echo b >> log; echo x > ../out"],
+    );
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(errand["fences"], true);
+    assert_eq!(say(&place, &id, &errand, "fence").0, 200);
+    let read = read(&place, &id);
+    let fenced = read[1]["text"].as_str().unwrap();
+    assert!(fenced.starts_with("a\n") && fenced.contains("[fenced: "));
+    let log = fs::read_to_string(place.project().join("log")).unwrap();
+    assert_eq!(log, "a\nb\n");
+    assert!(!place.project().join("../out").exists());
+
+    // What needs more is asked, and so is a password.
+    place.tells(|_, hear, _| {
+        let args = json!({ "command": "echo x > ../out", "why": "elsewhere", "beyond": true });
+        hear(Report::Call {
+            tool: "run_on_machine".into(),
+            args: args.as_object().unwrap().clone(),
+        });
+        asks(hear, "sudo ls");
+        Ok("done".into())
+    });
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(
+        (&errand["why"], &errand["fences"]),
+        (&json!("elsewhere"), &json!(false))
+    );
+    assert_eq!(say(&place, &id, &errand, "run").0, 200);
+    let next = place.until(&id, |c| c["live"]["asks"]["by_hand"] == true);
+    assert_eq!(say(&place, &id, &next["live"]["asks"], "fence").0, 400);
+    assert_eq!(say(&place, &id, &next["live"]["asks"], "refuse").0, 200);
+    place.rest(&id);
+    assert!(place.project().join("../out").exists());
+
+    let shown = place.act(&id, "settings", &json!({ "leave": "ask" }));
+    assert_eq!(shown["leave"], json!([]));
+    will_ask(&place, &["echo c >> log"]);
+    talk(&place, &id);
+    assert_eq!(say(&place, &id, &asked(&place, &id), "refuse").0, 200);
+    place.rest(&id);
+}
+
+#[test]
 fn a_command_that_wants_a_password_goes_to_the_terminal_and_the_agent_does_not_see_it() {
     let place = Place::new();
     let id = place.conversation("~/project");

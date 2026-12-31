@@ -5,6 +5,7 @@ import { takeKey } from "./api/key";
 import { takeLogin } from "./api/login";
 import { App } from "./app/App";
 import { Gate } from "./app/Gate";
+import "./looks/looks.css"; // Last: a theme goes over what the components say.
 import { keptLooks, wear } from "./settings/looks";
 
 wear(keptLooks()); // Before anything is drawn.

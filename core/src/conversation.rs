@@ -254,6 +254,9 @@ pub struct Conversation {
     /// Commands the user allowed on their machine, for this session.
     #[serde(rename = "_allowed", skip_serializing_if = "BTreeSet::is_empty")]
     pub allowed: BTreeSet<String>,
+    /// Commands run behind the fence without asking, for this session.
+    #[serde(rename = "_fenced", skip_serializing_if = "std::ops::Not::not")]
+    pub fenced: bool,
     /// The model the user chose for it, and its effort. An agent of the factory has its own.
     pub mind: Mind,
     /// What the user will probably say next, in the agent's opinion. Until they speak.

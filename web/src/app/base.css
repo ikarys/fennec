@@ -30,6 +30,7 @@
   --faint: light-dark(#5f6785, #7d848f);
   --you: light-dark(#b83c06, #f08a4b);
   --you-soft: color-mix(in srgb, var(--you) 15%, transparent);
+  --you-strong: light-dark(#8a3609, #f6a876);
   --act: var(--you);
   --on-you: light-dark(#ffffff, #16110d);
   --run: light-dark(#3b4358, #c5cad2);
@@ -130,6 +131,11 @@ body:has(:is(textarea, input:not([type="radio"], [type="checkbox"])):focus) :is(
 /* The terminal takes every key. */
 body:has(.terminal :focus) :is(.button, .option) > kbd {
   display: none;
+}
+
+::selection {
+  background: var(--you-soft);
+  color: var(--ink);
 }
 
 :is(input[type="text"], input[type="search"], textarea, select) {

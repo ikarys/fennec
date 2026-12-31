@@ -1,8 +1,8 @@
 /** A few words, with what they mean. */
 export interface Bit {
   text: string;
-  /** Lines written, lines taken away, what went wrong. */
-  tone: "plain" | "new" | "gone" | "bad";
+  /** How many steps, how many files, lines written, lines taken away, what went wrong. */
+  tone: "plain" | "steps" | "files" | "new" | "gone" | "bad";
 }
 
 /** What a step is for. */
@@ -53,10 +53,12 @@ export interface Errand {
   by_hand: boolean;
   /** It can be allowed for the whole session. */
   repeats: boolean;
+  /** All that is without risk can be allowed with it. */
+  fences: boolean;
 }
 
 /** What the user says of it. */
-export type Word = "run" | "session" | "terminal" | "refuse";
+export type Word = "run" | "session" | "fence" | "terminal" | "refuse";
 
 /** What is being done now. */
 export interface Doings {

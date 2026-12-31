@@ -1,0 +1,242 @@
+/* Desert: the bar is a dusk, the grounds are the night, each project has its colour and its picture. */
+[data-look="desert"] {
+  --bg: light-dark(#e6edfb, #0f1526);
+  --panel: light-dark(#ffffff, #161e35);
+  --raised: light-dark(#d9e4fa, #212c4c);
+  --hover: light-dark(#c8d7f6, #2a3860);
+  --line: light-dark(#bfceee, #2a3759);
+  --ink: light-dark(#16203c, #edf1fb);
+  --soft: light-dark(#44527a, #a9b6d6);
+  --faint: light-dark(#55638c, #8d9bbf);
+  --you: light-dark(#b83c06, #ff9350);
+  --you-strong: light-dark(#8a3609, #ffb482);
+  --on-soft: light-dark(#6f4a38, #dcb8a0);
+  --talk: light-dark(#1754ae, #6fb1ff);
+  --ok: light-dark(#0a7148, #4fd69a);
+  --bad: light-dark(#b81f3a, #ff6b75);
+  --violet: light-dark(#6a45c9, #bda6ff);
+  --teal: light-dark(#0b7285, #4fd3de);
+  --pink: light-dark(#ad2f75, #ff97cb);
+  --dusk: linear-gradient(#262a63, #5b2a68 48%, #a33a4b 78%, #b84f1d);
+
+  /* The drawings that are there for the pleasure. */
+  .flair {
+    display: inline-flex;
+    vertical-align: -1px;
+    color: var(--hue);
+  }
+
+  .flair .icon {
+    width: 13px;
+    height: 13px;
+    margin-right: 5px;
+    color: inherit;
+    rotate: none;
+    stroke-width: 1.9;
+  }
+
+  .mark {
+    background: color-mix(in srgb, var(--hue) 26%, var(--panel));
+  }
+
+  .item__name .mark {
+    margin-right: 6px;
+  }
+
+  .who {
+    width: 18px;
+    height: 18px;
+    margin-block: -1px;
+    border-radius: 50%;
+  }
+
+  /* It signs what it did. The name is a drawing too: the page says it elsewhere. */
+  .flair:has(.who)::after {
+    margin-left: 7px;
+    font-weight: 650;
+    content: "Fennec";
+  }
+
+  /* The dusk. */
+  .dock {
+    background: var(--dusk);
+    border-right-color: transparent;
+  }
+
+  .dock button {
+    color: #f3dfe9;
+  }
+
+  .dock button:not([aria-current]):hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.16);
+  }
+
+  .dock :focus-visible {
+    outline-color: #fff;
+  }
+
+  .dock [aria-current] {
+    color: #7a2447;
+    background: #fff3ea;
+  }
+
+  /* The sessions: a project has its picture and its colour. */
+  .tree__project > .tree__head {
+    color: var(--hue);
+    background: color-mix(in srgb, var(--hue) 11%, var(--panel));
+  }
+
+  .tree__project > .tree__head .tree__fold > .icon {
+    color: var(--hue);
+  }
+
+  .tree__project > .tree__head .tree__fold > .icon + .icon {
+    display: none;
+  }
+
+  .tree__project > .tree__head:hover {
+    background: color-mix(in srgb, var(--hue) 20%, var(--panel));
+  }
+
+  .leaf[aria-current],
+  .leaf[aria-current] + .leafline__acts {
+    background: color-mix(in srgb, var(--hue) 24%, var(--panel));
+  }
+
+  .leaf[aria-current] small {
+    color: var(--ink);
+  }
+
+  .leaf .icon {
+    width: 18px;
+    height: 18px;
+    padding: 2.5px;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 18%, transparent);
+    stroke-width: 2.3;
+  }
+
+  .leaf--calm .icon {
+    color: var(--violet);
+  }
+
+  .leaf--running .icon {
+    background: none;
+  }
+
+  .leaf--needs small {
+    color: var(--you-strong);
+  }
+
+  .find .icon {
+    color: var(--teal);
+  }
+
+  .find:focus-within {
+    border-color: var(--teal);
+  }
+
+  .only .only__count--you,
+  .only em {
+    padding: 0 5px;
+    border-radius: 3px;
+    font-size: 12px;
+  }
+
+  .only em:not(.only__count--you) {
+    color: var(--talk);
+    background: color-mix(in srgb, var(--talk) 20%, var(--panel));
+  }
+
+  .side__foot {
+    color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 9%, var(--panel));
+  }
+
+  /* The session: the colour of its project on top. */
+  .item__head {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 24%, var(--panel)), var(--panel) 62%);
+  }
+
+  .item__badge.tone--needs {
+    color: var(--on-you);
+    background: var(--you);
+  }
+
+  .tabs [aria-current] {
+    background: linear-gradient(color-mix(in srgb, var(--hue) 26%, var(--bg)), var(--bg));
+  }
+
+  .tabs [aria-current]:hover {
+    background: linear-gradient(color-mix(in srgb, var(--hue) 26%, var(--bg)), var(--bg));
+  }
+
+  .tabs em {
+    color: color-mix(in srgb, var(--hue) 86%, var(--ink));
+    background: color-mix(in srgb, var(--hue) 17%, var(--panel));
+    font-weight: 700;
+  }
+
+  /* The chat. */
+  .said__command {
+    color: var(--you-strong);
+  }
+
+  .said--user {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--you) 24%, var(--panel)), color-mix(in srgb, var(--you) 11%, var(--panel)));
+  }
+
+  .did__row > .icon:first-child {
+    width: 20px;
+    height: 20px;
+    margin-left: -3px;
+    padding: 3.5px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--step) 20%, var(--panel));
+    stroke-width: 2.2;
+  }
+
+  .did__what code {
+    color: var(--code-ink);
+  }
+
+  .did__row:hover:enabled {
+    background: color-mix(in srgb, var(--step) 13%, var(--panel));
+  }
+
+  .markdown th {
+    color: var(--talk);
+  }
+
+  .markdown tr:nth-child(even) td {
+    background: color-mix(in srgb, var(--talk) 6%, var(--panel));
+  }
+
+  .said__foot .button--icon {
+    color: var(--soft);
+  }
+
+  /* The end of the page. */
+  .waits {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--you) 26%, var(--panel)), color-mix(in srgb, var(--you) 9%, var(--panel)));
+  }
+
+  .gauge:not([data-tight]) i {
+    background: linear-gradient(90deg, var(--violet), var(--teal), var(--talk));
+  }
+
+  .composer__box {
+    border-color: color-mix(in srgb, var(--you) 50%, var(--panel));
+  }
+
+  .mind .flair .icon {
+    width: 15px;
+    height: 15px;
+    margin: 0 0 0 4px;
+  }
+
+  .mind select {
+    color: var(--ink);
+  }
+}

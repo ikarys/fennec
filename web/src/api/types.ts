@@ -18,12 +18,19 @@ export interface Standing {
   badge: string;
 }
 
+/** What tells a project from its neighbours: a drawing of `ui/signs.svg` and a colour. */
+export interface Mark {
+  sign: string;
+  hue: "teal" | "pink" | "violet" | "blue";
+}
+
 /** A folder conversations work in. */
 export interface Project {
   key: string;
   /** Where a new request of this project works, "" for nowhere. */
   folder: string;
   label: string;
+  mark: Mark;
 }
 
 /** One line of the tree. */
@@ -435,6 +442,8 @@ export interface Item {
   brain: Brain | null;
   /** Who can put its files in its folder. Empty when there is nothing to choose. */
   filing: Pick[];
+  /** Who gives the word for its commands. Empty while it is the user, each time. */
+  leave: Pick[];
   phase: string;
   updated: number;
   standing: Standing;

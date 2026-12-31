@@ -7,6 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
 use fennec_core::filing::Filing;
+use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
 use fennec_core::reading::Since;
 use fennec_core::step::Detail;
@@ -30,7 +31,7 @@ use crate::http::body::Body;
 use crate::http::context;
 use crate::http::machine::At;
 use crate::library::{self, Head};
-use crate::machine::explorer;
+use crate::machine::{self, explorer};
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::profile::timing;
@@ -67,6 +68,8 @@ struct Shown<'a> {
     brain: Option<MindView>,
     /// Who can put its files in its folder. Empty when there is nothing to choose.
     filing: Vec<Pick>,
+    /// Who gives the word for its commands. Empty while it is the user, each time.
+    leave: Vec<Pick>,
     /// How full its model is, `None` before its first answer.
     context: Option<Gauge>,
     /// What it made.
@@ -176,6 +179,8 @@ pub struct Settings {
     auto_commit: Option<bool>,
     /// Who puts its files in its folder.
     filing: Option<Filing>,
+    /// Who gives the word for its commands.
+    leave: Option<Leave>,
     /// The group it goes in, "" for none.
     group: Option<String>,
     /// The session it goes under.
@@ -488,6 +493,9 @@ pub async fn settle(
         if let Some(filing) = settings.filing {
             filing::choose(app, id, filing)?;
         }
+        if let Some(leave) = settings.leave {
+            machine::leave(app, id, leave)?;
+        }
         if !settings.mind.is_empty() {
             let known = app.models.known();
             let mind = app.store.change(id, |c| {
@@ -540,6 +548,11 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
         context: context::gauge(app, &c),
         filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
+        leave: if c.fenced {
+            Leave::Fenced.picks()
+        } else {
+            Vec::new()
+        },
         app: pages
             .pages
             .first()

@@ -5,6 +5,10 @@ import { Code } from "../ui/Code";
 import { Icon } from "../ui/Icon";
 import "./ErrandCard.css";
 
+/** What runs without asking, and what does not. */
+const FENCED =
+  "Without asking: reading your files, and changing or deleting those of this folder. Asked all the same: the network, services, Docker, git commits, files elsewhere. Your secrets stay hidden.";
+
 /** Props for {@link ErrandCard}. */
 export interface ErrandCardProps {
   errand: Errand;
@@ -12,7 +16,7 @@ export interface ErrandCardProps {
 }
 
 /** A command the agent asks to run on the machine. It waits until the user says what to do with it. */
-export function ErrandCard({ errand: { command, why, by_hand, repeats }, onWord }: ErrandCardProps) {
+export function ErrandCard({ errand: { command, why, by_hand, repeats, fences }, onWord }: ErrandCardProps) {
   const [again, setAgain] = useState(false);
   return (
     <section className="errand" aria-label="Command to allow">
@@ -24,7 +28,7 @@ export function ErrandCard({ errand: { command, why, by_hand, repeats }, onWord 
       <Code text={command} language="bash" />
       <div className="errand__acts">
         {!by_hand && (
-          <Button kind="primary" hot="a" arm onPress={() => onWord(again ? "session" : "run")}>
+          <Button kind="primary" hot="a" arm onPress={() => onWord(!again ? "run" : fences ? "fence" : "session")}>
             <Icon name="play" />
             Run
           </Button>
@@ -37,10 +41,10 @@ export function ErrandCard({ errand: { command, why, by_hand, repeats }, onWord 
           <Icon name="close" />
           Refuse
         </Button>
-        {repeats && (
-          <label>
+        {(fences || repeats) && (
+          <label title={fences ? FENCED : undefined}>
             <input type="checkbox" checked={again} onChange={(event) => setAgain(event.target.checked)} />
-            Do not ask again for this exact command in this session
+            {fences ? "Do not ask again in this session, unless it is risky" : "Do not ask again for this exact command in this session"}
           </label>
         )}
         {by_hand && <span>It asks for your password: only the terminal can take it.</span>}

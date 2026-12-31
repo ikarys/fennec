@@ -20,9 +20,13 @@ pub fn heavy(name: &str) -> bool {
 
 /// A heavy folder, or a name that says it holds secrets.
 pub fn skipped(name: &str) -> bool {
+    heavy(name) || secret(name)
+}
+
+/// A name that says it holds secrets.
+pub fn secret(name: &str) -> bool {
     let name = name.to_lowercase();
-    heavy(&name)
-        || name == ".env"
+    name == ".env"
         || name.starts_with(".env.")
         || KEYS.iter().any(|ending| name.ends_with(ending))
         || name.contains("secret")

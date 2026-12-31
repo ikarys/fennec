@@ -14,7 +14,8 @@ openly: [VIBECODING.md](VIBECODING.md) says which ones and [VERIFICATION.md](VER
 
 ## Install
 
-Needed: Linux, `bwrap`, `git` and a model server that speaks the OpenAI API.
+Needed: Linux, `bwrap`, `git`, `rg` ([ripgrep](https://github.com/BurntSushi/ripgrep)) and a model
+server that speaks the OpenAI API.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
@@ -122,8 +123,11 @@ title line says so. What the agent writes in it counts once you accept it.
 The agent works in a sandbox. For what only your machine can do, there are two ways out, and both need you:
 
 - **It asks.** The exact command shows above the line. Run lets it go, in your folder and with your rights, and the
-  agent reads the result. Refuse tells the agent no. You can allow the same command, to the letter, until the session
-  ends; not when it uses a file the agent can change.
+  agent reads the result. Refuse tells the agent no.
+  Tick *Do not ask again in this session, unless it is risky* and commands run behind a fence from then on: they read
+  your files, and change or delete those of your folder. The network, services, Docker, commits and files elsewhere are
+  still asked, and your secrets stay hidden. A shield in the line shows it is on, and turns it off. You can then also
+  allow one risky command, to the letter, until the session ends; not when it uses a file the agent can change.
 - **▶ on a block of commands** opens a terminal on the right and runs it there. The agent does not see this terminal.
   A command with `sudo` only goes there: you type your password in it, and Fennec keeps nothing of what is typed.
 

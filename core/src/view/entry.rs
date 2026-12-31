@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::conversation::{Conversation, Phase};
 use crate::text::plural;
 use crate::view::care::Care;
+use crate::view::mark::Mark;
 use crate::view::search::Found;
 use crate::view::standing::{Bucket, Standing};
 
@@ -20,6 +21,8 @@ pub struct Project {
     pub folder: String,
     /// Its last name.
     pub label: String,
+    /// What it is known by at a glance.
+    pub mark: Mark,
 }
 
 impl Project {
@@ -32,6 +35,7 @@ impl Project {
             key: source.unwrap_or(NO_FOLDER).into(),
             folder: source.unwrap_or_default().into(),
             label: label.into(),
+            mark: Mark::of(source.unwrap_or(NO_FOLDER)),
         }
     }
 }
