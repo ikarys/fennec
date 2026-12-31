@@ -65,6 +65,12 @@ pub fn verify(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(b
         ..
     } = piece;
     let copies = app.store.copies(id);
+    if check.is_empty()
+        && let Some(reader) = c.read_by(piece.task.as_deref().unwrap_or_default())
+    {
+        // It reads the same thing, with the same eyes, and sends it back when it is wrong.
+        return Ok((true, format!("Read by {reader}")));
+    }
     if !check.is_empty() {
         let checked = app
             .engine

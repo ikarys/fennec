@@ -4,4 +4,5 @@ pub mod agent;
 pub mod backlog;
 pub mod graph;
 pub mod job;
+pub mod lent;
 pub mod team;

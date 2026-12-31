@@ -86,17 +86,19 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
             request.mark = before;
         }
     })?;
+    // Its agent was away while a team worked.
+    let told = format!("{}{text}", c.debrief());
     // While a plan waits, the turn runs on a copy: nothing can be built before the approval.
     let turn = if planned {
         turn::ask(
             app,
             id,
-            &format!("{text}\n\n{}", prompts::PLAN_NOTE),
+            &format!("{told}\n\n{}", prompts::PLAN_NOTE),
             On::Copy,
             false,
         )?
     } else {
-        turn::ask(app, id, text, On::Work, false)?
+        turn::ask(app, id, &told, On::Work, false)?
     };
     let (pending, stop) = (copies.pending(), app.store.stop(id)?);
     let after = rewind::mark(app, &app.store.get(id)?, &pending);
@@ -115,6 +117,7 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                 c.attach(turn.did.steps, turn.did.took);
             }
             Ok(said) => {
+                c.debriefed();
                 let read = read(&said, c);
                 // What it did to come to a plan is worth seeing, even without a word.
                 if !read.said.is_empty() || !turn.did.steps.is_empty() {

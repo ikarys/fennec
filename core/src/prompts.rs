@@ -8,6 +8,10 @@ pub const PLAN_NOTE: &str = include_str!("../prompts/plan_note.md");
 pub const TASK: &str = include_str!("../prompts/task.md");
 /// Tells an agent of the factory who it is, before the task it is handed.
 pub const MEMBER: &str = include_str!("../prompts/member.md");
+/// Added to what asks for a plan, when a team will do the work.
+pub const FLOW: &str = include_str!("../prompts/flow.md");
+/// Tells the agent of a session what a team did while it was away.
+pub const DEBRIEF: &str = include_str!("../prompts/debrief.md");
 /// Asks a fresh reader whether a work holds what it claims.
 pub const REVIEW: &str = include_str!("../prompts/review.md");
 /// Asks a fresh reader to sort the notes of a work made of several tasks.
@@ -93,6 +97,7 @@ mod tests {
             "files",
             "check",
             "done",
+            "state",
             "choices",
             "unchecked",
             "diff",
@@ -104,6 +109,11 @@ mod tests {
             "props",
             "served",
             "member",
+            "brief",
+            "flow",
+            "steps",
+            "parts",
+            "settle",
             "name",
             "role",
             "mission",

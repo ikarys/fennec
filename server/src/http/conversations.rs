@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::prepare::{self, Beside};
-use crate::flow::{self, chat, framing, rewind};
+use crate::flow::{self, chat, framing, mission, rewind};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::context;
@@ -130,6 +130,31 @@ pub struct Said {
     /// Where the files that go with it are kept.
     #[serde(default)]
     files: Vec<String>,
+}
+
+/// What the user leaves with.
+#[derive(Debug, Deserialize)]
+pub struct Leaving {
+    /// The last word, and its files.
+    #[serde(flatten)]
+    last: Said,
+    /// The workflow whose team does the work, "" for the agent of the session alone.
+    #[serde(default)]
+    flow: String,
+}
+
+/// What the user says of the result of a team.
+#[derive(Debug, Deserialize)]
+pub struct Verdict {
+    /// The parts to do again. Empty when all is good, or when the work is in one piece.
+    #[serde(default)]
+    redo: Vec<String>,
+    /// All is good.
+    #[serde(default)]
+    good: bool,
+    /// What to change in them.
+    #[serde(default)]
+    text: String,
 }
 
 /// A message that waits.
@@ -304,14 +329,31 @@ pub async fn fork(
 pub async fn hand_over(
     State(app): App,
     Path(id): Path<String>,
-    Body(last): Body<Said>,
+    Body(Leaving { last, flow }): Body<Leaving>,
 ) -> Result<Json<Value>> {
     act(app, id, move |app, id| {
         let text = last.text.trim();
         if text.is_empty() && last.files.is_empty() {
-            return framing::hand_over(app, id, "");
+            return framing::hand_over(app, id, "", &flow);
         }
-        framing::hand_over(app, id, &named(app, id, text, &last.files)?)
+        framing::hand_over(app, id, &named(app, id, text, &last.files)?, &flow)
+    })
+    .await
+}
+
+/// Takes what the user says of the result of a team: it is good, or parts of it are to do again.
+pub async fn judge(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(verdict): Body<Verdict>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        if verdict.good {
+            app.store.change(id, |c| Ok(c.agree()?))?;
+            return mission::file(app, id);
+        }
+        app.store
+            .change(id, |c| Ok(c.redo(&verdict.redo, &verdict.text, now())?))
     })
     .await
 }
@@ -338,7 +380,17 @@ pub async fn start(
         if app.store.get(id)?.prepared.is_some() {
             chat::open(app, id)
         } else {
-            app.store.change(id, |c| Ok(c.approve(now())?))
+            let team = app.factory.read();
+            app.store.change(id, |c| {
+                if c.unfinished() {
+                    return Ok(c.take_up(now())?);
+                }
+                if c.flow.is_empty() {
+                    return Ok(c.approve(now())?);
+                }
+                let flow = team.flow(&c.flow)?;
+                Ok(c.lend(flow, &team.agents, now())?)
+            })
         }
     })
     .await

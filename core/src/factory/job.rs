@@ -1,19 +1,19 @@
 //! A work of the factory: a conversation that an agent, or a whole workflow, takes care of.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::conversation::{Conversation, Phase, Role};
 use crate::factory::agent::Agent;
-use crate::factory::graph::{Graph, ME};
+use crate::factory::graph::{Graph, ME, Node};
 use crate::factory::team::Workflow;
 use crate::plan::{Choice, Frame, Task, TaskStatus};
 use crate::prompts;
-use crate::report::ItemStatus;
+use crate::report::{ItemResult, ItemStatus};
 use crate::text::shorten;
 
-/// Refusals after which the user is called.
+/// Refusals of a step, one after the other, after which the user is called.
 const REFUSALS: usize = 2;
 /// Longest name of a work.
 const TITLE_WIDTH: usize = 90;
@@ -38,8 +38,12 @@ pub struct Pass {
     pub ok: bool,
     /// What was done, or what was wrong.
     pub note: String,
-    /// The step that got it back, "" when it was handed on.
-    pub back: String,
+    /// The steps that got it back, one per part that was refused. Empty when it was handed on.
+    #[serde(deserialize_with = "one_or_more")]
+    pub back: Vec<String>,
+    /// The file that shows it best, as a path in the folder; "" without one.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub shows: String,
     /// Seconds spent.
     pub took: f64,
 }
@@ -54,8 +58,21 @@ pub struct Job {
     pub flow: String,
     /// Name of that workflow.
     pub name: String,
-    /// The steps to go through.
+    /// The steps to go through, written out for each part once the work starts.
     pub graph: Option<Graph>,
+    /// The same as the user drew them, once a session started to follow them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drawn: Option<Graph>,
+    /// What the steps done for each part are about: the tasks of the plan the user approved.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Task>,
+    /// What one of them is called: "chapter".
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub part: String,
+    /// The user looked at the result, and has nothing to send back.
+    pub agreed: bool,
+    /// The agent of the session knows what the team did.
+    pub told: bool,
     /// Who takes part.
     pub team: Vec<Agent>,
     /// What each one did, the first first.
@@ -66,10 +83,9 @@ pub struct Job {
     pub woke: bool,
     /// Works before this one that left nothing to decide. This one took their place.
     pub checks: usize,
-    /// Refusals since the user last spoke.
-    refused: usize,
-    /// The step whose refusal waits for the user, "" for none.
-    stuck: String,
+    /// The steps whose refusal waits for the user.
+    #[serde(deserialize_with = "one_or_more")]
+    stuck: Vec<String>,
     /// Who the engine's session belongs to now.
     seated: String,
     /// Since when, in Unix seconds.
@@ -96,6 +112,7 @@ impl Job {
         Self {
             flow: flow.id.clone(),
             name: flow.name.clone(),
+            part: flow.part.clone(),
             team: agents.iter().filter(takes_part).cloned().collect(),
             graph: Some(flow.graph.clone()),
             ..Self::default()
@@ -143,7 +160,7 @@ impl Job {
     }
 
     /// The plan of this work: a task per step, or a single piece for one agent.
-    fn plan(&self, goal: String) -> Frame {
+    pub(super) fn plan(&self, goal: String) -> Frame {
         let Some(graph) = &self.graph else {
             let agent = self.team.first().cloned().unwrap_or_default();
             return Frame {
@@ -153,8 +170,15 @@ impl Job {
                 ..Frame::default()
             };
         };
-        let steps = graph.steps();
+        let steps = self.in_turn(graph);
         let runs = |id: &String| steps.iter().any(|step| step.id == *id);
+        let writes = |step: &Node| self.agent(&step.who).is_some_and(|agent| agent.may.write);
+        // A part is proved once its last maker is done with it.
+        let last_of = |part: &str| {
+            let mut makers = steps.iter();
+            let maker = makers.rfind(|step| step.part == part && writes(step));
+            maker.map(|step| step.id.as_str())
+        };
         let mut checks = Vec::new();
         let tasks = steps.iter().map(|step| {
             let agent = self.agent(&step.who);
@@ -164,16 +188,22 @@ impl Job {
             if !check.is_empty() && !checks.contains(&check) {
                 checks.push(check);
             }
+            let title = if step.does.is_empty() {
+                agent.map(|agent| agent.mission.clone()).unwrap_or_default()
+            } else {
+                step.does.clone()
+            };
+            let done = agent.map(|agent| agent.done.as_str()).unwrap_or_default();
+            let part = self.parts.iter().find(|part| part.id == step.part);
+            let proves = part.filter(|part| last_of(&part.id) == Some(step.id.as_str()));
             Task {
                 id: step.id.clone(),
                 who: step.who.clone(),
-                title: if step.does.is_empty() {
-                    agent.map(|agent| agent.mission.clone()).unwrap_or_default()
-                } else {
-                    step.does.clone()
-                },
-                proof: agent.map(|agent| agent.done.clone()).unwrap_or_default(),
-                check: check.into(),
+                title: part.map_or(title.clone(), |part| format!("{title}: {}", part.title)),
+                proof: part.map_or(done.to_owned(), |part| {
+                    format!("{} {done}", part.proof).trim().to_owned()
+                }),
+                check: both(check, proves.map_or("", |part| &part.check)),
                 after: graph.prev(&step.id).into_iter().filter(runs).collect(),
                 ..Task::default()
             }
@@ -194,17 +224,77 @@ impl Job {
         }
     }
 
+    /// The steps in the order they are done, when nothing else tells: a part to its end, then the next one.
+    fn in_turn<'a>(&self, graph: &'a Graph) -> Vec<&'a Node> {
+        let mut steps = graph.steps();
+        let place = |step: &Node| match self.parts.iter().position(|part| part.id == step.part) {
+            Some(at) => at + 1,
+            None => {
+                let later = graph.after(&step.id);
+                let mut later = later.iter().filter_map(|id| graph.node(id));
+                let leads = later.any(|node| !node.part.is_empty());
+                if leads { 0 } else { usize::MAX }
+            }
+        };
+        steps.sort_by_cached_key(|step| place(step));
+        steps
+    }
+
+    /// The steps that get back what this one refuses. One that looks at several parts names those it refuses: empty when
+    /// it names none of them.
+    fn returns(&self, step: &str, parts: &[String]) -> Vec<String> {
+        let Some(graph) = &self.graph else {
+            return Vec::new();
+        };
+        let backs: Vec<&str> = graph.backs_of(step).collect();
+        let named = |id: &&str| {
+            graph
+                .node(id)
+                .is_some_and(|node| parts.contains(&node.part))
+        };
+        let whole = backs.len() < 2;
+        let backs = backs.into_iter().filter(|id| whole || named(id));
+        backs.map(str::to_owned).collect()
+    }
+
+    /// How many times in a row a step refused what it was given, since the user last decided about it.
+    fn refusals(&self, step: &str) -> usize {
+        let own = self.trail.iter().rev().filter(|pass| pass.step == step);
+        own.take_while(|pass| !pass.ok && pass.who != ME).count()
+    }
+
+    /// Puts steps back to do, and everything after them. When a step is about a part, the other parts stay as they are.
+    pub(super) fn undo(&mut self, frame: &mut Frame, steps: &[String]) {
+        let Some(graph) = &self.graph else { return };
+        let part = |id: &str| graph.node(id).map_or("", |node| node.part.as_str());
+        let mut again: BTreeSet<String> = steps.iter().cloned().collect();
+        for step in steps {
+            let own = part(step);
+            let after = graph.after(step).into_iter();
+            again.extend(
+                after.filter(|id| own.is_empty() || part(id).is_empty() || part(id) == own),
+            );
+        }
+        let redone = |task: &&mut Task| again.contains(&task.id);
+        for task in frame.tasks.iter_mut().filter(redone) {
+            task.status = TaskStatus::Todo;
+            task.options.clear();
+            task.question.clear();
+        }
+        self.stuck.retain(|id| !again.contains(id));
+    }
+
     /// Why a step has the work again, when it was sent back and it did nothing about it yet.
     fn fault(&self, step: &str) -> Option<&Pass> {
         let last = self
             .trail
             .iter()
-            .rfind(|pass| pass.step == step || pass.back == step)?;
-        (last.back == step).then_some(last)
+            .rfind(|pass| pass.step == step || pass.back.iter().any(|back| back == step))?;
+        last.back.iter().any(|back| back == step).then_some(last)
     }
 
     /// Name of someone, as the others know them.
-    fn name_of(&self, who: &str) -> &str {
+    pub(super) fn name_of(&self, who: &str) -> &str {
         if who == ME {
             "the user"
         } else {
@@ -230,15 +320,34 @@ impl Job {
         }
         let (mut before, mut fault, mut verdict) = (String::new(), String::new(), String::new());
         if let Some(graph) = self.graph.as_ref().filter(|_| !step.is_empty()) {
+            if agent.may.write {
+                rights += "Add to your answer \"shows\": the path in /work of the one file that shows best what you made, or \
+                           empty.\n";
+            }
+            let own = graph.node(step).map_or("", |node| node.part.as_str());
+            rights += &self.scope(own);
             let earlier = graph.before(step);
-            for one in graph.steps().iter().filter(|one| earlier.contains(&one.id)) {
+            let steps = self.in_turn(graph);
+            for one in steps.iter().filter(|one| earlier.contains(&one.id)) {
+                // Of another part, only what was made counts: not what was said of it.
+                let made = self.agent(&one.who).is_some_and(|agent| agent.may.write);
+                if one.part != own && !one.part.is_empty() && !made {
+                    continue;
+                }
                 let pass = self
                     .trail
                     .iter()
                     .rfind(|pass| pass.step == one.id && pass.ok);
                 if let Some(pass) = pass {
                     let name = self.name_of(&one.who);
-                    before += &format!("- {name}, \"{}\": {}\n", one.does, pass.note);
+                    let does = self
+                        .title_of(&one.part)
+                        .map_or_else(|| one.does.clone(), |part| format!("{}: {part}", one.does));
+                    let file = match pass.shows.as_str() {
+                        "" => String::new(),
+                        path => format!(" (see {path})"),
+                    };
+                    before += &format!("- {name}, \"{does}\": {}{file}\n", pass.note);
                 }
             }
             if !before.is_empty() {
@@ -258,6 +367,9 @@ impl Job {
                      the file and one concrete case\"}} and it goes back to {name}. Do not fix their part yourself. Refuse \
                      what breaks, or what was asked and is not there, never a matter of taste.\n"
                 );
+                if graph.backs_of(step).count() > 1 {
+                    verdict += &self.named_parts();
+                }
             }
         }
         let role = if agent.role.is_empty() {
@@ -334,47 +446,59 @@ impl Conversation {
         self.session = job.seats.remove(who);
     }
 
-    /// Seats who the user talks to about the result.
+    /// Seats who the user talks to about the result: in a session, its own agent.
     pub(crate) fn seat_answerer(&mut self, now: f64) {
-        let who = self.job.as_ref().map(Job::answerer).unwrap_or_default();
+        let work = self.job.as_ref().filter(|job| !job.session);
+        let who = work.map(Job::answerer).unwrap_or_default();
         self.seat(&who, now);
     }
 
     /// Hands the work on, or back, once a step ended.
-    pub fn hand_on(&mut self, step: &str, ended: ItemStatus, note: &str, now: f64) {
+    pub fn hand_on(&mut self, step: &str, ended: &ItemResult, now: f64) {
         let (Some(job), Some(frame)) = (&mut self.job, &mut self.frame) else {
             return;
         };
         let who = frame.task(step).map(|task| task.who.clone());
-        let ok = match ended {
+        let ok = match ended.status {
             ItemStatus::Done => true,
             ItemStatus::Refused => false,
             ItemStatus::Blocked | ItemStatus::Failed | ItemStatus::Stopped => return,
         };
-        let back = job.graph.as_ref().and_then(|graph| graph.back_of(step));
-        let back = back.filter(|_| !ok).unwrap_or_default().to_owned();
+        let back = if ok {
+            Vec::new()
+        } else {
+            job.returns(step, &ended.parts)
+        };
+        let note = &ended.summary;
         job.trail.push(Pass {
             step: step.into(),
             who: who.unwrap_or_default(),
             ok,
-            note: note.into(),
+            note: note.clone(),
             back: back.clone(),
+            shows: ended.shows.clone(),
             took: (now - job.since).max(0.0),
         });
         if ok {
             return;
         }
-        job.refused += 1;
-        if job.refused < REFUSALS {
-            undo(frame, job.graph.as_ref(), &back);
+        let refused = job.refusals(step);
+        if refused < REFUSALS && !back.is_empty() {
+            job.undo(frame, &back);
             return;
         }
-        job.stuck = step.into();
+        job.stuck.push(step.into());
         let name = job.name_of(&job.seated).to_owned();
         if let Some(task) = frame.task_mut(step) {
             task.status = TaskStatus::Blocked;
-            task.question = format!("{name} refused it {} times. {note}", job.refused);
-            task.options = choices(&[GO_ON, AGAIN]);
+            // It named nothing that can be sent back: only the user can tell what to do again.
+            let (question, answers) = if back.is_empty() {
+                (format!("{name} refused it. {note}"), choices(&[GO_ON]))
+            } else {
+                let question = format!("{name} refused it {refused} times. {note}");
+                (question, choices(&[GO_ON, AGAIN]))
+            };
+            (task.question, task.options) = (question, answers);
         }
     }
 
@@ -397,18 +521,25 @@ impl Conversation {
         }
     }
 
-    /// The step that waits for a yes or a no of the user, and whether a no sends it back to somebody.
-    fn awaited(&self) -> Option<(String, bool)> {
+    /// The step that waits for a yes or a no of the user, and whether a no sends it back to somebody. The others wait for
+    /// their turn to ask.
+    pub(super) fn awaited(&self) -> Option<(String, bool)> {
         let (job, frame) = (self.job.as_ref()?, self.frame.as_ref()?);
-        let step = frame.tasks.iter().find(|task| {
-            task.status == TaskStatus::Blocked && (task.who == ME || task.id == job.stuck)
-        })?;
+        let step = frame.first_blocked()?;
+        if step.who != ME && !job.stuck.contains(&step.id) {
+            return None;
+        }
         let back = job.graph.as_ref()?.back_of(&step.id).is_some();
         Some((step.id.clone(), back))
     }
 
     /// Takes the user's yes or no. False when none was waited for.
     pub(crate) fn decide(&mut self, text: &str, now: f64) -> bool {
+        self.decide_on(text, &[], now)
+    }
+
+    /// The same, for the parts the user names: all of them when they name none.
+    pub(super) fn decide_on(&mut self, text: &str, parts: &[String], now: f64) -> bool {
         let Some((step, returns)) = self.awaited() else {
             return false;
         };
@@ -417,10 +548,19 @@ impl Conversation {
         };
         let text = text.trim();
         let yes = !returns || [APPROVE, GO_ON].contains(&text);
-        let back = job.graph.as_ref().and_then(|graph| graph.back_of(&step));
-        let back = back.filter(|_| !yes).unwrap_or_default().to_owned();
         let said = ![APPROVE, GO_ON, AGAIN].contains(&text);
-        let reason = job.trail.last().map(|pass| pass.note.clone());
+        let refused = job.trail.iter().rfind(|pass| pass.step == step);
+        let reason = refused.map(|pass| pass.note.clone());
+        let back = match refused {
+            _ if yes => Vec::new(),
+            _ if !parts.is_empty() => job.returns(&step, parts),
+            Some(pass) if !said && !pass.back.is_empty() => pass.back.clone(),
+            _ => {
+                let graph = job.graph.iter();
+                let all = graph.flat_map(|graph| graph.backs_of(&step));
+                all.map(str::to_owned).collect()
+            }
+        };
         job.trail.push(Pass {
             step: step.clone(),
             who: ME.into(),
@@ -431,10 +571,9 @@ impl Conversation {
                 _ => text.into(),
             },
             back: back.clone(),
-            took: 0.0,
+            ..Pass::default()
         });
-        job.refused = 0;
-        job.stuck.clear();
+        job.stuck.retain(|one| *one != step);
         if yes {
             if let Some(task) = frame.task_mut(&step) {
                 task.status = TaskStatus::Done;
@@ -444,7 +583,7 @@ impl Conversation {
                 self.notes.push(text.into());
             }
         } else {
-            undo(frame, job.graph.as_ref(), &back);
+            job.undo(frame, &back);
         }
         self.enqueue(now);
         true
@@ -465,15 +604,28 @@ impl Conversation {
     }
 }
 
-/// Puts a step back to do, and everything after it.
-fn undo(frame: &mut Frame, graph: Option<&Graph>, step: &str) {
-    let after = graph.map(|graph| graph.after(step)).unwrap_or_default();
-    let redone = |task: &&mut Task| task.id == step || after.contains(&task.id);
-    for task in frame.tasks.iter_mut().filter(redone) {
-        task.status = TaskStatus::Todo;
-        task.options.clear();
-        task.question.clear();
+/// Two commands that must both pass, or the one there is.
+fn both(one: &str, other: &str) -> String {
+    match (one, other) {
+        ("", check) | (check, "") => check.into(),
+        (one, other) => format!("({one}) && ({other})"),
     }
+}
+
+/// Reads one name where older states had only one, "" for none.
+fn one_or_more<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Names {
+        One(String),
+        More(Vec<String>),
+    }
+    let mut names = match Names::deserialize(from)? {
+        Names::One(name) => vec![name],
+        Names::More(names) => names,
+    };
+    names.retain(|name| !name.is_empty());
+    Ok(names)
 }
 
 /// Ready answers that say enough.
@@ -489,7 +641,6 @@ fn choices(labels: &[&str]) -> Vec<Choice> {
 mod tests {
     use super::*;
     use crate::conversation::{Ending, Heard};
-    use crate::factory::graph::Node;
     use crate::factory::team::Team;
 
     /// Sam codes, Vera reviews (refuses to Sam), the user approves (refuses to Sam).
@@ -506,6 +657,7 @@ mod tests {
                 (Node::step("read", &vera, "Reads"), "code"),
                 (Node::step("yes", ME, "Is it good?"), "code"),
             ]),
+            ..Workflow::default()
         };
         let mut c = Conversation::new("c".into(), None, 0.0);
         let job = Job::through(&flow, &team.agents);
@@ -525,7 +677,12 @@ mod tests {
         let who = c.frame.as_ref().unwrap().task(&id).unwrap().who.clone();
         c.seat(&who, 10.0);
         c.frame.as_mut().unwrap().task_mut(&id).unwrap().status = ended.of_task();
-        c.hand_on(&id, ended, note, 12.0);
+        let ended = ItemResult {
+            status: ended,
+            summary: note.into(),
+            ..ItemResult::default()
+        };
+        c.hand_on(&id, &ended, 12.0);
     }
 
     fn block(c: &mut Conversation) {

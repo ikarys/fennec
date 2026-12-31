@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::plan::Task;
+
 /// The request, where every work starts.
 pub const START: &str = "start";
 /// The user's decision, where every work ends.
@@ -25,6 +27,12 @@ pub struct Node {
     pub who: String,
     /// What it does with the work.
     pub does: String,
+    /// It is done once for each part of the plan.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub each: bool,
+    /// The part it is about, once the steps are written out for each of them; "" otherwise.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub part: String,
     /// Where it is on the canvas, from the left.
     pub x: i32,
     /// Where it is on the canvas, from the top.
@@ -61,6 +69,22 @@ impl Node {
             does: does.into(),
             ..Self::default()
         }
+    }
+
+    /// The same step, for one part.
+    fn of_part(&self, part: &str) -> Self {
+        Self {
+            id: format!("{}.{part}", self.id),
+            part: part.into(),
+            ..self.clone()
+        }
+    }
+
+    /// The id it has where the user drew it.
+    pub fn drawn(&self) -> &str {
+        let own = self.id.strip_suffix(&self.part);
+        let own = own.filter(|_| !self.part.is_empty());
+        own.and_then(|id| id.strip_suffix('.')).unwrap_or(&self.id)
     }
 
     /// Its width and height on the canvas.
@@ -162,9 +186,79 @@ impl Graph {
 
     /// Who gets back what this step refuses.
     pub fn back_of(&self, id: &str) -> Option<&str> {
-        let mut back = self.edges.iter().filter(|edge| edge.back);
-        back.find(|edge| edge.from == id)
+        self.backs_of(id).next()
+    }
+
+    /// The same, for a step that looks at several parts: one step for each of them.
+    pub fn backs_of(&self, id: &str) -> impl Iterator<Item = &str> {
+        let back = self.edges.iter().filter(move |edge| edge.back);
+        back.filter(move |edge| edge.from == id)
             .map(|edge| edge.to.as_str())
+    }
+
+    /// Whether a step is done once for each part.
+    pub fn repeats(&self) -> bool {
+        self.steps().iter().any(|step| step.each)
+    }
+
+    /// The step done once that stands between two steps done for each part, when there is one: the parts could not follow
+    /// each other through it.
+    pub fn broken(&self) -> Option<&Node> {
+        let each = |ids: BTreeSet<String>| {
+            let mut found = ids.iter().filter_map(|id| self.node(id));
+            found.any(|node| node.each)
+        };
+        let mut single = self.nodes.iter().filter(|node| !node.each);
+        single.find(|node| each(self.before(&node.id)) && each(self.after(&node.id)))
+    }
+
+    /// Writes out the steps done for each part, once per part. What each part comes after is in the plan: its first steps
+    /// wait for the last ones of those. Without parts, the work is one, and nothing changes.
+    pub fn unroll(&self, parts: &[Task]) -> Self {
+        if parts.is_empty() {
+            return self.clone();
+        }
+        let each = |id: &str| self.node(id).is_some_and(|node| node.each);
+        let named = |id: &str, part: &Task| format!("{id}.{}", part.id);
+        let nodes = self.nodes.iter().flat_map(|node| {
+            if node.each {
+                parts.iter().map(|part| node.of_part(&part.id)).collect()
+            } else {
+                vec![node.clone()]
+            }
+        });
+        let mut edges: Vec<Edge> = Vec::new();
+        for edge in &self.edges {
+            let (from, to) = (each(&edge.from), each(&edge.to));
+            if !from && !to {
+                edges.push(edge.clone());
+                continue;
+            }
+            let own = |id: &str, each: bool, part| if each { named(id, part) } else { id.into() };
+            edges.extend(parts.iter().map(|part| Edge {
+                from: own(&edge.from, from, part),
+                to: own(&edge.to, to, part),
+                back: edge.back,
+            }));
+        }
+        let runs: Vec<&Node> = self.steps().into_iter().filter(|step| step.each).collect();
+        let alone = |ids: Vec<String>| !ids.iter().any(|id| each(id));
+        for part in parts {
+            for earlier in parts.iter().filter(|one| part.after.contains(&one.id)) {
+                for last in runs.iter().filter(|step| alone(self.next(&step.id))) {
+                    let first = runs.iter().filter(|step| alone(self.prev(&step.id)));
+                    edges.extend(first.map(|first| Edge {
+                        from: named(&last.id, earlier),
+                        to: named(&first.id, part),
+                        back: false,
+                    }));
+                }
+            }
+        }
+        Self {
+            nodes: nodes.collect(),
+            edges,
+        }
     }
 
     /// The steps that really run, in order: reached from the request, and on the way to the end.
@@ -450,6 +544,64 @@ mod tests {
         assert_eq!(graph.loose("code"), "Never reached");
         assert_eq!(graph.back_of("check"), None);
         assert_eq!(graph.free_id(), "s1");
+    }
+
+    /// A reference, then for each part a drawing and its check, then a look at the whole.
+    fn repeated() -> Graph {
+        let step = |id: &str, each| Node {
+            each,
+            ..Node::step(id, "x", "")
+        };
+        Graph::line(&[
+            (step("ref", false), ""),
+            (step("draw", true), ""),
+            (step("check", true), "draw"),
+            (step("whole", false), "draw"),
+        ])
+    }
+
+    fn part(id: &str, after: &[&str]) -> Task {
+        Task {
+            id: id.into(),
+            after: after.iter().map(|id| (*id).into()).collect(),
+            ..Task::default()
+        }
+    }
+
+    #[test]
+    fn a_step_for_each_part_is_written_out_once_per_part() {
+        let drawn = repeated();
+        assert!(drawn.repeats() && !graph().repeats());
+        assert_eq!(drawn.unroll(&[]), drawn);
+        let alone = drawn.unroll(&[part("a", &[]), part("b", &[])]);
+        assert_eq!(alone.next("ref"), ["draw.a", "draw.b"]);
+        assert_eq!(alone.next("draw.a"), ["check.a"]);
+        assert_eq!(alone.prev("whole"), ["check.a", "check.b"]);
+        assert_eq!(alone.back_of("check.b"), Some("draw.b"));
+        let backs: Vec<&str> = alone.backs_of("whole").collect();
+        assert_eq!(backs, ["draw.a", "draw.b"]);
+        assert!(!alone.after("draw.a").contains("check.b"));
+        let node = alone.node("draw.b").unwrap();
+        assert_eq!((node.part.as_str(), node.drawn()), ("b", "draw"));
+        assert_eq!(alone.node("ref").unwrap().drawn(), "ref");
+        let chained = drawn.unroll(&[part("a", &[]), part("b", &["a"])]);
+        assert_eq!(chained.prev("draw.b"), ["ref", "check.a"]);
+        let order: Vec<&str> = order(&chained);
+        assert_eq!(
+            order,
+            ["ref", "draw.a", "check.a", "draw.b", "check.b", "whole"]
+        );
+    }
+
+    #[test]
+    fn a_step_done_once_cannot_stand_between_two_done_for_each_part() {
+        let mut graph = repeated();
+        assert_eq!(graph.broken(), None);
+        let once = Node::step("once", "x", "");
+        graph.insert(once, &["draw".into()], &["check".into()]);
+        assert_eq!(graph.broken().map(|node| node.id.as_str()), Some("once"));
+        graph.node_mut("once").unwrap().each = true;
+        assert_eq!(graph.broken(), None);
     }
 
     #[test]

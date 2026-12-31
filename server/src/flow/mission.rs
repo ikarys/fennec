@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use fennec_core::conversation::{Conversation, Ending, Role};
 use fennec_core::factory::graph::ME;
-use fennec_core::plan::{Frame, TaskStatus};
+use fennec_core::plan::{Frame, Task, TaskStatus};
 use fennec_core::prepared::Prepared;
 use fennec_core::report::{ItemResult, ItemStatus, Notes};
 use fennec_core::{prompts, reply};
@@ -65,11 +65,10 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
     loop {
         let c = app.store.get(id)?;
         let frame = c.frame.clone().unwrap_or_default();
-        // One question at a time in a workflow: what comes next may depend on the answer.
-        let asks = c.is_work() && frame.count(TaskStatus::Blocked) > 0;
         let piece = match frame.next_task() {
             _ if stop.is_set() => return end(app, id, Ending::Stopped, summaries),
-            _ if asks => break,
+            // One question at a time: what comes next may depend on the answer.
+            Some(task) if c.held(task) => break,
             Some(task) if task.who == ME => {
                 app.store.update(id, |c| c.call(&task.id))?;
                 break;
@@ -96,9 +95,8 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
             c.set_pending(pending);
             match (&piece.task, &mut c.frame) {
                 (Some(task), Some(frame)) => {
-                    let (status, said) = (result.status, result.summary.clone());
-                    settle(frame, task, result);
-                    c.hand_on(task, status, &said, now());
+                    settle(frame, task, result.clone());
+                    c.hand_on(task, &result, now());
                 }
                 _ => c.last_item = Some(result),
             }
@@ -186,7 +184,7 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
         let (passed, evidence) = judge::verify(app, id, piece, &summary)?;
         if passed {
             note(app, id, &raw)?;
-            return Ok(ItemResult::done(summary, evidence));
+            return Ok(ItemResult::done(&raw, evidence));
         }
         attempts += 1;
         retry = format!("Proof failed: {evidence}\n");
@@ -239,7 +237,13 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<Strin
     })?;
     let step = piece.task.as_deref().unwrap_or_default();
     let member = c.job.as_ref().map(|job| job.brief(step, &whose(&c, piece)));
+    let tasks: Vec<Task> = c.around(step).into_iter().cloned().collect();
     let frame = c.frame.unwrap_or_default();
+    let brief = if frame.brief.is_empty() {
+        String::new()
+    } else {
+        format!("What everyone on this work must know: {}\n", frame.brief)
+    };
     let limits = if frame.limits.is_empty() {
         "(none)".into()
     } else {
@@ -255,14 +259,14 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<Strin
     } else {
         format!("Notes from the user:\n{notes}\n")
     };
-    let tasks: Vec<Value> = frame
-        .tasks
+    let tasks: Vec<Value> = tasks
         .iter()
         .map(|task| json!([task.id, task.title, task.status]))
         .collect();
     let values = [
         ("member", member.as_deref().unwrap_or_default()),
         ("goal", frame.goal.as_str()),
+        ("brief", &brief),
         ("limits", &limits),
         ("title", &piece.title),
         ("proof", &piece.proof),
@@ -359,6 +363,15 @@ fn end(app: &Arc<Fennec>, id: &str, ending: Ending, summaries: &[String]) -> Res
             now(),
         );
     })?;
+    file(app, id)
+}
+
+/// Puts what a work gave where the user wants it, when they chose that it goes without asking. What a team did waits until
+/// they looked at it.
+pub fn file(app: &Fennec, id: &str) -> Result<()> {
+    if app.store.get(id)?.unread_result() {
+        return Ok(());
+    }
     // The work is ended and safe: a commit that is refused is only something to tell.
     if let Err(error) = accept::by_itself(app, id) {
         app.store.update(id, |c| {

@@ -53,7 +53,7 @@ impl<'a> JobView<'a> {
             face: Face::find(&job.team, &pass.who),
             ok: pass.ok,
             back: graph
-                .and_then(|graph| graph.node(&pass.back))
+                .and_then(|graph| graph.node(pass.back.first()?))
                 .map(|node| Face::find(&job.team, &node.who).name)
                 .unwrap_or_default(),
             note: &pass.note,
@@ -90,7 +90,7 @@ mod tests {
     use crate::conversation::{Ending, Role};
     use crate::factory::job::Job;
     use crate::factory::team::Team;
-    use crate::report::ItemStatus;
+    use crate::report::{ItemResult, ItemStatus};
     use crate::view::progress::Mark;
 
     #[test]
@@ -121,9 +121,14 @@ mod tests {
             (Some(Mark::Now), Some(Mark::Todo))
         );
         c.frame.as_mut().unwrap().tasks[0].status = ItemStatus::Done.of_task();
-        c.hand_on("s1", ItemStatus::Done, "fixed", 5.0);
+        let ended = |status, note: &str| ItemResult {
+            status,
+            summary: note.into(),
+            ..ItemResult::default()
+        };
+        c.hand_on("s1", &ended(ItemStatus::Done, "fixed"), 5.0);
         assert_eq!(taken(&c).iter().sum::<usize>(), 2);
-        c.hand_on("s2", ItemStatus::Refused, "still there", 9.0);
+        c.hand_on("s2", &ended(ItemStatus::Refused, "still there"), 9.0);
         let view = JobView::of(&c).unwrap();
         assert_eq!((view.face.name.as_str(), view.flow), ("Sam", "Quick fix"));
         assert_eq!(
@@ -147,7 +152,11 @@ mod tests {
         c.enlist(job, Role::User, "a bug", "a bug".into(), 1.0);
         for step in ["s1", "s2", "s1"] {
             c.keep_steps(step, vec![crate::step::Step::Name("read a".into())]);
-            c.hand_on(step, ItemStatus::Done, "", 2.0);
+            let done = ItemResult {
+                status: ItemStatus::Done,
+                ..ItemResult::default()
+            };
+            c.hand_on(step, &done, 2.0);
         }
         let trail = JobView::of(&c).unwrap().trail;
         let rows = trail

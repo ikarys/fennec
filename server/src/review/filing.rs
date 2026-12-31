@@ -47,6 +47,9 @@ pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
 /// still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
 pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
     let c = app.store.get(id)?;
+    if c.unread_result() {
+        return Ok(());
+    }
     let Some(source) = c.source.as_deref().map(Path::new) else {
         return Ok(());
     };

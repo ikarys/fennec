@@ -9,6 +9,10 @@ use crate::text::shorten;
 
 /// Longest text a step takes from the mission of its agent.
 const DOES_WIDTH: usize = 90;
+/// Longest name of a part.
+const PART_WIDTH: usize = 40;
+/// Longest text of what to settle.
+const SETTLE_WIDTH: usize = 300;
 
 /// Who passes the work to whom.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,6 +22,12 @@ pub struct Workflow {
     pub id: String,
     /// Its name.
     pub name: String,
+    /// What one part of the work is called, for the steps done for each: "chapter". "" for nothing special.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub part: String,
+    /// What to settle with the user before it starts. "" for nothing special.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub settle: String,
     /// Its steps.
     pub graph: Graph,
 }
@@ -108,6 +118,20 @@ pub enum Edit {
         /// What it does.
         does: String,
     },
+    /// Whether a step is done once for each part.
+    Each {
+        /// The step.
+        id: String,
+        /// It is.
+        each: bool,
+    },
+    /// What a part is, and what to settle before the start.
+    Frame {
+        /// What one part is called.
+        part: String,
+        /// What to settle.
+        settle: String,
+    },
     /// Steps put somewhere else.
     Move {
         /// Where.
@@ -142,6 +166,10 @@ pub enum Edit {
 
 /// There is no such agent any more.
 const NO_AGENT: Refused = Refused("this agent is no longer on the team");
+/// The parts could not follow each other through it.
+const BROKEN: Refused = Refused(
+    "A step done once would stand between two steps done for each part. Nothing was changed.",
+);
 /// There is no such workflow any more.
 const NO_FLOW: Refused = Refused("this workflow is no longer there");
 
@@ -223,7 +251,10 @@ impl Team {
         let agents = &self.agents;
         let flow = self.flows.iter_mut().find(|flow| flow.id == id);
         let flow = flow.ok_or(NO_FLOW)?;
-        let graph = &mut flow.graph;
+        // On a copy: what would break the parts changes nothing.
+        let mut changed = flow.graph.clone();
+        let graph = &mut changed;
+        let mut added = String::new();
         match edit {
             Edit::Rename { name } => {
                 let name = shorten(&name, DOES_WIDTH);
@@ -233,11 +264,20 @@ impl Team {
                     name
                 };
             }
-            Edit::Add { who, spot } => return Ok(add(graph, agents, &who, spot)),
+            Edit::Add { who, spot } => added = add(graph, agents, &who, spot),
             Edit::Set { id, who, does } => {
                 if let Some(node) = graph.node_mut(&id).filter(|node| !node.who.is_empty()) {
                     (node.who, node.does) = (who, does.trim().to_owned());
                 }
+            }
+            Edit::Each { id, each } => {
+                if let Some(node) = graph.node_mut(&id).filter(|node| !node.who.is_empty()) {
+                    node.each = each;
+                }
+            }
+            Edit::Frame { part, settle } => {
+                flow.part = shorten(&part, PART_WIDTH);
+                flow.settle = shorten(&settle, SETTLE_WIDTH);
             }
             Edit::Move { steps } => {
                 for Moved { id, x, y } in steps {
@@ -254,7 +294,18 @@ impl Team {
             }
             Edit::Tidy => graph.tidy(),
         }
-        Ok(String::new())
+        // Put between two steps done for each part, it is one of them.
+        if !added.is_empty() && changed.broken().is_some_and(|step| step.id == added) {
+            changed
+                .node_mut(&added)
+                .into_iter()
+                .for_each(|step| step.each = true);
+        }
+        if changed.broken().is_some() {
+            return Err(BROKEN);
+        }
+        flow.graph = changed;
+        Ok(added)
     }
 
     /// Hires a team that is ready, with two workflows, when there is nothing yet. None of them wakes up by itself.
@@ -303,6 +354,7 @@ impl Team {
                 id,
                 name: name.into(),
                 graph,
+                ..Workflow::default()
             });
         }
         Ok(())
@@ -522,6 +574,47 @@ mod tests {
     }
 
     #[test]
+    fn a_step_done_once_never_breaks_the_parts() {
+        let mut team = team();
+        let flow = team.flows[0].id.clone();
+        let each = |id: &str| Edit::Each {
+            id: id.into(),
+            each: true,
+        };
+        team.edit(&flow, each("s3")).unwrap();
+        let before = team.clone();
+        assert_eq!(team.edit(&flow, each("s5")), Err(BROKEN));
+        assert_eq!(team, before, "a refusal changes nothing");
+        team.edit(&flow, each("s4")).unwrap();
+        let between = Edit::Add {
+            who: ME.into(),
+            spot: Spot::Link {
+                from: "s3".into(),
+                to: "s4".into(),
+            },
+        };
+        let added = team.edit(&flow, between).unwrap();
+        let graph = &team.flow(&flow).unwrap().graph;
+        assert!(
+            graph.node(&added).unwrap().each,
+            "between two of them, it is one"
+        );
+        let last = Edit::Add {
+            who: ME.into(),
+            spot: Spot::Last,
+        };
+        let last = team.edit(&flow, last).unwrap();
+        assert!(!team.flow(&flow).unwrap().graph.node(&last).unwrap().each);
+        let said = Edit::Frame {
+            part: " screen ".into(),
+            settle: "x".repeat(999),
+        };
+        team.edit(&flow, said).unwrap();
+        let flow = team.flow(&flow).unwrap();
+        assert!(flow.part == "screen" && flow.settle.chars().count() <= SETTLE_WIDTH);
+    }
+
+    #[test]
     fn a_workflow_is_drawn_from_nothing() {
         let mut team = team();
         let id = team.draw();
@@ -565,6 +658,8 @@ mod tests {
             r#"{"do": "add", "who": "me", "spot": {"at": "last"}}"#,
             r#"{"do": "remove", "links": [{"from": "a", "to": "b", "back": true}]}"#,
             r#"{"do": "tidy"}"#,
+            r#"{"do": "each", "id": "s1", "each": true}"#,
+            r#"{"do": "frame", "part": "chapter", "settle": "the tone"}"#,
         ] {
             serde_json::from_str::<Edit>(text).unwrap();
         }

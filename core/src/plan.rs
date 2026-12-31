@@ -11,6 +11,10 @@ use crate::text::shorten;
 
 /// Tasks the agent may add by itself to one plan.
 pub const MAX_ADDITIONS: usize = 10;
+/// Tasks of a plan, or parts of a work that a team does. What is over is left out, and the plan says so.
+pub const MAX_TASKS: usize = 40;
+/// What the plan says then.
+const CUT: &str = "Only the first 40 are in this plan: ask for the others once these are done.";
 /// Ready answers kept for one question.
 const MAX_OPTIONS: usize = 4;
 /// Longest name of a work.
@@ -30,6 +34,8 @@ pub struct Frame {
     pub check: String,
     /// What the command said before any work.
     pub check_before: CheckBefore,
+    /// What everyone who takes part must know: the tone, the style, what a character looks like. "" without it.
+    pub brief: String,
     /// What the agent may not touch.
     pub limits: Vec<String>,
     /// What only the user can settle.
@@ -179,13 +185,18 @@ impl Frame {
     /// Reads a plan written by the model, repairing what can be: ids made unique, dependencies that
     /// exist and never loop, and no list for a single task.
     pub fn read(raw: &Map<String, Value>) -> Self {
+        let mut limits = reply::texts(raw, "limits");
+        if reply::objects(raw, "tasks").count() > MAX_TASKS {
+            limits.push(CUT.into());
+        }
         Self {
             title: shorten(&reply::text(raw, "title"), TITLE_WIDTH),
             goal: reply::text(raw, "goal"),
             proof: reply::text(raw, "proof"),
             check: reply::text(raw, "check"),
             check_before: CheckBefore::Unknown,
-            limits: reply::texts(raw, "limits"),
+            brief: reply::text(raw, "brief"),
+            limits,
             questions: read_questions(raw),
             tasks: read_tasks(raw),
         }
@@ -211,6 +222,12 @@ impl Frame {
     /// The task with this id, to change it.
     pub fn task_mut(&mut self, id: &str) -> Option<&mut Task> {
         self.tasks.iter_mut().find(|task| task.id == id)
+    }
+
+    /// The first task that waits for the user.
+    pub fn first_blocked(&self) -> Option<&Task> {
+        let mut tasks = self.tasks.iter();
+        tasks.find(|task| task.status == TaskStatus::Blocked)
     }
 
     /// There are tasks, and none is left to do.
@@ -349,13 +366,21 @@ pub fn read_options(raw: &Map<String, Value>) -> Vec<Choice> {
 
 /// The picture that goes with a question, as a path in the folder.
 pub fn read_picture(raw: &Map<String, Value>) -> String {
-    in_folder(&reply::text(raw, "picture"))
+    read_path(raw, "picture")
 }
 
-/// A path as the user's folder knows it: the agent often writes it from the root of its own.
+/// A file the agent names, as a path in the folder.
+pub fn read_path(raw: &Map<String, Value>, key: &str) -> String {
+    in_folder(&reply::text(raw, key))
+}
+
+/// A path as the user's folder knows it: the agent often writes it from the root of its own. "" for one that leads out of
+/// the folder: a model wrote it, and the page opens it.
 fn in_folder(path: &str) -> String {
     let path = path.trim();
-    path.strip_prefix("/work/").unwrap_or(path).to_owned()
+    let path = path.strip_prefix("/work/").unwrap_or(path);
+    let out = path.starts_with('/') || path.split(['/', '\\']).any(|part| part == "..");
+    if out { String::new() } else { path.to_owned() }
 }
 
 /// One task as the model wrote it, without its id.
@@ -372,7 +397,8 @@ fn read_task(item: &Map<String, Value>) -> Task {
 /// The tasks of a plan, repaired.
 fn read_tasks(raw: &Map<String, Value>) -> Vec<Task> {
     let mut plan = Frame::default();
-    for (index, item) in reply::objects(raw, "tasks").enumerate() {
+    let written = reply::objects(raw, "tasks").take(MAX_TASKS);
+    for (index, item) in written.enumerate() {
         let (given, by_place) = (reply::text(item, "id"), format!("t{}", index + 1));
         let id = if given.is_empty() || plan.task(&given).is_some() {
             plan.free_id(by_place)
@@ -459,6 +485,24 @@ mod tests {
             json!({"tasks": [{"id": "a", "after": ["b"]}, {"id": "b", "after": ["a"]}, {"id": "c", "after": ["a"]}]}),
         );
         assert!(looped.tasks.iter().all(|task| task.after.is_empty()));
+    }
+
+    #[test]
+    fn a_plan_that_is_too_long_is_cut_and_says_so() {
+        let tasks: Vec<_> = (0..60).map(|n| json!({"id": format!("p{n}")})).collect();
+        let frame = read(json!({"limits": ["the menu"], "tasks": tasks}));
+        assert_eq!(frame.tasks.len(), MAX_TASKS);
+        assert_eq!(frame.limits, ["the menu", CUT]);
+        assert!(CUT.contains(&MAX_TASKS.to_string()));
+    }
+
+    #[test]
+    fn a_path_stays_in_the_folder() {
+        let path = |path: &str| read_path(json!({ "shows": path }).as_object().unwrap(), "shows");
+        assert_eq!(path(" /work/a/b.png "), "a/b.png");
+        for out in ["../key", "/work/a/../../key", "/etc/passwd", "a\\..\\..\\b"] {
+            assert_eq!(path(out), "", "{out}");
+        }
     }
 
     #[test]

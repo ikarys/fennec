@@ -9,7 +9,7 @@ use crate::command::{self, Piece, Words};
 use crate::factory::job::Job;
 use crate::handed;
 use crate::mind::Mind;
-use crate::plan::{Choice, Frame, Question, TaskStatus};
+use crate::plan::{Choice, Frame, Question, Task, TaskStatus};
 use crate::prepared::Prepared;
 use crate::reading::Reading;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
@@ -264,7 +264,10 @@ pub struct Conversation {
     /// What it starts from, when another session prepared it and the user has not started it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prepared: Option<Prepared>,
-    /// What makes it a work of the factory. A session of the user has none.
+    /// The workflow its plan is written for, "" for none.
+    #[serde(rename = "_flow", skip_serializing_if = "String::is_empty")]
+    pub flow: String,
+    /// What makes it a work of the factory, or the team lent to a session.
     #[serde(rename = "_job", skip_serializing_if = "Option::is_none")]
     pub job: Option<Job>,
     /// The engine's session.
@@ -330,6 +333,8 @@ impl Conversation {
     /// The model that answers now, and its effort: the ones of the agent at work, else the user's choice.
     pub fn thinks_with(&self) -> &Mind {
         let agent = self.job.as_ref().and_then(Job::seated);
+        // Lent to a session, who has no model of its own takes the one the user chose there.
+        let agent = agent.filter(|agent| self.is_work() || !agent.mind.model.is_empty());
         agent.map_or(&self.mind, |agent| &agent.mind)
     }
 
@@ -501,7 +506,18 @@ impl Conversation {
                  again. When it asks for another session, answer with that session, blocked again on the same question."
             )
         });
+        // A team asks one question at a time: the others still wait.
+        let first = self.frame.as_ref().filter(|_| self.job.is_some());
+        let first = first
+            .and_then(Frame::first_blocked)
+            .map(|task| task.id.clone());
         for task in self.frame.iter_mut().flat_map(|frame| &mut frame.tasks) {
+            if first
+                .as_ref()
+                .is_some_and(|first| task.status == TaskStatus::Blocked && task.id != *first)
+            {
+                continue;
+            }
             if matches!(task.status, TaskStatus::Blocked | TaskStatus::Failed) {
                 task.status = TaskStatus::Todo;
                 task.options.clear();
@@ -530,14 +546,29 @@ impl Conversation {
         self.queued_at = now;
     }
 
-    /// The agent starts to write the plan.
-    pub fn begin_plan(&mut self) -> Result<(), Refused> {
+    /// The agent starts to write the plan, with the last thing the user said, for a workflow when they chose one. A plan
+    /// that is corrected keeps its own.
+    pub fn begin_plan(
+        &mut self,
+        flow: Option<&str>,
+        last: Option<Words>,
+        now: f64,
+    ) -> Result<(), Refused> {
         self.at_rest()?;
         if self.is_work() {
             return Err(Refused("a work of the factory already has its steps"));
         }
-        if self.messages.is_empty() {
+        if self.messages.is_empty() && last.is_none() {
             return Err(Refused("say what you want first"));
+        }
+        if flow.is_some() || !matches!(self.phase, Phase::Questions | Phase::Ready) {
+            self.flow = flow.unwrap_or_default().into();
+        }
+        if let Some(words) = last {
+            if self.messages.is_empty() {
+                self.entitle(&shorten(&handed::title(&words.text), TITLE_WIDTH));
+            }
+            self.messages.push(Message::heard(words, now));
         }
         self.busy = true;
         self.asked.clear();
@@ -560,6 +591,8 @@ impl Conversation {
             self.entitle(&frame.title);
         }
         self.frame = Some(frame);
+        // The team of the plan before is done.
+        self.job = None;
         self.report = None;
         self.additions = 0;
         self.last_item = None;
@@ -586,6 +619,7 @@ impl Conversation {
             return Ok(());
         }
         self.frame = None;
+        self.flow.clear();
         self.phase = Phase::Chat;
         Ok(())
     }
@@ -595,6 +629,7 @@ impl Conversation {
         if self.phase != Phase::Queued {
             return false;
         }
+        self.spread();
         self.report = Some(Report::begin(self.report.as_ref(), now));
         self.phase = Phase::Working;
         self.busy = true;
@@ -612,6 +647,7 @@ impl Conversation {
         if self.is_work() || self.report.as_ref().is_some_and(started) {
             self.end_work(Ending::Stopped, &[], now);
         } else {
+            self.take_back_team();
             self.phase = Phase::Ready;
         }
     }
@@ -624,6 +660,10 @@ impl Conversation {
             self.queue_again(&notes, now);
             return;
         }
+        if self.lent().is_some() {
+            // Its own agent is the one the user talks to.
+            self.seat("", now);
+        }
         let frame = self.frame.clone().unwrap_or_default();
         let last = self.last_item.clone().unwrap_or_default();
         let mut report = self.report.take().unwrap_or_default();
@@ -634,7 +674,7 @@ impl Conversation {
         report.question.clear();
         report.proof_ok = false;
         if !matches!(ending, Ending::Stopped) || !summaries.is_empty() {
-            report.summary = summary_of(&frame, summaries);
+            report.summary = summary_of(&frame, summaries, |task| self.made(task));
         }
         (report.outcome, self.phase) = match ending {
             Ending::Stopped => {
@@ -643,7 +683,8 @@ impl Conversation {
                 (Outcome::Stopped, Phase::Chat)
             }
             Ending::Blocked => {
-                (report.question, report.options, report.picture) = asked_of(&frame, &last);
+                let one = self.job.is_some();
+                (report.question, report.options, report.picture) = asked_of(&frame, &last, one);
                 (Outcome::Blocked, Phase::Blocked)
             }
             Ending::OffTrack { error } => {
@@ -721,6 +762,8 @@ impl Conversation {
 
     /// Everything was accepted: back to talking, the result staying in the log.
     pub fn accepted(&mut self, now: f64) {
+        // Who takes the files has seen what the team did.
+        self.job.iter_mut().for_each(|job| job.agreed = true);
         if self.phase == Phase::Chat {
             // It was said when the work was accepted.
             return;
@@ -744,16 +787,20 @@ impl Conversation {
         self.next.clear();
         self.report = None;
         self.did.clear();
+        self.flow.clear();
+        if self.lent().is_some() {
+            self.job = None;
+        }
         self.say(Role::System, "Its changes are gone.", now);
     }
 }
 
-/// What was done: the tasks', else what the attempts said.
-fn summary_of(frame: &Frame, summaries: &[String]) -> String {
+/// What was done: the tasks' that `made` something, else what the attempts said.
+fn summary_of(frame: &Frame, summaries: &[String], made: impl Fn(&Task) -> bool) -> String {
     let done: Vec<&str> = frame
         .tasks
         .iter()
-        .filter(|task| task.status == TaskStatus::Done)
+        .filter(|task| task.status == TaskStatus::Done && made(task))
         .map(|task| task.summary.as_str())
         .collect();
     let told = if done.is_empty() {
@@ -764,12 +811,13 @@ fn summary_of(frame: &Frame, summaries: &[String]) -> String {
     join(told)
 }
 
-/// The questions of a blocked work. Ready answers only make sense for a single one.
-fn asked_of(frame: &Frame, last: &ItemResult) -> (String, Vec<Choice>, String) {
+/// The questions of a blocked work, or only the first `one`. Ready answers only make sense for a single one.
+fn asked_of(frame: &Frame, last: &ItemResult, one: bool) -> (String, Vec<Choice>, String) {
     let blocked: Vec<_> = frame
         .tasks
         .iter()
         .filter(|task| task.status == TaskStatus::Blocked)
+        .take(if one { 1 } else { usize::MAX })
         .collect();
     match blocked.as_slice() {
         [] if last.status == ItemStatus::Blocked => (
@@ -817,7 +865,7 @@ fn join(texts: Vec<&str>) -> String {
 mod tests {
     use super::*;
     use crate::changes::ChangeKind;
-    use crate::plan::{Question, Task};
+    use crate::plan::Question;
 
     fn conversation(phase: Phase) -> Conversation {
         Conversation {
@@ -955,10 +1003,13 @@ mod tests {
     #[test]
     fn a_plan_names_the_work_and_asks_first() {
         let mut c = conversation(Phase::Chat);
-        assert!(c.begin_plan().is_err(), "nothing was said yet");
+        assert!(
+            c.begin_plan(None, None, 1.0).is_err(),
+            "nothing was said yet"
+        );
         c.say(Role::User, "a request", 1.0);
-        c.begin_plan().unwrap();
-        assert!(c.begin_plan().is_err());
+        c.begin_plan(None, None, 1.0).unwrap();
+        assert!(c.begin_plan(None, None, 1.0).is_err());
         c.propose(
             Frame {
                 title: "Short name".into(),
