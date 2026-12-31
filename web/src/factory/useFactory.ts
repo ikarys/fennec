@@ -16,26 +16,26 @@ export interface FactoryState {
 }
 
 /** Reads the factory while it is `shown`. `tree` is read again at each change of the server: so is the factory. */
-export function useFactory(shown: boolean, { agent = "", flow = "" }: Look, tree: Tree | null): FactoryState {
+export function useFactory(shown: boolean, { agent = "", flow = "", task = "", columns = "false", project = "" }: Look, tree: Tree | null): FactoryState {
   const [factory, setFactory] = useState<Factory | null>(null);
   const { error, attempt, forget } = useAttempt();
   const last = useRef<Promise<void>>(undefined);
 
   /** Resolves once what is shown is at least as new as this call. */
   const read = useCallback((): Promise<void> => {
-    const turn: Promise<void> = api.getFactory({ agent, flow }).then((next) => {
+    const turn: Promise<void> = api.getFactory({ agent, flow, task, columns, project }).then((next) => {
       // An answer that another one overtook is old: the other one is waited for.
       if (last.current !== turn) return last.current;
       setFactory(next);
     });
     last.current = turn;
     return turn;
-  }, [agent, flow]);
+  }, [agent, flow, task, columns, project]);
 
   useEffect(() => {
     if (shown && tree !== null) void read().catch(() => undefined);
   }, [shown, tree, read]);
-  useEffect(forget, [agent, flow, forget]);
+  useEffect(forget, [agent, flow, task, forget]);
 
   // One at a time: leaving a field keeps it, and what is pressed right after must find it kept.
   const line = useRef<Promise<unknown>>(Promise.resolve());

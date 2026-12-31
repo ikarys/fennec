@@ -91,7 +91,7 @@ export interface Route {
 }
 
 /** What can be done from the line of a work. */
-export type RowAct = "stop" | "first" | "remove" | "run" | "aside";
+export type RowAct = "stop" | "first" | "remove" | "run" | "aside" | "give" | "edit" | "drop";
 
 /** One work, or one wake-up to come. */
 export interface Row {
@@ -119,6 +119,73 @@ export interface Lot {
   /** The user is expected there. */
   calls: boolean;
   rows: Row[];
+}
+
+/** A task, or a work without one. */
+export interface Line extends Row {
+  /** The task, "" for a work without one. */
+  task: string;
+  note: string;
+  done: boolean;
+  /** It calls the user. */
+  calls: boolean;
+  /** It is a session of the user. */
+  session: boolean;
+}
+
+/** Lines together: a project, what agents do on their own, or what is done. */
+export interface Shelf {
+  key: string;
+  name: string;
+  calls: boolean;
+  /** How much of it needs the user, in a few words. */
+  sum: string;
+  /** It starts folded. */
+  folded: boolean;
+  lines: Line[];
+}
+
+/** A line in the columns. */
+export interface Card extends Line {
+  /** The columns it can be dropped on. */
+  to: string[];
+}
+
+/** A column of the board. */
+export interface Pile {
+  key: string;
+  name: string;
+  /** Its agents, to draw them. */
+  takers: Face[];
+  /** The ids of its takers, agents and workflows, for one the user added. */
+  picks: string[];
+  /** The user added it. */
+  own: boolean;
+  /** What is dropped there is given to someone the user picks. */
+  asks: boolean;
+  calls: boolean;
+  /** What it says when it is empty. */
+  hint: string;
+  cards: Card[];
+}
+
+/** The board in columns. */
+export interface Kanban {
+  columns: Pile[];
+  /** Which project is shown. */
+  projects: Pick[];
+}
+
+/** The page of a task. */
+export interface TaskSheet {
+  id: string;
+  title: string;
+  note: string;
+  folder: string;
+  /** It can be given to someone, or go to another project. */
+  movable: boolean;
+  done: boolean;
+  line: Line;
 }
 
 /** Everything the user can set in an agent. */
@@ -193,12 +260,24 @@ export type FlowEdit =
   | { do: "remove"; steps: string[]; links: Joined[] }
   | { do: "tidy" };
 
+/** Who can take a work. */
+export interface Target {
+  /** An agent, a workflow, `session`, or "" for nobody yet. */
+  id: string;
+  label: string;
+  /** A role, or how many steps. */
+  about: string;
+  kind: "later" | "session" | "agent" | "flow";
+  /** Its portrait, for an agent. */
+  face: Face | null;
+}
+
 /** The line that gives work. */
 export interface Give {
   hint: string;
   /** Why nothing can be given, "" when it can. */
   closed: string;
-  to: { id: string; label: string; flow: boolean }[];
+  to: Target[];
   /** The first one is the most likely. */
   projects: Project[];
 }
@@ -212,8 +291,13 @@ export interface Factory {
   blank: boolean;
   agents: Mate[];
   flows: Route[];
-  /** The works of what is looked at. */
+  /** The works of the agent or the workflow looked at. */
   lots: Lot[];
+  /** The tasks by project. Empty in columns, and when something is looked at. */
+  board: Shelf[];
+  /** The same in columns, when asked for. */
+  kanban: Kanban | null;
+  task: TaskSheet | null;
   agent: AgentSheet | null;
   flow: FlowSheet | null;
   give: Give;

@@ -1,4 +1,4 @@
-import type { AgentSheet, Face, Factory, FlowSheet, Row, Step } from "./api/factory-types";
+import type { AgentSheet, Card, Face, Factory, FlowSheet, Line, Pile, Row, Step, TaskSheet } from "./api/factory-types";
 import type { WorkRow } from "./api/step-types";
 import type { Keep } from "./care/SessionActs";
 import type { Brain, Branch, Care, Entry, Item, Page, Standing, Stem, Tree } from "./api/types";
@@ -144,20 +144,25 @@ export const makeFace = (id: string, name: string, role = ""): Face => ({ id, na
 /** The factory: only what matters in the test is given. */
 export const makeFactory = (changes: Partial<Factory> = {}): Factory => ({
   halted: false,
-  status: "Nothing under way",
+  status: "The team is at rest",
   you: 0,
   blank: false,
   agents: [{ face: makeFace("a1", "Sam", "Developer"), tone: "calm", paused: false, label: "At rest" }],
   flows: [{ id: "w1", name: "Feature", tone: "calm", label: "2 steps" }],
   lots: [],
+  board: [],
+  kanban: null,
+  task: null,
   agent: null,
   flow: null,
   give: {
     hint: "Give work",
     closed: "",
     to: [
-      { id: "a1", label: "Sam", flow: false },
-      { id: "w1", label: "Feature", flow: true },
+      { id: "", label: "Nobody yet", about: "", kind: "later", face: null },
+      { id: "session", label: "A session with me", about: "", kind: "session", face: null },
+      { id: "a1", label: "Sam", about: "Developer", kind: "agent", face: makeFace("a1", "Sam", "Developer") },
+      { id: "w1", label: "Feature", about: "2 steps", kind: "flow", face: null },
     ],
     projects: [
       { key: "/home/me/shop", folder: "/home/me/shop", label: "shop", mark: { sign: "cactus", hue: "teal" } },
@@ -258,5 +263,61 @@ export const makeRow = (id: string, changes: Partial<Row> = {}): Row => ({
   since: 0,
   at: 1,
   can: [],
+  ...changes,
+});
+
+/** A line of the tasks. */
+export const makeTaskLine = (id: string, changes: Partial<Line> = {}): Line => ({
+  id,
+  opens: true,
+  title: `Title of ${id}`,
+  project: "shop",
+  face: makeFace("a1", "Sam"),
+  flow: "",
+  chain: [],
+  sign: null,
+  tone: null,
+  label: "",
+  since: 0,
+  at: 1,
+  can: [],
+  task: id,
+  note: "",
+  done: false,
+  calls: false,
+  session: false,
+  ...changes,
+});
+
+/** A card in a column. */
+export const makeCard = (id: string, changes: Partial<Card> = {}): Card => ({
+  ...makeTaskLine(id),
+  to: [],
+  ...changes,
+});
+
+/** A column of the board. */
+export const makePile = (key: string, changes: Partial<Pile> = {}): Pile => ({
+  key,
+  name: key,
+  takers: [],
+  picks: [],
+  own: false,
+  asks: false,
+  calls: false,
+  hint: "",
+  cards: [],
+  ...changes,
+});
+
+/** The page of a task. */
+export const makeTask = (id: string, changes: Partial<TaskSheet> = {}): TaskSheet => ({
+  id,
+  title: `Title of ${id}`,
+  note: "",
+  folder: "/home/me/shop",
+  movable: true,
+  done: false,
+  line: makeTaskLine(id, { task: id }),
   ...changes,
 });

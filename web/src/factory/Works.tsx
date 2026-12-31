@@ -1,19 +1,10 @@
 import type { Lot, Row, RowAct } from "../api/factory-types";
 import { Icon } from "../ui/Icon";
-import type { IconName } from "../ui/Icon";
 import { StateIcon } from "../ui/StateIcon";
 import { age, ago } from "../ui/text";
 import { Portrait } from "./Portrait";
+import { ROW_ACTS } from "./rowActs";
 import "./Works.css";
-
-/** What each action is called, and how it is drawn. */
-const ACTS: Record<RowAct, { icon: IconName; label: string; danger?: boolean }> = {
-  run: { icon: "play", label: "Run it now" },
-  first: { icon: "send", label: "Do it first" },
-  aside: { icon: "check", label: "Set aside: nothing more to do" },
-  stop: { icon: "stop", label: "Stop", danger: true },
-  remove: { icon: "drop", label: "Remove", danger: true },
-};
 
 /** Props for {@link Works}. */
 export interface WorksProps {
@@ -77,7 +68,7 @@ function WorkLine({ row, onOpen, onAct }: { row: Row } & Pick<WorksProps, "onOpe
       )}
       <span className="work__acts">
         {can.map((act) => {
-          const { icon, label: name, danger = false } = ACTS[act];
+          const { icon, label: name, danger = false } = ROW_ACTS[act];
           return (
             <button
               key={act}

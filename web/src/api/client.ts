@@ -83,10 +83,15 @@ export const getDiff = (id: string, path: string, since?: string): Promise<Opene
 /** A Markdown file, with what changed in it. */
 export const getText = (id: string, path: string): Promise<Passage[]> => ask(`conversations/${id}/text${at(path)}`);
 
-/** What is looked at in the factory: an agent, a workflow, or everything. */
+/** What is looked at in the factory: an agent, a workflow, a task, or everything. */
 export interface Look {
   agent?: string;
   flow?: string;
+  task?: string;
+  /** "true" to have the board in columns. */
+  columns?: "true" | "false";
+  /** The only project the columns show, "" for all. */
+  project?: string;
 }
 
 /** The screen of the factory. */

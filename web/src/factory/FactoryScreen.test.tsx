@@ -5,7 +5,7 @@ import type { Factory } from "../api/factory-types";
 import type { Listener } from "../api/events";
 import { listen } from "../api/events";
 import { App } from "../app/App";
-import { brain, makeAgent, makeFace, makeFactory, makeFlow, makeItem, makeRow, makeTree } from "../testing-items";
+import { brain, makeAgent, makeFace, makeFactory, makeFlow, makeItem, makeRow, makeTaskLine, makeTree } from "../testing-items";
 
 vi.mock("../api/client");
 vi.mock("../api/events");
@@ -35,7 +35,7 @@ test("it is read only when it is looked at, and says how many works wait", async
   expect(api.getFactory).not.toHaveBeenCalled();
   await press("Factory, 1 for you");
   expect(window.location.hash).toBe("#factory");
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Factory");
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Tasks");
   await act(async () => server.onChange({}));
   expect(api.getFactory).toHaveBeenCalledTimes(2);
 });
@@ -47,8 +47,8 @@ test("the works are in their lots, and each action goes to its work", async () =
     { name: "In line", calls: false, rows: [makeRow("c_3", { can: ["first", "remove"] })] },
     { name: "Planned", calls: false, rows: [makeRow("a1", { opens: false, can: ["run"] })] },
   ];
-  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ lots }));
-  await start("factory");
+  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ lots, agent: makeAgent() }));
+  await start("factory/agent/a1");
   expect(within(screen.getByRole("region", { name: "For you" })).getByText("Needs you")).toBeTruthy();
   await press("Set aside: nothing more to do: Title of c_1");
   await press("Stop: Title of c_2");
@@ -63,7 +63,7 @@ test("the works are in their lots, and each action goes to its work", async () =
 });
 
 test("a work opens in the factory, and the session left behind is found again", async () => {
-  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ lots: [{ name: "Done", calls: false, rows: [makeRow("c_7")] }] }));
+  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ board: [{ key: "shop", name: "shop", calls: false, sum: "", folded: false, lines: [makeTaskLine("c_7", { task: "" })] }] }));
   vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}`, job: id === "c_7" ? job : null }));
   await start("c_1");
   await press("Factory, 1 for you");
@@ -93,7 +93,7 @@ test("work is given to who is picked, where it is picked, and a refusal keeps th
   await act(async () => void fireEvent.keyDown(line, { key: "Enter" }));
   expect([screen.getByRole("alert").textContent, line.value]).toEqual(["Sam is paused", "Add a cart"]);
   await press("Give");
-  expect(api.manage).toHaveBeenLastCalledWith("works", { to: "w1", project: "/home/me/shop", text: "Add a cart" });
+  expect(api.manage).toHaveBeenLastCalledWith("tasks", { to: "w1", project: "/home/me/shop", text: "Add a cart" });
   expect(line.value).toBe("");
 });
 
@@ -120,7 +120,7 @@ test("the same work is not given twice, and one tick is kept before the next", a
 test("the rules of an agent are kept when they are left, before what is pressed next", async () => {
   vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ agent: makeAgent({ on: false, can_pause: false }) }));
   await start("factory/agent/a1");
-  expect(api.getFactory).toHaveBeenLastCalledWith({ agent: "a1", flow: "" });
+  expect(api.getFactory).toHaveBeenLastCalledWith({ agent: "a1", flow: "", task: "", columns: "false", project: "" });
   const mission = screen.getByRole("textbox", { name: "Mission" });
   fireEvent.change(mission, { target: { value: "Write better code" } });
   await act(async () => {

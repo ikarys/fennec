@@ -8,6 +8,9 @@ HTMLDialogElement.prototype.showModal = function open(): void {
 HTMLDialogElement.prototype.close = function close(): void {
   this.removeAttribute("open");
 };
+HTMLElement.prototype.showPopover = function show(): void {
+  this.style.display = "block";
+};
 Element.prototype.scrollTo = vi.fn<() => void>();
 Element.prototype.scrollIntoView = vi.fn<() => void>();
 globalThis.CSS ??= { escape: (text: string) => text } as typeof CSS;
