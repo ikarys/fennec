@@ -278,6 +278,7 @@ When you are not writing. A key that changes something only selects its button: 
 | Key | Does |
 |---|---|
 | `j` `k`, arrows | Next and previous item |
+| `↓` `↑` in the preview | Next and previous file, in the order of the list. A page of the agent that you clicked in keeps its keys |
 | `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
 | `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
 | `n` | New request, in the folder of the open session |

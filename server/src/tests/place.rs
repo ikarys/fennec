@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 use std::fs;
 use std::io;
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -162,6 +163,23 @@ impl Engine for Script {
     }
 }
 
+/// Ends the app it shows once dropped, as Fennec does when it leaves: it would outlive the tests.
+struct Running(Arc<Fennec>);
+
+impl Deref for Running {
+    type Target = Arc<Fennec>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.apps.leave();
+    }
+}
+
 /// A running Fennec. Everything goes away with it.
 pub struct Place {
     /// Holds the home and the data.
@@ -171,7 +189,7 @@ pub struct Place {
     /// Its engine.
     script: Arc<Script>,
     /// The server itself.
-    app: Arc<Fennec>,
+    app: Running,
     /// The server of its model does not answer.
     away: Arc<AtomicBool>,
     /// Where it answers.
@@ -241,7 +259,7 @@ impl Place {
             dir,
             _runtime: runtime,
             script,
-            app,
+            app: Running(app),
             away,
             port,
         }

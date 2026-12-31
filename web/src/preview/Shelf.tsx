@@ -60,6 +60,7 @@ export function Shelf({ pages, current, app, slim, layout, onPick }: ShelfProps)
             key={page.path}
             type="button"
             className="shelf__item"
+            data-kind={page.kind}
             aria-pressed={page.path === current}
             title={nameOf(page)}
             onClick={() => onPick(page.path)}

@@ -90,12 +90,14 @@ pub fn archive(app: &Fennec, session: &str, on: bool) -> Result<()> {
 
 /// Deletes a session for good, with its copies and its place in the tree, and tells the pages.
 pub fn remove(app: &Fennec, session: &str) -> Result<()> {
+    idle(&app.store.get(session)?)?;
+    // Before its files: what still runs would write some again.
+    app.apps.stop(session);
+    app.machine.terminals.end(session);
     let from = app.store.remove(session, |c| {
         idle(c)?;
         Ok(c.prepared.as_ref().map(|prepared| prepared.from.clone()))
     })?;
-    app.apps.stop(session);
-    app.machine.terminals.end(session);
     // The ones it prepared no longer lead to it.
     let prepared = |c: &Conversation| c.prepared.as_ref().is_some_and(|by| by.from == session);
     for id in app.store.pick(|c| prepared(c).then(|| c.id.clone())) {

@@ -255,3 +255,30 @@ fn an_open_page_hears_about_changes() {
             .any(|line| line == format!(r#"data: {{"id":"{id}"}}"#))
     );
 }
+
+#[test]
+fn a_session_deleted_while_its_app_writes_leaves_nothing() {
+    let place = Place::new();
+    let id = place.conversation("");
+    let app = "while :; do mkdir -p out; echo x > out/$RANDOM.png; done";
+    place.writes("preview.sh", app, "ok");
+    place.talk(&id, "go");
+    open(&place, &id, true, "/");
+    let copy = || {
+        let entries = std::fs::read_dir(place.copy(&id, "")).unwrap().flatten();
+        let mut names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
+        names.any(|name| {
+            name.starts_with("fennec-check-") && place.copy(&id, &name).join("out").exists()
+        })
+    };
+    for _ in 0..200 {
+        if copy() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(copy(), "the app runs beside the files of its session");
+    let answer = place.post(&format!("/api/conversations/{id}/remove"), &json!({}));
+    assert_eq!(answer.status, 200, "{answer:?}");
+    assert!(!place.copy(&id, "").exists());
+}
