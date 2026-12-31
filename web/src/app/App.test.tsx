@@ -157,6 +157,18 @@ test("all the projects fold at once and unfold at once, unless something is look
   expect(screen.queryByRole("button", { name: "Collapse all" })).toBeNull();
 });
 
+test("removing the project of the open session closes it", async () => {
+  window.location.hash = "c_1";
+  await start();
+  const project = (await api.getItem("c_1")).project;
+  vi.mocked(api.getTree).mockResolvedValue(makeTree([{ ...makeBranch(project.label, [makeEntry("c_1")]), key: project.key }]));
+  await act(async () => server.onOpen());
+  fireEvent.click(screen.getByRole("button", { name: `Remove ${project.label} from Fennec` }));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+  expect(api.arrange).toHaveBeenLastCalledWith("projects/remove", { key: project.key });
+  await vi.waitFor(() => expect(heading()).toBe("New request"));
+});
+
 test("a lost server is said until it is back", async () => {
   await start();
   act(() => server.onLost());

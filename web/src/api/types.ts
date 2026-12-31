@@ -90,6 +90,8 @@ export interface Group {
 /** A project and what is under it. */
 export interface Branch extends Project {
   pinned: boolean;
+  /** Why it cannot be removed now, "" when it can, and what goes with it. */
+  leaving: { held: string; loss: string };
   holds: Holds;
   groups: Group[];
   /** In no group. */

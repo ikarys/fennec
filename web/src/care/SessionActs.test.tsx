@@ -19,6 +19,7 @@ function show(care: Partial<Care> = {}) {
       onNew={vi.fn<() => void>()}
       onArrange={nothing}
       onName={nothing}
+      onRemove={nothing}
       onFile={nothing}
       onUnder={nothing}
       keep={keep}

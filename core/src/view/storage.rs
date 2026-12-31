@@ -214,7 +214,7 @@ mod tests {
                 count: "2 sessions".into(),
                 size: "3.0 MB".into(),
                 loss: "All that was said in them goes, and 2 files the agent made: you did not accept them. \
-                       It cannot be brought back. Your folders are not touched."
+                       It cannot be brought back. Your folder is not touched."
                     .into(),
             }
         );

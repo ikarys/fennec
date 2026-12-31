@@ -235,3 +235,67 @@ fn the_tree_keeps_what_is_looked_for() {
     assert_eq!((&all["you"], &all["working"]), (&json!(1), &json!(0)));
     assert_eq!(all["empty"], "Nothing here now.");
 }
+
+#[test]
+fn a_project_leaves_with_its_sessions_and_its_folder_stays() {
+    let place = Place::new();
+    let (one, two, key) = (
+        place.conversation("~/project"),
+        place.conversation("~/project"),
+        key(&place),
+    );
+    let other = place.conversation("");
+    place.act(&two, "settings", &json!({ "archived": true }));
+    done(
+        &place,
+        "/api/groups",
+        &json!({ "project": key, "name": "UI" }),
+    );
+    done(
+        &place,
+        "/api/projects/pin",
+        &json!({ "key": key, "on": true }),
+    );
+    let project = place.get("/api/conversations").body["projects"][0].clone();
+    assert_eq!(project["leaving"]["held"], "");
+    let loss = project["leaving"]["loss"].as_str().unwrap();
+    assert!(loss.contains("2 sessions, 1 of them archived"), "{loss}");
+
+    let gone = json!({ "key": key });
+    done(&place, "/api/projects/remove", &gone);
+    assert_eq!(tree(&place), [format!("No folder[{other}]")]);
+    assert!(!place.copy(&one, "").exists() && !place.copy(&two, "").exists());
+    assert!(place.project().join("a.txt").exists());
+    assert_eq!(place.post("/api/projects/remove", &gone).status, 404);
+    // Opened again, it is new: nothing of its arrangement is left.
+    let again = place.conversation("~/project");
+    let project = format!("project[{again}]");
+    assert!(tree(&place).contains(&project), "{:?}", tree(&place));
+}
+
+#[test]
+fn a_project_with_a_session_under_way_stays_whole() {
+    let place = Place::new();
+    let (quiet, busy, key) = (
+        place.conversation("~/project"),
+        place.conversation("~/project"),
+        key(&place),
+    );
+    place.does(|_, stop| {
+        while !stop.is_set() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Ok("stopped".into())
+    });
+    let said = format!("/api/conversations/{busy}/messages");
+    done(&place, &said, &json!({ "text": "go" }));
+    let answer = place.post("/api/projects/remove", &json!({ "key": key }));
+    assert_eq!(answer.status, 409, "{answer:?}");
+    assert!(place.copy(&quiet, "work").exists() && place.copy(&busy, "work").exists());
+    done(
+        &place,
+        &format!("/api/conversations/{busy}/stop"),
+        &json!({}),
+    );
+    place.rest(&busy);
+}

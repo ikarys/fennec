@@ -204,6 +204,12 @@ export function App() {
             onNew={start}
             onArrange={(what, body) => attempt(() => api.arrange(what, body))}
             onName={api.arrange}
+            onRemove={(key) =>
+              attempt(async () => {
+                await api.arrange("projects/remove", { key });
+                if (session !== null && item?.project.key === key) open(null);
+              })
+            }
             onFile={(session, group) => attempt(() => api.act(session, "settings", { group }))}
             onUnder={(session, under) => attempt(() => api.act(session, "settings", { under }))}
             keep={keep}

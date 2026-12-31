@@ -27,7 +27,7 @@ export const getTree = ({ find, only }: Search): Promise<Tree> =>
   ask(`conversations?${new URLSearchParams({ find, ...(only && { only }) })}`);
 
 /** How the user arranges the tree. */
-export type Arrangement = "projects/place" | "projects/pin" | "groups" | "groups/rename" | "groups/remove";
+export type Arrangement = "projects/place" | "projects/pin" | "projects/remove" | "groups" | "groups/rename" | "groups/remove";
 
 /** Arranges the tree. */
 export const arrange = (what: Arrangement, body: object): Promise<unknown> => ask(what, body);
