@@ -128,6 +128,10 @@ pub struct Target {
     pub label: String,
     /// What it is about: a role, steps, or "".
     pub about: String,
+    /// What giving it does, on the button.
+    pub act: String,
+    /// What happens then, in a sentence.
+    pub then: String,
     /// What kind of taker it is.
     pub kind: Kind,
     /// Its portrait, for an agent.
@@ -337,6 +341,17 @@ fn folders(
 
 /// Who can be given work, and where.
 fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[Project]) -> Give {
+    let then = |works: String, commits: bool| {
+        if team.halted {
+            "Everything is paused: it waits in line until you resume.".into()
+        } else if commits {
+            format!(
+                "{works} on a copy, and commits in your folder without asking once it is proved."
+            )
+        } else {
+            format!("{works} on a copy. Your files do not change until you accept.")
+        }
+    };
     let mates = team
         .agents
         .iter()
@@ -345,6 +360,8 @@ fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[
             id: one.id.clone(),
             label: one.name.clone(),
             about: one.role.clone(),
+            act: format!("Give to {}", one.name),
+            then: then(format!("{} works", one.name), one.may.commit),
             kind: Kind::Agent,
             face: Some(Face::of(one)),
         });
@@ -359,6 +376,8 @@ fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[
             id: one.id.clone(),
             label: one.name.clone(),
             about: plural(one.graph.steps().len(), "step"),
+            act: format!("Give to {}", one.name),
+            then: then("The team works".into(), false),
             kind: Kind::Flow,
             face: None,
         });
@@ -366,14 +385,28 @@ fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[
         .map(|agent| &agent.name)
         .or(flow.map(|flow| &flow.name));
     let anyone = [
-        (Kind::Later, "", "Nobody yet"),
-        (Kind::Session, SESSION, "A session with me"),
+        (
+            Kind::Later,
+            "",
+            "Nobody yet",
+            "Add task",
+            "It stays in the list. Nothing starts until you give it to someone.",
+        ),
+        (
+            Kind::Session,
+            SESSION,
+            "A session with me",
+            "Start a session",
+            "A new session starts with these words, and you follow it there.",
+        ),
     ];
     let anyone = anyone.into_iter().filter(|_| name.is_none());
-    let anyone = anyone.map(|(kind, id, label)| Target {
+    let anyone = anyone.map(|(kind, id, label, act, then)| Target {
         id: id.into(),
         label: label.into(),
         about: String::new(),
+        act: act.into(),
+        then: then.into(),
         kind,
         face: None,
     });
@@ -383,9 +416,10 @@ fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[
     projects.sort_by_key(|project| Some(&project.key) != likely);
     projects.push(Project::of(None));
     Give {
-        hint: name.map_or("Write a task. The first line is its title".into(), |name| {
-            format!("Give work to {name}")
-        }),
+        hint: name.map_or(
+            "What has to be done? The first line is the title".into(),
+            |name| format!("Give work to {name}"),
+        ),
         closed: match (to.is_empty(), agent) {
             (false, _) => "",
             (_, Some(agent)) if agent.started => "It is paused. Resume it to give it work.",
@@ -557,5 +591,20 @@ mod tests {
         assert_eq!(everyone.give.to[1].id, SESSION);
         assert_eq!(everyone.give.to[1].kind, Kind::Session);
         assert_eq!(everyone.status, "The team is at rest");
+        let said = |give: &Give, at: usize| (give.to[at].act.clone(), give.to[at].then.clone());
+        let (act, then) = said(&everyone.give, 0);
+        assert!(act == "Add task" && then.contains("Nothing starts"));
+        let (act, then) = said(&everyone.give, 2);
+        let name = &everyone.give.to[2].label;
+        assert!(act == format!("Give to {name}") && then.starts_with(name));
+        assert!(then.contains("until you accept"));
+        let sam = everyone.give.to[2].id.clone();
+        let sam = team.agents.iter_mut().find(|one| one.id == sam).unwrap();
+        sam.may.commit = true;
+        let alone = view(&team, &backlog, &[], &Look::default());
+        assert!(said(&alone.give, 2).1.contains("without asking"));
+        team.halted = true;
+        let halted = view(&team, &backlog, &[], &Look::default());
+        assert!(said(&halted.give, 2).1.contains("until you resume"));
     }
 }

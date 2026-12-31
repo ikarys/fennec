@@ -164,10 +164,10 @@ export const makeFactory = (changes: Partial<Factory> = {}): Factory => ({
     hint: "Give work",
     closed: "",
     to: [
-      { id: "", label: "Nobody yet", about: "", kind: "later", face: null },
-      { id: "session", label: "A session with me", about: "", kind: "session", face: null },
-      { id: "a1", label: "Sam", about: "Developer", kind: "agent", face: makeFace("a1", "Sam", "Developer") },
-      { id: "w1", label: "Feature", about: "2 steps", kind: "flow", face: null },
+      { id: "", label: "Nobody yet", about: "", act: "Add task", then: "It stays in the list.", kind: "later", face: null },
+      { id: "session", label: "A session with me", about: "", act: "Start a session", then: "A session starts.", kind: "session", face: null },
+      { id: "a1", label: "Sam", about: "Developer", act: "Give to Sam", then: "Sam works.", kind: "agent", face: makeFace("a1", "Sam", "Developer") },
+      { id: "w1", label: "Feature", about: "2 steps", act: "Give to Feature", then: "The team works.", kind: "flow", face: null },
     ],
     projects: [
       { key: "/home/me/shop", folder: "/home/me/shop", label: "shop", mark: { sign: "cactus", hue: "teal" } },
