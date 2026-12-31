@@ -81,9 +81,7 @@ function Level({ gauge: { held, level, sums_up: sumsUp } }: { gauge: Gauge }) {
         <i style={{ width: `${level.used}%` }} />
         <u style={{ left: `${level.tight}%` }} />
       </span>
-      <span>
-        Context <b>{held}</b>
-      </span>
+      <b>{held}</b>
       {level.is_tight && (
         <span className="context__said context__said--tight">
           <Icon name="warning" />
