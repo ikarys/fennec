@@ -1,0 +1,67 @@
+.todo__state {
+  display: flex;
+  flex: 0 0 210px;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.todo__state > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.todo__state.tone--needs {
+  color: var(--you);
+  font-weight: 650;
+}
+
+.todo__state.tone--bad {
+  color: var(--bad);
+  font-weight: 650;
+}
+
+.todo__state.tone--running {
+  color: var(--run);
+  font-weight: 600;
+}
+
+.todo__state.tone--faint {
+  color: var(--faint);
+}
+
+.todo__acts {
+  display: flex;
+  flex: 0 0 84px;
+  justify-content: flex-end;
+  padding: 0 12px 0 6px;
+}
+
+.todo__acts .act {
+  color: var(--faint);
+}
+
+.todo__acts .act--give {
+  color: var(--soft);
+}
+
+.act--stop {
+  color: var(--bad) !important;
+}
+
+.act--stop .icon {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.todo__acts .act:hover {
+  color: var(--ink);
+}
+
+.todo__acts .act--removes:hover {
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+  color: var(--bad);
+}

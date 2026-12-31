@@ -24,8 +24,8 @@ export const open = (id: string | null): void => go(id ?? "");
 /** Opens a work without leaving the factory. */
 export const openWork = (id: string): void => go(WORK + id);
 
-/** What is looked at in the factory: an agent, a workflow, or everything. */
-export type Looked = "" | `agent/${string}` | `flow/${string}`;
+/** What is looked at in the factory: an agent, a workflow, a task, or everything. */
+export type Looked = "" | `agent/${string}` | `flow/${string}` | `task/${string}`;
 
 /** Looks at the factory. */
 export const openFactory = (what: Looked = ""): void => go(what === "" ? FACTORY : `${FACTORY}/${what}`);
@@ -41,7 +41,7 @@ export function useAddress(): string | null {
   return useSyncExternalStore(subscribe, () => conversation(address()));
 }
 
-/** Where the user is in the factory: "" for everything, `agent/…`, `flow/…` or `work/…`. `null` elsewhere. */
+/** Where the user is in the factory: "" for everything, `agent/…`, `flow/…`, `task/…` or `work/…`. `null` elsewhere. */
 export function useFactoryAddress(): string | null {
   return useSyncExternalStore(subscribe, () => {
     const [head, ...rest] = address().split("/");

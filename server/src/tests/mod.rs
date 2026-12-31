@@ -21,4 +21,5 @@ mod providers;
 mod review;
 mod rewind;
 mod settings;
+mod tasks;
 mod waiting;

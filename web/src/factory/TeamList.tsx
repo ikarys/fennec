@@ -38,7 +38,7 @@ export function TeamList({ factory, current, onLook, onHire, onDraw, foot }: Tea
   return (
     <aside className="side team" aria-label="Factory">
       <nav className="team__list" aria-label="Team and workflows">
-        {line("", you > 0 ? "needs" : "calm", <Icon name="factory" />, "All the work", you > 0 ? `${you} for you` : "")}
+        {line("", you > 0 ? "needs" : "calm", <Icon name="tasks" />, "Tasks", you > 0 ? `${you} for you` : "")}
         <h3 className="team__head">
           Team
           <Button kind="icon" title="New agent" onPress={onHire}>

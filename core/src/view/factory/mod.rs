@@ -1,5 +1,7 @@
 //! The screen of the factory: the team, its workflows, and the works in the order the user needs them.
 
+mod board;
+pub mod kanban;
 mod row;
 mod sheet;
 
@@ -9,12 +11,16 @@ use serde::Serialize;
 
 use crate::conversation::Conversation;
 use crate::factory::agent::Agent;
+use crate::factory::backlog::{Backlog, Todo};
 use crate::factory::team::{Team, Workflow};
 use crate::library::Library;
 use crate::mind::Known;
 use crate::text::plural;
 use crate::view::canvas::Face;
 use crate::view::entry::{NO_FOLDER, Project};
+pub use crate::view::factory::board::free;
+use crate::view::factory::board::{Floor, Sheet, Shelf, waits};
+use crate::view::factory::kanban::Kanban;
 use crate::view::factory::row::{Lot, Place, lots};
 use crate::view::factory::sheet::{AgentSheet, FlowSheet};
 use crate::view::job::holder;
@@ -24,7 +30,10 @@ use crate::view::tree::projects;
 /// When each agent wakes up next, by its id, in words. Those that never do are absent.
 pub type Calendar = BTreeMap<String, String>;
 
-/// What the user looks at: one agent, one workflow, or everything.
+/// Who a task is given to when the user takes part: a session.
+pub const SESSION: &str = "session";
+
+/// What the user looks at: one agent, one workflow, one task, or everything.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default)]
 pub struct Look {
@@ -32,6 +41,12 @@ pub struct Look {
     pub agent: String,
     /// The workflow, "" for none.
     pub flow: String,
+    /// The task, "" for none.
+    pub task: String,
+    /// The board is shown in columns.
+    pub columns: bool,
+    /// The only project the columns show, "" for all.
+    pub project: String,
 }
 
 /// Everything the screen shows.
@@ -41,7 +56,7 @@ pub struct Factory<'a> {
     pub halted: bool,
     /// What the factory does now, in a few words.
     pub status: String,
-    /// Works that wait for the user, in the whole factory.
+    /// Works and tasks that wait for the user, in the whole factory.
     pub you: usize,
     /// Nobody is there yet: a ready team can be hired.
     pub blank: bool,
@@ -49,12 +64,18 @@ pub struct Factory<'a> {
     pub agents: Vec<Mate>,
     /// The workflows.
     pub flows: Vec<Route<'a>>,
-    /// The works of what is looked at. The empty ones are left out.
+    /// The works of the agent or the workflow looked at. The empty ones are left out.
     pub lots: Vec<Lot>,
+    /// The board: tasks by project. Empty in columns, and when something is looked at.
+    pub board: Vec<Shelf>,
+    /// The same in columns, when it is asked for.
+    pub kanban: Option<Kanban>,
     /// The agent looked at.
     pub agent: Option<AgentSheet<'a>>,
     /// The workflow looked at.
     pub flow: Option<FlowSheet<'a>>,
+    /// The task looked at.
+    pub task: Option<Sheet<'a>>,
     /// The line that gives work.
     pub give: Give,
 }
@@ -101,18 +122,36 @@ pub struct Give {
 /// Who can take a work.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Target {
-    /// The agent or the workflow.
+    /// The agent, the workflow, the session, or "" for nobody yet.
     pub id: String,
     /// Its name.
     pub label: String,
-    /// It is a workflow.
-    pub flow: bool,
+    /// What it is about: a role, steps, or "".
+    pub about: String,
+    /// What kind of taker it is.
+    pub kind: Kind,
+    /// Its portrait, for an agent.
+    pub face: Option<Face>,
+}
+
+/// What kind of taker a target is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// Nobody yet.
+    Later,
+    /// A session with the user.
+    Session,
+    /// An agent.
+    Agent,
+    /// A workflow.
+    Flow,
 }
 
 /// How many works of the factory wait for the user.
-pub fn calls(all: &[Conversation]) -> usize {
-    let works: Vec<&Conversation> = all.iter().filter(|c| c.job.is_some()).collect();
-    waiting(&works, |_| true)
+pub fn calls(backlog: &Backlog, all: &[Conversation]) -> usize {
+    let works = all.iter().filter(|c| c.job.is_some());
+    works.filter(|c| waits(backlog, c)).count()
 }
 
 impl<'a> Factory<'a> {
@@ -120,6 +159,7 @@ impl<'a> Factory<'a> {
     /// models an agent can be given: only the page of an agent needs them.
     pub fn of(
         team: &'a Team,
+        backlog: &'a Backlog,
         all: &[Conversation],
         library: &Library,
         calendar: &Calendar,
@@ -127,9 +167,11 @@ impl<'a> Factory<'a> {
         known: &[Known],
     ) -> Self {
         let works: Vec<&Conversation> = all.iter().filter(|c| c.job.is_some()).collect();
-        let folders = folders(all, team, library);
+        let folders = folders(all, team, library, backlog);
         let agent = team.agent(&look.agent).ok();
         let flow = team.flow(&look.flow).ok();
+        let task = backlog.todo(&look.task).ok();
+        let floor = Floor::of(team, all);
         let shown = |c: &&&Conversation| {
             let Some(job) = &c.job else { return false };
             agent.is_none_or(|agent| job.agent(&agent.id).is_some())
@@ -141,29 +183,49 @@ impl<'a> Factory<'a> {
             .agents
             .iter()
             .filter(|one| flow.is_none() && agent.is_none_or(|agent| agent.id == one.id));
+        let lots = if agent.is_some() || flow.is_some() {
+            lots(&shown, planned, team, calendar, sessions_work(all))
+        } else {
+            Vec::new()
+        };
+        let main = agent.is_none() && flow.is_none() && task.is_none();
+        let board = if main && !look.columns {
+            floor.shelves(backlog, calendar, &folders)
+        } else {
+            Vec::new()
+        };
+        let kanban = (main && look.columns).then(|| Kanban::of(&floor, backlog, &look.project));
+        // A session only counts here for the task it has: it calls from its own list too.
+        let sessions = all.iter().filter(|c| {
+            let open = |todo: &Todo| !todo.is_done() && todo.link == c.id;
+            c.job.is_none() && Place::of(c) == Place::You && backlog.todos.iter().any(open)
+        });
+        let you = calls(backlog, all) + sessions.count();
+        let waiting: Vec<&Conversation> = works
+            .iter()
+            .copied()
+            .filter(|c| waits(backlog, c))
+            .collect();
         Self {
             halted: team.halted,
             status: status(team, &works),
-            you: waiting(&works, |_| true),
+            you,
             blank: team.agents.is_empty() && team.flows.is_empty(),
             agents: team
                 .agents
                 .iter()
-                .map(|one| mate(one, &works, calendar))
+                .map(|one| mate(one, &works, &waiting, calendar))
                 .collect(),
-            flows: team.flows.iter().map(|one| route(one, &works)).collect(),
-            lots: lots(&shown, planned, team, calendar, sessions_work(all)),
-            give: give(team, agent, flow, &folders),
+            flows: team.flows.iter().map(|one| route(one, &waiting)).collect(),
+            lots,
+            board,
+            kanban,
             agent: agent.map(|agent| AgentSheet::of(agent, team, &folders, known)),
             flow: flow.map(|flow| FlowSheet::of(flow, team)),
+            task: task.map(|todo| floor.sheet(todo)),
+            give: give(team, agent, flow, &folders),
         }
     }
-}
-
-/// How many works wait for the user, among those that count.
-fn waiting(works: &[&Conversation], counts: impl Fn(&Conversation) -> bool) -> usize {
-    let waits = |c: &&&Conversation| Place::of(c) == Place::You && counts(c);
-    works.iter().filter(waits).count()
 }
 
 /// A session of the user works, or is in line: the factory waits.
@@ -181,20 +243,25 @@ fn status(team: &Team, works: &[&Conversation]) -> String {
     let halted = team.halted.then(|| "Paused".to_owned());
     let parts: Vec<String> = [halted, doing, line].into_iter().flatten().collect();
     if parts.is_empty() {
-        "Nothing under way".into()
+        "The team is at rest".into()
     } else {
         parts.join(", ")
     }
 }
 
 /// A teammate, with the one thing to know now.
-fn mate(agent: &Agent, works: &[&Conversation], calendar: &Calendar) -> Mate {
-    let has = |c: &Conversation| holder(c).id == agent.id;
+fn mate(
+    agent: &Agent,
+    works: &[&Conversation],
+    waiting: &[&Conversation],
+    calendar: &Calendar,
+) -> Mate {
+    let has = |c: &&&Conversation| holder(c).id == agent.id;
     let at = |place| {
-        let own = works.iter().filter(|c| has(c) && Place::of(c) == place);
-        own.count()
+        let own = works.iter().filter(has);
+        own.filter(|c| Place::of(c) == place).count()
     };
-    let (you, line) = (waiting(works, has), at(Place::Next));
+    let (you, line) = (waiting.iter().filter(has).count(), at(Place::Next));
     let (tone, label) = if you > 0 {
         (Tone::Needs, format!("{you} for you"))
     } else if at(Place::Now) > 0 {
@@ -227,9 +294,9 @@ fn mate(agent: &Agent, works: &[&Conversation], calendar: &Calendar) -> Mate {
 }
 
 /// A workflow, with the one thing to know now.
-fn route<'a>(flow: &'a Workflow, works: &[&Conversation]) -> Route<'a> {
-    let own = |c: &Conversation| c.job.as_ref().is_some_and(|job| job.flow == flow.id);
-    let you = waiting(works, own);
+fn route<'a>(flow: &'a Workflow, waiting: &[&Conversation]) -> Route<'a> {
+    let own = |c: &&&Conversation| c.job.as_ref().is_some_and(|job| job.flow == flow.id);
+    let you = waiting.iter().filter(own).count();
     let (tone, label) = if you > 0 {
         (Tone::Needs, format!("{you} for you"))
     } else {
@@ -244,12 +311,25 @@ fn route<'a>(flow: &'a Workflow, works: &[&Conversation]) -> Route<'a> {
 }
 
 /// Every folder the user worked in, and the ones of the team.
-fn folders(all: &[Conversation], team: &Team, library: &Library) -> Vec<Project> {
+fn folders(
+    all: &[Conversation],
+    team: &Team,
+    library: &Library,
+    backlog: &Backlog,
+) -> Vec<Project> {
     let mut folders = projects(all, library);
     folders.retain(|project| project.key != NO_FOLDER);
     for folder in team.agents.iter().flat_map(|agent| &agent.projects) {
         if folders.iter().all(|project| project.key != *folder) {
             folders.push(Project::of(Some(folder)));
+        }
+    }
+    for todo in &backlog.todos {
+        if !todo.is_done()
+            && !todo.project.is_empty()
+            && folders.iter().all(|project| project.key != todo.project)
+        {
+            folders.push(Project::of(Some(&todo.project)));
         }
     }
     folders
@@ -260,38 +340,57 @@ fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[
     let mates = team
         .agents
         .iter()
-        .filter(|one| one.on && flow.is_none() && agent.is_none_or(|agent| agent.id == one.id));
-    let flows = team.flows.iter().filter(|one| {
-        let runs = !one.graph.steps().is_empty();
-        runs && agent.is_none() && flow.is_none_or(|flow| flow.id == one.id)
-    });
-    let mates = mates.map(|one| Target {
-        id: one.id.clone(),
-        label: one.name.clone(),
-        flow: false,
-    });
-    let to: Vec<Target> = mates
-        .chain(flows.map(|one| Target {
+        .filter(|one| one.on && flow.is_none() && agent.is_none_or(|agent| agent.id == one.id))
+        .map(|one| Target {
             id: one.id.clone(),
             label: one.name.clone(),
-            flow: true,
-        }))
-        .collect();
+            about: one.role.clone(),
+            kind: Kind::Agent,
+            face: Some(Face::of(one)),
+        });
+    let flows = team
+        .flows
+        .iter()
+        .filter(|one| {
+            let runs = !one.graph.steps().is_empty();
+            runs && agent.is_none() && flow.is_none_or(|flow| flow.id == one.id)
+        })
+        .map(|one| Target {
+            id: one.id.clone(),
+            label: one.name.clone(),
+            about: plural(one.graph.steps().len(), "step"),
+            kind: Kind::Flow,
+            face: None,
+        });
+    let name = agent
+        .map(|agent| &agent.name)
+        .or(flow.map(|flow| &flow.name));
+    let anyone = [
+        (Kind::Later, "", "Nobody yet"),
+        (Kind::Session, SESSION, "A session with me"),
+    ];
+    let anyone = anyone.into_iter().filter(|_| name.is_none());
+    let anyone = anyone.map(|(kind, id, label)| Target {
+        id: id.into(),
+        label: label.into(),
+        about: String::new(),
+        kind,
+        face: None,
+    });
+    let to: Vec<Target> = anyone.chain(mates).chain(flows).collect();
     let likely = agent.and_then(|agent| agent.projects.first());
     let mut projects = folders.to_vec();
     projects.sort_by_key(|project| Some(&project.key) != likely);
     projects.push(Project::of(None));
-    let name = agent
-        .map(|agent| &agent.name)
-        .or(flow.map(|flow| &flow.name));
     Give {
-        hint: name.map_or("Give work".into(), |name| format!("Give work to {name}")),
-        closed: match (to.is_empty(), agent, flow) {
-            (false, ..) => "",
-            (_, Some(agent), _) if agent.started => "It is paused. Resume it to give it work.",
-            (_, Some(_), _) => "Start it to give it work.",
-            (_, _, Some(_)) => "This workflow has no step yet.",
-            _ => "Hire someone to give work.",
+        hint: name.map_or("Write a task. The first line is its title".into(), |name| {
+            format!("Give work to {name}")
+        }),
+        closed: match (to.is_empty(), agent) {
+            (false, _) => "",
+            (_, Some(agent)) if agent.started => "It is paused. Resume it to give it work.",
+            (_, Some(_)) => "Start it to give it work.",
+            _ => "This workflow has no step yet.",
         },
         to,
         projects,
@@ -328,9 +427,22 @@ mod tests {
         (team, all)
     }
 
-    fn view<'a>(team: &'a Team, all: &[Conversation], look: &Look) -> Factory<'a> {
+    fn view<'a>(
+        team: &'a Team,
+        backlog: &'a Backlog,
+        all: &[Conversation],
+        look: &Look,
+    ) -> Factory<'a> {
         let calendar = Calendar::from([(team.agents[1].id.clone(), "02:00".to_owned())]);
-        Factory::of(team, all, &Library::default(), &calendar, look, &[])
+        Factory::of(
+            team,
+            backlog,
+            all,
+            &Library::default(),
+            &calendar,
+            look,
+            &[],
+        )
     }
 
     fn names(view: &Factory<'_>) -> Vec<(&'static str, usize)> {
@@ -340,20 +452,39 @@ mod tests {
             .collect()
     }
 
+    fn board_names(view: &Factory<'_>) -> Vec<(String, usize)> {
+        view.board
+            .iter()
+            .map(|shelf| (shelf.name.clone(), shelf.lines.len()))
+            .collect()
+    }
+
     #[test]
     fn works_come_in_the_order_they_are_needed() {
         let (team, all) = scene();
-        let view = view(&team, &all, &Look::default());
+        let backlog = Backlog::default();
+        let view = view(&team, &backlog, &all, &Look::default());
+        assert!(view.lots.is_empty());
         assert_eq!(
-            names(&view),
+            board_names(&view),
             [
-                ("For you", 1),
-                ("Working now", 1),
-                ("In line", 2),
-                ("Planned", 1),
-                ("Done", 1)
+                ("shop".to_owned(), 4),
+                ("On their own".to_owned(), 1),
+                ("Done".to_owned(), 1)
             ]
         );
+        assert_eq!(view.board[0].key, "/p/shop");
+        assert!(view.board[0].calls && !view.board[0].folded);
+        assert_eq!(view.board[0].sum, "1 for you");
+        assert_eq!(view.board[1].key, "own");
+        assert_eq!(view.board[1].sum, "1 planned");
+        assert_eq!(view.board[2].key, "done");
+        assert!(view.board[2].folded && !view.board[2].calls);
+        assert_eq!(view.board[2].sum, "1");
+        assert!(view.board[0].lines[0].calls);
+        assert_eq!(view.board[0].lines[1].row.label, "Sam works");
+        assert!(view.board[0].lines[2].row.label.starts_with("Next, "));
+        assert!(view.board[0].lines[3].row.label.starts_with("In line, "));
         assert_eq!(
             (view.you, view.status.as_str()),
             (1, "Sam works, 2 in line")
@@ -369,12 +500,14 @@ mod tests {
     #[test]
     fn looking_at_someone_shows_what_they_take_part_in() {
         let (team, all) = scene();
+        let backlog = Backlog::default();
         let look = Look {
             agent: team.agents[2].id.clone(),
             ..Look::default()
         };
-        let sam = view(&team, &all, &look);
+        let sam = view(&team, &backlog, &all, &look);
         assert_eq!(names(&sam), [("For you", 1), ("Working now", 1)]);
+        assert!(sam.board.is_empty());
         assert_eq!(
             (sam.give.to.len(), sam.give.hint.as_str()),
             (1, "Give work to Sam")
@@ -384,24 +517,45 @@ mod tests {
             flow: team.flows[1].id.clone(),
             ..Look::default()
         };
-        let fix = view(&team, &all, &look);
+        let fix = view(&team, &backlog, &all, &look);
         assert_eq!(names(&fix), [("Working now", 1)]);
-        assert!(fix.give.to[0].flow);
+        assert!(fix.board.is_empty());
+        assert_eq!(fix.give.to[0].kind, Kind::Flow);
+    }
+
+    #[test]
+    fn looking_at_a_task_shows_its_sheet() {
+        let (team, all) = scene();
+        let mut backlog = Backlog::default();
+        let id = backlog.add("Fix the shop", "/p/shop", 0.0).unwrap();
+        let look = Look {
+            task: id.clone(),
+            ..Look::default()
+        };
+        let view = view(&team, &backlog, &all, &look);
+        assert!(view.board.is_empty() && view.lots.is_empty());
+        assert_eq!(view.task.as_ref().map(|sheet| sheet.id), Some(id.as_str()));
+        assert!(view.task.as_ref().is_some_and(|sheet| sheet.movable));
     }
 
     #[test]
     fn nothing_is_given_to_who_rests() {
         let (mut team, _) = scene();
         team.agents[0].turn(false, 1.0).unwrap();
+        let backlog = Backlog::default();
         let look = Look {
             agent: team.agents[0].id.clone(),
             ..Look::default()
         };
-        let iris = view(&team, &[], &look);
+        let iris = view(&team, &backlog, &[], &look);
         assert!(iris.give.to.is_empty() && iris.give.closed.contains("paused"));
         assert_eq!(iris.agents[0].label, "Paused");
-        let everyone = view(&team, &[], &Look::default());
-        assert_eq!(everyone.give.to.len(), 6);
-        assert_eq!(everyone.status, "Nothing under way");
+        let everyone = view(&team, &backlog, &[], &Look::default());
+        assert_eq!(everyone.give.to.len(), 8);
+        assert_eq!(everyone.give.to[0].label, "Nobody yet");
+        assert_eq!(everyone.give.to[0].kind, Kind::Later);
+        assert_eq!(everyone.give.to[1].id, SESSION);
+        assert_eq!(everyone.give.to[1].kind, Kind::Session);
+        assert_eq!(everyone.status, "The team is at rest");
     }
 }

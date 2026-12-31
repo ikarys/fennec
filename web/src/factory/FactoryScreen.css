@@ -47,6 +47,23 @@
   overflow-y: auto;
 }
 
+.factory__body--columns {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  overflow-y: hidden;
+}
+
+.views {
+  display: flex;
+  gap: 2px;
+}
+
+.views [aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--hover);
+}
+
 .factory__body > :is(.rules, .flow) + .lot {
   margin-top: 8px;
 }

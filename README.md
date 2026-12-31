@@ -244,8 +244,12 @@ Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.c
 ## The factory
 
 The second screen of the bar on the left: agents that work without a session. You set them up, leave, and come back
-to decide. "Start with a ready team" hires five of them and two workflows.
+to decide. It opens on your tasks. "Start with a ready team" hires five of them and two workflows.
 
+- **A task** is what is to be done: a title, a note, a project. Keep it for later, or give it to an agent, a workflow or
+  a session with you. Where it stands is read from what it started, and accepting all the files of its work ticks it.
+- The tasks are a list by project, or columns: to do, under way, for you, done. Add a column with who takes what you
+  drop there: an agent, several (the first one free takes it), or a workflow.
 - **An agent** has a mission, a way to know it is done, and rights: write in a private copy, run commands, commit
   without you. It starts when you give it work, at each commit, every 15 minutes, every night or every Monday.
 - **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to

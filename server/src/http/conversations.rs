@@ -13,7 +13,7 @@ use fennec_core::reading::Since;
 use fennec_core::step::Detail;
 use fennec_core::view::care::Care;
 use fennec_core::view::context::Gauge;
-use fennec_core::view::entry::{NO_FOLDER, key_of};
+use fennec_core::view::entry::key_of;
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
 use fennec_core::view::pick::Pick;
@@ -34,14 +34,11 @@ use crate::library::{self, Head};
 use crate::machine::{self, explorer};
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
-use crate::profile::timing;
 use crate::review::accept::{self, Accepted, Decision};
 use crate::review::filing;
 use crate::review::proposal;
 use crate::review::reading::{self, Opened};
 use crate::store::now;
-use crate::workspace::commands;
-use crate::workspace::folders;
 use crate::workspace::guide::Guide;
 use crate::workspace::handed;
 
@@ -197,21 +194,7 @@ pub struct Settings {
 /// Starts a conversation, on a copy of a folder or on nothing.
 pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode, Json<Value>)> {
     let made = blocking(app, move |app| {
-        let _span = timing::span("folder copy");
-        let source = match new.source.trim() {
-            "" => None,
-            text => Some(folders::open(&app.config.home, text)?),
-        };
-        // Before the copy: a refusal leaves nothing behind.
-        commands::words(&app.config.home, source.as_deref(), &new.text)?;
-        let project = source.as_ref().map(|path| path.display().to_string());
-        let project = project.as_deref().unwrap_or(NO_FOLDER);
-        if !new.group.is_empty() {
-            app.library.read().known(project, &new.group)?;
-        }
-        let last = app.models.last.read();
-        let c = app.store.make(source.as_deref(), |c| c.mind = last)?;
-        library::file(app, &c.id, project, &new.group)?;
+        let c = library::start(app, &new.source, &new.group, &new.text)?;
         shown(app, &c.id)
     });
     Ok((StatusCode::CREATED, Json(made.await?)))

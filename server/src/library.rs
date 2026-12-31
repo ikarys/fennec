@@ -2,13 +2,15 @@
 
 use fennec_core::conversation::Conversation;
 use fennec_core::library::Library;
-use fennec_core::view::entry::key_of;
+use fennec_core::view::entry::{NO_FOLDER, key_of};
 use fennec_core::view::tree::{is_archived, spoke};
 use serde::Serialize;
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
+use crate::profile::timing;
 use crate::store::now;
+use crate::workspace::{commands, folders};
 
 /// A session another one can be under.
 #[derive(Debug, Serialize)]
@@ -17,6 +19,27 @@ pub struct Head {
     id: String,
     /// Its name.
     title: String,
+}
+
+/// Starts a session in a folder, "" for none, and in a group of its project, "" for none. `text` is its first message:
+/// it is said after, but nothing is made when it cannot be.
+pub fn start(app: &Fennec, source: &str, group: &str, text: &str) -> Result<Conversation> {
+    let _span = timing::span("folder copy");
+    let source = match source.trim() {
+        "" => None,
+        folder => Some(folders::open(&app.config.home, folder)?),
+    };
+    // Before the copy: a refusal leaves nothing behind.
+    commands::words(&app.config.home, source.as_deref(), text)?;
+    let project = source.as_ref().map(|path| path.display().to_string());
+    let project = project.as_deref().unwrap_or(NO_FOLDER);
+    if !group.is_empty() {
+        app.library.read().known(project, group)?;
+    }
+    let last = app.models.last.read();
+    let c = app.store.make(source.as_deref(), |c| c.mind = last)?;
+    file(app, &c.id, project, group)?;
+    Ok(c)
 }
 
 /// Puts a session under the one of the same project it comes from, or where that one is when it is `apart`, and tells

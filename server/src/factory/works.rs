@@ -111,7 +111,7 @@ fn awake(agent: &Agent) -> Result<&Agent> {
 }
 
 /// A folder of the user, `None` for "".
-fn folder(app: &Fennec, project: &str) -> Result<Option<PathBuf>> {
+pub fn folder(app: &Fennec, project: &str) -> Result<Option<PathBuf>> {
     let project = Some(project.trim()).filter(|project| !project.is_empty());
     project
         .map(|text| folders::open(&app.config.home, text))

@@ -60,7 +60,7 @@ pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<
         let search = days::read(search, &jiff::Zoned::now());
         Ok(Tree {
             serving: app.apps.running(),
-            works: calls(&app.store.works()),
+            works: calls(&app.tasks.read(), &app.store.works()),
             ..Tree::of(&app.store.sessions(), &app.library.read(), &search)
         })
     });

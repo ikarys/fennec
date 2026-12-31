@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::sync::Arc;
 
+use fennec_core::factory::backlog::Backlog;
 use fennec_core::factory::team::Team;
 use fennec_core::library::Library;
 
@@ -33,6 +34,8 @@ pub struct Fennec {
     pub library: Kept<Library>,
     /// The team of the factory.
     pub factory: Kept<Team>,
+    /// What the user wants done.
+    pub tasks: Kept<Backlog>,
     /// The names of the skills the agent is not told of.
     pub silenced: Kept<BTreeSet<String>>,
     /// The folders where files go without asking.
@@ -65,6 +68,7 @@ impl Fennec {
             key: Key::open(&config.data.join("key"))?,
             library: Kept::open(config.data.join("library.json"))?,
             factory: Kept::open(config.data.join("factory.json"))?,
+            tasks: Kept::open(config.data.join("tasks.json"))?,
             silenced: Kept::open(config.data.join("skills.json"))?,
             trusted: Kept::open(config.data.join("trusted.json"))?,
             models: Shelf::open(&config)?,
