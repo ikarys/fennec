@@ -3,6 +3,7 @@ import type { Search, Tree } from "../api/types";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Grip } from "./Grip";
+import type { Folds } from "./useFolds";
 import "./Side.css";
 
 /** What the tree can be narrowed to. */
@@ -20,6 +21,8 @@ export interface SideProps {
   search: Search;
   onSearch: (search: Search) => void;
   onNew: () => void;
+  /** What is folded in the tree. */
+  folds: Folds;
   /** Folds the bar. */
   onFold: () => void;
   /** The tree itself. */
@@ -29,7 +32,10 @@ export interface SideProps {
 }
 
 /** The sessions: what is looked for, the tree, and what stays in sight under it. */
-export function Side({ tree, search, onSearch, onNew, onFold, children, foot }: SideProps) {
+export function Side({ tree, search, onSearch, onNew, folds, onFold, children, foot }: SideProps) {
+  // What is looked for shows whole: there is nothing to fold.
+  const projects = tree === null || tree.narrowed ? [] : tree.projects.map(({ key }) => key);
+  const shut = projects.every(folds.has);
   return (
     <aside className="side" aria-label="Sessions">
       <div className="side__top">
@@ -53,6 +59,11 @@ export function Side({ tree, search, onSearch, onNew, onFold, children, foot }: 
         <Button kind="icon" title="New session (N)" onPress={onNew}>
           <Icon name="plus" />
         </Button>
+        {projects.length > 0 && (
+          <Button kind="icon" title={shut ? "Expand all" : "Collapse all"} onPress={() => folds.foldAll(shut ? [] : projects)}>
+            <Icon name={shut ? "expand" : "collapse"} />
+          </Button>
+        )}
         <Button kind="icon" title="Hide the sessions (B)" onPress={onFold}>
           <Icon name="panelLeft" />
         </Button>

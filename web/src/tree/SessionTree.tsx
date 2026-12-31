@@ -10,7 +10,7 @@ import { NameField } from "../ui/NameField";
 import { BranchLine, Sum } from "./BranchLine";
 import { Leaf } from "./Leaf";
 import { useDrag } from "./useDrag";
-import { useFolds } from "./useFolds";
+import type { Folds } from "./useFolds";
 import "./SessionTree.css";
 
 /** Where a new session goes. */
@@ -25,6 +25,7 @@ export interface Place {
 /** Props for {@link SessionTree}. */
 export interface SessionTreeProps {
   tree: Tree;
+  folds: Folds;
   /** The open session. */
   current: string | null;
   /** Opens a session, at a message when words were found there. */
@@ -42,8 +43,7 @@ export interface SessionTreeProps {
 }
 
 /** The sessions under their project, in the groups the user made. Everything the mouse moves, the keyboard does too. */
-export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, onFile, onUnder, keep }: SessionTreeProps) {
-  const folds = useFolds();
+export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, onName, onFile, onUnder, keep }: SessionTreeProps) {
   const [naming, setNaming] = useState<{ project: string; was: string } | null>(null);
   /** The session whose name is being typed. */
   const [titling, setTitling] = useState("");

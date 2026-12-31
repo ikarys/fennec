@@ -13,6 +13,7 @@ function show(care: Partial<Care> = {}) {
   render(
     <SessionTree
       tree={makeTree([makeBranch("shop", [entry])])}
+      folds={{ has: () => false, fold: () => undefined, foldAll: () => undefined }}
       current={null}
       onOpen={vi.fn<() => void>()}
       onNew={vi.fn<() => void>()}

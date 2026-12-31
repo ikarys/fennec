@@ -18,6 +18,7 @@ import { SettingsScreen } from "../settings/SettingsScreen";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
+import { useFolds } from "../tree/useFolds";
 import { RunContext } from "../ui/CodeBlock";
 import { useFlag } from "../ui/useFlag";
 import { Icon } from "../ui/Icon";
@@ -62,6 +63,7 @@ export function App() {
   const left = useRef<string | null>(null);
   if (screen === "sessions" && (id === null || item?.id === id)) left.current = id;
   const [folded, fold] = useFlag("sideFolded");
+  const folds = useFolds();
   const [linked, link] = useFlag("linkedPictures");
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
@@ -189,12 +191,14 @@ export function App() {
         search={fennec.search}
         onSearch={fennec.setSearch}
         onNew={startHere}
+        folds={folds}
         onFold={fold}
         foot={model}
       >
         {tree !== null && (
           <SessionTree
             tree={tree}
+            folds={folds}
             current={session}
             onOpen={openAt}
             onNew={start}

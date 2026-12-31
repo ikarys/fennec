@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { keep, makeBranch, makeEntry, makeStem, makeTree } from "../testing-items";
 import { SessionTree } from "./SessionTree";
 import type { SessionTreeProps } from "./SessionTree";
+import { useFolds } from "./useFolds";
 
 const tree = makeTree([
   makeBranch("shop", [makeEntry("c_1")], "UI", [makeEntry("c_2")]),
@@ -18,7 +19,11 @@ const does = {
   keep,
 };
 beforeEach(() => vi.clearAllMocks());
-const show = (shown = tree) => render(<SessionTree tree={shown} current="c_2" {...does} />);
+/** The tree, with what is folded in it. */
+function Folding(props: Omit<SessionTreeProps, "folds">) {
+  return <SessionTree folds={useFolds()} {...props} />;
+}
+const show = (shown = tree) => render(<Folding tree={shown} current="c_2" {...does} />);
 const line = (name: RegExp | string) => screen.getByRole("button", { name });
 
 /** Drags a line over something, at this height, and drops it there. */
@@ -47,7 +52,7 @@ test("a folded branch stays folded and says what it holds, unless something is l
   const { rerender } = show();
   expect(screen.queryByText("Title of c_1")).toBeNull();
   expect(screen.getByRole("region", { name: "shop" }).textContent).toBe("shop2");
-  rerender(<SessionTree tree={{ ...tree, narrowed: true }} current={null} {...does} />);
+  rerender(<Folding tree={{ ...tree, narrowed: true }} current={null} {...does} />);
   expect(screen.getByText("Title of c_1")).toBeTruthy();
 });
 
