@@ -320,6 +320,8 @@ export interface Page {
   kind: "app" | "page" | "text" | "picture";
   at: number;
   url: string;
+  /** What deleting it does, "" when it cannot be. */
+  loss: string;
 }
 
 /** Where the app of a conversation stands. */

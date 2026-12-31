@@ -86,6 +86,7 @@ export const makePage = (path: string): Page => ({
   kind: "page",
   at: 1,
   url: `http://0a.localhost/${path}`,
+  loss: "It goes from the copy of the agent.",
 });
 
 /** A line of the tree. */

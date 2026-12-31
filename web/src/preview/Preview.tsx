@@ -1,7 +1,10 @@
 import { useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { AppView, Page } from "../api/types";
+import { Acts } from "../ui/Acts";
 import { Button } from "../ui/Button";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Icon } from "../ui/Icon";
 import { ago } from "../ui/text";
 import { useFlag } from "../ui/useFlag";
@@ -27,10 +30,24 @@ export interface PreviewProps {
   app: AppView | null;
   onPick: (path: string) => void;
   onReload: () => void;
+  /** Why no file can be deleted now, "" when it can. */
+  held: string;
+  /** Deletes a file. Says whether it is gone. */
+  onDelete: (path: string) => Promise<boolean>;
+  /** Nothing is looked at any more. */
+  onClose: () => void;
   /** Shows a file in the file explorer of the machine. */
   onReveal: (path: string) => Promise<unknown>;
   /** Stops the app, or starts it again. */
   onRun: (order: "stop" | "restart") => Promise<unknown>;
+}
+
+/** The file before or after the one that is looked at, as the list shows them. The server is passed over. */
+function neighbour(preview: HTMLElement | null, down: boolean): HTMLElement | undefined {
+  const items = [...(preview?.querySelectorAll<HTMLElement>(".shelf__item") ?? [])];
+  const at = items.findIndex((item) => item.ariaPressed === "true");
+  const isFile = (item: HTMLElement): boolean => item.dataset["kind"] !== "app";
+  return down ? items.slice(at + 1).find(isFile) : items.slice(0, Math.max(at, 0)).findLast(isFile);
 }
 
 /**
@@ -43,26 +60,35 @@ function browse(event: KeyboardEvent<HTMLElement>): void {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target as Element).matches("select")) return;
   event.preventDefault();
   event.stopPropagation();
-  const items = [...event.currentTarget.querySelectorAll<HTMLElement>(".shelf__item")];
-  const at = items.findIndex((item) => item.ariaPressed === "true");
-  const isFile = (item: HTMLElement): boolean => item.dataset["kind"] !== "app";
-  const next = down ? items.slice(at + 1).find(isFile) : items.slice(0, Math.max(at, 0)).findLast(isFile);
+  const next = neighbour(event.currentTarget, down);
   next?.focus();
   next?.click();
 }
 
 /** What the agent made, one thing at a time, and beside it the list of all there is. */
-export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRun }: PreviewProps) {
+export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete, onClose, onReveal, onRun }: PreviewProps) {
   const [slim, thin] = useFlag(SLIM);
   const [layout, lay] = useLayout();
   const [output, setOutput] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const whole = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const known = pages.find((page) => page.path === view?.path);
   const server = known?.kind === "app" ? app : null;
   const stopped = server?.state === "stopped";
   const restart = (): Promise<unknown> => onRun("restart").then(onReload);
+  /** The next file takes its place: several go one after the other. */
+  const drop = async (path: string): Promise<void> => {
+    const next = neighbour(whole.current, true) ?? neighbour(whole.current, false);
+    if (!(await onDelete(path))) return;
+    // Nothing takes the focus under a dialog.
+    flushSync(() => setDeleting(false));
+    if (next === undefined) return onClose();
+    next.click();
+    next.focus();
+  };
   return (
-    <section className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview" onKeyDown={browse}>
+    <section ref={whole} className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview" onKeyDown={browse}>
       <header className="preview__bar">
         {view !== null && (
           <>
@@ -91,6 +117,9 @@ export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRu
             <Button kind="icon" title="Show in the file explorer" onPress={() => onReveal(view.path)}>
               <Icon name="folder" />
             </Button>
+          )}
+          {known !== undefined && known.loss !== "" && (
+            <Acts acts={[{ icon: "drop", label: "Delete", removes: true, held, onPress: () => setDeleting(true) }]} />
           )}
           {document.fullscreenEnabled && view !== null && !stopped && (
             <Button kind="icon" title="Full screen" onPress={() => body.current?.requestFullscreen()}>
@@ -127,6 +156,17 @@ export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRu
       </div>
       {server !== null && (output || stopped) && <AppOutput key={`${server.state} ${server.port}`} id={id} known={server.output} />}
       <Shelf pages={pages} current={view?.path ?? null} app={app} slim={slim} layout={layout} onPick={onPick} />
+      {deleting && known !== undefined && (
+        <ConfirmDialog
+          title={`Delete “${nameOf(known)}”?`}
+          yes="Delete"
+          no="Cancel"
+          onConfirm={() => drop(known.path)}
+          onClose={() => setDeleting(false)}
+        >
+          {known.loss}
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{ApiError, Result};
 use crate::factory::{after, tasks};
 use crate::fennec::Fennec;
+use crate::preview::pages;
 use crate::review::git::{self, Repository};
 use crate::stop::Stop;
 use crate::store::now;
@@ -202,6 +203,15 @@ pub fn discard(app: &Fennec, id: &str) -> Result<()> {
         c.discarded(now());
         c.set_pending(pending);
     })
+}
+
+/// Deletes a file of the preview from the agent's copy. One the user has too becomes a change that waits for their word.
+pub fn delete(app: &Fennec, id: &str, path: &str) -> Result<()> {
+    let _hold = app.store.hold(id, "Deleting a file")?;
+    let copies = app.store.copies(id);
+    pages::delete(&copies.work(), path)?;
+    let pending = copies.pending();
+    app.store.update(id, |c| c.set_pending(pending))
 }
 
 /// The changes the user chose. A path that does not wait is an error: what they saw is no longer true.

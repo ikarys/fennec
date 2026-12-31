@@ -127,6 +127,9 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
         app={item.app}
         onPick={preview.show}
         onReload={preview.reload}
+        held={item.care?.held ?? "The files of a work go with it"}
+        onDelete={(path) => act("delete", { path })}
+        onClose={preview.close}
         onReveal={(path) => act("reveal", { path })}
         onRun={(order) => act("app", { do: order })}
       />
