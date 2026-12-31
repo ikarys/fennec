@@ -12,7 +12,7 @@ const NAMED: usize = 5;
 /// The line: how full the model is, and what the session cost so far.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Gauge {
-    /// How much it holds: "79%", or "12k" when nobody knows how much it can.
+    /// How much it holds: "159k of 200k", or "12k" when nobody knows how much it can.
     pub held: String,
     /// `None` when nobody knows how much it can hold.
     pub level: Option<Level>,
@@ -73,7 +73,10 @@ impl Gauge {
         let usage = c.usage.filter(|usage| usage.context > 0)?;
         let used = usage.context;
         Some(Self {
-            held: room.map_or_else(|| kilo(used), |room| share(used, room.holds)),
+            held: room.map_or_else(
+                || kilo(used),
+                |room| format!("{} of {}", kilo(used), kilo(room.holds)),
+            ),
             level: room.map(|room| Level {
                 used: percent(used, room.holds).min(100),
                 tight: percent(room.tight, room.holds),
@@ -256,13 +259,68 @@ mod tests {
     fn the_line_says_how_full_the_model_is() {
         let c = holding(159_258);
         let gauge = Gauge::of(&c, Some(ROOM)).unwrap();
-        assert_eq!(gauge.held, "79%");
+        assert_eq!(gauge.held, "159k of 200k");
         assert_eq!(gauge.cost, "11.0M in · 52k out");
         let level = gauge.level.unwrap();
         assert_eq!((level.used, level.tight, level.is_tight), (79, 80, false));
         let full = Gauge::of(&holding(230_000), Some(ROOM)).unwrap();
         let level = full.level.unwrap();
         assert_eq!((level.used, level.is_tight), (100, true));
+    }
+
+    #[test]
+    fn the_line_says_used_against_max_not_a_share() {
+        // 4% of 200k was "4%": the amounts are the news, the share is not.
+        let small = Gauge::of(&holding(8_000), Some(ROOM)).unwrap();
+        assert_eq!(small.held, "8.0k of 200k");
+        let level = small.level.unwrap();
+        assert_eq!((level.used, level.tight, level.is_tight), (4, 80, false));
+        // Below one hundredth the share would be "<1%": the amount still says it.
+        let tiny = Gauge::of(&holding(1_500), Some(ROOM)).unwrap();
+        assert_eq!(tiny.held, "1.5k of 200k");
+        assert_eq!(tiny.level.unwrap().used, 0);
+        // Past the max, both amounts stand: neither is capped or turned into a share.
+        let over = Gauge::of(&holding(230_000), Some(ROOM)).unwrap();
+        assert_eq!(over.held, "230k of 200k");
+        let level = over.level.unwrap();
+        assert_eq!((level.used, level.is_tight), (100, true));
+    }
+
+    #[test]
+    fn the_tight_mark_is_the_level_not_the_rounded_amount() {
+        let at = Gauge::of(&holding(160_000), Some(ROOM)).unwrap();
+        assert_eq!(at.held, "160k of 200k");
+        let level = at.level.unwrap();
+        assert_eq!((level.used, level.is_tight), (80, true));
+        // One token under: the amount rounds up to the mark, the level does not.
+        let under = Gauge::of(&holding(159_999), Some(ROOM)).unwrap();
+        assert_eq!(under.held, "160k of 200k");
+        let level = under.level.unwrap();
+        assert_eq!((level.used, level.is_tight), (79, false));
+        // The max comes from the room, not from a fixed 200k.
+        let room = Room {
+            holds: 128_000,
+            tight: 100_000,
+        };
+        let half = Gauge::of(&holding(64_000), Some(room)).unwrap();
+        assert_eq!(half.held, "64k of 128k");
+        let level = half.level.unwrap();
+        assert_eq!((level.used, level.tight, level.is_tight), (50, 78, false));
+    }
+
+    #[test]
+    fn the_line_and_the_panel_tell_the_amount_differently() {
+        // Unknown max: only the amount, in kilo form, never a share made up.
+        let unknown = Gauge::of(&holding(1_500), None).unwrap();
+        assert_eq!((unknown.held.as_str(), unknown.level), ("1.5k", None));
+        // The panel said "159k of 200k tokens" through held + of: it does not take the line's "of".
+        let c = holding(159_258);
+        let gauge = Gauge::of(&c, Some(ROOM)).unwrap();
+        let told = Makeup::of(&c, Vec::new(), Some(ROOM));
+        assert_eq!(
+            (gauge.held.as_str(), told.held.as_str(), told.of.as_str()),
+            ("159k of 200k", "159k", "of 200k tokens")
+        );
     }
 
     #[test]

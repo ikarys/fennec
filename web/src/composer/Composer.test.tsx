@@ -47,12 +47,18 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       onHandOver={onHandOver}
       onGoOn={onGoOn}
       onGive={onGive}
-      context={{ held: "79%", level: { used: 79, tight: 80, is_tight: false }, sums_up: false, cost: "11.0M in · 52k out" }}
+      context={{ held: "159k of 200k", level: { used: 79, tight: 80, is_tight: false }, sums_up: false, cost: "11.0M in · 52k out" }}
       onCompact={onCompact}
     />,
   );
   return { onMind, onNew, onCompact, onGive, onSend, onUnsay, onHurry, onHandOver, onGoOn, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
+
+test("the context line above the composer says used of max, not a share", () => {
+  setup();
+  expect(screen.getByRole("button", { name: /Context 159k of 200k/ })).toBeTruthy();
+  expect(document.body.textContent).not.toContain("79%");
+});
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
   const { onSend, field } = setup();

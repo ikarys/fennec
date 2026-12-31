@@ -570,7 +570,7 @@ export interface Item {
 
 /** How full the model of a conversation is, in one line. */
 export interface Gauge {
-  /** "79%", or "12k" when nobody knows how much it can hold. */
+  /** "159k of 200k", or "12k" when nobody knows how much it can hold. */
   held: string;
   /** In hundredths of what it can hold: what is used, and where it sums up. */
   level: { used: number; tight: number; is_tight: boolean } | null;
