@@ -115,3 +115,25 @@ test("the list is put in another order, and stays so", async () => {
   list();
   expect(names()).toEqual(["shot-9.png", "a/shot-10.png", "b/shot-10.png"]);
 });
+
+test("the arrows go through the files as they are listed, past the server, and leave the sessions alone", async () => {
+  const files = [makePage("a.html"), server, picture];
+  const sessions = vi.fn<(event: Event) => void>();
+  document.addEventListener("keydown", sessions);
+  const page = (path: string) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1" }} pages={files} app={null} onPick={onPick} onReload={onReload} onReveal={onReveal} onRun={onRun} />;
+  onPick.mockClear();
+  const { rerender } = render(page("a.html"));
+  const item = (name: RegExp) => screen.getByRole("button", { name });
+  fireEvent.keyDown(item(/^a.html/), { key: "ArrowDown" });
+  expect(onPick.mock.calls).toEqual([["logo.png"]]);
+  expect(document.activeElement).toBe(item(/^logo.png/));
+  rerender(page("logo.png"));
+  fireEvent.keyDown(screen.getByAltText("logo.png"), { key: "ArrowDown" });
+  expect(onPick).toHaveBeenCalledOnce();
+  fireEvent.keyDown(screen.getByAltText("logo.png"), { key: "ArrowUp" });
+  expect(onPick.mock.calls).toEqual([["logo.png"], ["a.html"]]);
+  expect(sessions).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Order of the list" }), { key: "ArrowDown" });
+  expect(onPick).toHaveBeenCalledTimes(2);
+  document.removeEventListener("keydown", sessions);
+});

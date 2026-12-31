@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import type { AppView, Page } from "../api/types";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -33,6 +33,24 @@ export interface PreviewProps {
   onRun: (order: "stop" | "restart") => Promise<unknown>;
 }
 
+/**
+ * The arrows go through the files as the list shows them. The server is passed over: opening it starts it. Elsewhere on the
+ * page they go through the sessions.
+ */
+function browse(event: KeyboardEvent<HTMLElement>): void {
+  const down = event.key === "ArrowDown";
+  if (!down && event.key !== "ArrowUp") return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.target as Element).matches("select")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>(".shelf__item")];
+  const at = items.findIndex((item) => item.ariaPressed === "true");
+  const isFile = (item: HTMLElement): boolean => item.dataset["kind"] !== "app";
+  const next = down ? items.slice(at + 1).find(isFile) : items.slice(0, Math.max(at, 0)).findLast(isFile);
+  next?.focus();
+  next?.click();
+}
+
 /** What the agent made, one thing at a time, and beside it the list of all there is. */
 export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRun }: PreviewProps) {
   const [slim, thin] = useFlag(SLIM);
@@ -44,7 +62,7 @@ export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRu
   const stopped = server?.state === "stopped";
   const restart = (): Promise<unknown> => onRun("restart").then(onReload);
   return (
-    <section className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview">
+    <section className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview" onKeyDown={browse}>
       <header className="preview__bar">
         {view !== null && (
           <>
@@ -91,7 +109,8 @@ export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRu
           )}
         </div>
       </header>
-      <div ref={body} className="preview__view">
+      {/* A click on what is looked at gives it the arrows. */}
+      <div ref={body} className="preview__view" tabIndex={-1}>
         {view === null ? (
           <p className="preview__off">Pick what to look at in the list.</p>
         ) : stopped ? (
