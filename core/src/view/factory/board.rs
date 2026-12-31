@@ -46,6 +46,8 @@ pub struct Line {
     pub done: bool,
     /// It calls the user.
     pub calls: bool,
+    /// It is a session of the user: it opens with the others.
+    pub session: bool,
 }
 
 /// The page of a task.
@@ -69,7 +71,7 @@ pub struct Sheet<'a> {
 
 /// Where a task stands. The order is the one of the screen.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-enum Stand {
+pub(super) enum Stand {
     /// It waits for the user.
     You,
     /// It finished, to be ticked.
@@ -88,7 +90,7 @@ enum Stand {
 
 impl Stand {
     /// Reads it from a task and its conversation, if any.
-    fn of(todo: Option<&Todo>, c: Option<&Conversation>) -> Self {
+    pub fn of(todo: Option<&Todo>, c: Option<&Conversation>) -> Self {
         if todo.is_some_and(Todo::is_done) {
             return Self::Done;
         }
@@ -106,6 +108,17 @@ impl Stand {
             Place::Over => Self::Todo,
         }
     }
+
+    /// Whether the user is expected: to decide, to answer, or to tick.
+    fn calls(self) -> bool {
+        matches!(self, Self::You | Self::Ended)
+    }
+}
+
+/// Whether a conversation waits for the user, or for them to tick the task it was given.
+pub(super) fn waits(backlog: &Backlog, c: &Conversation) -> bool {
+    let mut open = backlog.todos.iter().filter(|todo| todo.link == c.id);
+    Place::of(c) == Place::You || open.any(|todo| Stand::of(Some(todo), Some(c)).calls())
 }
 
 /// Whether a task can be given to someone: nobody is on it, and nothing in it waits for the user.
@@ -119,7 +132,7 @@ pub fn free(todo: &Todo, c: Option<&Conversation>) -> bool {
 /// What a line needs to know of the whole factory.
 pub(super) struct Floor<'a> {
     /// The team.
-    team: &'a Team,
+    pub(super) team: &'a Team,
     /// Every conversation.
     all: &'a [Conversation],
     /// The works in line, the first to start first.
@@ -163,6 +176,18 @@ impl<'a> Floor<'a> {
         }
     }
 
+    /// Everything there is to show: each task with its conversation, then the works without an open task.
+    pub fn shown<'t>(
+        &'t self,
+        backlog: &'t Backlog,
+    ) -> impl Iterator<Item = (Option<&'t Todo>, Option<&'t Conversation>)> {
+        let tasks = backlog.todos.iter();
+        let tasks = tasks.map(|todo| (Some(todo), self.given(todo)));
+        let works = self.all.iter();
+        let works = works.filter(|c| c.job.is_some() && !covered(backlog, c));
+        tasks.chain(works.map(|c| (None, Some(c))))
+    }
+
     /// The board: one line per task, and one per work without an open task.
     pub fn shelves(
         &self,
@@ -171,15 +196,7 @@ impl<'a> Floor<'a> {
         folders: &[Project],
     ) -> Vec<Shelf> {
         let (mut projects, mut own, mut done) = (BTreeMap::new(), Vec::new(), Vec::new());
-        let tasks = backlog
-            .todos
-            .iter()
-            .map(|todo| (Some(todo), self.given(todo)));
-        let works = self
-            .all
-            .iter()
-            .filter(|c| c.job.is_some() && !covered(backlog, c));
-        for (todo, c) in tasks.chain(works.map(|c| (None, Some(c)))) {
+        for (todo, c) in self.shown(backlog) {
             let (stand, mut line) = self.line(todo, c);
             let woke = c.is_some_and(|c| c.job.as_ref().is_some_and(|job| job.woke));
             if stand == Stand::Done {
@@ -188,11 +205,7 @@ impl<'a> Floor<'a> {
                 own.push((stand, line));
             } else {
                 line.row.project.clear();
-                let folder = todo.map_or_else(
-                    || c.and_then(|c| c.source.as_deref()),
-                    |todo| Some(todo.project.as_str()).filter(|folder| !folder.is_empty()),
-                );
-                let project = Project::of(folder);
+                let project = home(todo, c);
                 let place = folders.iter().position(|one| one.key == project.key);
                 let last = project.key == NO_FOLDER;
                 let rank = (last, place.unwrap_or(folders.len()), project.key.clone());
@@ -228,19 +241,12 @@ impl<'a> Floor<'a> {
         mut lines: Vec<(Stand, Line)>,
         wakes: Vec<Line>,
     ) -> Shelf {
-        lines.sort_by(|(stand, a), (other, b)| {
-            let within = match stand {
-                Stand::Next => self.turn(&a.row.id).cmp(&self.turn(&b.row.id)),
-                // As they were written.
-                Stand::Todo => Ordering::Equal,
-                _ => b.row.at.total_cmp(&a.row.at),
-            };
-            stand.cmp(other).then(within)
-        });
-        let count = |wanted| lines.iter().filter(|(stand, _)| *stand == wanted).count();
+        lines.sort_by(|(stand, a), (other, b)| self.order((*stand, a), (*other, b)));
+        let calls = lines.iter().filter(|(_, line)| line.calls).count();
+        let left = lines.iter().filter(|(stand, _)| *stand == Stand::Todo);
         let counts = [
-            (count(Stand::You), "for you"),
-            (count(Stand::Todo), "to do"),
+            (calls, "for you"),
+            (left.count(), "to do"),
             (wakes.len(), "planned"),
         ];
         let sum = counts.iter().filter(|(count, _)| *count > 0);
@@ -248,7 +254,7 @@ impl<'a> Floor<'a> {
         Shelf {
             key: key.into(),
             name: name.into(),
-            calls: count(Stand::You) > 0,
+            calls: calls > 0,
             sum: sum.join(", "),
             folded: false,
             lines: lines
@@ -259,13 +265,24 @@ impl<'a> Floor<'a> {
         }
     }
 
+    /// Which of two lines comes first on the screen.
+    pub fn order(&self, (stand, a): (Stand, &Line), (other, b): (Stand, &Line)) -> Ordering {
+        let within = match stand {
+            Stand::Next => self.turn(&a.row.id).cmp(&self.turn(&b.row.id)),
+            // As they were written.
+            Stand::Todo => Ordering::Equal,
+            _ => b.row.at.total_cmp(&a.row.at),
+        };
+        stand.cmp(&other).then(within)
+    }
+
     /// The place of a work among all those in line.
     fn turn(&self, id: &str) -> usize {
         self.line.iter().position(|c| c.id == id).unwrap_or(0)
     }
 
     /// The line of a task, or of a work without one, and where it stands.
-    fn line(&self, todo: Option<&Todo>, c: Option<&Conversation>) -> (Stand, Line) {
+    pub fn line(&self, todo: Option<&Todo>, c: Option<&Conversation>) -> (Stand, Line) {
         let stand = Stand::of(todo, c);
         let mut row = match (stand, c) {
             (Stand::You, Some(c)) => waiting(c),
@@ -323,7 +340,8 @@ impl<'a> Floor<'a> {
             task: todo.map(|todo| todo.id.clone()).unwrap_or_default(),
             note: todo.map(|todo| todo.note.clone()).unwrap_or_default(),
             done: todo.is_some_and(Todo::is_done),
-            calls: stand == Stand::You,
+            calls: stand.calls(),
+            session: c.is_some_and(|c| c.job.is_none()),
             ..Line::from(row)
         };
         (stand, line)
@@ -339,8 +357,17 @@ impl From<Row> for Line {
             note: String::new(),
             done: false,
             calls: false,
+            session: false,
         }
     }
+}
+
+/// The project of a task, else the one of its work.
+pub(super) fn home(todo: Option<&Todo>, c: Option<&Conversation>) -> Project {
+    Project::of(todo.map_or_else(
+        || c.and_then(|c| c.source.as_deref()),
+        |todo| Some(todo.project.as_str()).filter(|folder| !folder.is_empty()),
+    ))
 }
 
 /// Whether a work already shows through a task. One that is done hides nothing that runs or waits.
@@ -621,7 +648,12 @@ mod tests {
         let shelves = shelves_for(&team, &backlog, &[finished(&team, "c")]);
         let line = line_for_task(&shelves, &id);
         assert_eq!(line.row.label, "Finished: tick it");
+        assert!(line.calls);
         assert_eq!(line.row.can, [Act::Give, Act::Edit]);
+        assert_eq!(shelves[0].sum, "1 for you");
+        assert!(waits(&backlog, &finished(&team, "c")));
+        backlog.tick(&id, true, 5.0).unwrap();
+        assert!(!waits(&backlog, &finished(&team, "c")));
     }
 
     #[test]

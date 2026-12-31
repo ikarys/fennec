@@ -1,6 +1,7 @@
 //! The screen of the factory: the team, its workflows, and the works in the order the user needs them.
 
 mod board;
+pub mod kanban;
 mod row;
 mod sheet;
 
@@ -18,7 +19,8 @@ use crate::text::plural;
 use crate::view::canvas::Face;
 use crate::view::entry::{NO_FOLDER, Project};
 pub use crate::view::factory::board::free;
-use crate::view::factory::board::{Floor, Sheet, Shelf};
+use crate::view::factory::board::{Floor, Sheet, Shelf, waits};
+use crate::view::factory::kanban::Kanban;
 use crate::view::factory::row::{Lot, Place, lots};
 use crate::view::factory::sheet::{AgentSheet, FlowSheet};
 use crate::view::job::holder;
@@ -41,6 +43,10 @@ pub struct Look {
     pub flow: String,
     /// The task, "" for none.
     pub task: String,
+    /// The board is shown in columns.
+    pub columns: bool,
+    /// The only project the columns show, "" for all.
+    pub project: String,
 }
 
 /// Everything the screen shows.
@@ -60,8 +66,10 @@ pub struct Factory<'a> {
     pub flows: Vec<Route<'a>>,
     /// The works of the agent or the workflow looked at. The empty ones are left out.
     pub lots: Vec<Lot>,
-    /// The board: tasks by project. Empty when something is looked at.
+    /// The board: tasks by project. Empty in columns, and when something is looked at.
     pub board: Vec<Shelf>,
+    /// The same in columns, when it is asked for.
+    pub kanban: Option<Kanban>,
     /// The agent looked at.
     pub agent: Option<AgentSheet<'a>>,
     /// The workflow looked at.
@@ -141,9 +149,9 @@ pub enum Kind {
 }
 
 /// How many works of the factory wait for the user.
-pub fn calls(all: &[Conversation]) -> usize {
-    let works: Vec<&Conversation> = all.iter().filter(|c| c.job.is_some()).collect();
-    waiting(&works, |_| true)
+pub fn calls(backlog: &Backlog, all: &[Conversation]) -> usize {
+    let works = all.iter().filter(|c| c.job.is_some());
+    works.filter(|c| waits(backlog, c)).count()
 }
 
 impl<'a> Factory<'a> {
@@ -180,17 +188,24 @@ impl<'a> Factory<'a> {
         } else {
             Vec::new()
         };
-        let board = if agent.is_none() && flow.is_none() && task.is_none() {
+        let main = agent.is_none() && flow.is_none() && task.is_none();
+        let board = if main && !look.columns {
             floor.shelves(backlog, calendar, &folders)
         } else {
             Vec::new()
         };
+        let kanban = (main && look.columns).then(|| Kanban::of(&floor, backlog, &look.project));
         // A session only counts here for the task it has: it calls from its own list too.
         let sessions = all.iter().filter(|c| {
             let open = |todo: &Todo| !todo.is_done() && todo.link == c.id;
             c.job.is_none() && Place::of(c) == Place::You && backlog.todos.iter().any(open)
         });
-        let you = waiting(&works, |_| true) + sessions.count();
+        let you = calls(backlog, all) + sessions.count();
+        let waiting: Vec<&Conversation> = works
+            .iter()
+            .copied()
+            .filter(|c| waits(backlog, c))
+            .collect();
         Self {
             halted: team.halted,
             status: status(team, &works),
@@ -199,23 +214,18 @@ impl<'a> Factory<'a> {
             agents: team
                 .agents
                 .iter()
-                .map(|one| mate(one, &works, calendar))
+                .map(|one| mate(one, &works, &waiting, calendar))
                 .collect(),
-            flows: team.flows.iter().map(|one| route(one, &works)).collect(),
+            flows: team.flows.iter().map(|one| route(one, &waiting)).collect(),
             lots,
             board,
+            kanban,
             agent: agent.map(|agent| AgentSheet::of(agent, team, &folders, known)),
             flow: flow.map(|flow| FlowSheet::of(flow, team)),
             task: task.map(|todo| floor.sheet(todo)),
             give: give(team, agent, flow, &folders),
         }
     }
-}
-
-/// How many works wait for the user, among those that count.
-fn waiting(works: &[&Conversation], counts: impl Fn(&Conversation) -> bool) -> usize {
-    let waits = |c: &&&Conversation| Place::of(c) == Place::You && counts(c);
-    works.iter().filter(waits).count()
 }
 
 /// A session of the user works, or is in line: the factory waits.
@@ -233,20 +243,25 @@ fn status(team: &Team, works: &[&Conversation]) -> String {
     let halted = team.halted.then(|| "Paused".to_owned());
     let parts: Vec<String> = [halted, doing, line].into_iter().flatten().collect();
     if parts.is_empty() {
-        "Nothing under way".into()
+        "The team is at rest".into()
     } else {
         parts.join(", ")
     }
 }
 
 /// A teammate, with the one thing to know now.
-fn mate(agent: &Agent, works: &[&Conversation], calendar: &Calendar) -> Mate {
-    let has = |c: &Conversation| holder(c).id == agent.id;
+fn mate(
+    agent: &Agent,
+    works: &[&Conversation],
+    waiting: &[&Conversation],
+    calendar: &Calendar,
+) -> Mate {
+    let has = |c: &&&Conversation| holder(c).id == agent.id;
     let at = |place| {
-        let own = works.iter().filter(|c| has(c) && Place::of(c) == place);
-        own.count()
+        let own = works.iter().filter(has);
+        own.filter(|c| Place::of(c) == place).count()
     };
-    let (you, line) = (waiting(works, has), at(Place::Next));
+    let (you, line) = (waiting.iter().filter(has).count(), at(Place::Next));
     let (tone, label) = if you > 0 {
         (Tone::Needs, format!("{you} for you"))
     } else if at(Place::Now) > 0 {
@@ -279,9 +294,9 @@ fn mate(agent: &Agent, works: &[&Conversation], calendar: &Calendar) -> Mate {
 }
 
 /// A workflow, with the one thing to know now.
-fn route<'a>(flow: &'a Workflow, works: &[&Conversation]) -> Route<'a> {
-    let own = |c: &Conversation| c.job.as_ref().is_some_and(|job| job.flow == flow.id);
-    let you = waiting(works, own);
+fn route<'a>(flow: &'a Workflow, waiting: &[&Conversation]) -> Route<'a> {
+    let own = |c: &&&Conversation| c.job.as_ref().is_some_and(|job| job.flow == flow.id);
+    let you = waiting.iter().filter(own).count();
     let (tone, label) = if you > 0 {
         (Tone::Needs, format!("{you} for you"))
     } else {
@@ -541,6 +556,6 @@ mod tests {
         assert_eq!(everyone.give.to[0].kind, Kind::Later);
         assert_eq!(everyone.give.to[1].id, SESSION);
         assert_eq!(everyone.give.to[1].kind, Kind::Session);
-        assert_eq!(everyone.status, "Nothing under way");
+        assert_eq!(everyone.status, "The team is at rest");
     }
 }

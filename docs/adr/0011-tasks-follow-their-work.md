@@ -30,6 +30,12 @@ Option 3. A task has a title, a note, a project, a link and a date when it is do
   several times along the way, so only the user ticks its task.
 - A conversation that is gone, dropped or stopped with nothing to decide puts its task back to do.
 
+The board is a list by project, or columns. The place of a card in the columns is read the same way: to do, under way, for
+you, done. The user can add columns, each with who takes what is dropped there: an agent, several, or a workflow. Such a
+column gathers what they have. It is not a stage: workflows already say who comes after whom, and a second way to say it
+would disagree with them. A card given to a workflow goes from column to column by itself. Only the takers of each column
+are stored.
+
 ### Consequences
 
 - What the user gives from the factory is always a task. The call that gave a work without one is gone.

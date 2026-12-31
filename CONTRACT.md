@@ -83,7 +83,7 @@ not in the list of the sessions. The shapes are in `web/src/api/factory-types.ts
 
 | Call | Effect |
 |---|---|
-| `GET /api/factory?agent=ID&flow=ID&task=ID` | The whole screen: the team, the workflows, the `board`, what `give` offers. The board has a shelf per project, then what agents do on their own, then what is done; each line is a `task`, or a work without one (""), with where it stands and what it `can` do. With `agent` or `flow`, its page and its works in their `lots` instead of the board; with `task`, the page of that task |
+| `GET /api/factory?agent=ID&flow=ID&task=ID` | The whole screen: the team, the workflows, the `board`, what `give` offers. The board has a shelf per project, then what agents do on their own, then what is done; each line is a `task`, or a work without one (""), with where it stands and what it `can` do. With `agent` or `flow`, its page and its works in their `lots` instead of the board; with `task`, the page of that task. With `columns=true`, `kanban` in place of the board: the columns, each card saying which ones it can go `to`, narrowed to one `project` by its key |
 | `POST /api/factory/halt {"on": bool}` | Pauses everything, or goes on. What runs ends its step first |
 | `POST /api/factory/start-up {}` | Hires a ready team with two workflows. Refused when somebody is there |
 | `POST /api/factory/agents {}` | New agent, at rest. Returns `{"id"}` |
@@ -98,7 +98,10 @@ not in the list of the sessions. The shapes are in `web/src/api/factory-types.ts
 | `POST …/tasks/ID {"title"?, "note"?, "project"?}` | Changes a task. What is absent stays. Its project is refused while somebody is on it |
 | `POST …/tasks/ID/give {"to"}` | Gives it to an agent, a workflow, or `session`: a new session starts with its words. Returns `{"id", "work"}`. Refused while its work is under way or waits for the user, and once it is done |
 | `POST …/tasks/ID/done {"on": bool}` | Ticks it, or unticks it. A task is also ticked when all the files of its work are accepted; a session never ticks its own |
+| `POST …/tasks/ID/drop {"column"}` | Drops it on a column of the board: `todo` takes it back, `done` ticks it, one of the user gives it to the first of its takers that is free. Only a column listed in the `to` of its card. Returns `{"id", "work"}` |
 | `POST …/tasks/ID/remove {}` | Removes it. What it was given to goes on |
+| `POST …/columns {"takers"}` | Adds a column to the board, for agents and workflows. Returns `{"id"}` |
+| `POST …/columns/ID {"takers"}`, `…/columns/ID/remove {}` | Changes who takes what is dropped there, or removes it. Its cards show in the others |
 | `POST …/works/ID/first {}` | Does it before the others that wait |
 | `POST …/works/ID/remove {}` | Removes a work and its copy. Refused while it runs. Its task is to do again |
 

@@ -48,6 +48,20 @@ pub struct Given {
     to: String,
 }
 
+/// Where a task is dropped.
+#[derive(Debug, Deserialize)]
+pub struct Dropped {
+    /// The key of the column.
+    column: String,
+}
+
+/// Who takes what is dropped on a column.
+#[derive(Debug, Deserialize)]
+pub struct Takers {
+    /// Agents and workflows, by id.
+    takers: Vec<String>,
+}
+
 /// The screen.
 pub async fn show(State(app): App, Query(look): Query<Look>) -> Result<Json<Value>> {
     let built = blocking(app, move |app| {
@@ -211,6 +225,46 @@ pub async fn give(
         Ok(json!({ "id": id, "work": work }))
     });
     given.await.map(Json)
+}
+
+/// Drops a task on a column of the board.
+pub async fn drop_on(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(dropped): Body<Dropped>,
+) -> Result<Json<Value>> {
+    let given = blocking(app, move |app| {
+        let work = tasks::drop_on(app, &id, &dropped.column)?;
+        Ok(json!({ "id": id, "work": work }))
+    });
+    given.await.map(Json)
+}
+
+/// Adds a column to the board.
+pub async fn add_column(State(app): App, Body(pile): Body<Takers>) -> Result<Json<Value>> {
+    let added = blocking(app, move |app| {
+        let id = tasks::add_column(app, pile.takers)?;
+        Ok(json!({ "id": id }))
+    });
+    added.await.map(Json)
+}
+
+/// Changes who takes what is dropped on a column.
+pub async fn set_column(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(pile): Body<Takers>,
+) -> Result<Json<Value>> {
+    act(app, move |app| tasks::set_column(app, &id, pile.takers)).await
+}
+
+/// Removes a column.
+pub async fn remove_column(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, move |app| tasks::remove_column(app, &id)).await
 }
 
 /// Ticks a task, or unticks it.

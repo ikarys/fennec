@@ -1,5 +1,7 @@
 //! What the user wants done, written once, and the conversation each task was given to. Where it stands is read from there.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::conversation::Refused;
@@ -7,11 +9,15 @@ use crate::text::shorten;
 
 /// The most characters a title keeps.
 const TITLE_WIDTH: usize = 160;
+/// The most columns the user can add.
+const COLUMNS: usize = 12;
 
 /// There is no such task any more.
 const GONE: Refused = Refused("this task is no longer there");
 /// Nobody works on what is done.
 const DONE: Refused = Refused("this task is done: untick it first");
+/// There is no such column any more.
+const NO_COLUMN: Refused = Refused("this column is no longer there");
 
 /// A task the user wants done.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -33,13 +39,25 @@ pub struct Todo {
     pub done: f64,
 }
 
-/// The tasks, oldest first.
+/// A column the user added to the board: what is dropped there goes to one of its takers.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Column {
+    /// Its id, never used twice.
+    pub id: String,
+    /// Agents and workflows, by id.
+    pub takers: Vec<String>,
+}
+
+/// The tasks, and the columns of their board.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Backlog {
     /// The tasks, oldest first.
     pub todos: Vec<Todo>,
-    /// How many tasks were ever made: an id is never used twice.
+    /// The columns the user added, in the order they were added.
+    pub columns: Vec<Column>,
+    /// How many tasks and columns were ever made: an id is never used twice.
     made: usize,
 }
 
@@ -169,6 +187,53 @@ impl Backlog {
         self.todos.retain(|todo| todo.id != id);
         Ok(())
     }
+
+    /// Adds a column to the board. Gives its id.
+    pub fn add_column(&mut self, takers: Vec<String>) -> Result<String, Refused> {
+        let takers = each_once(takers)?;
+        if self.columns.len() >= COLUMNS {
+            return Err(Refused("There are enough columns"));
+        }
+        self.made += 1;
+        let id = format!("k{}", self.made);
+        self.columns.push(Column {
+            id: id.clone(),
+            takers,
+        });
+        Ok(id)
+    }
+
+    /// Changes who takes what is dropped on a column.
+    pub fn set_column(&mut self, id: &str, takers: Vec<String>) -> Result<(), Refused> {
+        let column = self.columns.iter_mut().find(|column| column.id == id);
+        column.ok_or(NO_COLUMN)?.takers = each_once(takers)?;
+        Ok(())
+    }
+
+    /// Removes a column. The cards it has show in the others.
+    pub fn remove_column(&mut self, id: &str) -> Result<(), Refused> {
+        let at = self.columns.iter().position(|column| column.id == id);
+        self.columns.remove(at.ok_or(NO_COLUMN)?);
+        Ok(())
+    }
+
+    /// Takes a task back: it is to do again.
+    pub fn take_back(&mut self, id: &str) -> Result<(), Refused> {
+        let todo = self.todo_mut(id)?;
+        todo.done = 0.0;
+        todo.link.clear();
+        Ok(())
+    }
+}
+
+/// The takers of a column, each once. A column without any would take nothing.
+fn each_once(mut takers: Vec<String>) -> Result<Vec<String>, Refused> {
+    let mut seen = BTreeSet::new();
+    takers.retain(|id| seen.insert(id.clone()));
+    if takers.is_empty() {
+        return Err(Refused("Pick who takes what is dropped there"));
+    }
+    Ok(takers)
 }
 
 #[cfg(test)]
@@ -333,5 +398,68 @@ mod tests {
         assert_eq!(backlog.todo(&id).unwrap().said(), "Title");
         let id = backlog.add("Title\nNote", "", 1.0).unwrap();
         assert_eq!(backlog.todo(&id).unwrap().said(), "Title\n\nNote");
+    }
+
+    #[test]
+    fn add_column_gives_an_id_and_keeps_the_order_without_duplicates() {
+        let mut backlog = Backlog::default();
+        let id = backlog
+            .add_column(vec!["a1".into(), "a1".into(), "f1".into()])
+            .unwrap();
+        assert_eq!(id, "k1");
+        assert_eq!(backlog.columns[0].takers, ["a1", "f1"]);
+        assert_eq!(backlog.add_column(vec!["a2".into()]).unwrap(), "k2");
+        assert_eq!(
+            backlog.add_column(vec![]),
+            Err(Refused("Pick who takes what is dropped there"))
+        );
+    }
+
+    #[test]
+    fn add_column_refuses_more_than_enough() {
+        let mut backlog = Backlog::default();
+        for _ in 0..COLUMNS {
+            backlog.add_column(vec!["a1".into()]).unwrap();
+        }
+        assert_eq!(
+            backlog.add_column(vec!["a1".into()]),
+            Err(Refused("There are enough columns"))
+        );
+    }
+
+    #[test]
+    fn set_and_remove_column() {
+        let mut backlog = Backlog::default();
+        let id = backlog.add_column(vec!["a1".into()]).unwrap();
+        backlog
+            .set_column(&id, vec!["a2".into(), "a2".into(), "f1".into()])
+            .unwrap();
+        assert_eq!(backlog.columns[0].takers, ["a2", "f1"]);
+        assert_eq!(
+            backlog.set_column(&id, vec![]),
+            Err(Refused("Pick who takes what is dropped there"))
+        );
+        assert_eq!(
+            backlog.set_column("k9", vec!["a1".into()]),
+            Err(Refused("this column is no longer there"))
+        );
+        backlog.remove_column(&id).unwrap();
+        assert!(backlog.columns.is_empty());
+        assert_eq!(
+            backlog.remove_column(&id),
+            Err(Refused("this column is no longer there"))
+        );
+    }
+
+    #[test]
+    fn take_back_makes_a_task_to_do_again() {
+        let mut backlog = Backlog::default();
+        let id = backlog.add("Do it", "", 1.0).unwrap();
+        backlog.link(&id, "c1").unwrap();
+        backlog.tick(&id, true, 2.0).unwrap();
+        backlog.take_back(&id).unwrap();
+        let todo = backlog.todo(&id).unwrap();
+        assert_eq!((todo.done, todo.link.as_str()), (0.0, ""));
+        assert_eq!(backlog.take_back("t9"), Err(GONE));
     }
 }

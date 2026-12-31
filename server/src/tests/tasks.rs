@@ -172,3 +172,90 @@ fn what_cannot_be_written_or_given_leaves_nothing() {
     );
     shows(&place, "No folder", "To do");
 }
+
+/// The cards of a column, as labels, and the keys of the columns the first one can go to.
+fn column(place: &Place, key: &str) -> (Vec<String>, Vec<String>) {
+    let look = place.get("/api/factory?columns=true").body;
+    assert_eq!(look["board"], json!([]));
+    let texts = |list: &Value| -> Vec<String> { serde_json::from_value(list.clone()).unwrap() };
+    let columns = look["kanban"]["columns"].as_array().unwrap();
+    let cards = &columns.iter().find(|one| one["key"] == key).unwrap()["cards"];
+    let labels = cards.as_array().unwrap().iter();
+    let labels = labels.map(|card| card["label"].as_str().unwrap().to_owned());
+    (
+        labels.collect(),
+        cards
+            .get(0)
+            .map_or_else(Vec::new, |card| texts(&card["to"])),
+    )
+}
+
+/// Drops a task on a column. Gives the status, and the id of what it starts.
+fn drop_on(place: &Place, task: &str, column: &str) -> (u16, String) {
+    let path = format!("/api/factory/tasks/{task}/drop");
+    let dropped = place.post(&path, &json!({ "column": column }));
+    let work = dropped.body["work"].as_str().unwrap_or_default().to_owned();
+    (dropped.status, work)
+}
+
+#[test]
+fn a_card_dropped_on_a_column_goes_to_the_first_one_free() {
+    let place = Place::new();
+    let team = hire(&place);
+    post(&place, "halt", &json!({ "on": true }));
+    let pool = post(&place, "columns", &json!({ "takers": [team[2], team[3]] }));
+    let pool = pool["id"].as_str().unwrap().to_owned();
+    let (one, two) = (write(&place, "one"), write(&place, "two"));
+    assert_eq!(column(&place, "todo").1, [&pool, "way", "done"]);
+    let (_, first) = drop_on(&place, &one, &pool);
+    let (_, second) = drop_on(&place, &two, &pool);
+    let place = place.restart();
+    let works = || place.works();
+    let who = |id: &str| {
+        let work = works().into_iter().find(|c| c.id == id).unwrap();
+        work.job.unwrap().team[0].id.clone()
+    };
+    assert_eq!(
+        (who(&first), who(&second)),
+        (team[2].clone(), team[3].clone())
+    );
+    assert_eq!(column(&place, &pool).0.len(), 2);
+    // Taken back before anybody began: its work leaves with it.
+    assert_eq!(drop_on(&place, &one, "todo").0, 200);
+    assert!(works().iter().all(|c| c.id != first));
+    assert_eq!(column(&place, "todo").0, ["To do"]);
+    assert_eq!(drop_on(&place, &one, "done").0, 200);
+    assert_eq!(
+        column(&place, "done"),
+        (vec!["Done".into()], vec!["todo".into()])
+    );
+    // What nobody gathers any more is under way with the rest.
+    post(&place, &format!("columns/{pool}/remove"), &json!({}));
+    assert_eq!(column(&place, "way").0.len(), 1);
+}
+
+#[test]
+fn a_column_only_takes_what_it_can() {
+    let place = Place::new();
+    let team = hire(&place);
+    let add = |takers: Value| place.post("/api/factory/columns", &json!({ "takers": takers }));
+    assert_eq!(add(json!([])).status, 409);
+    assert!(add(json!(["nobody"])).status >= 400);
+    let mine = add(json!([team[1]])).body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let gone = place.post("/api/factory/columns/k99", &json!({ "takers": [team[1]] }));
+    assert_eq!(gone.status, 409);
+    let task = write(&place, "one");
+    for column in ["you", "way", "todo", "k99", ""] {
+        assert_eq!(drop_on(&place, &task, column).0, 409, "{column}");
+    }
+    post(
+        &place,
+        &format!("agents/{}/on", team[1]),
+        &json!({ "on": false }),
+    );
+    assert_eq!(drop_on(&place, &task, &mine).0, 409);
+    assert_eq!(column(&place, "todo").0, ["To do"]);
+}

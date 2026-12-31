@@ -2,8 +2,9 @@
 
 use std::sync::{Arc, Mutex};
 
+use fennec_core::conversation::Phase;
 use fennec_core::factory::backlog::{Backlog, Rewrite, Todo};
-use fennec_core::view::factory::{SESSION, free};
+use fennec_core::view::factory::{SESSION, free, kanban};
 
 use crate::error::{ApiError, Result};
 use crate::factory::works::{self, folder};
@@ -35,6 +36,72 @@ pub fn add(app: &Arc<Fennec>, project: &str, text: &str, to: &str) -> Result<(St
 /// Gives a task to an agent, to a workflow or to a session. Gives the id of the conversation it starts.
 pub fn give(app: &Arc<Fennec>, id: &str, to: &str) -> Result<String> {
     let _one = lock(&GIVING);
+    hand(app, id, to)
+}
+
+/// Drops a task on a column of the board. Gives the id of the conversation it starts, "" for none.
+pub fn drop_on(app: &Arc<Fennec>, id: &str, column: &str) -> Result<String> {
+    let _one = lock(&GIVING);
+    let backlog = app.tasks.read();
+    let todo = backlog.todo(id)?;
+    let given = app.store.get(&todo.link).ok();
+    // The page may show what was true a moment ago.
+    if column == kanban::WAY
+        || !kanban::targets(todo, given.as_ref(), &backlog).contains(&column.to_owned())
+    {
+        return Err(ApiError::busy("This task cannot go there now"));
+    }
+    if column == kanban::DONE {
+        tick(app, id, true)?;
+        return Ok(String::new());
+    }
+    let mine = backlog.columns.iter().find(|one| one.id == column);
+    let to = mine.map(|one| {
+        let free = kanban::first_free(&one.takers, &app.factory.read(), &app.store.all());
+        free.ok_or_else(|| ApiError::busy("Nobody in this column takes work now"))
+    });
+    let to = to.transpose()?;
+    // In line, nobody began: its work leaves with it. One that just started refuses.
+    if given.is_some_and(|c| c.job.is_some() && c.phase == Phase::Queued) {
+        works::remove(app, &todo.link)?;
+    }
+    let Some(to) = to else {
+        change(app, |backlog| Ok(backlog.take_back(id)?))?;
+        return Ok(String::new());
+    };
+    hand(app, id, &to)
+}
+
+/// Adds a column to the board. Gives its id.
+pub fn add_column(app: &Fennec, takers: Vec<String>) -> Result<String> {
+    known(app, &takers)?;
+    change(app, |backlog| Ok(backlog.add_column(takers)?))
+}
+
+/// Changes who takes what is dropped on a column.
+pub fn set_column(app: &Fennec, id: &str, takers: Vec<String>) -> Result<()> {
+    known(app, &takers)?;
+    change(app, |backlog| Ok(backlog.set_column(id, takers)?))
+}
+
+/// Removes a column. The cards it has go to the others.
+pub fn remove_column(app: &Fennec, id: &str) -> Result<()> {
+    change(app, |backlog| Ok(backlog.remove_column(id)?))
+}
+
+/// Refuses whoever is neither on the team nor a workflow.
+fn known(app: &Fennec, takers: &[String]) -> Result<()> {
+    let team = app.factory.read();
+    for id in takers {
+        if team.flow(id).is_err() {
+            team.agent(id)?;
+        }
+    }
+    Ok(())
+}
+
+/// Same as `give`, once nobody else can give.
+fn hand(app: &Arc<Fennec>, id: &str, to: &str) -> Result<String> {
     let todo = app.tasks.read().open(id)?.clone();
     if !is_free(app, &todo) {
         return Err(ApiError::busy(
