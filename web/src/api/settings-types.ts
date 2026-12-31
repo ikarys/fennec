@@ -139,6 +139,8 @@ export interface StorageRow {
   /** Why it can be neither put away nor deleted now, "" when it can. */
   held: string;
   size: string;
+  /** What takes the room, "" when it is small. */
+  why: string;
   /** In hundredths of the longest bar. */
   width: number;
 }

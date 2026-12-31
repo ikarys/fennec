@@ -8,7 +8,19 @@ use fennec_core::changes::Change;
 
 use crate::review::diff;
 use crate::workspace::details::Details;
+use crate::workspace::tally::Tally;
 use crate::workspace::tree;
+
+/// What the folder of a conversation takes on the disk, by kind.
+#[derive(Debug, Default)]
+pub struct Weight {
+    /// The files as they were at each message.
+    pub past: Tally,
+    /// The copies of the user's folder.
+    pub files: Tally,
+    /// All of it.
+    pub all: Tally,
+}
 
 /// The folder of a conversation.
 #[derive(Debug, Clone)]
@@ -23,19 +35,30 @@ impl Copies {
         Self { root }
     }
 
-    /// Makes the copies of a folder, or empty ones.
+    /// Makes the copies of a folder of the user, or empty ones. Their large files stay where they are.
     pub fn create(&self, source: Option<&Path>) -> io::Result<()> {
         for folder in [self.work(), self.base(), self.engine(), self.replaced()] {
             fs::create_dir_all(folder)?;
         }
         let Some(source) = source else { return Ok(()) };
-        tree::copy_folder(source, &self.work(), true)?;
-        tree::copy_folder(source, &self.base(), false)
+        tree::take_folder(source, &self.work(), true)?;
+        tree::take_folder(source, &self.base(), false)
     }
 
-    /// Bytes that all of it takes on the disk.
-    pub fn taken(&self) -> u64 {
-        tree::taken(&self.root)
+    /// What all of it takes on the disk.
+    pub fn weigh(&self) -> Weight {
+        let mut weight = Weight::default();
+        for entry in fs::read_dir(&self.root).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let tally = Tally::of(&path);
+            weight.all.add(&tally);
+            if path == self.history() {
+                weight.past = tally;
+            } else if path == self.work() || path == self.base() {
+                weight.files.add(&tally);
+            }
+        }
+        weight
     }
 
     /// What the agent works in.
@@ -99,7 +122,7 @@ impl Copies {
         self.create(None)?;
         tree::copy_folder(&other.base(), &self.base(), false)?;
         tree::copy_folder(&other.work(), &self.work(), true)?;
-        tree::copy_entry(&other.history(), &self.history())?;
+        self.share_history(other)?;
         tree::copy_entry(&other.details().0, &self.details().0)?;
         // One by one: what the agent left in place of these folders, a link for one, is copied as it is, never followed.
         for part in fennec_engine::KEPT {
@@ -197,5 +220,38 @@ mod tests {
         assert!(copies.pending().is_empty());
         copies.refresh(None).unwrap();
         copies.refresh(Some("/does/not/exist")).unwrap();
+    }
+
+    /// A file that is large, and takes no room.
+    fn heavy(path: &Path) {
+        let file = fs::File::create(path).unwrap();
+        file.set_len(100_000_001).unwrap();
+    }
+
+    #[test]
+    fn the_large_files_of_the_user_stay_in_their_folder() {
+        let source = source();
+        let large = source.path().join("model.bin");
+        heavy(&large);
+        heavy(&source.path().join(".git/pack"));
+        assert!(tree::measure(source.path()) < 101_000_000);
+        assert_eq!(tree::large(source.path()), ["model.bin"]);
+        let (_dir, copies) = made(source.path());
+        let held =
+            |name: &str| copies.work().join(name).exists() || copies.base().join(name).exists();
+        assert!(!held("model.bin"));
+        assert!(
+            copies.work().join(".git/pack").exists(),
+            "a repository goes whole"
+        );
+        // Copies made before, or a file that grew: it leaves them, and is never seen as removed by the agent.
+        for copy in [copies.work(), copies.base()] {
+            heavy(&copy.join("model.bin"));
+        }
+        copies.refresh(source.path().to_str()).unwrap();
+        assert!(!held("model.bin") && copies.pending().is_empty() && large.exists());
+        // The one the agent makes is a change like any other.
+        heavy(&copies.work().join("film.bin"));
+        assert_eq!(copies.pending().len(), 1);
     }
 }

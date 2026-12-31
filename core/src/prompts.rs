@@ -31,6 +31,9 @@ pub const LOOK_RULES: &str = include_str!("../prompts/look_rules.md");
 /// The user's own instructions for a project, after the rules.
 pub const GUIDE: &str = include_str!("../prompts/guide.md");
 
+/// The files of the user that are not in the copy, after the rules.
+pub const LARGE: &str = include_str!("../prompts/large.md");
+
 /// The skills the agent can read, after the rules.
 pub const SKILLS: &str = include_str!("../prompts/skills.md");
 

@@ -132,8 +132,10 @@ fn a_folder_that_is_gone_is_said_and_the_answer_stays() {
 fn a_folder_that_became_too_big_is_not_copied() {
     let place = Place::new();
     let id = place.conversation("~/project");
-    let huge = std::fs::File::create(place.project().join("huge.bin")).unwrap();
-    huge.set_len(2 << 30).unwrap();
+    for number in 0..12 {
+        let part = std::fs::File::create(place.project().join(format!("{number}.bin"))).unwrap();
+        part.set_len(99_000_000).unwrap();
+    }
     place.says(SESSION);
     place.talk(&id, "open another session for a loyalty card");
     let c = place.until(&id, |c| c["messages"].as_array().unwrap().len() == 3);

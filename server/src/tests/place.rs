@@ -50,6 +50,8 @@ pub struct Script {
     pasts: Mutex<Vec<Option<String>>>,
     /// The instructions of the project it was given, each time.
     guides: Mutex<Vec<Option<String>>>,
+    /// The files it was told it does not have, each time.
+    large: Mutex<Vec<Vec<String>>>,
     /// The model and the effort of each turn.
     minds: Mutex<Vec<(String, String)>>,
     /// Where it reaches its model, each time.
@@ -71,6 +73,7 @@ impl Engine for Script {
         lock(&self.lengths).push(ask.session_length);
         lock(&self.pasts).push(ask.past.map(Into::into));
         lock(&self.guides).push(ask.guide.map(Into::into));
+        lock(&self.large).push(ask.large.to_vec());
         lock(&self.shells).push(ask.shell);
         let skills = ask.skills.iter();
         lock(&self.skills).push(skills.map(|one| (one.skill.name.clone(), one.on)).collect());
@@ -321,6 +324,11 @@ impl Place {
     /// The instructions of the project it was given, each time.
     pub fn guides(&self) -> Vec<Option<String>> {
         lock(&self.script.guides).clone()
+    }
+
+    /// The files it was told it does not have, each time.
+    pub fn large(&self) -> Vec<Vec<String>> {
+        lock(&self.script.large).clone()
     }
 
     /// The model and the effort of each turn.

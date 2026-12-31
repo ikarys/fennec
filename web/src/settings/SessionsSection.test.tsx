@@ -7,11 +7,11 @@ import { SessionsSection } from "./SessionsSection";
 vi.mock("../api/settings");
 
 const row = (id: string, more: Partial<StorageRow> = {}): StorageRow => ({
-  id, title: `Title ${id}`, project: "shop", updated: 1, archived: false, held: "", size: "3.0 MB", width: 10, ...more,
+  id, title: `Title ${id}`, project: "shop", updated: 1, archived: false, held: "", size: "3.0 MB", why: "", width: 10, ...more,
 });
 const storage: Storage = {
   count: "3 sessions", archived: "1 archived", size: "27.2 GB", foot: "", said: "",
-  rows: [row("a", { updated: 5 }), row("b", { updated: 9, held: "It is under way: stop it first" }), row("c", { updated: 7, archived: true })],
+  rows: [row("a", { updated: 5, why: "2.0 GB of copies of the folder" }), row("b", { updated: 9, held: "It is under way: stop it first" }), row("c", { updated: 7, archived: true })],
 };
 const onOpen = vi.fn<(id: string) => void>();
 const onRemoved = vi.fn<(ids: string[]) => void>();
@@ -31,6 +31,7 @@ beforeEach(() => {
 test("the largest comes first, then in the order that is asked", async () => {
   await show();
   expect(titles()).toEqual(["Title a", "Title b", "Title c"]);
+  expect(screen.getByText("2.0 GB of copies of the folder")).toBeTruthy();
   await press("Last change");
   expect(titles()).toEqual(["Title b", "Title c", "Title a"]);
   await press("Last change");
@@ -44,7 +45,7 @@ test("several are deleted once the user has read what is lost, the one under way
   expect(box("Tick Title b").disabled).toBe(true);
   await tick("Tick all");
   expect(api.getToll).toHaveBeenCalledWith(["a", "c"]);
-  expect(screen.getByText("2 sessions ticked, 6.0 MB")).toBeTruthy();
+  expect(screen.getByText("2 sessions ticked, frees 6.0 MB")).toBeTruthy();
   await press("Delete");
   expect(screen.getByRole("dialog").textContent).toContain("All goes.");
   expect(api.cleanSessions).not.toHaveBeenCalled();

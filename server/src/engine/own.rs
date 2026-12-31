@@ -47,7 +47,7 @@ impl Own {
     fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
         let skills: Vec<Skill> = told(ask.skills);
-        let rules = rules::standing(ask.model, &self.sandbox, ask.guide, &skills);
+        let rules = rules::standing(ask.model, &self.sandbox, ask.large, ask.guide, &skills);
         let shown: Vec<(PathBuf, String)> = ask.skills.iter().map(Found::inside).collect();
         let request = request(ask, rules);
         let given = tempfile::tempdir()?;
@@ -317,6 +317,7 @@ mod tests {
             session: Some("s-1"),
             session_length: Some(7),
             past: Some("before"),
+            large: &[],
             guide: None,
             skills: &[],
             lent: &[],
@@ -364,6 +365,7 @@ mod tests {
             session: None,
             session_length: None,
             past: None,
+            large: &[],
             guide: None,
             skills: &[],
             lent: &[],

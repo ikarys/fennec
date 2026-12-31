@@ -10,4 +10,5 @@ mod history;
 pub mod names;
 mod readings;
 pub mod skills;
+pub mod tally;
 pub mod tree;

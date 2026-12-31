@@ -7,6 +7,8 @@ use serde::Deserialize;
 
 use crate::fennec::Fennec;
 use crate::library;
+use crate::workspace::copies::Weight;
+use crate::workspace::tally::Tally;
 
 /// What to do with several sessions.
 #[derive(Debug, Deserialize)]
@@ -30,16 +32,17 @@ enum Change {
 
 /// Every session of the user with what it takes. `said` is what the last change could not do.
 pub fn view(app: &Fennec, said: String) -> Storage {
-    let works = app.store.works();
-    let works = works.iter().map(|c| app.store.copies(&c.id).taken()).sum();
-    Storage::of(weigh(app, app.store.sessions()), works, said)
+    let (sessions, all) = weigh(app, app.store.sessions());
+    let (_, works) = weigh(app, app.store.works());
+    Storage::of(sessions, all.taken(), works.taken(), said)
 }
 
 /// What deleting these sessions does. One that is gone already counts for nothing.
 pub fn toll(app: &Fennec, ids: &[String]) -> Toll {
     let mut sessions = app.store.sessions();
     sessions.retain(|c| ids.contains(&c.id));
-    Toll::of(&weigh(app, sessions))
+    let (sessions, all) = weigh(app, sessions);
+    Toll::of(&sessions, all.freed(), all.taken() - all.freed())
 }
 
 /// Does this to each session. One that refuses stays, and the others go on. Gives what was refused, "" for nothing.
@@ -57,13 +60,20 @@ pub fn clean(app: &Fennec, sweep: &Sweep) -> String {
     refused.collect::<Vec<_>>().join(" ")
 }
 
-/// Weighs sessions.
-fn weigh(app: &Fennec, sessions: Vec<Conversation>) -> Vec<Weighed> {
+/// Weighs conversations, each one and all together: some of their files may be the same.
+fn weigh(app: &Fennec, sessions: Vec<Conversation>) -> (Vec<Weighed>, Tally) {
     let library = app.library.read();
-    let weighed = sessions.into_iter().map(|session| Weighed {
-        archived: is_archived(&session, &library),
-        bytes: app.store.copies(&session.id).taken(),
-        session,
+    let mut together = Tally::default();
+    let weighed = sessions.into_iter().map(|session| {
+        let Weight { past, files, all } = app.store.copies(&session.id).weigh();
+        together.add(&all);
+        Weighed {
+            archived: is_archived(&session, &library),
+            bytes: all.taken(),
+            past: past.taken(),
+            files: files.taken(),
+            session,
+        }
     });
-    weighed.collect()
+    (weighed.collect(), together)
 }

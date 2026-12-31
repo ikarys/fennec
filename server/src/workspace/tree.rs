@@ -1,7 +1,8 @@
-//! Copying and comparing folders. Links stay links; secrets and heavy folders are never copied.
+//! Copying and comparing folders. Links stay links; secrets and heavy folders are never copied, nor the large files of
+//! the user.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, File};
+use std::fs::{self, File, Metadata};
 use std::io::{self, BufRead, BufReader};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -10,47 +11,66 @@ use fennec_core::changes::{Change, ChangeKind};
 
 use crate::workspace::names::{PICTURES, heavy, skipped};
 
-/// Size of what `copy_folder` would copy, in bytes.
+/// Largest file taken from the user's folder or kept at each message, in bytes: over it, it is a model or a film, not
+/// something to work on.
+const LARGE: u64 = 100_000_000;
+
+/// A file that is not copied around.
+fn is_large(meta: &Metadata) -> bool {
+    meta.is_file() && meta.len() > LARGE
+}
+
+/// Size of what `take_folder` would copy, in bytes.
 pub fn measure(folder: &Path) -> u64 {
-    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    weigh(folder, false)
+}
+
+/// Size of a folder without what stays there. A repository goes whole: it is broken without one of its files.
+fn weigh(folder: &Path, whole: bool) -> u64 {
+    let entries = children(folder).unwrap_or_default().into_iter();
     entries
-        .filter(|entry| !skipped(&entry.file_name().to_string_lossy()))
-        .map(|entry| match entry.metadata() {
-            Ok(meta) if meta.is_dir() => measure(&entry.path()),
-            Ok(meta) => meta.len(),
-            Err(_) => 0,
+        .filter(|(name, _)| !skipped(name))
+        .map(|(name, path)| match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_dir() => weigh(&path, whole || name == ".git"),
+            Ok(meta) if whole || !is_large(&meta) => meta.len(),
+            _ => 0,
         })
         .sum()
 }
 
-/// Bytes that a folder takes on the disk, all of it. A file that is there under two names counts once.
-pub fn taken(folder: &Path) -> u64 {
-    fn add(folder: &Path, seen: &mut BTreeSet<(u64, u64)>) -> u64 {
-        let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-        entries
-            .map(|entry| match entry.metadata() {
-                Ok(meta) if meta.is_dir() => add(&entry.path(), seen),
-                Ok(meta) if meta.nlink() > 1 && !seen.insert((meta.dev(), meta.ino())) => 0,
-                Ok(meta) => meta.blocks() * 512,
-                Err(_) => 0,
-            })
-            .sum()
-    }
-    add(folder, &mut BTreeSet::new())
+/// The large files of the user's folder, by relative path: they are not copied.
+pub fn large(source: &Path) -> Vec<String> {
+    let mut found = files(source);
+    found.retain(|path, at| !path.split('/').any(skipped) && stays(at));
+    found.into_keys().collect()
+}
+
+/// Whether the file at this path is a large one.
+pub fn stays(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| is_large(&meta))
 }
 
 /// Copies a file, a link or a folder over what is at `to`. A missing entry copies nothing.
 pub fn copy_entry(from: &Path, to: &Path) -> io::Result<()> {
+    copy(from, to, true)
+}
+
+/// Copies an entry, with its large files only when it goes `whole`.
+fn copy(from: &Path, to: &Path, whole: bool) -> io::Result<()> {
     let Ok(meta) = fs::symlink_metadata(from) else {
         return Ok(());
     };
+    if !whole && is_large(&meta) {
+        return Ok(());
+    }
     if meta.is_dir() {
         fs::create_dir_all(to)?;
         return children(from)?
             .into_iter()
             .filter(|(name, _)| !skipped(name))
             .try_for_each(|(name, path)| {
-                copy_entry(&path, &to.join(path.file_name().unwrap_or(name.as_ref())))
+                let to = to.join(path.file_name().unwrap_or(name.as_ref()));
+                copy(&path, &to, whole || name == ".git")
             });
     }
     if let Some(parent) = to.parent() {
@@ -70,6 +90,16 @@ pub fn copy_entry(from: &Path, to: &Path) -> io::Result<()> {
 
 /// Copies what a folder holds into another, with its repository only when asked.
 pub fn copy_folder(from: &Path, to: &Path, with_git: bool) -> io::Result<()> {
+    copy_inside(from, to, with_git, true)
+}
+
+/// Copies the user's folder as `copy_folder` does, without its large files.
+pub fn take_folder(source: &Path, to: &Path, with_git: bool) -> io::Result<()> {
+    copy_inside(source, to, with_git, false)
+}
+
+/// Copies what a folder holds, with its large files only when it goes `whole`.
+fn copy_inside(from: &Path, to: &Path, with_git: bool, whole: bool) -> io::Result<()> {
     fs::create_dir_all(to)?;
     if !from.exists() {
         return Ok(());
@@ -78,7 +108,8 @@ pub fn copy_folder(from: &Path, to: &Path, with_git: bool) -> io::Result<()> {
         .into_iter()
         .filter(|(name, _)| !skipped(name) && (with_git || name != ".git"))
         .try_for_each(|(name, path)| {
-            copy_entry(&path, &to.join(path.file_name().unwrap_or(name.as_ref())))
+            let to = to.join(path.file_name().unwrap_or(name.as_ref()));
+            copy(&path, &to, whole || name == ".git")
         })
 }
 
@@ -147,6 +178,10 @@ pub fn same(a: &Path, b: &Path) -> bool {
             && fs::read_link(a).ok() == fs::read_link(b).ok();
     }
     if left.is_file() && right.is_file() {
+        // One file under two names is not read: a large one takes long.
+        if (left.dev(), left.ino()) == (right.dev(), right.ino()) {
+            return true;
+        }
         return left.len() == right.len() && same_bytes(a, b).unwrap_or(false);
     }
     left.is_file() == right.is_file()
@@ -191,10 +226,11 @@ fn differences(base: &BTreeMap<String, PathBuf>, work: &BTreeMap<String, PathBuf
         .collect()
 }
 
-/// Brings what changed in `source` into every copy; the first copy tells what it was.
+/// Brings what changed in the user's folder into every copy; the first copy tells what it was. A file that became large
+/// leaves the copies.
 pub fn follow(source: &Path, copies: &[&Path]) -> io::Result<()> {
     let mut fresh = files(source);
-    fresh.retain(|path, _| !path.split('/').any(skipped));
+    fresh.retain(|path, at| !path.split('/').any(skipped) && !stays(at));
     bring(&fresh, copies)
 }
 

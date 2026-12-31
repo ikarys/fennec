@@ -397,6 +397,17 @@ mod tests {
     }
 
     #[test]
+    fn a_large_file_the_agent_never_saw_is_not_replaced() {
+        let (_dir, source, copies) = setup();
+        let large = fs::File::create(source.join("model.bin")).unwrap();
+        large.set_len(200_000_000).unwrap();
+        copies.refresh(source.to_str()).unwrap();
+        fs::write(copies.work().join("model.bin"), "mine").unwrap();
+        let change = Change::new("model.bin", ChangeKind::Added);
+        assert!(conflicts(&source, &copies, &change));
+    }
+
+    #[test]
     fn nothing_is_written_through_a_link_out_of_the_folder() {
         let (dir, source, copies) = setup();
         let outside = dir.path().join("outside");

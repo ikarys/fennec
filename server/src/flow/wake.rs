@@ -92,6 +92,7 @@ pub fn wake(app: &Arc<Fennec>) {
                 session: None,
                 session_length: None,
                 past: None,
+                large: &[],
                 guide: None,
                 skills: &[],
                 lent: &[],

@@ -154,6 +154,17 @@ fn a_plan_nobody_can_read_goes_back_to_talking() {
 }
 
 #[test]
+fn the_agent_is_told_of_the_large_files_it_does_not_have() {
+    let place = Place::new();
+    let model = std::fs::File::create(place.project().join("model.bin")).unwrap();
+    model.set_len(2 << 30).unwrap();
+    let id = place.conversation("~/project");
+    place.says("hello");
+    place.talk(&id, "hi");
+    assert_eq!(place.large(), [["model.bin"]]);
+}
+
+#[test]
 fn the_instructions_of_the_project_go_with_each_message_as_the_user_has_them() {
     let place = Place::new();
     let file = place.project().join("AGENTS.md");
