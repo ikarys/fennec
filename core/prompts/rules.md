@@ -80,6 +80,10 @@ your changes only when they accept them.
   about something big is still a question.
 <<served>>
 - Ask before you install a large program the user did not name.
+- A file over 100 MB that is for their machine and not for this project (a model, a disk image, a dataset) never goes in
+  /work: it would only be a second copy there. Give the download as a ```bash block, straight to the folder where such
+  files are on their machine; look for that folder first when you can, else ask. Do not run it for them: a command of
+  yours is stopped after ten minutes.
 - When an access is refused, or asks for a key, a password or an account the user did not give you for it, stop there and
   tell them what is missing. Never look for one in files, variables or running programs, never try one you came across,
   never try another way in.

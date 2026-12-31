@@ -12,11 +12,14 @@ use crate::workspace::copies::Copies;
 use crate::workspace::tree;
 
 impl Copies {
-    /// Keeps the files that wait, as they are now. One that did not change since the last time takes no more room.
+    /// Keeps the files that wait, as they are now. One that did not change since the last time takes no more room, and a
+    /// large one is not kept.
     // ponytail: never cleaned before the conversation is removed. Drop what no message names if it grows too big.
     pub fn keep(&self, pending: &[Change]) -> io::Result<Kept> {
         let is_gone = |change: &&Change| change.kind == ChangeKind::Deleted;
         let (gone, written): (Vec<_>, Vec<_>) = pending.iter().partition(is_gone);
+        let small = |change: &&Change| !tree::stays(&self.work().join(&change.path));
+        let written: Vec<_> = written.into_iter().filter(small).collect();
         let gone = gone.into_iter().map(|change| change.path.clone()).collect();
         if written.is_empty() {
             let name = String::new();
@@ -59,7 +62,8 @@ impl Copies {
         })
     }
 
-    /// Puts the agent's files back as they were: the user's, as they are now, with what it had changed then.
+    /// Puts the agent's files back as they were: the user's, as they are now, with what it had changed then. Its large
+    /// files are not kept: they stay as they are now, since nothing could bring them back.
     pub fn put_back(&self, kept: &Kept) -> io::Result<()> {
         let mut wanted = tree::files(&self.base());
         wanted.retain(|path, _| !kept.gone.contains(path));
@@ -70,6 +74,8 @@ impl Copies {
             }
             wanted.extend(tree::files(&folder));
         }
+        let now = tree::files(&self.work()).into_iter();
+        wanted.extend(now.filter(|(_, at)| tree::stays(at)));
         tree::bring(&wanted, &[&self.work()])
     }
 }
@@ -190,6 +196,23 @@ mod tests {
             fs::metadata(file).unwrap().nlink()
         };
         assert_eq!((names("c"), names("d")), (2, 1));
+    }
+
+    #[test]
+    fn a_large_file_is_not_kept_and_going_back_does_not_lose_it() {
+        let (_dir, copies) = made();
+        let start = copies.keep(&copies.pending()).unwrap();
+        write(&copies, "c", "1");
+        let film = fs::File::create(copies.work().join("film.bin")).unwrap();
+        film.set_len(100_000_001).unwrap();
+        let then = copies.keep(&copies.pending()).unwrap();
+        let kept = tree::files(&copies.history().join(&then.name));
+        assert_eq!(kept.into_keys().collect::<Vec<_>>(), ["c"]);
+        for mark in [then, start] {
+            copies.put_back(&mark).unwrap();
+            assert!(tree::stays(&copies.work().join("film.bin")));
+        }
+        assert_eq!((read(&copies, "c"), copies.pending().len()), (None, 1));
     }
 
     #[test]

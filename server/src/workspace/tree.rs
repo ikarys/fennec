@@ -4,16 +4,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, Metadata};
 use std::io::{self, BufRead, BufReader};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use fennec_core::changes::{Change, ChangeKind};
 
 use crate::workspace::names::{PICTURES, heavy, skipped};
 
-/// Largest file taken from the user's folder, in bytes: over it, it is a model or a film, not something to work on.
+/// Largest file taken from the user's folder or kept at each message, in bytes: over it, it is a model or a film, not
+/// something to work on.
 const LARGE: u64 = 100_000_000;
 
-/// A file of the user that stays in their folder.
+/// A file that is not copied around.
 fn is_large(meta: &Metadata) -> bool {
     meta.is_file() && meta.len() > LARGE
 }
@@ -44,7 +46,7 @@ pub fn large(source: &Path) -> Vec<String> {
 }
 
 /// Whether the file at this path is a large one.
-fn stays(path: &Path) -> bool {
+pub fn stays(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| is_large(&meta))
 }
 
@@ -176,6 +178,10 @@ pub fn same(a: &Path, b: &Path) -> bool {
             && fs::read_link(a).ok() == fs::read_link(b).ok();
     }
     if left.is_file() && right.is_file() {
+        // One file under two names is not read: a large one takes long.
+        if (left.dev(), left.ino()) == (right.dev(), right.ino()) {
+            return true;
+        }
         return left.len() == right.len() && same_bytes(a, b).unwrap_or(false);
     }
     left.is_file() == right.is_file()
