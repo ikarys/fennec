@@ -32,6 +32,8 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       closed={false}
       filing={[]}
       onFiling={async () => undefined}
+      leave={[]}
+      onLeave={async () => undefined}
       filesUrl="/f/"
       error=""
       onSend={onSend}
@@ -158,6 +160,8 @@ test("what is typed stays in its session, through a reload too", async () => {
       closed={false}
       filing={[]}
       onFiling={async () => undefined}
+      leave={[]}
+      onLeave={async () => undefined}
       filesUrl="/f/"
       error=""
       onGive={async () => null}

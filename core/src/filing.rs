@@ -35,8 +35,12 @@ impl Filing {
 
 /// Whether a file waits for the user whatever they chose.
 pub fn waits_anyway(change: &Change) -> bool {
-    let path = change.path.to_lowercase();
-    path.split('/').any(|name| OBEYED.contains(&name))
+    change.path.split('/').any(obeyed)
+}
+
+/// Whether other agents obey what has this name.
+pub fn obeyed(name: &str) -> bool {
+    OBEYED.contains(&name.to_lowercase().as_str())
 }
 
 #[cfg(test)]

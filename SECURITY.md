@@ -23,6 +23,8 @@ issue. The report stays private, and the maintainer acknowledges it within 7 day
 | Nothing it starts outlives its turn. | The sandbox has its own processes, which end with it. | `server/src/engine/sandbox.rs::what_is_left_running_ends_with_the_program` |
 | Nothing it wrote runs outside of the sandbox before the user read it. | An automatic commit is refused in a repository that has hooks. | `server/src/tests/commit.rs::nothing_the_agent_wrote_runs_outside_the_sandbox_before_the_user_read_it` |
 | A command leaves the sandbox only when the user allows it. | The exact command is shown. It can be allowed until the session ends only when it uses no file the agent can change, and one that hides something is refused. | `server/src/tests/machine.rs::a_refusal_a_stop_and_a_command_that_hides_something_run_nothing`, `::the_same_command_is_allowed_for_the_session_only_when_the_agent_cannot_change_it` |
+| Without a word for each one, a command can only read, and change the folder of the session. | Once the user chose it for a session, commands run behind a fence (`bwrap`): the system and the home are read-only, files whose name looks like a secret and what starts with a dot in the home are hidden, there is no network, service, socket nor process of the machine. All else is asked. A folder too large to be looked through is not shown. | `server/src/machine/fence.rs::it_reads_the_home_and_only_writes_in_the_folder`, `::a_secret_is_not_there_to_be_read`, `::no_service_and_no_network_is_reached`, `server/src/tests/machine.rs::once_allowed_what_is_without_risk_runs_without_asking_until_the_user_takes_it_back` |
+| Such a command leaves nothing that runs by itself. | Repositories, hooks, and the settings of editors and agents are read-only. New ones are renamed `.held`. | `server/src/machine/fence.rs::what_runs_by_itself_stays_as_it_was_and_a_new_one_is_put_aside` |
 | A password never reaches the agent. | A command that wants one goes to a terminal that only the page can use. | `server/src/tests/machine.rs::a_command_that_wants_a_password_goes_to_the_terminal_and_the_agent_does_not_see_it`, `::a_terminal_is_for_the_page_alone` |
 | Another site, or what the agent runs, cannot use the page in place of the user. | The server listens on 127.0.0.1, checks `Host` and `Origin` (DNS rebinding, CSRF) and asks for a key. | `server/src/http/guard.rs::foreign_addresses_and_sites_are_refused`, `server/src/tests/preview.rs::what_the_agent_runs_cannot_use_the_tool` |
 | A page the agent made cannot use Fennec. | It has an address of its own, and Fennec cannot be put in a frame. | `server/src/tests/preview.rs::pages_are_served_on_an_address_that_cannot_use_the_api`, `::the_tool_loads_nothing_from_elsewhere_and_a_page_is_not_held_to_it` |
@@ -34,6 +36,10 @@ issue. The report stays private, and the maintainer acknowledges it within 7 day
 - **The network is open in the sandbox**, including the services of this machine. The agent could send elsewhere what it
   reads in its copy. Web searches go through Exa, which receives the search terms.
 - A command the user allows has all their rights, and nothing takes back what it did.
+- Behind the fence, a command can change and delete the files of the folder of the session without asking, and nothing
+  takes that back. It can also change what the user runs later, such as a `Makefile` or a script. What it reads in the
+  home goes to the agent, whose sandbox has the network.
+- Behind the fence, secrets are not looked for in folders a tool made (`node_modules`, `target`…), nor in `/etc`.
 - A secret is recognised by the name of its file. One written in an ordinary file is copied like the rest.
 - The keys of the providers and the tokens of the MCP servers are kept in clear in the data folder. The agent cannot
   read them, another program of the user can.

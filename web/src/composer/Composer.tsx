@@ -10,6 +10,7 @@ import { HandedFiles } from "../files/HandedFiles";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { IconChoice } from "../ui/IconChoice";
 import { FilingMenu } from "./FilingMenu";
 import { Line } from "./Line";
 import { useQuoted, withQuote } from "./quote";
@@ -31,6 +32,9 @@ export interface ComposerProps {
   /** Who can put its files in its folder, empty when there is nothing to choose. */
   filing: Pick[];
   onFiling: (filing: string) => Promise<unknown>;
+  /** Who gives the word for the commands on the machine, empty while it is the user, each time. */
+  leave: Pick[];
+  onLeave: (leave: string) => Promise<unknown>;
   /** Address of the files of the conversation, ended by `/`. */
   filesUrl: string;
   /** What went wrong last, "" when nothing did. */
@@ -58,7 +62,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, filing, onFiling, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, context, onCompact, onMove } = props;
+  const { place, here, state, brain, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   const [sending, setSending] = useState(false);
@@ -192,6 +196,7 @@ export function Composer(props: ComposerProps) {
             <Icon name="plus" />
           </Button>
           {filing.length > 0 && <FilingMenu picks={filing} onPick={onFiling} />}
+          {leave.length > 0 && <IconChoice icon="shield" lit label="Who allows the commands on your machine" picks={leave} onPick={onLeave} />}
           {brain !== null && <MindMenus brain={brain} onChange={onMind} />}
           <div className="composer__acts">
             {offers && (

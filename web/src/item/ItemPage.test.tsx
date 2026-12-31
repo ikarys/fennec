@@ -341,7 +341,7 @@ test("the instructions of the project are one click away", async () => {
   expect(page.text()).toContain("Preview");
 });
 
-const errand = { number: 7, command: "nvidia-smi\nfree -h", why: "to see the memory", by_hand: false, repeats: true };
+const errand = { number: 7, command: "nvidia-smi\nfree -h", why: "to see the memory", by_hand: false, repeats: true, fences: false };
 const asking = (changes = {}): Partial<Item> => ({ live: { rows: [], line: "Waiting for your word", asks: { ...errand, ...changes } } });
 
 test("a command of the agent waits, whole, until the user says what to do with it", async () => {
@@ -355,6 +355,13 @@ test("a command of the agent waits, whole, until the user says what to do with i
   expect(page.terminal.show).not.toHaveBeenCalled();
   page.change({ live: null });
   expect(screen.queryByRole("region", { name: "Command to allow" })).toBeNull();
+});
+
+test("all that is without risk can be allowed at once, before a single command", async () => {
+  const page = show(asking({ fences: true }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /unless it is risky/ }));
+  await press(/^Run/);
+  expect(page.act).toHaveBeenLastCalledWith("errand", { number: 7, word: "fence" });
 });
 
 test("a command that wants a password only goes to the terminal, which opens once it went", async () => {

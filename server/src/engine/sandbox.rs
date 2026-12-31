@@ -17,7 +17,7 @@ pub const MEMORY: &str = "/home/agent/engine";
 /// Where the engine finds what it is given for a turn, inside.
 pub const GIVEN: &str = "/opt/given";
 /// Parts of the Rust installation. The root of `~/.cargo` may hold a registry token.
-const RUST_PARTS: [&str; 3] = [".cargo/bin", ".cargo/registry", ".rustup"];
+pub const RUST_PARTS: [&str; 3] = [".cargo/bin", ".cargo/registry", ".rustup"];
 /// Drives a browser from the sandbox. Kept in JavaScript: so are Playwright and the steps the agent writes.
 const LOOK: &str = include_str!("../../assets/look.js");
 
@@ -90,34 +90,9 @@ impl Sandbox {
     /// A command that will run inside, in `/work`. Add the program and its arguments to it.
     pub fn command(&self, work: &Path, mounts: Option<Mounts<'_>>) -> Command {
         let mut command = Command::new("bwrap");
-        command
-            .args([
-                "--die-with-parent",
-                "--unshare-pid",
-                "--unshare-ipc",
-                "--new-session",
-            ])
-            .args([
-                "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run",
-            ])
-            .args(["--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc"])
-            .args([
-                "--symlink",
-                "usr/bin",
-                "/bin",
-                "--symlink",
-                "usr/sbin",
-                "/sbin",
-            ])
-            .args([
-                "--symlink",
-                "usr/lib",
-                "/lib",
-                "--symlink",
-                "usr/lib64",
-                "/lib64",
-            ])
-            .args(["--dir", HOME]);
+        command.args(["--unshare-pid", "--unshare-ipc"]);
+        system(&mut command);
+        command.args(["--dir", HOME]);
         if let Ok(names) = std::fs::canonicalize("/etc/resolv.conf") {
             command.arg("--ro-bind-try").arg(&names).arg(&names);
         }
@@ -150,6 +125,32 @@ impl Sandbox {
             .args(["--chdir", WORK, "--"]);
         command
     }
+}
+
+/// Shows the programs and the settings of the system, read-only, to what ends with the thread that starts it.
+pub fn system(command: &mut Command) {
+    command
+        .args(["--die-with-parent", "--new-session"])
+        .args([
+            "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run",
+        ])
+        .args(["--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc"])
+        .args([
+            "--symlink",
+            "usr/bin",
+            "/bin",
+            "--symlink",
+            "usr/sbin",
+            "/sbin",
+        ])
+        .args([
+            "--symlink",
+            "usr/lib",
+            "/lib",
+            "--symlink",
+            "usr/lib64",
+            "/lib64",
+        ]);
 }
 
 /// `work` itself, or a copy dropped with this value: a check must not change what it checks.
