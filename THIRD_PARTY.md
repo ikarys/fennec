@@ -4,9 +4,9 @@ The dependencies the binary ships (Rust crates, the web UI's npm packages) and t
 licence texts are listed in `THIRD_PARTY_LICENSES.md`, generated into each release archive
 by `scripts/licenses.py`.
 
-## Drawings of the agents
+## Drawings of the agents and of the projects
 
-`web/src/factory/portraits.svg` holds drawings of Fluent Emoji (https://github.com/microsoft/fluentui-emoji),
+`web/src/factory/portraits.svg` and `web/src/ui/signs.svg` hold drawings of Fluent Emoji (https://github.com/microsoft/fluentui-emoji),
 Copyright (c) Microsoft Corporation, under the MIT licence whose terms are at the end of this page.
 
 ## Fonts

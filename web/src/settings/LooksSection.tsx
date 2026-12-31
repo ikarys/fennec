@@ -4,6 +4,20 @@ import { Choice } from "../ui/Choice";
 import { Field } from "../ui/Field";
 import { Setting } from "./Setting";
 
+const LOOKS: [Looks["look"], string][] = [
+  ["role", "By role"],
+  ["ember", "Ember"],
+  ["desert", "Desert"],
+  ["plain", "Plain"],
+];
+
+const ABOUT: Record<Looks["look"], string> = {
+  role: "Orange is you, blue is the agent. Each tab and each kind of step has its colour.",
+  ember: "Orange for what is on, what is yours and what can be pressed.",
+  desert: "A dusk on the left, tinted grounds, a colour and a picture for each project.",
+  plain: "Greys: only what matters has a colour.",
+};
+
 const THEMES: [Looks["theme"], string][] = [
   ["dark", "Night"],
   ["light", "Day"],
@@ -44,8 +58,11 @@ export function LooksSection({ pictures, onPictures }: LooksSectionProps) {
   return (
     <section aria-label="Looks">
       <p>Kept on this browser only.</p>
-      <Setting label="Theme">
-        <Choice label="Theme" picks={picks(THEMES, looks.theme)} onPick={async (theme) => change({ theme: theme as Looks["theme"] })} />
+      <Setting label="Theme" note={ABOUT[looks.look]}>
+        <Choice label="Theme" picks={picks(LOOKS, looks.look)} onPick={async (look) => change({ look: look as Looks["look"] })} />
+      </Setting>
+      <Setting label="Day or night">
+        <Choice label="Day or night" picks={picks(THEMES, looks.theme)} onPick={async (theme) => change({ theme: theme as Looks["theme"] })} />
       </Setting>
       <Setting label="Size">
         <Choice label="Size" picks={picks(SIZES, looks.size)} onPick={async (size) => change({ size: Number(size) })} />

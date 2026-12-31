@@ -29,7 +29,7 @@ export const brain: Brain = {
 export const makeItem = (changes: Partial<Item> = {}): Item => ({
   id: "c_0a",
   title: "The site",
-  project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
+  project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop", mark: { sign: "parrot", hue: "pink" } },
   group: "",
   groups: [],
   above: "",
@@ -118,6 +118,7 @@ export const makeBranch = (label: string, sessions: (Entry | Stem)[], group = ""
   key: `/home/me/${label}`,
   folder: `/home/me/${label}`,
   label,
+  mark: { sign: "cactus", hue: "teal" },
   pinned: false,
   holds: holds(sessions.length + inside.length),
   groups: group === "" ? [] : [{ name: group, holds: holds(inside.length), sessions: inside.map((entry) => makeStem(entry)) }],
@@ -159,8 +160,8 @@ export const makeFactory = (changes: Partial<Factory> = {}): Factory => ({
       { id: "w1", label: "Feature", flow: true },
     ],
     projects: [
-      { key: "/home/me/shop", folder: "/home/me/shop", label: "shop" },
-      { key: "", folder: "", label: "No folder" },
+      { key: "/home/me/shop", folder: "/home/me/shop", label: "shop", mark: { sign: "cactus", hue: "teal" } },
+      { key: "", folder: "", label: "No folder", mark: { sign: "speech-balloon", hue: "violet" } },
     ],
   },
   ...changes,

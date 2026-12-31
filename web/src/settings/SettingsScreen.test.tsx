@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { keptLooks, wear } from "./looks";
 import { SettingsScreen } from "./SettingsScreen";
 
-const { style } = document.documentElement;
+const { style, dataset } = document.documentElement;
 
 beforeEach(() => {
   wear(keptLooks());
@@ -25,14 +25,17 @@ const type = (label: string, text: string): void => {
   fireEvent.blur(field);
 };
 
-test("the theme and the size dress the page at once, and at the next visit", () => {
+test("the theme, day or night and the size dress the page at once, and at the next visit", () => {
   show();
   expect(style.colorScheme).toBe("dark");
-  fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), { target: { value: "light dark" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Day or night" }), { target: { value: "light dark" } });
+  expect(dataset.look).toBe("role");
+  fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), { target: { value: "desert" } });
+  expect(dataset.look).toBe("desert");
   fireEvent.change(screen.getByRole("combobox", { name: "Size" }), { target: { value: "1.25" } });
   expect(style.colorScheme).toBe("light dark");
   expect(style.getPropertyValue("--zoom")).toBe("1.25");
-  expect(keptLooks()).toMatchObject({ theme: "light dark", size: 1.25, text: "" });
+  expect(keptLooks()).toMatchObject({ look: "desert", theme: "light dark", size: 1.25, text: "" });
 });
 
 test("a font is used, one that is missing is said, and an empty one is the usual one", async () => {

@@ -29,6 +29,7 @@ export function Tabs({ tabs, current, onPick }: TabsProps) {
         <button
           key={part}
           type="button"
+          data-part={part}
           aria-current={part === current ? "page" : undefined}
           data-hot={PARTS[part].key}
           title={`${label} (${PARTS[part].key.toUpperCase()})`}

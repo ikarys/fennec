@@ -1,8 +1,12 @@
 import { useState } from "react";
 
+/** A theme. `plain` is what the style sheets of the components say; the others are in `web/src/looks`. */
+export type Look = "plain" | "ember" | "role" | "desert";
+
 /** How Fennec looks on this browser. An empty font is the usual one. */
 export interface Looks {
-  /** The `color-scheme` of the page: every colour has a light and a dark value. */
+  look: Look;
+  /** The `color-scheme` of the page: every colour has a light and a dark value, in each look. */
   theme: "dark" | "light" | "light dark";
   text: string;
   code: string;
@@ -12,7 +16,7 @@ export interface Looks {
 
 /** Name under which the looks are remembered. */
 const LOOKS = "looks";
-const USUAL: Looks = { theme: "dark", text: "", code: "", size: 1 };
+const USUAL: Looks = { look: "role", theme: "dark", text: "", code: "", size: 1 };
 
 /** The looks that were kept, the usual ones for what was not. */
 export function keptLooks(): Looks {
@@ -24,8 +28,9 @@ export function keptLooks(): Looks {
 }
 
 /** Dresses the page. The style sheets do the rest from these few values. */
-export function wear({ theme, text, code, size }: Looks): void {
-  const { style } = document.documentElement;
+export function wear({ look, theme, text, code, size }: Looks): void {
+  const { style, dataset } = document.documentElement;
+  dataset.look = look;
   style.colorScheme = theme;
   style.setProperty("--zoom", String(size));
   const fonts = { "--text-font": text, "--code-font": code };

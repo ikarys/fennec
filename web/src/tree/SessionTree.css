@@ -42,7 +42,7 @@
   text-align: left;
 }
 
-.tree__fold > span,
+.tree__fold > span:not(.flair),
 .leaf__title {
   flex: 1;
   min-width: 0;

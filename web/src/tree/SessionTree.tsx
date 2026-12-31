@@ -4,6 +4,7 @@ import type { Arrangement } from "../api/client";
 import type { Branch, Entry, Group, Stem, Tree } from "../api/types";
 import { SessionActs } from "../care/SessionActs";
 import type { Keep } from "../care/SessionActs";
+import { ProjectMark } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
 import { NameField } from "../ui/NameField";
 import { BranchLine, Sum } from "./BranchLine";
@@ -165,10 +166,10 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
 
   if (tree.projects.length === 0) return <p className="tree__empty">{tree.empty}</p>;
   return tree.projects.map((branch) => {
-    const { key, folder, label, pinned, holds, groups, sessions } = branch;
+    const { key, folder, label, mark, pinned, holds, groups, sessions } = branch;
     const open = tree.narrowed || !folds.has(key);
     return (
-      <section key={key} className="tree__project" aria-label={label} {...drag.zone(key, "")}>
+      <section key={key} className="tree__project" data-hue={mark.hue} aria-label={label} {...drag.zone(key, "")}>
         <BranchLine
           open={open}
           holds={holds}
@@ -195,6 +196,7 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
           ]}
         >
           <Icon name="folder" />
+          <ProjectMark mark={mark} />
           <span>{label}</span>
         </BranchLine>
         {open && (
