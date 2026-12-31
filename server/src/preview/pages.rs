@@ -46,6 +46,8 @@ pub struct Page {
     pub at: f64,
     /// Its own address, "" for a text: the client shows it itself.
     pub url: String,
+    /// What deleting it does, "" for the app: it is more than a file.
+    pub loss: &'static str,
 }
 
 /// The time of a file comes from a clock that moves by steps: it can be a little behind, in seconds.
@@ -66,14 +68,8 @@ pub struct Pages {
 /// the talk too.
 // ponytail: walks the copy at every read; keep the list in the state if big folders make it slow
 pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
-    let work = copies.work();
-    let shown = tree::files(&work.join(PICTURES))
-        .into_iter()
-        .map(|(path, file)| (format!("{PICTURES}/{path}"), file))
-        .filter(|(path, _)| kind_of(path) == Some(Kind::Picture));
-    let mut fresh: Vec<(String, f64)> = tree::files(&work)
-        .into_iter()
-        .chain(shown)
+    let (work, base) = (copies.work(), copies.base());
+    let mut fresh: Vec<(String, f64)> = listed(&work)
         .filter_map(|(path, file)| Some((path, modified(&file)?)))
         .filter(|(_, at)| *at + CLOCK_STEP >= c.created)
         .collect();
@@ -110,6 +106,7 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         kind: Kind::App,
         at: pages_at,
         url: format!("http://app-{host}.localhost:{port}/"),
+        loss: "",
     });
     let pages = fresh.into_iter().filter_map(|(path, at)| {
         let kind = kind_of(&path)?;
@@ -118,11 +115,19 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         } else {
             format!("http://{host}.localhost:{port}/{}", encoded(&path))
         };
+        let loss = if tree::exists(&base.join(&path)) {
+            "It goes from the copy of the agent. The one in your folder goes once you accept it."
+        } else if path.starts_with(PICTURES) {
+            "It goes from this session, and from its chat. Nothing changes in your folder."
+        } else {
+            "It goes from the copy of the agent. Nothing changes in your folder."
+        };
         Some(Page {
             path,
             kind,
             at,
             url,
+            loss,
         })
     });
     Pages {
@@ -130,6 +135,23 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         pages: first.into_iter().chain(pages).collect(),
         pages_at,
     }
+}
+
+/// Every file of the agent's copy, with the pictures of the talk. No link is followed on the way to one.
+fn listed(work: &Path) -> impl Iterator<Item = (String, PathBuf)> {
+    let shown = tree::files(&work.join(PICTURES))
+        .into_iter()
+        .map(|(path, file)| (format!("{PICTURES}/{path}"), file))
+        .filter(|(path, _)| kind_of(path) == Some(Kind::Picture));
+    tree::files(work).into_iter().chain(shown)
+}
+
+/// Deletes one of the files to show from the agent's copy. The path comes from the page: only one that is listed is
+/// taken, so that nothing outside of the copy can be named.
+pub fn delete(work: &Path, path: &str) -> Result<()> {
+    let found = listed(work).find(|(own, _)| own == path && kind_of(own).is_some());
+    let (_, file) = found.ok_or_else(|| ApiError::missing("This file is not in the preview"))?;
+    Ok(fs::remove_file(file)?)
 }
 
 /// The file of the agent's copy an address points to. Nothing outside of it, nothing secret.

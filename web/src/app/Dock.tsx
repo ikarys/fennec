@@ -44,7 +44,7 @@ export function Dock({ screen: shown, waiting, folded, onPick }: DockProps) {
           aria-current={screen === shown ? "page" : undefined}
           onClick={() => onPick(screen)}
         >
-          <Icon name={icon} />
+          <Icon name={turns && folded ? "panelLeftOpen" : icon} />
           {(screen !== shown || (turns && folded)) && count > 0 && <em>{count}</em>}
         </button>
         );

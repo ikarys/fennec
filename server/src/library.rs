@@ -118,6 +118,24 @@ pub fn remove(app: &Fennec, session: &str) -> Result<()> {
     Ok(())
 }
 
+/// Takes a project out of Fennec with all its sessions, the archived ones too, and tells the pages. The folder of the user
+/// is not touched. Nothing goes while one of them is under way.
+pub fn remove_project(app: &Fennec, project: &str) -> Result<()> {
+    let mut sessions = app.store.sessions();
+    sessions.retain(|c| key_of(c) == project);
+    if sessions.is_empty() {
+        return Err(ApiError::missing("unknown project"));
+    }
+    sessions.iter().try_for_each(idle)?;
+    for session in &sessions {
+        remove(app, &session.id)?;
+    }
+    arrange(app, |library| {
+        library.forget_project(project);
+        Ok(())
+    })
+}
+
 /// Refuses a session that is under way, and a work of the factory, which has its own place.
 fn idle(c: &Conversation) -> Result<()> {
     if c.job.is_some() {

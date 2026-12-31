@@ -141,6 +141,34 @@ test("the bar of the sessions folds with its button or a key, and stays so", asy
   expect(seen()).toEqual(["true", "", null]);
 });
 
+test("all the projects fold at once and unfold at once, unless something is looked for", async () => {
+  const projects = [makeBranch("shop", [makeEntry("c_1")], "UI", [makeEntry("c_2")]), makeBranch("zoo", [makeEntry("c_3")])];
+  vi.mocked(api.getTree).mockResolvedValue(makeTree(projects));
+  await start();
+  const leaves = () => document.querySelectorAll(".leaf").length;
+  const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+  await press("UI");
+  await press("Collapse all");
+  expect([leaves(), localStorage.getItem("foldedBranches")?.includes("zoo")]).toEqual([0, true]);
+  await press("Expand all");
+  expect([leaves(), localStorage.getItem("foldedBranches")]).toEqual([3, "[]"]);
+  vi.mocked(api.getTree).mockResolvedValue(makeTree(projects, { narrowed: true }));
+  await act(async () => server.onOpen());
+  expect(screen.queryByRole("button", { name: "Collapse all" })).toBeNull();
+});
+
+test("removing the project of the open session closes it", async () => {
+  window.location.hash = "c_1";
+  await start();
+  const project = (await api.getItem("c_1")).project;
+  vi.mocked(api.getTree).mockResolvedValue(makeTree([{ ...makeBranch(project.label, [makeEntry("c_1")]), key: project.key }]));
+  await act(async () => server.onOpen());
+  fireEvent.click(screen.getByRole("button", { name: `Remove ${project.label} from Fennec` }));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+  expect(api.arrange).toHaveBeenLastCalledWith("projects/remove", { key: project.key });
+  await vi.waitFor(() => expect(heading()).toBe("New request"));
+});
+
 test("a lost server is said until it is back", async () => {
   await start();
   act(() => server.onLost());

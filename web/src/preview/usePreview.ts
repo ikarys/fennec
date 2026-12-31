@@ -16,6 +16,8 @@ export interface PreviewControls {
   view: View | null;
   /** Shows a file of the conversation, listed or not. */
   show: (path: string) => void;
+  /** Shows nothing. */
+  close: () => void;
   reload: () => void;
 }
 
@@ -52,6 +54,7 @@ export function usePreview(item: Item): PreviewControls {
   return {
     view: shown && { path: shown.path, url: urlOf(item, shown.path), version: `${shown.at} ${shown.asked}` },
     show,
+    close: () => setShown(null),
     reload: () => shown && show(shown.path),
   };
 }

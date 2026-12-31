@@ -282,3 +282,57 @@ fn a_session_deleted_while_its_app_writes_leaves_nothing() {
     assert_eq!(answer.status, 200, "{answer:?}");
     assert!(!place.copy(&id, "").exists());
 }
+
+#[test]
+fn a_file_of_the_preview_is_deleted_from_the_copy_and_waits_for_a_yes_in_the_folder() {
+    let place = Place::new();
+    fs::write(place.project().join("old.png"), "old").unwrap();
+    let id = place.conversation("~/project");
+    place.does(|work, _| {
+        fs::write(work.join("old.png"), "new").unwrap();
+        fs::write(work.join("made.png"), "x").unwrap();
+        fs::write(work.join("code.rs"), "x").unwrap();
+        fs::write(work.join("preview.sh"), "x").unwrap();
+        std::os::unix::fs::symlink(work.join("code.rs"), work.join("link.png")).unwrap();
+        fs::create_dir_all(work.join(".fennec")).unwrap();
+        fs::write(work.join(".fennec/drawn.png"), "x").unwrap();
+        Ok("ok".into())
+    });
+    let c = place.talk(&id, "go");
+    let loss = |path: &str| {
+        let pages = c["pages"].as_array().unwrap().iter();
+        let mut pages = pages.filter(|page| page["path"] == path);
+        pages.next().unwrap()["loss"].as_str().unwrap().to_owned()
+    };
+    assert!(loss("old.png").contains("once you accept it"));
+    assert!(loss("made.png").contains("Nothing changes in your folder"));
+    assert_eq!(loss("preview.sh"), "");
+
+    let work = place.copy(&id, "work");
+    for path in ["old.png", "made.png", "link.png", ".fennec/drawn.png"] {
+        let c = place.act(&id, "delete", &json!({ "path": path }));
+        let mut pages = c["pages"].as_array().unwrap().iter();
+        assert!(pages.all(|page| page["path"] != path), "{path}");
+        assert!(!work.join(path).exists(), "{path}");
+    }
+    assert!(work.join("code.rs").exists(), "a link goes alone");
+    assert!(place.project().join("old.png").exists());
+    let address = format!("/api/conversations/{id}/delete");
+    for path in [
+        "made.png",
+        "code.rs",
+        "preview.sh",
+        "../base/old.png",
+        "./old.png",
+        "/etc/hosts",
+        "",
+    ] {
+        let answer = place.post(&address, &json!({ "path": path }));
+        assert_eq!(answer.status, 404, "{path}");
+    }
+    assert!(place.copy(&id, "base").join("old.png").exists());
+
+    let done = place.act(&id, "accept", &json!({ "paths": ["old.png"] }));
+    assert_eq!(done["applied"], json!(["old.png"]));
+    assert!(!place.project().join("old.png").exists());
+}

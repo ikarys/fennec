@@ -121,6 +121,13 @@ impl Library {
         });
     }
 
+    /// Forgets a project that holds no session any more: its place, its pin and its groups.
+    pub fn forget_project(&mut self, project: &str) {
+        self.order.retain(|key| key != project);
+        self.pins.remove(project);
+        self.groups.remove(project);
+    }
+
     /// Keeps a project at the top, or no longer.
     pub fn pin(&mut self, project: &str, on: bool) {
         if on {

@@ -1,5 +1,7 @@
 //! What the user can do to keep a session in order: name it, put it away, delete it.
 
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 
 use crate::conversation::Conversation;
@@ -32,12 +34,39 @@ impl Care {
     }
 }
 
+/// What it takes to remove a project: it is made of its sessions, and goes with them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Leaving {
+    /// Why it cannot be removed now, "" when it can.
+    pub held: &'static str,
+    /// What goes with it, and what does not.
+    pub loss: String,
+}
+
+impl Leaving {
+    /// The end of a project that holds these sessions, `archived` of them being out of sight.
+    pub fn of(sessions: &[&Conversation], archived: usize) -> Self {
+        let held = sessions.iter().any(|c| c.at_rest().is_err());
+        let hidden = match archived {
+            0 => String::new(),
+            count => format!(", {count} of them archived"),
+        };
+        let count = plural(sessions.len(), "session");
+        Self {
+            held: if held {
+                "One of its sessions is under way: stop it first"
+            } else {
+                ""
+            },
+            loss: format!("It goes with {count}{hidden}. {}", loss(sessions)),
+        }
+    }
+}
+
 /// What is lost with sessions, in words made to be read before they are deleted.
 pub fn loss(sessions: &[&Conversation]) -> String {
-    let (them, folder) = match sessions {
-        [_] => ("it", "folder is"),
-        _ => ("them", "folders are"),
-    };
+    let them = if sessions.len() == 1 { "it" } else { "them" };
+    let folders: BTreeSet<&String> = sessions.iter().filter_map(|c| c.source.as_ref()).collect();
     let files = match sessions.iter().map(|c| c.pending.len()).sum() {
         0 => String::new(),
         count => {
@@ -48,10 +77,10 @@ pub fn loss(sessions: &[&Conversation]) -> String {
             )
         }
     };
-    let kept = if sessions.iter().any(|c| c.source.is_some()) {
-        format!(" Your {folder} not touched.")
-    } else {
-        String::new()
+    let kept = match folders.len() {
+        0 => "",
+        1 => " Your folder is not touched.",
+        _ => " Your folders are not touched.",
     };
     format!("All that was said in {them} goes{files}. It cannot be brought back.{kept}")
 }
@@ -75,6 +104,24 @@ mod tests {
             "All that was said in it goes, and 1 file the agent made: you did not accept it. \
              It cannot be brought back. Your folder is not touched."
         );
+    }
+
+    #[test]
+    fn a_project_goes_with_all_its_sessions_and_leaves_the_folder() {
+        let session = |id: &str| Conversation::new(id.into(), Some("/h/site".into()), 1.0);
+        let (a, mut b) = (session("a"), session("b"));
+        assert_eq!(
+            Leaving::of(&[&a, &b], 1),
+            Leaving {
+                held: "",
+                loss:
+                    "It goes with 2 sessions, 1 of them archived. All that was said in them goes. \
+                       It cannot be brought back. Your folder is not touched."
+                        .into(),
+            }
+        );
+        b.busy = true;
+        assert_ne!(Leaving::of(&[&a, &b], 0).held, "");
     }
 
     #[test]

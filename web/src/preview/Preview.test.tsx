@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getApp } from "../api/client";
 import type { AppView, Page } from "../api/types";
@@ -8,12 +8,15 @@ import type { PreviewProps } from "./Preview";
 
 vi.mock("../api/client");
 
-const server: Page = { ...makePage("preview.sh"), kind: "app" };
+const server: Page = { ...makePage("preview.sh"), kind: "app", loss: "" };
 const picture: Page = { ...makePage("logo.png"), kind: "picture" };
 const onPick = vi.fn<PreviewProps["onPick"]>();
 const onReload = vi.fn<PreviewProps["onReload"]>();
 const onReveal = vi.fn<PreviewProps["onReveal"]>().mockResolvedValue(undefined);
 const onRun = vi.fn<PreviewProps["onRun"]>();
+const onDelete = vi.fn<PreviewProps["onDelete"]>();
+const onClose = vi.fn<PreviewProps["onClose"]>();
+const does = { held: "", onPick, onReload, onDelete, onClose, onReveal, onRun };
 const show = (current: Page | null, app: AppView | null = null) =>
   render(
     <Preview
@@ -21,10 +24,7 @@ const show = (current: Page | null, app: AppView | null = null) =>
       view={current && { path: current.path, url: current.url, version: "1" }}
       pages={[server, makePage("a.html"), picture]}
       app={app}
-      onPick={onPick}
-      onReload={onReload}
-      onReveal={onReveal}
-      onRun={onRun}
+      {...does}
     />,
   );
 const press = (name: string | RegExp) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
@@ -101,7 +101,7 @@ test("a picture is shown as one", () => {
 test("the list is put in another order, and stays so", async () => {
   const files = [{ ...makePage("b/shot-10.png"), at: 5 }, { ...makePage("shot-9.png"), at: 9 }, { ...makePage("a/shot-10.png"), at: 7 }];
   const list = () =>
-    render(<Preview id="c_0a" view={{ path: "shot-9.png", url: "/shot-9.png", version: "1" }} pages={files} app={null} onPick={onPick} onReload={onReload} onReveal={onReveal} onRun={onRun} />);
+    render(<Preview id="c_0a" view={{ path: "shot-9.png", url: "/shot-9.png", version: "1" }} pages={files} app={null} {...does} />);
   const names = () => [...document.querySelectorAll(".shelf__item bdi")].map((name) => name.textContent);
   const pick = (value: string) => fireEvent.change(screen.getByRole("combobox", { name: "Order of the list" }), { target: { value } });
   const { unmount } = list();
@@ -120,7 +120,7 @@ test("the arrows go through the files as they are listed, past the server, and l
   const files = [makePage("a.html"), server, picture];
   const sessions = vi.fn<(event: Event) => void>();
   document.addEventListener("keydown", sessions);
-  const page = (path: string) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1" }} pages={files} app={null} onPick={onPick} onReload={onReload} onReveal={onReveal} onRun={onRun} />;
+  const page = (path: string) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1" }} pages={files} app={null} {...does} />;
   onPick.mockClear();
   const { rerender } = render(page("a.html"));
   const item = (name: RegExp) => screen.getByRole("button", { name });
@@ -136,4 +136,29 @@ test("the arrows go through the files as they are listed, past the server, and l
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Order of the list" }), { key: "ArrowDown" });
   expect(onPick).toHaveBeenCalledTimes(2);
   document.removeEventListener("keydown", sessions);
+});
+
+test("files are deleted one after the other, once each loss was read, and never the server", async () => {
+  onPick.mockClear();
+  const page = (path: string, ...files: Page[]) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1" }} pages={[server, ...files]} app={null} {...does} />;
+  const remove = async () => {
+    fireEvent.click(screen.getByTitle("Delete"));
+    expect(screen.getByText("It goes from the copy of the agent.")).toBeTruthy();
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  };
+  const { rerender } = render(page("a.html", makePage("a.html"), picture));
+  onDelete.mockResolvedValueOnce(false);
+  await remove();
+  expect([onPick.mock.calls, onClose.mock.calls]).toEqual([[], []]);
+  onDelete.mockResolvedValue(true);
+  await remove();
+  expect(onDelete).toHaveBeenLastCalledWith("a.html");
+  expect(onPick.mock.calls).toEqual([["logo.png"]]);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: /^logo.png/ }));
+  rerender(page("logo.png", picture));
+  await remove();
+  expect(onClose).toHaveBeenCalledOnce();
+  rerender(page("preview.sh"));
+  expect(screen.queryByTitle("Delete")).toBeNull();
 });

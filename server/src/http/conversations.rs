@@ -411,6 +411,15 @@ pub async fn discard(
     act(app, id, |app, id| accept::discard(app, id)).await
 }
 
+/// Deletes a file of the preview.
+pub async fn delete(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(at): Body<At>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| accept::delete(app, id, &at.path)).await
+}
+
 /// Has the commit message written.
 pub async fn propose(
     State(app): App,

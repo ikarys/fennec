@@ -18,6 +18,7 @@ use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
+use crate::library;
 
 /// The program, as handlers get it.
 type App = State<Arc<Fennec>>;
@@ -40,6 +41,13 @@ pub struct Pin {
     key: String,
     /// Kept there, or no longer.
     on: bool,
+}
+
+/// A project.
+#[derive(Debug, Deserialize)]
+pub struct Which {
+    /// Its key.
+    key: String,
 }
 
 /// A group of a project.
@@ -88,6 +96,15 @@ pub async fn pin(State(app): App, Body(pin): Body<Pin>) -> Result<Json<Value>> {
         Ok(())
     })
     .await
+}
+
+/// Takes a project out of Fennec, with its sessions.
+pub async fn leave(State(app): App, Body(which): Body<Which>) -> Result<Json<Value>> {
+    let done = blocking(app, move |app| {
+        library::remove_project(app, &which.key)?;
+        Ok(json!({}))
+    });
+    done.await.map(Json)
 }
 
 /// Adds a group.

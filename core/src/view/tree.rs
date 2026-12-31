@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::conversation::Conversation;
 use crate::library::Library;
+use crate::view::care::Leaving;
 use crate::view::entry::{Entry, NO_FOLDER, Project, key_of, urgency};
 use crate::view::search::Search;
 use crate::view::standing::Bucket;
@@ -40,6 +41,8 @@ pub struct Branch {
     pub project: Project,
     /// It is kept at the top.
     pub pinned: bool,
+    /// What it takes to remove it.
+    pub leaving: Leaving,
     /// What it holds, groups included.
     pub holds: Holds,
     /// Its groups, in the order they were made.
@@ -154,7 +157,13 @@ impl Tree {
                     .filter(|(c, _)| key_of(c) == project.key)
                     .map(|(_, entry)| entry.clone())
                     .collect();
-                Branch::of(project, inside, library, narrowed)
+                let whole: Vec<&Conversation> = conversations
+                    .iter()
+                    .filter(|c| key_of(c) == project.key)
+                    .collect();
+                let archived = whole.iter().filter(|c| is_archived(c, library)).count();
+                let leaving = Leaving::of(&whole, archived);
+                Branch::of(project, leaving, inside, library, narrowed)
             })
             // With all its sessions put away, a project goes with them.
             .filter(|branch| branch.holds.all > 0)
@@ -185,7 +194,13 @@ impl Tree {
 
 impl Branch {
     /// Sorts the sessions of a project in its groups. An empty group only shows when nothing is looked for.
-    fn of(project: Project, inside: Vec<Entry>, library: &Library, narrowed: bool) -> Self {
+    fn of(
+        project: Project,
+        leaving: Leaving,
+        inside: Vec<Entry>,
+        library: &Library,
+        narrowed: bool,
+    ) -> Self {
         let holds = Holds::of(&inside);
         let mut sessions = inside;
         let mut groups = Vec::new();
@@ -204,6 +219,7 @@ impl Branch {
         }
         Self {
             pinned: library.pinned(&project.key),
+            leaving,
             project,
             holds,
             groups,

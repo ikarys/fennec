@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { keep, makeBranch, makeEntry, makeStem, makeTree } from "../testing-items";
 import { SessionTree } from "./SessionTree";
 import type { SessionTreeProps } from "./SessionTree";
+import { useFolds } from "./useFolds";
 
 const tree = makeTree([
   makeBranch("shop", [makeEntry("c_1")], "UI", [makeEntry("c_2")]),
@@ -13,12 +14,17 @@ const does = {
   onNew: vi.fn<SessionTreeProps["onNew"]>(),
   onArrange: vi.fn<SessionTreeProps["onArrange"]>(async () => undefined),
   onName: vi.fn<SessionTreeProps["onName"]>(async () => undefined),
+  onRemove: vi.fn<SessionTreeProps["onRemove"]>(async () => undefined),
   onFile: vi.fn<SessionTreeProps["onFile"]>(async () => undefined),
   onUnder: vi.fn<SessionTreeProps["onUnder"]>(async () => undefined),
   keep,
 };
 beforeEach(() => vi.clearAllMocks());
-const show = (shown = tree) => render(<SessionTree tree={shown} current="c_2" {...does} />);
+/** The tree, with what is folded in it. */
+function Folding(props: Omit<SessionTreeProps, "folds">) {
+  return <SessionTree folds={useFolds()} {...props} />;
+}
+const show = (shown = tree) => render(<Folding tree={shown} current="c_2" {...does} />);
 const line = (name: RegExp | string) => screen.getByRole("button", { name });
 
 /** Drags a line over something, at this height, and drops it there. */
@@ -47,7 +53,7 @@ test("a folded branch stays folded and says what it holds, unless something is l
   const { rerender } = show();
   expect(screen.queryByText("Title of c_1")).toBeNull();
   expect(screen.getByRole("region", { name: "shop" }).textContent).toBe("shop2");
-  rerender(<SessionTree tree={{ ...tree, narrowed: true }} current={null} {...does} />);
+  rerender(<Folding tree={{ ...tree, narrowed: true }} current={null} {...does} />);
   expect(screen.getByText("Title of c_1")).toBeTruthy();
 });
 
@@ -131,6 +137,17 @@ test("a branch is pinned, a group removed, a session started in it", () => {
   expect(does.onArrange).toHaveBeenLastCalledWith("groups/remove", { project: "/home/me/shop", name: "UI" });
   fireEvent.click(line("New session in UI"));
   expect(does.onNew).toHaveBeenCalledWith({ folder: "/home/me/shop", label: "shop", group: "UI" });
+});
+
+test("a project is removed once its loss was read, and not while one of its sessions works", async () => {
+  const held = { ...makeBranch("zoo", [makeEntry("c_3")]), leaving: { held: "One of its sessions is under way", loss: "" } };
+  show(makeTree([makeBranch("shop", [makeEntry("c_1")]), held]));
+  expect(line("Remove zoo from Fennec").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(line("Remove shop from Fennec"));
+  expect(screen.getByText("It goes with its sessions.")).toBeTruthy();
+  expect(does.onRemove).not.toHaveBeenCalled();
+  await act(async () => void fireEvent.click(line("Remove")));
+  expect(does.onRemove).toHaveBeenCalledExactlyOnceWith("/home/me/shop");
 });
 
 test("a line shows the words that were found, and opens its session there", () => {

@@ -86,6 +86,7 @@ export const makePage = (path: string): Page => ({
   kind: "page",
   at: 1,
   url: `http://0a.localhost/${path}`,
+  loss: "It goes from the copy of the agent.",
 });
 
 /** A line of the tree. */
@@ -120,6 +121,7 @@ export const makeBranch = (label: string, sessions: (Entry | Stem)[], group = ""
   label,
   mark: { sign: "cactus", hue: "teal" },
   pinned: false,
+  leaving: { held: "", loss: "It goes with its sessions." },
   holds: holds(sessions.length + inside.length),
   groups: group === "" ? [] : [{ name: group, holds: holds(inside.length), sessions: inside.map((entry) => makeStem(entry)) }],
   sessions: sessions.map((one) => ("under" in one ? one : makeStem(one))),

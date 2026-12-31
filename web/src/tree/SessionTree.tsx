@@ -4,13 +4,14 @@ import type { Arrangement } from "../api/client";
 import type { Branch, Entry, Group, Stem, Tree } from "../api/types";
 import { SessionActs } from "../care/SessionActs";
 import type { Keep } from "../care/SessionActs";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ProjectMark } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
 import { NameField } from "../ui/NameField";
 import { BranchLine, Sum } from "./BranchLine";
 import { Leaf } from "./Leaf";
 import { useDrag } from "./useDrag";
-import { useFolds } from "./useFolds";
+import type { Folds } from "./useFolds";
 import "./SessionTree.css";
 
 /** Where a new session goes. */
@@ -25,6 +26,7 @@ export interface Place {
 /** Props for {@link SessionTree}. */
 export interface SessionTreeProps {
   tree: Tree;
+  folds: Folds;
   /** The open session. */
   current: string | null;
   /** Opens a session, at a message when words were found there. */
@@ -33,6 +35,8 @@ export interface SessionTreeProps {
   onArrange: (what: Arrangement, body: object) => Promise<unknown>;
   /** The same for a name being typed. A refusal is thrown: its field shows it. */
   onName: (what: Arrangement, body: object) => Promise<unknown>;
+  /** Takes a project out of Fennec, with its sessions. */
+  onRemove: (project: string) => Promise<unknown>;
   /** Puts a session in a group of its project, "" for none. */
   onFile: (id: string, group: string) => Promise<unknown>;
   /** Puts a session under another one. */
@@ -42,11 +46,12 @@ export interface SessionTreeProps {
 }
 
 /** The sessions under their project, in the groups the user made. Everything the mouse moves, the keyboard does too. */
-export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, onFile, onUnder, keep }: SessionTreeProps) {
-  const folds = useFolds();
+export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, onName, onRemove, onFile, onUnder, keep }: SessionTreeProps) {
   const [naming, setNaming] = useState<{ project: string; was: string } | null>(null);
   /** The session whose name is being typed. */
   const [titling, setTitling] = useState("");
+  /** The project about to be removed. */
+  const [removing, setRemoving] = useState("");
   const drag = useDrag(({ project: key, session }, { project, group, above, after }) => {
     if (session === null) return onArrange("projects/place", { key, beside: project, after });
     return above === "" ? onFile(session, group) : onUnder(session, above);
@@ -166,7 +171,7 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
 
   if (tree.projects.length === 0) return <p className="tree__empty">{tree.empty}</p>;
   return tree.projects.map((branch) => {
-    const { key, folder, label, mark, pinned, holds, groups, sessions } = branch;
+    const { key, folder, label, mark, pinned, leaving, holds, groups, sessions } = branch;
     const open = tree.narrowed || !folds.has(key);
     return (
       <section key={key} className="tree__project" data-hue={mark.hue} aria-label={label} {...drag.zone(key, "")}>
@@ -193,6 +198,7 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
               on: pinned,
               onPress: () => void onArrange("projects/pin", { key, on: !pinned }),
             },
+            { icon: "drop", label: `Remove ${label} from Fennec`, removes: true, held: leaving.held, onPress: () => setRemoving(key) },
           ]}
         >
           <Icon name="folder" />
@@ -205,6 +211,17 @@ export function SessionTree({ tree, current, onOpen, onNew, onArrange, onName, o
             {naming?.project === key && naming.was === "" && <li className="tree__group">{nameField(key, "")}</li>}
             {groups.map(groupOf(branch))}
           </ul>
+        )}
+        {removing === key && (
+          <ConfirmDialog
+            title={`Remove “${label}” from Fennec?`}
+            yes="Remove"
+            no="Cancel"
+            onConfirm={() => onRemove(key)}
+            onClose={() => setRemoving("")}
+          >
+            {leaving.loss}
+          </ConfirmDialog>
         )}
       </section>
     );
