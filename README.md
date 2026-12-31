@@ -114,6 +114,7 @@ until then.
    all its changes, or those since your last request, are one choice away.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
    Preview lists what can be looked at by name, as icons or as large icons, as in a file explorer.
+   Nothing opens before you pick it.
 
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
 title line says so. What the agent writes in it counts once you accept it.

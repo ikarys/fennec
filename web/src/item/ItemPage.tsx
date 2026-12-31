@@ -119,19 +119,18 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   };
   const views: Record<Part, () => ReactNode> = {
     now: () => <Now item={item} act={act} />,
-    preview: () =>
-      preview.view && (
-        <Preview
-          id={item.id}
-          view={preview.view}
-          pages={item.pages}
-          app={item.app}
-          onPick={preview.show}
-          onReload={preview.reload}
-          onReveal={(path) => act("reveal", { path })}
-          onRun={(order) => act("app", { do: order })}
-        />
-      ),
+    preview: () => (
+      <Preview
+        id={item.id}
+        view={preview.view}
+        pages={item.pages}
+        app={item.app}
+        onPick={preview.show}
+        onReload={preview.reload}
+        onReveal={(path) => act("reveal", { path })}
+        onRun={(order) => act("app", { do: order })}
+      />
+    ),
     files: () => review,
     tasks: () =>
       sheet?.kind === "report" && (

@@ -14,11 +14,11 @@ const onPick = vi.fn<PreviewProps["onPick"]>();
 const onReload = vi.fn<PreviewProps["onReload"]>();
 const onReveal = vi.fn<PreviewProps["onReveal"]>().mockResolvedValue(undefined);
 const onRun = vi.fn<PreviewProps["onRun"]>();
-const show = (current: Page, app: AppView | null = null) =>
+const show = (current: Page | null, app: AppView | null = null) =>
   render(
     <Preview
       id="c_0a"
-      view={{ path: current.path, url: current.url, version: "1" }}
+      view={current && { path: current.path, url: current.url, version: "1" }}
       pages={[server, makePage("a.html"), picture]}
       app={app}
       onPick={onPick}
@@ -43,6 +43,15 @@ test("everything there is stands in the list, one kind at a time on demand", asy
   await press("Pictures");
   expect(screen.queryByRole("button", { name: /^The app/ })).toBeNull();
   expect(screen.getByRole("button", { name: /^logo.png/ })).toBeTruthy();
+});
+
+test("nothing is opened before it is picked: neither a page, a picture nor the server", async () => {
+  show(null, { state: "stopped", port: 41000, output: "" });
+  expect(frame()).toBeNull();
+  expect(screen.queryByAltText("logo.png")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Reload|Restart|Start it|file explorer/ })).toBeNull();
+  await press(/^logo.png/);
+  expect(onPick).toHaveBeenCalledWith("logo.png");
 });
 
 test("the list is laid out as icons on demand, and stays so", async () => {

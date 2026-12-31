@@ -21,7 +21,8 @@ const SLIM = "slimShelf";
 export interface PreviewProps {
   /** The conversation it belongs to. */
   id: string;
-  view: View;
+  /** What is looked at, `null` until something is picked. */
+  view: View | null;
   pages: Page[];
   app: AppView | null;
   onPick: (path: string) => void;
@@ -38,36 +39,42 @@ export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRu
   const [layout, lay] = useLayout();
   const [output, setOutput] = useState(false);
   const body = useRef<HTMLDivElement>(null);
-  const known = pages.find((page) => page.path === view.path);
+  const known = pages.find((page) => page.path === view?.path);
   const server = known?.kind === "app" ? app : null;
   const stopped = server?.state === "stopped";
   const restart = (): Promise<unknown> => onRun("restart").then(onReload);
   return (
     <section className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview">
       <header className="preview__bar">
-        <Icon name={known === undefined ? "file" : KINDS[known.kind].icon} />
-        <b title={view.path}>{known === undefined ? view.path : nameOf(known)}</b>
-        <Said server={server} at={known?.at ?? 0} />
+        {view !== null && (
+          <>
+            <Icon name={known === undefined ? "file" : KINDS[known.kind].icon} />
+            <b title={view.path}>{known === undefined ? view.path : nameOf(known)}</b>
+            <Said server={server} at={known?.at ?? 0} />
+          </>
+        )}
         <div className="preview__tools">
           {server !== null && (
             <Button kind="icon" title="Output of the server" onPress={() => setOutput(!output)}>
               <Icon name="log" />
             </Button>
           )}
-          {!stopped && (
+          {view !== null && !stopped && (
             <Button kind="icon" title={server === null ? "Reload" : "Restart the server"} onPress={server === null ? onReload : restart}>
               <Icon name="reload" />
             </Button>
           )}
-          {view.url !== "" && !stopped && (
+          {view !== null && view.url !== "" && !stopped && (
             <a className="button button--icon" href={view.url} target="_blank" rel="noopener noreferrer" title="Open in the browser" aria-label="Open in the browser">
               <Icon name="open" />
             </a>
           )}
-          <Button kind="icon" title="Show in the file explorer" onPress={() => onReveal(view.path)}>
-            <Icon name="folder" />
-          </Button>
-          {document.fullscreenEnabled && !stopped && (
+          {view !== null && (
+            <Button kind="icon" title="Show in the file explorer" onPress={() => onReveal(view.path)}>
+              <Icon name="folder" />
+            </Button>
+          )}
+          {document.fullscreenEnabled && view !== null && !stopped && (
             <Button kind="icon" title="Full screen" onPress={() => body.current?.requestFullscreen()}>
               <Icon name="full" />
             </Button>
@@ -85,7 +92,9 @@ export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRu
         </div>
       </header>
       <div ref={body} className="preview__view">
-        {stopped ? (
+        {view === null ? (
+          <p className="preview__off">Pick what to look at in the list.</p>
+        ) : stopped ? (
           <div className="preview__off">
             <p>The server is stopped.</p>
             <Button kind="primary" onPress={restart}>
@@ -98,7 +107,7 @@ export function Preview({ id, view, pages, app, onPick, onReload, onReveal, onRu
         )}
       </div>
       {server !== null && (output || stopped) && <AppOutput key={`${server.state} ${server.port}`} id={id} known={server.output} />}
-      <Shelf pages={pages} current={view.path} app={app} slim={slim} layout={layout} onPick={onPick} />
+      <Shelf pages={pages} current={view?.path ?? null} app={app} slim={slim} layout={layout} onPick={onPick} />
     </section>
   );
 }
