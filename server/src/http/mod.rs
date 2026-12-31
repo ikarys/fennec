@@ -80,7 +80,11 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/flows", post(factory::draw))
         .route("/flows/{id}", post(factory::edit))
         .route("/flows/{id}/remove", post(factory::erase))
-        .route("/works", post(factory::give))
+        .route("/tasks", post(factory::write))
+        .route("/tasks/{id}", post(factory::rewrite))
+        .route("/tasks/{id}/give", post(factory::give))
+        .route("/tasks/{id}/done", post(factory::tick))
+        .route("/tasks/{id}/remove", post(factory::forget))
         .route("/works/{id}/first", post(factory::first))
         .route("/works/{id}/remove", post(factory::remove));
     Router::new()

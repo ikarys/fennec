@@ -180,7 +180,7 @@ fn an_agent_works_with_its_own_model() {
     assert_eq!(on(&place.get("/api/mind").body["efforts"]), "high");
     place.says(done("changed"));
     let given = json!({ "to": sam, "project": "", "text": "say two" });
-    let id = factory("works", given).body["id"]
+    let id = factory("tasks", given).body["work"]
         .as_str()
         .unwrap()
         .to_owned();

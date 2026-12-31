@@ -16,7 +16,7 @@ use crate::view::progress::{self, Mark};
 use crate::view::standing::{Bucket, Sign, Standing, Tone};
 
 /// How many of the works that are over are shown.
-const OVER: usize = 30;
+pub(super) const OVER: usize = 30;
 
 /// Works at the same moment.
 #[derive(Debug, PartialEq, Serialize)]
@@ -83,6 +83,12 @@ pub enum Act {
     Run,
     /// Leave it there: nothing more is expected of the user.
     Aside,
+    /// Give the task to someone.
+    Give,
+    /// Open the page of the task.
+    Edit,
+    /// Remove the task.
+    Drop,
 }
 
 /// What a work needs.
@@ -133,25 +139,10 @@ pub(super) fn lots<'a>(
     next.sort_by(|a, b| a.queued_at.total_cmp(&b.queued_at));
     over.sort_by(|a, b| b.updated.total_cmp(&a.updated));
     over.truncate(OVER);
-    let line = next.iter().enumerate().map(|(at, c)| {
-        let held_by = team.holds(c);
-        let label = match at {
-            _ if !held_by.is_empty() => held_by,
-            _ if held => "Your sessions go first".into(),
-            0 => "Next".into(),
-            _ => "In line".into(),
-        };
-        let can = if at == 0 {
-            vec![Act::Remove]
-        } else {
-            vec![Act::First, Act::Remove]
-        };
-        Row {
-            label,
-            can,
-            ..row(c)
-        }
-    });
+    let line = next
+        .iter()
+        .enumerate()
+        .map(|(at, c)| queued(c, at, team, held));
     let lot = |name, rows: Vec<Row>| Lot {
         name,
         calls: name == "For you",
@@ -178,7 +169,7 @@ pub(super) fn lots<'a>(
 }
 
 /// What every line says.
-fn row(c: &Conversation) -> Row {
+pub(super) fn row(c: &Conversation) -> Row {
     let job = c.job.as_ref();
     let frame = c.frame.as_ref();
     let hand = |job: &crate::factory::job::Job, frame: &Frame| -> Vec<Hand> {
@@ -217,7 +208,7 @@ fn row(c: &Conversation) -> Row {
 }
 
 /// One that waits for the user.
-fn waiting(c: &Conversation) -> Row {
+pub(super) fn waiting(c: &Conversation) -> Row {
     let standing = Standing::of(c);
     Row {
         sign: Some(standing.sign),
@@ -231,7 +222,7 @@ fn waiting(c: &Conversation) -> Row {
 }
 
 /// One that somebody is on.
-fn running(c: &Conversation) -> Row {
+pub(super) fn running(c: &Conversation) -> Row {
     let started = c.report.as_ref().map(|report| report.started);
     Row {
         sign: Some(Sign::Work),
@@ -243,8 +234,30 @@ fn running(c: &Conversation) -> Row {
     }
 }
 
+/// One in line, at its place in the line.
+pub(super) fn queued(c: &Conversation, at: usize, team: &Team, held: bool) -> Row {
+    let held_by = team.holds(c);
+    let label = match at {
+        _ if !held_by.is_empty() => held_by,
+        _ if held => "Your sessions go first".into(),
+        0 => "Next".into(),
+        _ => "In line".into(),
+    };
+    let can = if at == 0 {
+        vec![Act::Remove]
+    } else {
+        vec![Act::First, Act::Remove]
+    };
+    Row {
+        label,
+        can,
+        sign: Some(Sign::Wait),
+        ..row(c)
+    }
+}
+
 /// One that is over: what it gave.
-fn ended(c: &Conversation) -> Row {
+pub(super) fn ended(c: &Conversation) -> Row {
     let checks = c.job.as_ref().map_or(0, |job| job.checks);
     let said = c.report.as_ref().map(|report| match report.outcome {
         Outcome::Stopped => "Stopped",
@@ -265,7 +278,7 @@ fn ended(c: &Conversation) -> Row {
 }
 
 /// A wake-up to come. `None` for who only works when asked.
-fn planned(agent: &Agent, calendar: &Calendar) -> Option<Row> {
+pub(super) fn planned(agent: &Agent, calendar: &Calendar) -> Option<Row> {
     let next = calendar.get(&agent.id).filter(|_| agent.on)?;
     let project = match agent.projects.as_slice() {
         [] => String::new(),

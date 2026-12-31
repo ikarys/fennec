@@ -11,7 +11,7 @@ use fennec_core::view::approval::Place;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{ApiError, Result};
-use crate::factory::after;
+use crate::factory::{after, tasks};
 use crate::fennec::Fennec;
 use crate::review::git::{self, Repository};
 use crate::stop::Stop;
@@ -150,6 +150,9 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
         }
         c.say(Role::System, done.said.clone(), now());
     })?;
+    if c.job.is_some() && app.store.get(id)?.pending.is_empty() {
+        tasks::accepted(app, id)?;
+    }
     Ok(done)
 }
 

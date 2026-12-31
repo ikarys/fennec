@@ -5,13 +5,14 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use fennec_core::factory::agent::Change;
+use fennec_core::factory::backlog::Rewrite;
 use fennec_core::factory::team::{Edit, Team};
 use fennec_core::view::factory::{Factory, Look};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::error::{ApiError, Result};
-use crate::factory::{clock, works};
+use crate::factory::{clock, tasks, works};
 use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
@@ -28,15 +29,23 @@ pub struct Switch {
     on: bool,
 }
 
-/// Work to give.
+/// A task the user writes.
 #[derive(Debug, Deserialize)]
-pub struct Given {
-    /// The agent or the workflow.
-    to: String,
+pub struct Written {
     /// The folder, "" for none.
     project: String,
-    /// What to do.
+    /// What to do: a title, then a note on the next lines.
     text: String,
+    /// Who does it, as in `Given`. "" for nobody yet.
+    #[serde(default)]
+    to: String,
+}
+
+/// Who a task is given to.
+#[derive(Debug, Deserialize)]
+pub struct Given {
+    /// An agent, a workflow, or `session`.
+    to: String,
 }
 
 /// The screen.
@@ -49,8 +58,8 @@ pub async fn show(State(app): App, Query(look): Query<Look>) -> Result<Json<Valu
         } else {
             app.models.known()
         };
-        let library = app.library.read();
-        let view = Factory::of(&team, &all, &library, &calendar, &look, &known);
+        let (library, backlog) = (app.library.read(), app.tasks.read());
+        let view = Factory::of(&team, &backlog, &all, &library, &calendar, &look, &known);
         serde_json::to_value(view).map_err(|error| ApiError::new(500, error.to_string()))
     });
     built.await.map(Json)
@@ -173,13 +182,53 @@ pub async fn erase(
     .await
 }
 
-/// Gives work.
-pub async fn give(State(app): App, Body(work): Body<Given>) -> Result<Json<Value>> {
+/// Writes a task, and gives it right away when it says to whom.
+pub async fn write(State(app): App, Body(task): Body<Written>) -> Result<Json<Value>> {
+    let written = blocking(app, move |app| {
+        let (id, work) = tasks::add(app, &task.project, &task.text, &task.to)?;
+        Ok(json!({ "id": id, "work": work }))
+    });
+    written.await.map(Json)
+}
+
+/// Changes a task.
+pub async fn rewrite(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(rewrite): Body<Rewrite>,
+) -> Result<Json<Value>> {
+    act(app, move |app| tasks::rewrite(app, &id, rewrite)).await
+}
+
+/// Gives a task.
+pub async fn give(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(given): Body<Given>,
+) -> Result<Json<Value>> {
     let given = blocking(app, move |app| {
-        let id = works::give(app, &work.to, &work.project, &work.text)?;
-        Ok(json!({ "id": id }))
+        let work = tasks::give(app, &id, &given.to)?;
+        Ok(json!({ "id": id, "work": work }))
     });
     given.await.map(Json)
+}
+
+/// Ticks a task, or unticks it.
+pub async fn tick(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(done): Body<Switch>,
+) -> Result<Json<Value>> {
+    act(app, move |app| tasks::tick(app, &id, done.on)).await
+}
+
+/// Removes a task. What it was given to goes on.
+pub async fn forget(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, move |app| tasks::remove(app, &id)).await
 }
 
 /// Puts a work first in line.

@@ -19,37 +19,41 @@ const OK: &str = r#"{"ok": true, "why": "fine"}"#;
 const MESSAGE: &str = r#"{"analysis": "a", "message": "feat: b"}"#;
 
 /// Hires the first team. Gives the ids of Iris, Hugo, Sam, Vera and Ada.
-fn hire(place: &Place) -> Vec<String> {
+pub fn hire(place: &Place) -> Vec<String> {
     post(place, "start-up", &json!({}));
     place.team(|team| team.agents.iter().map(|agent| agent.id.clone()).collect())
 }
 
 /// Posts to the factory, which must not refuse.
-fn post(place: &Place, path: &str, body: &Value) -> Value {
+pub fn post(place: &Place, path: &str, body: &Value) -> Value {
     let done = place.post(&format!("/api/factory/{path}"), body);
     assert_eq!(done.status, 200, "{path}: {done:?}");
     done.body
 }
 
-/// Gives work on the project.
+/// Gives a task on the project. Gives the id of its work.
 fn give(place: &Place, to: &str) -> String {
     let given = json!({ "to": to, "project": place.project(), "text": "say two" });
-    post(place, "works", &given)["id"].as_str().unwrap().into()
+    post(place, "tasks", &given)["work"]
+        .as_str()
+        .unwrap()
+        .into()
 }
 
-/// What the screen shows, per lot: its name, and the words of each line.
-fn lots(place: &Place) -> Vec<(String, Vec<String>)> {
+/// What the screen shows, per shelf: its name, and the words of each line.
+pub fn board(place: &Place) -> Vec<(String, Vec<String>)> {
     let view = place.get("/api/factory").body;
     let text = |value: &Value| value.as_str().unwrap().to_owned();
-    let lots = view["lots"].as_array().unwrap().iter();
-    lots.map(|lot| {
-        let rows = lot["rows"].as_array().unwrap().iter();
-        (
-            text(&lot["name"]),
-            rows.map(|row| text(&row["label"])).collect(),
-        )
-    })
-    .collect()
+    let shelves = view["board"].as_array().unwrap().iter();
+    shelves
+        .map(|shelf| {
+            let lines = shelf["lines"].as_array().unwrap().iter();
+            (
+                text(&shelf["name"]),
+                lines.map(|line| text(&line["label"])).collect(),
+            )
+        })
+        .collect()
 }
 
 /// Has the last agent wake up for something, on the project.
@@ -141,11 +145,8 @@ fn who_only_reads_changes_nothing_and_its_word_is_the_result() {
         "{told}"
     );
     assert_eq!(
-        lots(&place),
-        [(
-            "Done".to_owned(),
-            vec!["a.txt says one, not two".to_owned()]
-        )]
+        board(&place),
+        [("project".to_owned(), vec!["Finished: tick it".to_owned()])]
     );
     // It is not a session.
     assert_eq!(place.get("/api/conversations").body["projects"], json!([]));
@@ -217,15 +218,15 @@ fn sessions_go_first_and_who_rests_starts_nothing() {
         &json!({ "on": false }),
     );
     let given = json!({ "to": team[1], "project": "", "text": "more" });
-    assert_eq!(place.post("/api/factory/works", &given).status, 409);
+    assert_eq!(place.post("/api/factory/tasks", &given).status, 409);
     assert_eq!(
-        lots(&place)[0],
-        ("In line".into(), vec!["The factory is paused".into(); 2])
+        board(&place),
+        [("project".into(), vec!["The factory is paused".into(); 2])]
     );
     post(&place, "halt", &json!({ "on": false }));
-    assert_eq!(lots(&place)[0].1[0], "Hugo is paused");
+    assert_eq!(board(&place)[0].1[0], "Hugo is paused");
     post(&place, &format!("works/{second}/first"), &json!({}));
-    let rows = place.get("/api/factory").body["lots"][0]["rows"].clone();
+    let rows = place.get("/api/factory").body["board"][0]["lines"].clone();
     assert_eq!(rows[0]["id"], second.as_str());
     post(&place, &format!("works/{first}/remove"), &json!({}));
     assert!(!place.copy(&first, "").exists());
