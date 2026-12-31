@@ -51,6 +51,16 @@
   font-size: 13.5px;
 }
 
+/* The picture tells more than the words: the rest of them is in the tooltip, and in the log. */
+.board:not(.board--lines) .piece__note {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: 7px;
+  padding-bottom: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
 .piece__note > .icon {
   margin-right: 5px;
   color: var(--ok);

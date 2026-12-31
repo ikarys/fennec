@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::changes::Change;
 use crate::command::{self, Piece, Words};
@@ -12,6 +13,7 @@ use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, Task, TaskStatus};
 use crate::prepared::Prepared;
 use crate::reading::Reading;
+use crate::reply;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::rewind::Mark;
 use crate::step::{Step, Took};
@@ -601,6 +603,23 @@ impl Conversation {
         self.additions = 0;
         self.last_item = None;
         self.did.clear();
+    }
+
+    /// The proof is put right as the agent says the user asked, and the log tells it: nothing else changes what a work must
+    /// hold once it is approved. False when there is nothing to put right.
+    pub fn correct(&mut self, asked: &Map<String, Value>, now: f64) -> bool {
+        let [wrong, right] = ["wrong", "right"].map(|key| reply::text(asked, key));
+        let fair = !wrong.is_empty() && !right.is_empty();
+        let frame = self.frame.as_mut().filter(|_| fair);
+        if !frame.is_some_and(|frame| frame.correct(&wrong, &right)) {
+            return false;
+        }
+        for part in self.job.iter_mut().flat_map(|job| &mut job.parts) {
+            part.correct(&wrong, &right);
+        }
+        let said = format!("As you said, the proof now has \"{right}\" in place of \"{wrong}\".");
+        self.say(Role::System, said, now);
+        true
     }
 
     /// The user approves the plan.

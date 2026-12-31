@@ -219,6 +219,35 @@ fn a_chapter_that_is_stuck_lets_the_others_go_on_and_a_restart_loses_nothing() {
 }
 
 #[test]
+fn a_proof_that_is_wrong_is_put_right_once_the_user_says_so() {
+    let place = Place::new();
+    story(&place, false);
+    let id = place.conversation("~/project");
+    let part = json!([{ "id": "a", "title": "Chapter a", "proof": "it has 40 lines", "check": "test 50 = 40" }]);
+    place.says(plan("test 50 = 40", &part));
+    let leaves = json!({ "text": "a story of the sea", "flow": "w9" });
+    place.act(&id, "handoff", &leaves);
+    place.until(&id, |c| c["phase"] == "ready");
+    let answer = |status: &str| {
+        let correction = json!({ "wrong": "40", "right": "50" });
+        json!({ "status": status, "summary": "wrote a", "question": "40 or 50?", "correction": correction }).to_string()
+    };
+    // Nobody but the user changes a proof.
+    place.says(answer("blocked"));
+    place.act(&id, "start", &json!({}));
+    let c = place.rest(&id);
+    assert_eq!(c["phase"], "blocked");
+    let told = "As you said, the proof now has \"50\" in place of \"40\".";
+    assert!(!log(&c).contains(&told));
+    place.says(answer("done"));
+    place.says(done("a holds"));
+    place.act(&id, "messages", &json!({ "text": "50" }));
+    let c = place.rest(&id);
+    assert_eq!(c["phase"], "done", "{c}");
+    assert!(log(&c).contains(&told), "{:?}", log(&c));
+}
+
+#[test]
 fn the_user_is_called_at_their_step_and_a_stop_is_taken_up_again() {
     let place = Place::new();
     story(&place, true);

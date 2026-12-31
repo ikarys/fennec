@@ -130,12 +130,13 @@ part, has it read by somebody else, then looks at the whole. You frame it, leave
 
    | Workflow | Once | For each part | At the end |
    |---|---|---|---|
-   | Feature | a design | code, then a review | the tests |
+   | Feature | a design, when there is a screen | code, then a review | the tests |
    | Long text | the characters, the tone and the plot, in a file | written, then read against that file | the whole is read, and a chapter can go back |
    | Image series | a reference picture, which you approve | drawn from it, then checked | you, in front of all of them |
 
 2. The plan has a line per part, and a brief that everyone gets. Correct it by talking, then press Go.
 3. A part that is stuck does not stop those that do not need it. After two refusals of the same step, you are called.
+   When the proof itself is wrong, say so: it is corrected everywhere in the plan, and the log tells it.
 4. At the end a board shows what each part gave. Keep it all, or tick what to do again and say why: the other parts stay
    as they are. Nothing goes in your folder before you say "All good".
 5. The session goes on with its own agent, who knows what the team made.

@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::factory::graph::ME;
 use crate::reply;
-use crate::text::shorten;
+use crate::text::{put_right, shorten};
 
 /// Tasks the agent may add by itself to one plan.
 pub const MAX_ADDITIONS: usize = 10;
@@ -181,6 +181,24 @@ impl TaskStatus {
     }
 }
 
+/// Puts `right` in the place of `wrong` in these texts. False when none has it.
+fn replace(texts: [&mut String; 2], wrong: &str, right: &str) -> bool {
+    let mut found = false;
+    for text in texts {
+        let put = put_right(text, wrong, right);
+        found |= put != *text;
+        *text = put;
+    }
+    found
+}
+
+impl Task {
+    /// Puts right what the user says is wrong in its proof. False when nothing there says it.
+    pub fn correct(&mut self, wrong: &str, right: &str) -> bool {
+        replace([&mut self.proof, &mut self.check], wrong, right)
+    }
+}
+
 impl Frame {
     /// Reads a plan written by the model, repairing what can be: ids made unique, dependencies that
     /// exist and never loop, and no list for a single task.
@@ -303,6 +321,15 @@ impl Frame {
             }
         }
         told
+    }
+
+    /// Puts right what the user says is wrong in the proofs, wherever the plan repeats it. False when nothing says it.
+    pub fn correct(&mut self, wrong: &str, right: &str) -> bool {
+        let mut found = replace([&mut self.proof, &mut self.check], wrong, right);
+        for task in &mut self.tasks {
+            found |= task.correct(wrong, right);
+        }
+        found
     }
 
     /// Adds what the user asks for once every task is settled: it is proved like the whole work.

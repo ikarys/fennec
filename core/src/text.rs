@@ -43,6 +43,26 @@ pub fn plural(count: usize, word: &str) -> String {
     format!("{count} {word}{}", if count == 1 { "" } else { "s" })
 }
 
+/// `text` with `new` in the place of `old`, where it stands as a word of its own: "4" is not in "5400".
+pub fn put_right(text: &str, old: &str, new: &str) -> String {
+    let joins = |side: Option<char>, edge: Option<char>| {
+        let part = |c: char| c.is_alphanumeric() || c == '_';
+        side.is_some_and(part) && edge.is_some_and(part)
+    };
+    let (mut put, mut from) = (String::new(), 0);
+    for (at, _) in text.match_indices(old) {
+        let end = at + old.len();
+        let before = joins(text[..at].chars().next_back(), old.chars().next());
+        let after = joins(text[end..].chars().next(), old.chars().next_back());
+        if !before && !after {
+            put += &text[from..at];
+            put += new;
+            from = end;
+        }
+    }
+    put + &text[from..]
+}
+
 /// "27.2 GB": a size on the disk, short.
 pub fn weight(bytes: u64) -> String {
     const STEP: f64 = 1024.0;
@@ -207,6 +227,14 @@ mod tests {
         ] {
             assert_eq!(complaint(raw), words);
         }
+    }
+
+    #[test]
+    fn only_a_whole_word_is_put_right() {
+        let put = |text: &str| put_right(text, "40", "50");
+        assert_eq!(put("40 == 5400, x40, (40)"), "50 == 5400, x40, (50)");
+        assert_eq!(put_right("a == b", "== b", "== é"), "a == é");
+        assert_eq!(put_right("nothing", "40", "50"), "nothing");
     }
 
     #[test]

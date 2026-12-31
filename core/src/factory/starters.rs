@@ -83,8 +83,9 @@ const MEMBERS: [Member; 9] = [
         face: "artist-palette",
         may: WRITES,
         limit: 60,
-        mission: "Draw the screen and all its states before anyone codes it, in the style the project already has.",
-        done: "Each state that was asked for can be seen.",
+        mission: "Draw the screen and all its states before anyone codes it, in the style the project already has. When \
+                  the request shows nothing new on a screen, say so at once: draw nothing and add no file.",
+        done: "Each state that was asked for can be seen, or nothing was to be drawn.",
     },
     Member {
         name: "Hugo",
@@ -92,7 +93,7 @@ const MEMBERS: [Member; 9] = [
         face: "clipboard",
         may: READS,
         limit: 30,
-        mission: "Compare what is proposed with what was asked.",
+        mission: "Compare what is proposed with what was asked. When nothing had to be proposed, say so at once.",
         done: "Each point of the request is covered, or refused with its reason.",
     },
     Member {

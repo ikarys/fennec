@@ -122,7 +122,7 @@ function Piece({ piece: { title, note, done, shows }, name, pictures, reference,
         )}
       </div>
       {note !== "" && (
-        <p className={done ? "piece__note" : "piece__note piece__note--doubt"}>
+        <p className={done ? "piece__note" : "piece__note piece__note--doubt"} title={pictures ? note : undefined}>
           <Icon name={done ? "done" : "warning"} label={done ? "Done" : "Not done"} />
           <Markdown text={note} inline />
         </p>

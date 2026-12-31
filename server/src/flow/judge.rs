@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use fennec_core::changes::ChangeKind;
 use fennec_core::conversation::{Conversation, Message, Role};
+use fennec_core::plan::Task;
 use fennec_core::report::Closing;
 use fennec_core::text::{head, tail};
 use fennec_core::{prompts, reply};
@@ -39,6 +40,23 @@ pub struct Piece {
 }
 
 impl Piece {
+    /// A task of the plan.
+    pub fn of(task: &Task) -> Self {
+        Self {
+            task: Some(task.id.clone()),
+            title: task.title.clone(),
+            proof: task.proof.clone(),
+            check: task.check.clone(),
+        }
+    }
+
+    /// The same one, as the plan has it now.
+    pub fn again(&self, c: &Conversation) -> Self {
+        let task = c.frame.as_ref().zip(self.task.as_ref());
+        let task = task.and_then(|(frame, id)| frame.task(id));
+        task.map_or_else(|| Self::whole(c), Self::of)
+    }
+
     /// The whole work.
     pub fn whole(c: &Conversation) -> Self {
         let frame = c.frame.clone().unwrap_or_default();
