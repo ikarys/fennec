@@ -12,7 +12,7 @@ export interface View {
 
 /** What {@link usePreview} gives. */
 export interface PreviewControls {
-  /** What is looked at, `null` when there is nothing. */
+  /** What is looked at, `null` until the user picks something. */
   view: View | null;
   /** Shows a file of the conversation, listed or not. */
   show: (path: string) => void;
@@ -34,15 +34,17 @@ function urlOf(item: Item, path: string): string {
   return /\.md$/i.test(path) ? "" : item.files_url + path;
 }
 
-/** Keeps the preview of a conversation on what the agent made. What it is making now is not loaded at every step. */
+/**
+ * Keeps the preview of a conversation on what the user picked: nothing opens by itself. What the agent is making now is
+ * not loaded at every step.
+ */
 export function usePreview(item: Item): PreviewControls {
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
     const { pages, pages_at: at, standing } = item;
     setShown((was) => {
-      if (was !== null && (was.at === at || standing.bucket === "running")) return was;
-      const page = pages.find((one) => one.path === was?.path && one.stays) ?? pages[0];
-      return page === undefined ? null : { path: page.path, at, asked: was?.asked ?? 0 };
+      if (was === null || was.at === at || standing.bucket === "running") return was;
+      return pages.some((one) => one.path === was.path) ? { ...was, at } : null;
     });
   }, [item]);
 

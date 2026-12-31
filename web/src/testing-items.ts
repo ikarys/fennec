@@ -81,10 +81,9 @@ export const makeLine = (changes: Partial<WorkRow & { row: "step" }> = {}): Work
 });
 
 /** Something the agent made. */
-export const makePage = (path: string, stays = true): Page => ({
+export const makePage = (path: string): Page => ({
   path,
   kind: "page",
-  stays,
   at: 1,
   url: `http://0a.localhost/${path}`,
 });

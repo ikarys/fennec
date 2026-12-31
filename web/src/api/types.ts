@@ -318,8 +318,6 @@ export interface ComposerState {
 export interface Page {
   path: string;
   kind: "app" | "page" | "text" | "picture";
-  /** After a change, who looks at it goes on looking at it. */
-  stays: boolean;
   at: number;
   url: string;
 }

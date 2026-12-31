@@ -13,8 +13,8 @@ import "./Shelf.css";
 export interface ShelfProps {
   /** Everything there is to look at, in the order of the server. */
   pages: Page[];
-  /** Path of what is looked at. */
-  current: string;
+  /** Path of what is looked at, `null` for nothing. */
+  current: string | null;
   app: AppView | null;
   /** Only the drawings: the view takes the room. */
   slim: boolean;

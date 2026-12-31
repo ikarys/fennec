@@ -10,6 +10,7 @@ const made = (at: number, ...pages: Item["pages"]) => makeItem({ pages, pages_at
 test("it is loaded again once the agent is done, not at each of its steps", () => {
   const running = { bucket: "running", tone: "running", sign: "work", label: "", badge: "" } as const;
   const { result, rerender } = watch(made(1, makePage("a.html")));
+  act(() => result.current.show("a.html"));
   const before = result.current.view?.version;
   rerender({ ...made(2, makePage("a.html")), standing: running });
   expect(result.current.view?.version).toBe(before);
@@ -17,16 +18,16 @@ test("it is loaded again once the agent is done, not at each of its steps", () =
   expect(result.current.view?.version).not.toBe(before);
 });
 
-test("what is shown stays, unless something else answers the last request", () => {
+test("nothing opens by itself, and what is picked stays as long as it is there", () => {
   const [a, b] = [makePage("a.html"), makePage("b.html")];
   const { result, rerender } = watch(made(1, a, b));
-  expect(result.current.view?.path).toBe("a.html");
-  act(() => result.current.show("b.html"));
+  expect(result.current.view).toBeNull();
   rerender(made(2, a, b));
+  expect(result.current.view).toBeNull();
+  act(() => result.current.show("b.html"));
+  rerender(made(3, a, b));
   expect(result.current.view?.path).toBe("b.html");
-  rerender(made(3, a, { ...b, stays: false }));
-  expect(result.current.view?.path).toBe("a.html");
-  rerender(made(4));
+  rerender(made(4, a));
   expect(result.current.view).toBeNull();
 });
 

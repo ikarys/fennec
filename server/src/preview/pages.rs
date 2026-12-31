@@ -42,8 +42,6 @@ pub struct Page {
     pub path: String,
     /// How to show it.
     pub kind: Kind,
-    /// After a change, who looks at it goes on: nothing else answers the last request better.
-    pub stays: bool,
     /// Its last change, in Unix seconds.
     pub at: f64,
     /// Its own address, "" for a text: the client shows it itself.
@@ -53,7 +51,7 @@ pub struct Page {
 /// The time of a file comes from a clock that moves by steps: it can be a little behind, in seconds.
 const CLOCK_STEP: f64 = 0.02;
 
-/// Everything to show, the one to open first on top.
+/// Everything to show, what answers the last request on top.
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct Pages {
     /// The files.
@@ -107,12 +105,9 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         )
     });
     let host = c.id.trim_start_matches("c_");
-    let answers = |at: f64| at + CLOCK_STEP >= asked;
-    let answered = app || fresh.first().is_some_and(|(_, at)| answers(*at));
     let first = app.then(|| Page {
         path: APP.into(),
         kind: Kind::App,
-        stays: true,
         at: pages_at,
         url: format!("http://app-{host}.localhost:{port}/"),
     });
@@ -126,7 +121,6 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         Some(Page {
             path,
             kind,
-            stays: answers(at) || !answered,
             at,
             url,
         })
@@ -290,7 +284,6 @@ mod tests {
         c.say(Role::User, "again", 20.0);
         let shown = made(&c, &copies, 1);
         assert_eq!(paths(&shown), ["new.md", "index.html"]);
-        assert_eq!((shown.pages[0].stays, shown.pages[1].stays), (true, false));
     }
 
     #[test]
