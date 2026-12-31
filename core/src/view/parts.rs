@@ -240,15 +240,15 @@ pub(super) fn progress(c: &Conversation) -> Option<Progress<'_>> {
 }
 
 /// How many of the parts are done. Without parts, the steps are counted.
-struct Count<'a> {
+pub(super) struct Count<'a> {
     /// The parts are counted.
     parts: bool,
     /// How many are done.
-    done: usize,
+    pub(super) done: usize,
     /// How many there are.
-    all: usize,
+    pub(super) all: usize,
     /// What one is called.
-    unit: &'a str,
+    pub(super) unit: &'a str,
 }
 
 impl<'a> Count<'a> {
@@ -267,7 +267,7 @@ impl<'a> Count<'a> {
     }
 
     /// "6 pictures done", or "4 of 6 pictures done".
-    fn words(&self) -> String {
+    pub(super) fn words(&self) -> String {
         let all = plural(self.all, self.unit);
         if self.done == self.all {
             format!("{all} done")
@@ -277,11 +277,19 @@ impl<'a> Count<'a> {
     }
 }
 
-/// How many parts are done, for the line under the name of a session.
-pub(super) fn count(c: &Conversation) -> Option<String> {
-    let (job, frame) = (c.lent()?, c.frame.as_ref()?);
-    let lines = Line::all(job, frame);
-    (!lines.is_empty()).then(|| Count::of(job, &lines).words())
+/// How much of its work is done, for the lines that sum a session up: the parts for a team, else the tasks.
+pub(super) fn count(c: &Conversation) -> Option<Count<'_>> {
+    let frame = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty())?;
+    if let Some(job) = c.lent() {
+        return Some(Count::of(job, &Line::all(job, frame)));
+    }
+    // The parts of a plan that waits for its team are not tasks, and none is started: the plan shows them.
+    c.flow.is_empty().then(|| Count {
+        parts: false,
+        done: frame.count(TaskStatus::Done),
+        all: frame.tasks.len(),
+        unit: if c.is_work() { "step" } else { "task" },
+    })
 }
 
 /// The result of a team, for the user to keep or to send parts of it back.
@@ -434,6 +442,7 @@ mod tests {
     use crate::factory::lent::Redo;
     use crate::factory::team::Team;
     use crate::report::{ItemResult, ItemStatus};
+    use crate::view::entry::Entry;
 
     /// A session that a workflow that is ready works for, with these parts, each with those it comes after.
     fn lent(flow: &str, parts: &[(&str, &[&str])]) -> Conversation {
@@ -442,6 +451,7 @@ mod tests {
         let mut c = Conversation::new("c".into(), None, 0.0);
         c.begin_plan(Some(&id), Some("a story".into()), 1.0)
             .unwrap();
+        assert!(count(&c).is_none(), "nothing to count before the plan");
         let part = |(id, after): &(&str, &[&str])| Task {
             id: (*id).into(),
             title: format!("The {id}"),
@@ -454,6 +464,7 @@ mod tests {
             ..Frame::default()
         };
         c.propose(frame, 2.0);
+        assert!(count(&c).is_none(), "nothing is started");
         c.lend(team.flow(&id).unwrap(), &team.agents, 3.0).unwrap();
         c
     }
@@ -496,7 +507,7 @@ mod tests {
     #[test]
     fn a_part_is_one_line_with_everyone_it_goes_through() {
         let mut c = lent("long-text", &[("fog", &[]), ("boat", &["fog"])]);
-        assert_eq!(count(&c).unwrap(), "0 of 2 chapters done");
+        assert_eq!(count(&c).unwrap().words(), "0 of 2 chapters done");
         assert_eq!(progress(&c).unwrap().tasks.len(), 2);
         c.begin_work(4.0);
         assert_eq!(text(&c), "Tess", "the bible is not a chapter");
@@ -520,7 +531,12 @@ mod tests {
             fog.task.summary, "said of s2.fog",
             "not what the reader said"
         );
-        assert_eq!(count(&c).unwrap(), "1 of 2 chapters done");
+        assert_eq!(count(&c).unwrap().words(), "1 of 2 chapters done");
+        assert_eq!(
+            Entry::of(&c, false).count,
+            "1/2",
+            "its parts, not the steps"
+        );
     }
 
     #[test]

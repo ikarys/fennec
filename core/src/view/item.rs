@@ -199,11 +199,7 @@ fn meta(c: &Conversation, project: &str, place: &Place) -> String {
         said.push(git.branch.clone());
     }
     if let Some(count) = parts::count(c) {
-        said.push(count);
-    } else if let Some(frame) = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty()) {
-        let done = frame.count(crate::plan::TaskStatus::Done);
-        let unit = if c.is_work() { "steps" } else { "tasks" };
-        said.push(format!("{done} of {} {unit} done", frame.tasks.len()));
+        said.push(count.words());
     }
     if !c.pending.is_empty() {
         said.push(plural(c.pending.len(), "file") + " changed");

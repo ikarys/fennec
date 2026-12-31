@@ -61,15 +61,15 @@ pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
     by_itself(app, id)
 }
 
-/// Puts in the folder what waits, when the user chose so. A file they changed meanwhile, or that other agents obey,
-/// still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
-pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
-    let c = app.store.get(id)?;
-    if c.unread_result() {
-        return Ok(());
-    }
+/// Whether the files that wait would go at once if the user chose not to be asked any more.
+pub fn can_always(app: &Fennec, c: &Conversation) -> bool {
+    of(app, c) == Some(Filing::Ask) && !ready(app, c).is_empty()
+}
+
+/// The files that wait and need no more than the choice of the user to go.
+fn ready(app: &Fennec, c: &Conversation) -> Vec<String> {
     let Some(source) = c.source.as_deref().map(Path::new) else {
-        return Ok(());
+        return Vec::new();
     };
     let proved = || c.report.as_ref().is_some_and(|report| report.proof_ok);
     let ripe = match c.phase {
@@ -77,16 +77,26 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
         Phase::Done => proved() && Repository::of(source).is_none(),
         _ => false,
     };
-    let chosen = of(app, &c).filter(|filing| *filing != Filing::Ask);
-    if !ripe || c.at_rest().is_err() || chosen.is_none() {
-        return Ok(());
+    if !ripe || c.unread_result() || c.at_rest().is_err() {
+        return Vec::new();
     }
-    let copies = app.store.copies(id);
+    let copies = app.store.copies(&c.id);
     let free = c
         .pending
         .iter()
         .filter(|change| !waits_anyway(change) && !accept::conflicts(source, &copies, change));
-    let paths: Vec<String> = free.map(|change| change.path.clone()).collect();
+    free.map(|change| change.path.clone()).collect()
+}
+
+/// Puts in the folder what waits, when the user chose so. A file they changed meanwhile, or that other agents obey,
+/// still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
+pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
+    let c = app.store.get(id)?;
+    let chosen = of(app, &c).filter(|filing| *filing != Filing::Ask);
+    if chosen.is_none() {
+        return Ok(());
+    }
+    let paths = ready(app, &c);
     if paths.is_empty() {
         return Ok(());
     }

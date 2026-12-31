@@ -70,6 +70,8 @@ struct Shown<'a> {
     brain: Option<MindView>,
     /// Who can put its files in its folder. Empty when there is nothing to choose.
     filing: Vec<Pick>,
+    /// Those that wait would go at once, were it no longer to ask.
+    can_always: bool,
     /// Who gives the word for its commands. Empty while it is the user, each time.
     leave: Vec<Pick>,
     /// How full its model is, `None` before its first answer.
@@ -621,6 +623,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         brain: (!c.is_work()).then(|| MindView::of_session(&c.mind, &app.models.known())),
         context: context::gauge(app, &c),
         filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
+        can_always: filing::can_always(app, &c),
         leave: if c.fenced {
             Leave::Fenced.picks()
         } else {

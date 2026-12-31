@@ -6,6 +6,7 @@ use crate::conversation::{Conversation, Phase};
 use crate::text::plural;
 use crate::view::care::Care;
 use crate::view::mark::Mark;
+use crate::view::parts;
 use crate::view::search::Found;
 use crate::view::standing::{Bucket, Standing};
 
@@ -79,16 +80,11 @@ impl Entry {
         } else {
             String::new()
         };
-        let tasks = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty());
-        let done = tasks.map(|frame| {
-            (
-                frame.count(crate::plan::TaskStatus::Done),
-                frame.tasks.len(),
-            )
-        });
+        let count = parts::count(c);
         let project = Project::of(c.source.as_deref()).label;
-        let progress = done
-            .map(|(done, all)| format!("{done} of {all} tasks"))
+        let progress = count
+            .as_ref()
+            .map(|count| format!("{} of {}", count.done, plural(count.all, count.unit)))
             .unwrap_or_default();
         let meta = [project.as_str(), &progress, &files]
             .into_iter()
@@ -102,8 +98,8 @@ impl Entry {
                 Bucket::Needs => files.clone(),
                 _ => String::new(),
             },
-            count: done
-                .map(|(done, all)| format!("{done}/{all}"))
+            count: count
+                .map(|count| format!("{}/{}", count.done, count.all))
                 .unwrap_or_default(),
             meta: meta.join(" · "),
             // Whole seconds: a page only shows ages. The value is a clock reading, never negative nor huge.

@@ -244,6 +244,7 @@ fn files_go_alone_in_a_session_once_the_user_said_so() {
         (filing(&c), &c["approval"]["brief"], &c["approval"]["asks"]),
         (Some("ask"), &json!(true), &json!(true))
     );
+    assert_eq!(c["can_always"], true);
     // What waits goes at once, then what comes.
     let c = place.act(&id, "settings", &json!({ "filing": "session" }));
     assert_eq!(
@@ -345,4 +346,6 @@ fn what_other_agents_obey_and_what_the_user_changed_still_wait() {
     assert!(!place.project().join("AGENTS.md").exists());
     let mine = fs::read_to_string(place.project().join("a.txt")).unwrap();
     assert_eq!(mine, "mine\n");
+    let c = place.act(&id, "settings", &json!({ "filing": "ask" }));
+    assert_eq!(c["can_always"], false, "it would change nothing for them");
 }
