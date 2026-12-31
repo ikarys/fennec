@@ -47,7 +47,7 @@ pub fn start(app: &Fennec, source: &str, group: &str, text: &str) -> Result<Conv
 pub fn follow(app: &Fennec, session: &str, other: &Conversation, apart: bool) -> Result<()> {
     arrange(app, |library| {
         // The works of the factory are not in the tree: nothing can be under one.
-        let apart = apart || other.job.is_some();
+        let apart = apart || other.is_work();
         Ok(library.follow(session, &other.id, key_of(other), apart)?)
     })
 }
@@ -55,7 +55,7 @@ pub fn follow(app: &Fennec, session: &str, other: &Conversation, apart: bool) ->
 /// Puts a session under another one of its project, and tells the pages.
 pub fn put_under(app: &Fennec, session: &str, above: &str) -> Result<()> {
     let (own, head) = (app.store.get(session)?, app.store.get(above)?);
-    if own.job.is_some() || head.job.is_some() || key_of(&own) != key_of(&head) {
+    if own.is_work() || head.is_work() || key_of(&own) != key_of(&head) {
         return Err(ApiError::busy("a session stays in its project"));
     }
     arrange(app, |library| Ok(library.put_under(session, above)?))
@@ -64,7 +64,7 @@ pub fn put_under(app: &Fennec, session: &str, above: &str) -> Result<()> {
 /// The sessions this one can be under, the last to speak first.
 pub fn heads(app: &Fennec, library: &Library, c: &Conversation) -> Vec<Head> {
     let mut heads = app.store.pick(|other| {
-        let fits = other.job.is_none()
+        let fits = !other.is_work()
             && key_of(other) == key_of(c)
             && !is_archived(other, library)
             && library.fits(&c.id, &other.id).is_ok();
@@ -138,7 +138,7 @@ pub fn remove_project(app: &Fennec, project: &str) -> Result<()> {
 
 /// Refuses a session that is under way, and a work of the factory, which has its own place.
 fn idle(c: &Conversation) -> Result<()> {
-    if c.job.is_some() {
+    if c.is_work() {
         return Err(ApiError::invalid("a work of the factory is removed there"));
     }
     let resting = c.at_rest();

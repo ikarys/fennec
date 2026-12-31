@@ -170,7 +170,7 @@ pub(super) fn lots<'a>(
 
 /// What every line says.
 pub(super) fn row(c: &Conversation) -> Row {
-    let job = c.job.as_ref();
+    let job = c.job.as_ref().filter(|_| c.is_work());
     let frame = c.frame.as_ref();
     let hand = |job: &crate::factory::job::Job, frame: &Frame| -> Vec<Hand> {
         let marks = progress::marks(c);
@@ -197,7 +197,7 @@ pub(super) fn row(c: &Conversation) -> Row {
             .as_deref()
             .map(|folder| Project::of(Some(folder)).label)
             .unwrap_or_default(),
-        face: holder(c),
+        face: job.map(|_| holder(c)).unwrap_or_default(),
         flow: job.map(|job| job.name.clone()).unwrap_or_default(),
         chain: job
             .zip(frame)

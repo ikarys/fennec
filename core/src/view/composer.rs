@@ -107,7 +107,7 @@ impl<'a> Composer<'a> {
             can_stop: runs,
             // A work of the factory is handed over already.
             can_hand_over: !runs
-                && c.job.is_none()
+                && !c.is_work()
                 && matches!(c.phase, Phase::Chat | Phase::Done)
                 && !c.messages.is_empty(),
         }

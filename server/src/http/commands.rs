@@ -75,7 +75,7 @@ pub async fn menu(
             id => Some(app.store.get(id)?),
         };
         // An agent of the factory has its model on its own page, and no session beside it.
-        let free = session.as_ref().is_none_or(|c| c.job.is_none());
+        let free = session.as_ref().is_none_or(|c| !c.is_work());
         let models = if free {
             let mind = session
                 .as_ref()

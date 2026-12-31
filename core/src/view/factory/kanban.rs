@@ -185,7 +185,8 @@ fn place(stand: Stand, c: Option<&Conversation>, backlog: &Backlog) -> String {
         Stand::Done => DONE,
         Stand::You | Stand::Ended => YOU,
         Stand::Session | Stand::Now | Stand::Next => {
-            let work = c.and_then(|c| Some((holder(c).id, c.job.as_ref()?)));
+            let work = c.filter(|c| c.is_work());
+            let work = work.and_then(|c| Some((holder(c).id, c.job.as_ref()?)));
             let has = |column: &&Column| {
                 work.as_ref().is_some_and(|(who, job)| {
                     column.takers.iter().any(|id| id == who || *id == job.flow)
@@ -206,7 +207,7 @@ pub fn targets(todo: &Todo, c: Option<&Conversation>, backlog: &Backlog) -> Vec<
     let to: Vec<&str> = match stand {
         Stand::Todo | Stand::Ended | Stand::Session => free.chain([WAY, DONE]).collect(),
         // In line, nobody began: it can still change hands.
-        Stand::Next if c.is_some_and(|c| c.job.is_some()) => free.collect(),
+        Stand::Next if c.is_some_and(|c| c.is_work()) => free.collect(),
         Stand::Done => vec![TODO],
         Stand::Next | Stand::Now | Stand::You => Vec::new(),
     };
@@ -226,7 +227,7 @@ pub fn first_free(takers: &[String], team: &Team, all: &[Conversation]) -> Optio
     let load = |id: &&String| {
         let under_way = |c: &&Conversation| matches!(Place::of(c), Place::Now | Place::Next);
         let has = |c: &&Conversation| {
-            let job = c.job.as_ref();
+            let job = c.job.as_ref().filter(|_| c.is_work());
             job.is_some_and(|job| holder(c).id == **id || job.flow == **id)
         };
         all.iter().filter(under_way).filter(has).count()

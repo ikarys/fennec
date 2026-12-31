@@ -18,7 +18,7 @@ impl Conversation {
         if self.sums_up() {
             return Some("It is summing up");
         }
-        if self.job.is_some() {
+        if self.is_work() {
             return Some("An agent of the factory sums up by itself");
         }
         if self.at_rest().is_err() || self.phase == Phase::Framing {

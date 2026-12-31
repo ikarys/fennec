@@ -60,6 +60,8 @@ pub struct Job {
     pub team: Vec<Agent>,
     /// What each one did, the first first.
     pub trail: Vec<Pass>,
+    /// It is lent to a session of the user, which is not a work of the factory.
+    pub session: bool,
     /// The agent woke up by itself.
     pub woke: bool,
     /// Works before this one that left nothing to decide. This one took their place.
@@ -291,14 +293,13 @@ impl Conversation {
 
     /// Whether it can be committed without asking, once proved: a session, or what an agent with that right did alone.
     pub fn commits_alone(&self) -> bool {
-        self.job
-            .as_ref()
-            .is_none_or(|job| job.graph.is_none() && job.team.iter().any(|agent| agent.may.commit))
+        let job = self.job.as_ref().filter(|_| self.is_work());
+        job.is_none_or(|job| job.graph.is_none() && job.team.iter().any(|agent| agent.may.commit))
     }
 
     /// Puts a work of the factory back in line with more to do. False for a session, which gets a plan first.
     pub fn take_more(&mut self, text: &str, now: f64) -> bool {
-        if self.job.is_none() {
+        if !self.is_work() {
             return false;
         }
         // Dropped with the changes: what is asked now is the whole work.

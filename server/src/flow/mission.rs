@@ -46,7 +46,7 @@ pub fn run(app: &Arc<Fennec>, id: &str) {
 /// Takes the work out of the line. False when it left it meanwhile.
 fn start(app: &Fennec, id: &str) -> Result<bool> {
     let (stop, c) = (app.store.stop(id)?, app.store.get(id)?);
-    if c.job.is_some() {
+    if c.is_work() {
         // It may have waited long enough for the folder to change.
         app.store.copies(id).refresh(c.source.as_deref())?;
     }
@@ -66,7 +66,7 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
         let c = app.store.get(id)?;
         let frame = c.frame.clone().unwrap_or_default();
         // One question at a time in a workflow: what comes next may depend on the answer.
-        let asks = c.job.is_some() && frame.count(TaskStatus::Blocked) > 0;
+        let asks = c.is_work() && frame.count(TaskStatus::Blocked) > 0;
         let piece = match frame.next_task() {
             _ if stop.is_set() => return end(app, id, Ending::Stopped, summaries),
             _ if asks => break,
@@ -113,8 +113,8 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
 
 /// A work of the factory leaves its place between two steps: to a session of the user, or while who comes next rests.
 fn gives_way(app: &Fennec, c: &Conversation) -> bool {
-    let first = || app.store.next_in_line(|c| c.job.is_none()).is_some();
-    c.job.is_some() && (first() || !app.factory.read().holds(c).is_empty())
+    let first = || app.store.next_in_line(|c| !c.is_work()).is_some();
+    c.is_work() && (first() || !app.factory.read().holds(c).is_empty())
 }
 
 /// Writes the result of a task in the plan.

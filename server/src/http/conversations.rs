@@ -491,7 +491,7 @@ pub async fn settle(
         if !settings.mind.is_empty() {
             let known = app.models.known();
             let mind = app.store.change(id, |c| {
-                if c.job.is_some() {
+                if c.is_work() {
                     return Err(ApiError::busy("each agent has its own model, on its page"));
                 }
                 c.mind.change(&settings.mind, &known)?;
@@ -537,7 +537,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         above: library.above(id),
         heads: library::heads(app, &library, &c),
         guide: copies.guide(),
-        brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
+        brain: (!c.is_work()).then(|| MindView::of_session(&c.mind, &app.models.known())),
         context: context::gauge(app, &c),
         filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
         leave: if c.fenced {
@@ -553,7 +553,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         pages,
         beside: prepare::beside(app, id),
         live: app.lives.view(id),
-        care: (c.job.is_none()).then(|| Care::of(&c, is_archived(&c, &library))),
+        care: (!c.is_work()).then(|| Care::of(&c, is_archived(&c, &library))),
     };
     serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))
 }

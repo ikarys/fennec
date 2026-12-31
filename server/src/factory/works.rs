@@ -68,7 +68,7 @@ pub fn first(app: &Fennec, id: &str) -> Result<()> {
     let line = works.iter().filter(|c| c.phase == Phase::Queued);
     let head = line.map(|c| c.queued_at).fold(f64::INFINITY, f64::min);
     app.store.change(id, |c| {
-        if c.job.is_none() || c.phase != Phase::Queued {
+        if !c.is_work() || c.phase != Phase::Queued {
             return Err(ApiError::busy("this work is no longer in line"));
         }
         c.queued_at = head - 1.0;
@@ -79,7 +79,7 @@ pub fn first(app: &Fennec, id: &str) -> Result<()> {
 /// Removes a work and its copies. What runs is stopped first, by the user.
 pub fn remove(app: &Fennec, id: &str) -> Result<()> {
     let over = |c: &Conversation| {
-        if c.job.is_none() {
+        if !c.is_work() {
             return Err(ApiError::invalid("this is not a work of the factory"));
         }
         if c.busy || c.phase == Phase::Working {

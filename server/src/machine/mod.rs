@@ -177,7 +177,7 @@ pub fn answer(app: &Fennec, id: &str, number: u64, word: Word) -> Result<()> {
 /// Keeps who gives the word for the commands of a session. When it is the user again, it is for all of them.
 pub fn leave(app: &Fennec, id: &str, leave: Leave) -> Result<()> {
     app.store.note(id, |c| {
-        if c.job.is_some() {
+        if c.is_work() {
             return Err(ApiError::invalid("a work of the factory runs nothing here"));
         }
         c.fenced = leave == Leave::Fenced;

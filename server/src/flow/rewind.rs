@@ -18,7 +18,7 @@ const NO_WAY_BACK: Refused = Refused("one cannot go back to this message");
 /// Marks how things are now, with these files that wait. `None` when one could not come back: a turn is worth more
 /// than its mark.
 pub fn mark(app: &Fennec, c: &Conversation, pending: &[Change]) -> Option<Mark> {
-    if c.job.is_some() {
+    if c.is_work() {
         return None;
     }
     let copies = app.store.copies(&c.id);

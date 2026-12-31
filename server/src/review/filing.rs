@@ -13,7 +13,7 @@ use crate::store::now;
 
 /// What the user chose for a session. `None` when there is nothing to choose: it has no folder, or the factory has it.
 pub fn of(app: &Fennec, c: &Conversation) -> Option<Filing> {
-    let source = c.source.as_ref().filter(|_| c.job.is_none())?;
+    let source = c.source.as_ref().filter(|_| !c.is_work())?;
     Some(if app.trusted.read().contains(source) {
         Filing::Always
     } else if c.auto_file {
@@ -26,7 +26,7 @@ pub fn of(app: &Fennec, c: &Conversation) -> Option<Filing> {
 /// Keeps what the user chose. The files that wait already go too.
 pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
     let c = app.store.get(id)?;
-    let source = c.source.filter(|_| c.job.is_none());
+    let source = c.source.clone().filter(|_| !c.is_work());
     let source = source.ok_or(Refused("This session has no folder to put files in"))?;
     app.trusted.change(|trusted| {
         if filing == Filing::Always {

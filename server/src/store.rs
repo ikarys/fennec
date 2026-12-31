@@ -175,12 +175,12 @@ impl Store {
 
     /// A copy of every session of the user.
     pub fn sessions(&self) -> Vec<Conversation> {
-        self.pick(|c| c.job.is_none().then(|| c.clone()))
+        self.pick(|c| (!c.is_work()).then(|| c.clone()))
     }
 
     /// A copy of every work of the factory.
     pub fn works(&self) -> Vec<Conversation> {
-        self.pick(|c| c.job.is_some().then(|| c.clone()))
+        self.pick(|c| c.is_work().then(|| c.clone()))
     }
 
     /// A copy of every conversation.
@@ -213,7 +213,7 @@ impl Store {
         let slots = self.slots.read().unwrap_or_else(PoisonError::into_inner);
         let waiting = slots.values().filter_map(|slot| {
             let c = lock(&slot.conversation);
-            let rank = (c.job.is_some(), c.queued_at);
+            let rank = (c.is_work(), c.queued_at);
             (c.phase == Phase::Queued && starts(&c)).then(|| (rank, c.id.clone()))
         });
         let first = waiting
@@ -382,7 +382,7 @@ mod tests {
         let work = line(Some(Job::default()), 1.0);
         let (late, first) = (line(None, 3.0), line(None, 2.0));
         assert_eq!(store.next_in_line(|_| true), Some(first));
-        assert_eq!(store.next_in_line(|c| c.job.is_some()), Some(work));
+        assert_eq!(store.next_in_line(Conversation::is_work), Some(work));
         assert_eq!(store.next_in_line(|c| c.id == late), Some(late.clone()));
         assert_eq!(store.next_in_line(|_| false), None);
     }

@@ -101,7 +101,7 @@ impl Stand {
             Place::You => Self::You,
             Place::Now => Self::Now,
             Place::Next => Self::Next,
-            Place::Over if c.job.is_none() => Self::Session,
+            Place::Over if !c.is_work() => Self::Session,
             Place::Over if todo.is_none() => Self::Done,
             Place::Over if Standing::of(c).bucket == Bucket::Finished => Self::Ended,
             // Discarded, or stopped with nothing to decide.
@@ -144,7 +144,7 @@ pub(super) struct Floor<'a> {
 impl<'a> Floor<'a> {
     /// Looks at the whole factory.
     pub fn of(team: &'a Team, all: &'a [Conversation]) -> Self {
-        let next = |c: &&Conversation| c.job.is_some() && Place::of(c) == Place::Next;
+        let next = |c: &&Conversation| c.is_work() && Place::of(c) == Place::Next;
         let mut line: Vec<&Conversation> = all.iter().filter(next).collect();
         line.sort_by(|a, b| a.queued_at.total_cmp(&b.queued_at));
         Self {
@@ -184,7 +184,7 @@ impl<'a> Floor<'a> {
         let tasks = backlog.todos.iter();
         let tasks = tasks.map(|todo| (Some(todo), self.given(todo)));
         let works = self.all.iter();
-        let works = works.filter(|c| c.job.is_some() && !covered(backlog, c));
+        let works = works.filter(|c| c.is_work() && !covered(backlog, c));
         tasks.chain(works.map(|c| (None, Some(c))))
     }
 
@@ -287,7 +287,7 @@ impl<'a> Floor<'a> {
         let mut row = match (stand, c) {
             (Stand::You, Some(c)) => waiting(c),
             (Stand::Now, Some(c)) => running(c),
-            (Stand::Next, Some(c)) if c.job.is_some() => {
+            (Stand::Next, Some(c)) if c.is_work() => {
                 queued(c, self.turn(&c.id), self.team, self.held)
             }
             (Stand::Next, Some(c)) => Row {
@@ -313,7 +313,7 @@ impl<'a> Floor<'a> {
                 ..Row::default()
             },
         };
-        match c.and_then(|c| c.job.as_ref()) {
+        match c.filter(|c| c.is_work()) {
             // Setting aside drops its changes: a session has its own page for that.
             None => row.can.retain(|act| *act != Act::Aside),
             Some(_) if stand == Stand::Now => row.label = format!("{} works", row.face.name),
@@ -341,7 +341,7 @@ impl<'a> Floor<'a> {
             note: todo.map(|todo| todo.note.clone()).unwrap_or_default(),
             done: todo.is_some_and(Todo::is_done),
             calls: stand.calls(),
-            session: c.is_some_and(|c| c.job.is_none()),
+            session: c.is_some_and(|c| !c.is_work()),
             ..Line::from(row)
         };
         (stand, line)

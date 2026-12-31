@@ -125,12 +125,12 @@ impl Offer {
         } else {
             vec![free(Kind::Copy)]
         };
-        if role == Role::User && !message.midway && c.job.is_none() && message.prompt.is_empty() {
+        if role == Role::User && !message.midway && !c.is_work() && message.prompt.is_empty() {
             offers.push(free(Kind::Keep));
         }
         // A work of the factory belongs to its team, nothing moves under an agent that works, and what was read on the
         // way is no request.
-        if message.midway || c.job.is_some() || c.at_rest().is_err() {
+        if message.midway || c.is_work() || c.at_rest().is_err() {
             return offers;
         }
         if c.messages[at].mark.is_some() {

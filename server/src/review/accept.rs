@@ -151,7 +151,7 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
         }
         c.say(Role::System, done.said.clone(), now());
     })?;
-    if c.job.is_some() && app.store.get(id)?.pending.is_empty() {
+    if c.is_work() && app.store.get(id)?.pending.is_empty() {
         tasks::accepted(app, id)?;
     }
     Ok(done)

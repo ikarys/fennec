@@ -60,7 +60,7 @@ impl<'a> Progress<'a> {
             .iter()
             .filter(|task| task.status == TaskStatus::Done)
             .count();
-        let (name, unit) = if c.job.is_some() {
+        let (name, unit) = if c.is_work() {
             ("Step", "step")
         } else {
             ("Task", "task")

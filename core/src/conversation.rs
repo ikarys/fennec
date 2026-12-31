@@ -322,6 +322,11 @@ impl Conversation {
         }
     }
 
+    /// The factory has it. A session of the user is not a work, even when a team is lent to it.
+    pub fn is_work(&self) -> bool {
+        self.job.as_ref().is_some_and(|job| !job.session)
+    }
+
     /// The model that answers now, and its effort: the ones of the agent at work, else the user's choice.
     pub fn thinks_with(&self) -> &Mind {
         let agent = self.job.as_ref().and_then(Job::seated);
@@ -528,7 +533,7 @@ impl Conversation {
     /// The agent starts to write the plan.
     pub fn begin_plan(&mut self) -> Result<(), Refused> {
         self.at_rest()?;
-        if self.job.is_some() {
+        if self.is_work() {
             return Err(Refused("a work of the factory already has its steps"));
         }
         if self.messages.is_empty() {
@@ -604,7 +609,7 @@ impl Conversation {
         }
         let started = |report: &Report| report.started > 0.0;
         // A work of the factory has no plan to go back to.
-        if self.job.is_some() || self.report.as_ref().is_some_and(started) {
+        if self.is_work() || self.report.as_ref().is_some_and(started) {
             self.end_work(Ending::Stopped, &[], now);
         } else {
             self.phase = Phase::Ready;

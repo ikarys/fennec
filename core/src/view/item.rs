@@ -193,7 +193,7 @@ fn meta(c: &Conversation, project: &str, place: &Place) -> String {
     }
     if let Some(frame) = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty()) {
         let done = frame.count(crate::plan::TaskStatus::Done);
-        let unit = if c.job.is_some() { "steps" } else { "tasks" };
+        let unit = if c.is_work() { "steps" } else { "tasks" };
         parts.push(format!("{done} of {} {unit} done", frame.tasks.len()));
     }
     if !c.pending.is_empty() {
