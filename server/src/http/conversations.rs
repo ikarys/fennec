@@ -6,6 +6,8 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
+use fennec_core::conversation::Phase;
+use fennec_core::factory::lent::Redo;
 use fennec_core::filing::Filing;
 use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
@@ -13,6 +15,7 @@ use fennec_core::reading::Since;
 use fennec_core::step::Detail;
 use fennec_core::view::care::Care;
 use fennec_core::view::context::Gauge;
+use fennec_core::view::crew::Crew;
 use fennec_core::view::entry::key_of;
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
@@ -25,7 +28,7 @@ use serde_json::{Value, json};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::prepare::{self, Beside};
-use crate::flow::{self, chat, framing, rewind};
+use crate::flow::{self, chat, framing, mission, rewind};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::context;
@@ -51,6 +54,8 @@ struct Shown<'a> {
     /// The conversation.
     #[serde(flatten)]
     item: Item<'a>,
+    /// The team that will do its plan, when it follows a workflow.
+    crew: Option<Crew<'a>>,
     /// The group it is in, "" for none.
     group: &'a str,
     /// The groups of its project.
@@ -65,6 +70,8 @@ struct Shown<'a> {
     brain: Option<MindView>,
     /// Who can put its files in its folder. Empty when there is nothing to choose.
     filing: Vec<Pick>,
+    /// Those that wait would go at once, were it no longer to ask.
+    can_always: bool,
     /// Who gives the word for its commands. Empty while it is the user, each time.
     leave: Vec<Pick>,
     /// How full its model is, `None` before its first answer.
@@ -110,6 +117,18 @@ pub struct New {
     group: String,
     /// The first message, "" when it is not known yet. It is said after: here, only one that cannot be said is refused.
     text: String,
+    /// Who puts its files in its folder, as for the other sessions of this folder when absent.
+    filing: Option<Filing>,
+}
+
+/// A session that is not started yet.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Coming {
+    /// Its folder, "" for none.
+    folder: String,
+    /// What the user chose, when they did.
+    chosen: Option<Filing>,
 }
 
 /// The changes of a file.
@@ -130,6 +149,28 @@ pub struct Said {
     /// Where the files that go with it are kept.
     #[serde(default)]
     files: Vec<String>,
+}
+
+/// What the user leaves with.
+#[derive(Debug, Deserialize)]
+pub struct Leaving {
+    /// The last word, and its files.
+    #[serde(flatten)]
+    last: Said,
+    /// The workflow whose team does the work, "" for the agent of the session alone.
+    #[serde(default)]
+    flow: String,
+}
+
+/// What the user says of the result of a team.
+#[derive(Debug, Deserialize)]
+pub struct Verdict {
+    /// The parts to do again, each with what to change. Empty when all is good.
+    #[serde(default)]
+    redo: Vec<Redo>,
+    /// All is good.
+    #[serde(default)]
+    good: bool,
 }
 
 /// A message that waits.
@@ -195,9 +236,20 @@ pub struct Settings {
 pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode, Json<Value>)> {
     let made = blocking(app, move |app| {
         let c = library::start(app, &new.source, &new.group, &new.text)?;
+        if let Some(filing) = new.filing.filter(|_| c.source.is_some()) {
+            filing::choose(app, &c.id, filing)?;
+        }
         shown(app, &c.id)
     });
     Ok((StatusCode::CREATED, Json(made.await?)))
+}
+
+/// Who can put the files of a new session in its folder.
+pub async fn filing(State(app): App, Query(coming): Query<Coming>) -> Result<Json<Vec<Pick>>> {
+    let picks = blocking(app, move |app| {
+        filing::before(app, &coming.folder, coming.chosen)
+    });
+    picks.await.map(Json)
 }
 
 /// One conversation.
@@ -304,14 +356,30 @@ pub async fn fork(
 pub async fn hand_over(
     State(app): App,
     Path(id): Path<String>,
-    Body(last): Body<Said>,
+    Body(Leaving { last, flow }): Body<Leaving>,
 ) -> Result<Json<Value>> {
     act(app, id, move |app, id| {
         let text = last.text.trim();
         if text.is_empty() && last.files.is_empty() {
-            return framing::hand_over(app, id, "");
+            return framing::hand_over(app, id, "", &flow);
         }
-        framing::hand_over(app, id, &named(app, id, text, &last.files)?)
+        framing::hand_over(app, id, &named(app, id, text, &last.files)?, &flow)
+    })
+    .await
+}
+
+/// Takes what the user says of the result of a team: it is good, or parts of it are to do again.
+pub async fn judge(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(verdict): Body<Verdict>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        if verdict.good {
+            app.store.change(id, |c| Ok(c.agree(now())?))?;
+            return mission::file(app, id);
+        }
+        app.store.change(id, |c| Ok(c.redo(&verdict.redo, now())?))
     })
     .await
 }
@@ -338,7 +406,17 @@ pub async fn start(
         if app.store.get(id)?.prepared.is_some() {
             chat::open(app, id)
         } else {
-            app.store.change(id, |c| Ok(c.approve(now())?))
+            let team = app.factory.read();
+            app.store.change(id, |c| {
+                if c.unfinished() {
+                    return Ok(c.take_up(now())?);
+                }
+                if c.flow.is_empty() {
+                    return Ok(c.approve(now())?);
+                }
+                let flow = team.flow(&c.flow)?;
+                Ok(c.lend(flow, &team.agents, now())?)
+            })
         }
     })
     .await
@@ -491,7 +569,7 @@ pub async fn settle(
         if !settings.mind.is_empty() {
             let known = app.models.known();
             let mind = app.store.change(id, |c| {
-                if c.job.is_some() {
+                if c.is_work() {
                     return Err(ApiError::busy("each agent has its own model, on its page"));
                 }
                 c.mind.change(&settings.mind, &known)?;
@@ -530,16 +608,22 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
     let copies = app.store.copies(id);
     let pages = pages::made(&c, &copies, app.config.port);
     let library = app.library.read();
+    let team = app.factory.read();
+    let planned = c.frame.as_ref().filter(|_| c.phase == Phase::Ready);
+    // A workflow removed meanwhile: "Go" says so.
+    let flow = team.flow(&c.flow).ok().zip(planned);
     let shown = Shown {
+        crew: flow.map(|(flow, frame)| Crew::of(flow, &team.agents, &frame.tasks)),
         item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
         group: library.group_of(id),
         groups: library.groups(key_of(&c)),
         above: library.above(id),
         heads: library::heads(app, &library, &c),
         guide: copies.guide(),
-        brain: (c.job.is_none()).then(|| MindView::of_session(&c.mind, &app.models.known())),
+        brain: (!c.is_work()).then(|| MindView::of_session(&c.mind, &app.models.known())),
         context: context::gauge(app, &c),
         filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
+        can_always: filing::can_always(app, &c),
         leave: if c.fenced {
             Leave::Fenced.picks()
         } else {
@@ -553,7 +637,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         pages,
         beside: prepare::beside(app, id),
         live: app.lives.view(id),
-        care: (c.job.is_none()).then(|| Care::of(&c, is_archived(&c, &library))),
+        care: (!c.is_work()).then(|| Care::of(&c, is_archived(&c, &library))),
     };
     serde_json::to_value(shown).map_err(|error| ApiError::new(500, error.to_string()))
 }

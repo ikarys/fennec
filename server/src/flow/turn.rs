@@ -104,6 +104,8 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     let c = app.store.get(id)?;
     // An agent of the factory has the rights the user gave it. A reader asked apart is nobody of the team.
     let job = c.job.as_ref().filter(|_| on != On::Apart);
+    // Its own agent is back once a team lent to a session is done.
+    let job = job.filter(|job| !job.session || job.seated().is_some());
     // Nobody seated has no right at all.
     let may = job.map(|job| job.seated().map_or(Rights::default(), |agent| agent.may));
     let session = c.session.as_deref().filter(|_| on != On::Apart);
@@ -122,7 +124,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     };
     let mut lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
     // The user is there in a talk. A work goes on without them, and nobody would answer it.
-    let asks = on == On::Work && c.job.is_none() && !c.phase.under_way();
+    let asks = on == On::Work && job.is_none() && !c.phase.under_way();
     if asks {
         lent.push(errand::lent());
     }

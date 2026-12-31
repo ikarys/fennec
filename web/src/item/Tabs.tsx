@@ -25,7 +25,7 @@ export function Tabs({ tabs, current, onPick }: TabsProps) {
   if (tabs.length < 2) return null;
   return (
     <nav className="tabs" aria-label="Parts of the session">
-      {tabs.map(({ part, label, count }) => (
+      {tabs.map(({ part, label, count, calls }) => (
         <button
           key={part}
           type="button"
@@ -35,7 +35,7 @@ export function Tabs({ tabs, current, onPick }: TabsProps) {
           title={`${label} (${PARTS[part].key.toUpperCase()})`}
           onClick={() => onPick(part)}
         >
-          <Icon name={PARTS[part].icon} />
+          <Icon name={calls ? "hand" : PARTS[part].icon} />
           {label}
           {count !== null && <em>{count}</em>}
         </button>

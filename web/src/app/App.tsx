@@ -26,6 +26,7 @@ import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
 import { open, openFactory, useFactoryAddress } from "./useAddress";
 import { useFennec } from "./useFennec";
+import { useFiling } from "./useFiling";
 import "./App.css";
 
 /** Read once it is wanted: it weighs as much as the rest of the page. */
@@ -37,7 +38,7 @@ const LAST_FOLDER = "lastFolder";
 /** A new request that works on no file. */
 const NOWHERE: Place = { folder: "", label: "", group: "" };
 
-/** The line for a new request: nothing runs, nothing to hand over. */
+/** The line for a new request: nothing runs. */
 const FRESH: ComposerState = {
   placeholder: "Say what you want",
   next: "",
@@ -45,7 +46,9 @@ const FRESH: ComposerState = {
   leave: "",
   waiting: [],
   can_stop: false,
-  can_hand_over: false,
+  can_hand_over: true,
+  wants_words: true,
+  unfinished: "",
 };
 
 /** The whole page. */
@@ -56,7 +59,7 @@ export function App() {
   /** A screen that has no address of its own, over the others. */
   const [over, setOver] = useState<"usage" | "settings" | null>(isBack() ? "settings" : null);
   // A work can be opened by its own address too, from a notification: it still belongs to the factory.
-  const work = item !== null && item.id === id && item.job !== null ? item : null;
+  const work = item !== null && item.id === id && item.factory ? item : null;
   const session = work === null && factoryAt === null ? id : null;
   const screen: Screen = over ?? (work !== null || factoryAt !== null ? "factory" : "sessions");
   /** The session to go back to. */
@@ -67,6 +70,9 @@ export function App() {
   const [linked, link] = useFlag("linkedPictures");
   const [picking, setPicking] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
+  /** Who will put the files of a new request in its folder. */
+  const filing = useFiling(place.folder, id === null);
+  const fresh = { folder: place.folder, group: place.group, filing: filing.chosen };
   /** The message to open a session at: where the words looked for were found. */
   const [aim, setAim] = useState<{ id: string; at: number } | null>(null);
   /** The session whose terminal is shown, and how many times it was asked for. */
@@ -134,7 +140,7 @@ export function App() {
       return act("terminal", { text });
     };
     // Nobody types in a work of the factory.
-    const mine = of.job === null;
+    const mine = !of.factory;
     return (
       <main className="app__main">
         <RunContext value={mine ? run : null}>
@@ -162,18 +168,19 @@ export function App() {
         state={of?.composer ?? FRESH}
         brain={of === null ? fennec.brain : of.brain}
         closed={of?.prepared != null}
-        filing={of?.filing ?? []}
-        onFiling={(filing) => act("settings", { filing })}
+        filing={of === null ? filing.picks : of.filing}
+        onFiling={async (to) => (of === null ? filing.choose(to) : act("settings", { filing: to }))}
         leave={of?.leave ?? []}
         onLeave={(leave) => act("settings", { leave })}
         filesUrl={of?.files_url ?? ""}
         error={fennec.error}
         onMind={fennec.think}
-        onSend={(text, files) => fennec.say(text, files, place.folder, place.group)}
+        onSend={(text, files) => fennec.say({ text, files }, fresh)}
         onStop={() => act("stop")}
         onUnsay={(at) => act("unsay", { at })}
-        onHandOver={(text, files) => act("handoff", { text, files })}
-        onGive={(file) => fennec.give(file, place.folder, place.group)}
+        onHandOver={(text, files, flow) => fennec.say({ text, files, flow }, fresh)}
+        onGoOn={() => act("start")}
+        onGive={(file) => fennec.give(file, fresh)}
         onNew={startHere}
         context={of?.context ?? null}
         onCompact={() => act("compact")}
@@ -224,7 +231,7 @@ export function App() {
             {tree !== null && tree.you > 0 && <em>{tree.you}</em>}
           </button>
         )}
-        {session !== null && item !== null && item.job === null ? (
+        {session !== null && item !== null && !item.factory ? (
           page(item)
         ) : (
           <main className="app__main">

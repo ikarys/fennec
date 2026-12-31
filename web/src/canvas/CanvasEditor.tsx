@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import type { FlowEdit, FlowSheet, Spot } from "../api/factory-types";
 import { Button } from "../ui/Button";
+import { Field } from "../ui/Field";
 import { Icon } from "../ui/Icon";
 import { CrewBar, CrewMenu } from "./Crew";
 import { draw, FIT, linkId, REFUSAL } from "./draw";
-import type { LinkEdge, Places, StepNode } from "./draw";
+import type { DrawnNode, LinkEdge, Places } from "./draw";
 import { DRAWN } from "./parts";
 import { PickedStrip } from "./PickedStrip";
 import "./canvas.css";
@@ -20,6 +21,8 @@ const MENU = { wide: 200, tall: 240 };
 /** Props for {@link CanvasEditor}. */
 export interface CanvasEditorProps {
   flow: FlowSheet;
+  /** Why the last change was refused, "" when it was not. */
+  error: string;
   /** Changes the workflow. Resolves to the id of the step it added, or to `undefined` when it was refused. */
   onEdit: (edit: FlowEdit) => Promise<string | undefined>;
 }
@@ -34,9 +37,9 @@ export function CanvasEditor(props: CanvasEditorProps) {
 }
 
 /** The canvas shows what the server holds. Here is only what the hand is doing. */
-function Editor({ flow, onEdit }: CanvasEditorProps) {
+function Editor({ flow, error, onEdit }: CanvasEditorProps) {
   const { canvas, people } = flow;
-  const view = useReactFlow<StepNode, LinkEdge>();
+  const view = useReactFlow<DrawnNode, LinkEdge>();
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState("");
   const [places, setPlaces] = useState<Places>({});
@@ -113,6 +116,12 @@ function Editor({ flow, onEdit }: CanvasEditorProps) {
 
   return (
     <section className="flow" aria-label="Workflow">
+      <div className="canvas__frame">
+        <span>One part is a</span>
+        <Field label="What one part is" value={flow.part} placeholder="part: a chapter, a picture, a task" onSave={(part) => onEdit({ do: "frame", part, settle: flow.settle })} />
+        <span>Settle with me first</span>
+        <Field label="What to settle before the plan" value={flow.settle} placeholder="What to ask before the plan is written" onSave={(settle) => onEdit({ do: "frame", part: flow.part, settle })} />
+      </div>
       <div className="canvas__bar">
         <span>Add</span>
         <CrewBar people={people} onPick={(who) => void add(who, next())} />
@@ -122,7 +131,7 @@ function Editor({ flow, onEdit }: CanvasEditorProps) {
         </Button>
       </div>
       <div className="canvas canvas--edits" ref={box} onKeyDown={(event) => event.key === "Escape" && setAsk(null)}>
-        <ReactFlow<StepNode, LinkEdge>
+        <ReactFlow<DrawnNode, LinkEdge>
           nodes={nodes}
           edges={edges}
           {...DRAWN}
@@ -180,6 +189,12 @@ function Editor({ flow, onEdit }: CanvasEditorProps) {
         </ReactFlow>
         {ask && <CrewMenu people={people} left={ask.left} top={ask.top} onPick={(who) => void add(who, ask.spot)} />}
       </div>
+      {error !== "" && (
+        <p className="canvas__error" role="alert">
+          <Icon name="warning" />
+          {error}
+        </p>
+      )}
       <PickedStrip flow={flow} picked={picked} onEdit={change} />
     </section>
   );

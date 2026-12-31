@@ -14,6 +14,10 @@ export const FIT: FitViewOptions = { padding: { top: "28px", bottom: "56px", x: 
 
 /** A step as the canvas holds it. */
 export type StepNode = Node<{ step: Step; edits: boolean; up: boolean; refuses: boolean }, "step">;
+/** A frame around what is done for each part, behind the steps. */
+export type LoopNode = Node<{ part: string }, "loop">;
+/** What the canvas holds. */
+export type DrawnNode = StepNode | LoopNode;
 /** A link as the canvas holds it. */
 export type LinkEdge = Edge<{ taken: number; path: string; spot: [number, number] }, "onward" | "back">;
 
@@ -23,11 +27,26 @@ export type Places = Record<string, { x: number; y: number }>;
 /** The name of a link, unique in its workflow. */
 export const linkId = ({ from, to, back }: Link): string => `${from}${back ? "<" : ">"}${to}`;
 
+/** The frame of the steps done for each part, none when there are none. */
+function loop(steps: Step[], part: string): LoopNode[] {
+  const each = steps.filter((step) => step.each);
+  if (each.length === 0) return [];
+  // Room for its name above, and for what goes back under.
+  const x = Math.min(...each.map((step) => step.x)) - 11;
+  const y = Math.min(...each.map((step) => step.y)) - 14;
+  const width = Math.max(...each.map((step) => step.x + step.wide)) + 11 - x;
+  const height = Math.max(...each.map((step) => step.y + step.tall)) + 34 - y;
+  const still = { selectable: false, draggable: false, connectable: false, deletable: false, focusable: false };
+  const place = { position: { x, y }, width, height, measured: { width, height }, zIndex: -1 };
+  // The hand goes through it, to the canvas.
+  return [{ id: "loop", type: "loop", ...place, ...still, style: { pointerEvents: "none" }, data: { part } }];
+}
+
 /** Draws a workflow. `picked` is the step or the link that is selected. */
 export function draw(
   canvas: Canvas,
   { edits = false, picked = "", places = {} }: { edits?: boolean; picked?: string; places?: Places } = {},
-): { nodes: StepNode[]; edges: LinkEdge[] } {
+): { nodes: DrawnNode[]; edges: LinkEdge[] } {
   const steps = new Map(canvas.steps.map((step) => [step.id, { ...step, ...places[step.id] }]));
   // A refusal goes around by the top when who gets it is lower on the canvas.
   const around = canvas.links.flatMap((link) => {
@@ -89,7 +108,7 @@ export function draw(
       data: { taken: link.taken, ...(bent ? goAround(bent, 20 + 17 * around.filter(within(bent)).length) : { path: "", spot: [0, 0] }) },
     };
   });
-  return { nodes, edges };
+  return { nodes: [...loop([...steps.values()], canvas.part), ...nodes], edges };
 }
 
 /** The way of a refusal: around the steps, `depth` below or above them, so that it never crosses the way forward. */

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use fennec_core::changes::{Change, ChangeKind};
 use fennec_core::conversation::{Conversation, Phase, Refused, Role};
+use fennec_core::filing::Filing;
 use fennec_core::text::plural;
 use fennec_core::view::approval::Place;
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,9 @@ pub struct Decision {
     pub paths: Option<Vec<String>>,
     /// Also commit them, with this message.
     pub commit: Option<Commit>,
+    /// Nobody was asked: the user chose so, for this session or for this folder. Never said by a page.
+    #[serde(skip)]
+    pub alone: Option<Filing>,
 }
 
 /// The commit to make of accepted files.
@@ -136,7 +140,7 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
         &done,
         &c,
         &folders::shown(&folder, &app.config.home),
-        decision.commit.as_ref(),
+        decision,
     );
     let pending = copies.pending();
     app.store.update(id, |c| {
@@ -150,8 +154,11 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
             c.accepted(now());
         }
         c.say(Role::System, done.said.clone(), now());
+        if let Some(message) = c.messages.last_mut() {
+            message.unasked = decision.alone.is_some();
+        }
     })?;
-    if c.job.is_some() && app.store.get(id)?.pending.is_empty() {
+    if c.is_work() && app.store.get(id)?.pending.is_empty() {
         tasks::accepted(app, id)?;
     }
     Ok(done)
@@ -184,6 +191,7 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
     let decision = Decision {
         paths: None,
         commit: Some(commit),
+        alone: None,
     };
     if accept(app, id, &decision)?.commit.is_none() {
         // The log already says why.
@@ -342,15 +350,23 @@ fn names(changes: &[&Change]) -> Vec<String> {
 }
 
 /// What happened, for the log.
-fn said(done: &Accepted, c: &Conversation, folder: &str, commit: Option<&Commit>) -> String {
+fn said(done: &Accepted, c: &Conversation, folder: &str, decision: &Decision) -> String {
     if !done.commit_error.is_empty() {
         return format!(
             "Git refused the commit. Nothing moved, the files still wait.\n{}",
             done.commit_error
         );
     }
-    let mut said = format!("{} put in {folder}.", plural(done.applied.len(), "file"));
-    if let (Some(name), Some(commit)) = (&done.commit, commit) {
+    let why = match decision.alone {
+        Some(Filing::Session) => ", without asking, as you chose for this session",
+        Some(Filing::Always) => ", without asking, as you chose for this folder",
+        Some(Filing::Ask) | None => "",
+    };
+    let mut said = format!(
+        "{} put in {folder}{why}.",
+        plural(done.applied.len(), "file")
+    );
+    if let (Some(name), Some(commit)) = (&done.commit, &decision.commit) {
         let subject = commit.message.lines().next().unwrap_or_default();
         said = format!("Committed on {}: {subject} ({name}).", commit.branch);
     }

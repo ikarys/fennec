@@ -1,11 +1,15 @@
 //! How far a work is: a mark per task, the current one, and what it is about to give.
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 
 use crate::conversation::{Conversation, Phase};
 use crate::plan::{Frame, Task, TaskStatus};
 use crate::text::plural;
 use crate::view::activity;
+use crate::view::canvas::Hand;
+use crate::view::parts::{self, Sight};
 use crate::view::steps::Work;
 
 /// The progress of a work.
@@ -23,6 +27,8 @@ pub struct Progress<'a> {
     pub current: Option<usize>,
     /// It still runs, or waits in line.
     pub under_way: bool,
+    /// The tasks are worth reading with the result: some of them wait, or went wrong.
+    pub lists: bool,
 }
 
 /// A task, with what was done for it.
@@ -30,9 +36,17 @@ pub struct Progress<'a> {
 pub struct TaskView<'a> {
     /// The task.
     #[serde(flatten)]
-    pub task: &'a Task,
+    pub task: Cow<'a, Task>,
     /// What was done for it, `None` before anything.
     pub work: Option<Work>,
+    /// Who it goes through, in a team.
+    pub hands: Vec<Hand>,
+    /// How many times it was sent back.
+    pub back: usize,
+    /// The one it waits for, when that one cannot go on. "" otherwise.
+    pub after: &'a str,
+    /// What it gave, to look at.
+    pub shows: Option<Sight<'a>>,
 }
 
 /// How a step is drawn.
@@ -54,13 +68,16 @@ pub enum Mark {
 impl<'a> Progress<'a> {
     /// Reads it from a conversation.
     pub fn of(c: &'a Conversation) -> Self {
+        if let Some(team) = parts::progress(c) {
+            return team;
+        }
         let tasks = tasks(c);
         let current = current(c);
         let done = tasks
             .iter()
             .filter(|task| task.status == TaskStatus::Done)
             .count();
-        let (name, unit) = if c.job.is_some() {
+        let (name, unit) = if c.is_work() {
             ("Step", "step")
         } else {
             ("Task", "task")
@@ -73,8 +90,12 @@ impl<'a> Progress<'a> {
         };
         let work = |id: &str| c.did.get(id).and_then(|steps| Work::of(steps));
         let tasks = tasks.iter().map(|task| TaskView {
-            task,
+            task: Cow::Borrowed(task),
             work: work(&task.id),
+            hands: Vec::new(),
+            back: 0,
+            after: "",
+            shows: None,
         });
         Self {
             marks: marks(c),
@@ -83,6 +104,7 @@ impl<'a> Progress<'a> {
             work: work(""),
             current,
             under_way: c.phase.under_way(),
+            lists: false,
         }
     }
 }
@@ -129,7 +151,7 @@ impl Mark {
 }
 
 /// The mark of the whole work.
-fn whole(phase: Phase) -> Mark {
+pub(super) fn whole(phase: Phase) -> Mark {
     match phase {
         Phase::Working => Mark::Now,
         Phase::Done => Mark::Done,

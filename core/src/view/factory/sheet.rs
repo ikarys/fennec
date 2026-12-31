@@ -109,6 +109,10 @@ pub struct FlowSheet<'a> {
     pub id: &'a str,
     /// Its name.
     pub name: &'a str,
+    /// What a step may be done for: "chapter". "" when nobody said it.
+    pub part: &'a str,
+    /// What to settle with the user before the plan.
+    pub settle: &'a str,
     /// What is drawn.
     pub canvas: Canvas<'a>,
     /// Who can be given a step, the user last.
@@ -122,7 +126,9 @@ impl<'a> FlowSheet<'a> {
         Self {
             id: &flow.id,
             name: &flow.name,
-            canvas: Canvas::of(&flow.graph, &team.agents),
+            part: &flow.part,
+            settle: &flow.settle,
+            canvas: Canvas::of(&flow.graph, flow.part_name(), &team.agents),
             people: team.agents.iter().map(Face::of).chain([me]).collect(),
         }
     }

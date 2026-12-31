@@ -4,16 +4,18 @@ use std::path::Path;
 
 use fennec_core::conversation::{Conversation, Phase, Refused};
 use fennec_core::filing::{Filing, waits_anyway};
+use fennec_core::view::pick::Pick;
 
 use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::review::accept::{self, Decision};
 use crate::review::git::Repository;
 use crate::store::now;
+use crate::workspace::folders;
 
 /// What the user chose for a session. `None` when there is nothing to choose: it has no folder, or the factory has it.
 pub fn of(app: &Fennec, c: &Conversation) -> Option<Filing> {
-    let source = c.source.as_ref().filter(|_| c.job.is_none())?;
+    let source = c.source.as_ref().filter(|_| !c.is_work())?;
     Some(if app.trusted.read().contains(source) {
         Filing::Always
     } else if c.auto_file {
@@ -23,10 +25,26 @@ pub fn of(app: &Fennec, c: &Conversation) -> Option<Filing> {
     })
 }
 
+/// The choices of a session that is not started yet: `chosen` in this folder, unless the user trusts all of its
+/// sessions. None without a folder.
+pub fn before(app: &Fennec, folder: &str, chosen: Option<Filing>) -> Result<Vec<Pick>> {
+    if folder.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let folder = folders::open(&app.config.home, folder)?;
+    let trusted = app.trusted.read().contains(&folder.display().to_string());
+    let filing = match chosen {
+        Some(filing) => filing,
+        None if trusted => Filing::Always,
+        None => Filing::Ask,
+    };
+    Ok(filing.picks())
+}
+
 /// Keeps what the user chose. The files that wait already go too.
 pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
     let c = app.store.get(id)?;
-    let source = c.source.filter(|_| c.job.is_none());
+    let source = c.source.clone().filter(|_| !c.is_work());
     let source = source.ok_or(Refused("This session has no folder to put files in"))?;
     app.trusted.change(|trusted| {
         if filing == Filing::Always {
@@ -43,12 +61,15 @@ pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
     by_itself(app, id)
 }
 
-/// Puts in the folder what waits, when the user chose so. A file they changed meanwhile, or that other agents obey,
-/// still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
-pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
-    let c = app.store.get(id)?;
+/// Whether the files that wait would go at once if the user chose not to be asked any more.
+pub fn can_always(app: &Fennec, c: &Conversation) -> bool {
+    of(app, c) == Some(Filing::Ask) && !ready(app, c).is_empty()
+}
+
+/// The files that wait and need no more than the choice of the user to go.
+fn ready(app: &Fennec, c: &Conversation) -> Vec<String> {
     let Some(source) = c.source.as_deref().map(Path::new) else {
-        return Ok(());
+        return Vec::new();
     };
     let proved = || c.report.as_ref().is_some_and(|report| report.proof_ok);
     let ripe = match c.phase {
@@ -56,21 +77,33 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
         Phase::Done => proved() && Repository::of(source).is_none(),
         _ => false,
     };
-    if !ripe || c.at_rest().is_err() || matches!(of(app, &c), None | Some(Filing::Ask)) {
-        return Ok(());
+    if !ripe || c.unread_result() || c.at_rest().is_err() {
+        return Vec::new();
     }
-    let copies = app.store.copies(id);
+    let copies = app.store.copies(&c.id);
     let free = c
         .pending
         .iter()
         .filter(|change| !waits_anyway(change) && !accept::conflicts(source, &copies, change));
-    let paths: Vec<String> = free.map(|change| change.path.clone()).collect();
+    free.map(|change| change.path.clone()).collect()
+}
+
+/// Puts in the folder what waits, when the user chose so. A file they changed meanwhile, or that other agents obey,
+/// still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
+pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
+    let c = app.store.get(id)?;
+    let chosen = of(app, &c).filter(|filing| *filing != Filing::Ask);
+    if chosen.is_none() {
+        return Ok(());
+    }
+    let paths = ready(app, &c);
     if paths.is_empty() {
         return Ok(());
     }
     let decision = Decision {
         paths: Some(paths),
         commit: None,
+        alone: chosen,
     };
     let Err(error) = accept::accept(app, id, &decision) else {
         return Ok(());

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::plan::{Choice, TaskStatus, read_options, read_picture};
+use crate::plan::{Choice, TaskStatus, read_options, read_path, read_picture};
 use crate::reply;
 
 /// Choices left on the page after the last reading of a work.
@@ -206,6 +206,10 @@ pub struct ItemResult {
     pub options: Vec<Choice>,
     /// A picture that compares them, "" without one.
     pub picture: String,
+    /// The file that shows it best, as a path in the folder; "" without one.
+    pub shows: String,
+    /// The parts that are refused, by a step that looks at several.
+    pub parts: Vec<String>,
 }
 
 /// The ways one piece of work can end.
@@ -244,17 +248,18 @@ impl ItemResult {
             status: ItemStatus::Blocked,
             summary: reply::text(raw, "summary"),
             question: reply::text(raw, "question"),
-            evidence: String::new(),
             options: read_options(raw),
             picture: read_picture(raw),
+            ..Self::default()
         }
     }
 
     /// The work holds, with what shows it.
-    pub fn done(summary: String, evidence: String) -> Self {
+    pub fn done(raw: &Map<String, Value>, evidence: String) -> Self {
         Self {
             status: ItemStatus::Done,
-            summary,
+            summary: reply::text(raw, "summary"),
+            shows: read_path(raw, "shows"),
             evidence,
             ..Self::default()
         }
@@ -265,6 +270,7 @@ impl ItemResult {
         Self {
             status: ItemStatus::Refused,
             summary: reply::text(raw, "summary"),
+            parts: reply::texts(raw, "parts"),
             ..Self::default()
         }
     }

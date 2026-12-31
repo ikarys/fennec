@@ -37,6 +37,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   guide: null,
   brain: null,
   filing: [],
+  can_always: false,
   leave: [],
   phase: "chat",
   updated: 1,
@@ -46,20 +47,22 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   live: null,
   questions: [],
   sheet: null,
-  tabs: [{ part: "log", label: "Chat", count: null }],
+  tabs: [{ part: "log", label: "Chat", count: null, calls: false }],
   front: "log",
   prepared: null,
   beside: null,
   reply: null,
   messages: [],
   approval: null,
-  composer: { placeholder: "", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: false },
+  composer: { placeholder: "", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: false, wants_words: false, unfinished: "" },
   context: null,
   pages: [],
   app: null,
   files_url: "http://0a.localhost/",
   pages_at: 0,
+  factory: false,
   job: null,
+  crew: null,
   care,
   ...changes,
 });
@@ -225,6 +228,7 @@ export const makeStep = (id: string, changes: Partial<Step> = {}): Step => ({
   onward: [],
   back: [],
   mark: null,
+  count: "",
   ...changes,
 });
 
@@ -232,7 +236,10 @@ export const makeStep = (id: string, changes: Partial<Step> = {}): Step => ({
 export const makeFlow = (changes: Partial<FlowSheet> = {}): FlowSheet => ({
   id: "w1",
   name: "Feature",
+  part: "",
+  settle: "",
   canvas: {
+    part: "part",
     steps: [
       makeStep("start"),
       makeStep("end", { x: 600 }),

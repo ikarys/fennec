@@ -3,7 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fennec_core::conversation::{Message, Phase, Role};
+use fennec_core::command::Words;
+use fennec_core::conversation::{Conversation, Phase, Role};
 use fennec_core::plan::{CheckBefore, Frame};
 use fennec_core::{prompts, reply};
 
@@ -28,13 +29,17 @@ pub struct Brief {
     pub last: bool,
     /// A plan already written.
     pub given: Option<Frame>,
+    /// The workflow it is for, "" for none. A correction does not say it.
+    pub flow: Option<String>,
+    /// What the user just said, not in the log yet.
+    pub words: Option<Words>,
 }
 
 /// Starts to write the plan in the background.
 pub fn begin(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     let stop = app.store.stop(id)?;
     app.store.change(id, |c| {
-        c.begin_plan()?;
+        c.begin_plan(brief.flow.as_deref(), brief.words.clone(), now())?;
         stop.clear();
         Ok(())
     })?;
@@ -42,20 +47,32 @@ pub fn begin(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     Ok(())
 }
 
-/// Starts the plan when the user leaves, with the last thing they said, "" for nothing.
-pub fn hand_over(app: &Arc<Fennec>, id: &str, last: &str) -> Result<()> {
+/// Starts the plan when the user leaves, with the last thing they said, "" for nothing, and the workflow they chose, ""
+/// for none.
+pub fn hand_over(app: &Arc<Fennec>, id: &str, last: &str, flow: &str) -> Result<()> {
+    if !flow.is_empty() && app.factory.read().flow(flow)?.graph.steps().is_empty() {
+        return Err(ApiError::busy("This workflow has no step yet"));
+    }
+    let flow = Some(flow.to_owned());
     if last.is_empty() {
-        return begin(app, id, Brief::default());
+        return begin(
+            app,
+            id,
+            Brief {
+                flow,
+                ..Brief::default()
+            },
+        );
     }
     let source = app.store.get(id)?.source;
     let words = commands::words(&app.config.home, source.as_deref(), last)?;
     let brief = Brief {
         extra: format!("The user just said: {}", words.received()),
+        flow,
+        words: Some(words),
         ..Brief::default()
     };
-    begin(app, id, brief)?;
-    app.store
-        .update(id, |c| c.messages.push(Message::heard(words, now())))
+    begin(app, id, brief)
 }
 
 /// Writes the plan again, with the user's answers.
@@ -76,7 +93,7 @@ pub fn answers(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
         Brief {
             extra,
             last: true,
-            given: None,
+            ..Brief::default()
         },
     )
 }
@@ -84,11 +101,19 @@ pub fn answers(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
 /// Writes the plan, or says why there is none.
 fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     let copies = app.store.copies(id);
-    copies.refresh(app.store.get(id)?.source.as_deref())?;
-    let (written, did) = match brief.given {
+    let c = app.store.get(id)?;
+    copies.refresh(c.source.as_deref())?;
+    let (asks, repeats) = asked_by_flow(app, &c)?;
+    let (mut written, did) = match brief.given {
         Some(frame) => (Ok(frame), Did::default()),
-        None => write(app, id, &brief.extra)?,
+        None => write(app, id, &(c.debrief() + &asks + &brief.extra))?,
     };
+    if let Ok(frame) = &mut written
+        && !repeats
+    {
+        // The steps of the workflow are its tasks: the user must not approve others.
+        frame.tasks.clear();
+    }
     let stop = app.store.stop(id)?;
     let mut frame = match written {
         Ok(frame) => frame,
@@ -139,6 +164,17 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
         chat::go_on(app, id, late);
     }
     Ok(())
+}
+
+/// What the workflow of a conversation wants in its plan, and whether it does something for each task. Nothing, and yes,
+/// without a workflow.
+fn asked_by_flow(app: &Fennec, c: &Conversation) -> Result<(String, bool)> {
+    if c.flow.is_empty() {
+        return Ok((String::new(), true));
+    }
+    let team = app.factory.read();
+    let flow = team.flow(&c.flow)?;
+    Ok((flow.asks(&team.agents), flow.graph.repeats()))
 }
 
 /// The plan or why there is none, and what was done to write it.

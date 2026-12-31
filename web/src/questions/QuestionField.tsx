@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { Question } from "../api/types";
+import { useFileAddress } from "../ui/Markdown";
 import { Viewer } from "../ui/Viewer";
 
 /** Props for {@link QuestionField}. */
@@ -9,13 +10,12 @@ export interface QuestionFieldProps {
   onAnswer: (text: string) => void;
   /** Each ready answer shows the key that picks it. */
   keys: boolean;
-  /** Address the pictures are read from, ends with `/`. */
-  filesUrl: string;
 }
 
 /** One question: ready answers to pick from, the advised one first, or words of one's own. */
-export function QuestionField({ question: { tag, q, why, options }, answer, onAnswer, keys, filesUrl }: QuestionFieldProps) {
+export function QuestionField({ question: { tag, q, why, options }, answer, onAnswer, keys }: QuestionFieldProps) {
   const id = useId();
+  const address = useFileAddress();
   const [other, setOther] = useState(false);
   const tiled = options.some((option) => Boolean(option.picture));
   const write = (
@@ -50,7 +50,7 @@ export function QuestionField({ question: { tag, q, why, options }, answer, onAn
               hot={keys ? String(at + 1) : undefined}
               picked={!other && answer === option.label}
               tile={tiled}
-              picture={option.picture ? filesUrl + option.picture : undefined}
+              picture={option.picture ? address(option.picture) : undefined}
               onPick={() => {
                 setOther(false);
                 onAnswer(option.label);

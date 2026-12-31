@@ -9,11 +9,13 @@ import "./Viewer.css";
 export interface ViewerProps {
   url: string;
   caption: string;
+  /** Another picture to compare it with, on its left. */
+  beside?: { url: string; caption: string };
   onClose: () => void;
 }
 
 /** A picture over the whole window: fitted to it, or at its real size. */
-export function Viewer({ url, caption, onClose }: ViewerProps) {
+export function Viewer({ url, caption, beside, onClose }: ViewerProps) {
   const [real, setReal] = useState(false);
   const zoom = real ? "Fit to the window" : "Real size";
   // Out of the text it is opened from: a paragraph holds no window.
@@ -30,7 +32,8 @@ export function Viewer({ url, caption, onClose }: ViewerProps) {
           <Icon name="close" />
         </Button>
       </div>
-      <div className={real ? "viewer viewer--real" : "viewer"}>
+      <div className={["viewer", real && "viewer--real", beside && "viewer--two"].filter(Boolean).join(" ")}>
+        {beside && <img src={beside.url} alt={beside.caption} title={beside.caption} onClick={() => setReal(!real)} />}
         {/* The mouse has the picture itself, the keyboard has the button. */}
         <img src={url} alt={caption} title={zoom} onClick={() => setReal(!real)} />
       </div>

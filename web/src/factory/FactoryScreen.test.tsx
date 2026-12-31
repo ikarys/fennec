@@ -64,7 +64,7 @@ test("the works are in their lots, and each action goes to its work", async () =
 
 test("a work opens in the factory, and the session left behind is found again", async () => {
   vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ board: [{ key: "shop", name: "shop", calls: false, sum: "", folded: false, lines: [makeTaskLine("c_7", { task: "" })] }] }));
-  vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}`, job: id === "c_7" ? job : null }));
+  vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}`, job: id === "c_7" ? job : null, factory: id === "c_7" }));
   await start("c_1");
   await press("Factory, 1 for you");
   await press(/Title of c_7/);
@@ -78,7 +78,7 @@ test("a work opens in the factory, and the session left behind is found again", 
 });
 
 test("a work opened from a notification is shown in the factory", async () => {
-  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_7", title: "Of the factory", job }));
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_7", title: "Of the factory", job, factory: true }));
   await start("c_7");
   expect(screen.getByRole("button", { name: /^Factory, / }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Of the factory");

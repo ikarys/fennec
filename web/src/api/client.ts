@@ -1,7 +1,7 @@
 import { HEADER, key, refuse } from "./key";
 import type { Factory } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Item, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 export async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -35,14 +35,29 @@ export const arrange = (what: Arrangement, body: object): Promise<unknown> => as
 /** One conversation. */
 export const getItem = (id: string): Promise<Item> => ask(`conversations/${id}`);
 
-/** Starts a conversation in a folder and in a group of its project, "" for none. Refused when `text` cannot be said there. */
-export const createItem = (source: string, group: string, text = ""): Promise<Item> => ask("conversations", { source, group, text });
+/** Where a new conversation works. */
+export interface Start {
+  /** "" for none. */
+  folder: string;
+  /** A group of its project, "" for none. */
+  group: string;
+  /** Who puts its files in its folder, as in the others of this folder when absent. */
+  filing?: string;
+}
+
+/** Starts a conversation. Refused when `text` cannot be said there. */
+export const createItem = ({ folder, group, filing }: Start, text = ""): Promise<Item> =>
+  ask("conversations", { source: folder, group, text, ...(filing !== undefined && { filing }) });
+
+/** Who can put the files of a new conversation in its folder. */
+export const getFiling = ({ folder, filing }: Start): Promise<Pick[]> =>
+  ask(`filing?${new URLSearchParams({ folder, ...(filing !== undefined && { chosen: filing }) })}`);
 
 /** What fills the model of a conversation. */
 export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "unsay" | "replay" | "handoff" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "compact" | "reveal";
+export type Action = "messages" | "unsay" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "compact" | "reveal";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
@@ -100,6 +115,9 @@ export const getFactory = (look: Look): Promise<Factory> => ask(`factory?${new U
 /** Does something in the factory. Gives the id of what was added, "" for nothing. */
 export const manage = async (what: string, body: object = {}): Promise<string> =>
   (await ask<{ id?: string }>(`factory/${what}`, body)).id ?? "";
+
+/** Who a session can hand its work to. */
+export const getLaunch = (): Promise<Launch> => ask("factory/launch");
 
 /** Where one writes: in a session, else in the folder a new one starts in. "" for none. */
 export interface Here {

@@ -12,6 +12,7 @@ import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { IconChoice } from "../ui/IconChoice";
 import { FilingMenu } from "./FilingMenu";
+import { LaunchMenu } from "./LaunchMenu";
 import { Line } from "./Line";
 import { useQuoted, withQuote } from "./quote";
 import { WaitingRow } from "./WaitingRow";
@@ -46,8 +47,10 @@ export interface ComposerProps {
   onStop: () => Promise<unknown>;
   /** Takes back a message that waits, named by its time; resolves to whether it was still time. */
   onUnsay: (at: number) => Promise<boolean>;
-  /** Hands the work over, with what is written; resolves to whether it went. */
-  onHandOver: (text: string, files: string[]) => Promise<boolean>;
+  /** Hands the work over, with what is written, to a workflow or to the agent alone (""); resolves to whether it went. */
+  onHandOver: (text: string, files: string[], flow: string) => Promise<boolean>;
+  /** Lets a team that was stopped go on. */
+  onGoOn: () => Promise<unknown>;
   /** Hands a file to the agent; resolves to the place it went and what it is there, `null` when it did not go. */
   onGive: (file: File) => Promise<{ place: string; file: Handed } | null>;
   /** Starts another session. */
@@ -62,12 +65,15 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGive, onNew, context, onCompact, onMove } = props;
+  const { place, here, state, brain, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   const [sending, setSending] = useState(false);
   /** Files are on their way: a message sent now would leave without them. */
   const [taking, setTaking] = useState(false);
+  /** What was pressed to leave: who does the work is picked beside it. */
+  const [leaving, setLeaving] = useState<Element | null>(null);
+  const cup = useRef<HTMLSpanElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -126,6 +132,7 @@ export function Composer(props: ComposerProps) {
   });
   const list = `${id}-commands`;
   const offers = text === "" && files.length === 0 && (state.next !== "" || state.next_files.length > 0);
+  const unsaid = state.wants_words && text.trim() === "";
   const press = (event: KeyboardEvent): void => {
     if (commands.press(event)) return;
     if (offers && event.key === "Tab" && !event.shiftKey) {
@@ -209,10 +216,24 @@ export function Composer(props: ComposerProps) {
                 <Icon name="stop" />
               </Button>
             )}
-            {state.can_hand_over && (
-              <Button kind="icon" title="I leave you to it: it works alone and calls you" hot="h" arm onPress={() => give(onHandOver)}>
-                <Icon name="coffee" />
+            {state.unfinished !== "" && (
+              <Button kind="quiet" title="It takes its work up where it stopped" onPress={onGoOn}>
+                <Icon name="play" />
+                Let {state.unfinished} go on
               </Button>
+            )}
+            {state.can_hand_over && (
+              <span ref={cup}>
+                <Button
+                  kind="icon"
+                  title={unsaid ? "Say what you want, then leave it to them" : "I leave you to it: pick who works, they call you"}
+                  hot="h"
+                  disabled={unsaid || taking}
+                  onPress={() => setLeaving(cup.current)}
+                >
+                  <Icon name="coffee" />
+                </Button>
+              </span>
             )}
             <Button kind="primary" bare title="Send" disabled={taking} onPress={send}>
               <Icon name="send" />
@@ -220,6 +241,16 @@ export function Composer(props: ComposerProps) {
           </div>
         </div>
       </div>
+      {leaving !== null && (
+        <LaunchMenu
+          from={leaving}
+          onClose={() => setLeaving(null)}
+          onPick={(flow) => {
+            setLeaving(null);
+            void give((said, paths) => onHandOver(said, paths, flow));
+          }}
+        />
+      )}
     </div>
   );
 }

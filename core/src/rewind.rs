@@ -56,6 +56,9 @@ impl Conversation {
         (self.frame, self.report, self.last_item) = (None, None, None);
         (self.asked, self.notes, self.waiting) = (Vec::new(), Vec::new(), Vec::new());
         self.next.clear();
+        // The team that did the plan leaves with it.
+        self.job = None;
+        self.flow.clear();
         self.did.clear();
         self.proposal = None;
         self.additions = 0;

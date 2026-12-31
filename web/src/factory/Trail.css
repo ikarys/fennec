@@ -27,6 +27,11 @@
   color: var(--soft);
 }
 
+.trail em {
+  color: var(--ink);
+  font-style: normal;
+}
+
 .trail small {
   color: var(--faint);
   font-size: 13px;

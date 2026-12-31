@@ -157,11 +157,10 @@ fn a_workflow_goes_from_one_to_the_other_and_back_and_calls_the_user() {
     let place = Place::new();
     let team = hire(&place);
     let flow = flow(&place, &[&team[2], &team[3], "me"]);
+    // Vera reads what Sam did and may send it back: nobody else reads it before.
     place.writes("a.txt", "two", done("says two"));
-    place.says(OK);
     place.says(r#"{"status": "refused", "summary": "a.txt has no end of line"}"#);
     place.writes("a.txt", "two\n", done("ends well"));
-    place.says(OK);
     place.says(done("it holds"));
     let id = give(&place, &flow);
     let c = place.rest(&id);
@@ -170,8 +169,8 @@ fn a_workflow_goes_from_one_to_the_other_and_back_and_calls_the_user() {
         (&"blocked".into(), &"Waits for your yes".into())
     );
     let prompts = place.prompts();
-    assert!(prompts[3].contains("Vera sent it back to you: a.txt has no end of line"));
-    assert!(prompts[5].contains("Sam, ") && prompts[5].contains("ends well"));
+    assert!(prompts[2].contains("Vera sent it back to you: a.txt has no end of line"));
+    assert!(prompts[3].contains("Sam, ") && prompts[3].contains("ends well"));
     let turns = c["job"]["trail"].as_array().unwrap();
     let who: Vec<_> = turns
         .iter()

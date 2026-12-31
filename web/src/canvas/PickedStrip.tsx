@@ -40,6 +40,10 @@ export function PickedStrip({ flow: { canvas, people }, picked, onEdit }: Picked
           onSave={(said) => onEdit({ do: "set", id, who, does: said })}
         />
         <label>
+          <input type="checkbox" checked={step.each ?? false} onChange={(event) => void onEdit({ do: "each", id, each: event.target.checked })} />
+          For each {canvas.part}
+        </label>
+        <label>
           If refused
           <select
             value={canvas.links.find((one) => one.back && one.from === id)?.to ?? ""}

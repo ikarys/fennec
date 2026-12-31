@@ -148,7 +148,7 @@ impl Standing {
             Phase::Done | Phase::Chat if undecided && was_stopped(c) => {
                 Self::new(Bucket::Needs, Tone::Needs, Sign::Decide, "Stopped — decide")
             }
-            Phase::Done | Phase::Chat if undecided => Self::new(
+            Phase::Done | Phase::Chat if undecided || c.to_decide() => Self::new(
                 Bucket::Needs,
                 Tone::Needs,
                 Sign::Decide,

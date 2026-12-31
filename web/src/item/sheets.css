@@ -100,3 +100,18 @@
 .sheet > :last-child {
   margin-bottom: 0;
 }
+
+/* Said once, for all the files of the session. */
+.ahead {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.ahead:has(:checked) {
+  color: var(--ink);
+}

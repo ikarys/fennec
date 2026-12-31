@@ -24,8 +24,11 @@ export function Menu({ label, from, onClose, children }: MenuProps) {
     const own = menu.getBoundingClientRect();
     const scale = zoom();
     const above = at.bottom + own.height + 4 > window.innerHeight;
+    // Held by its bottom: it can grow without covering what was pressed.
+    const holds = above && at.top - own.height - 4 >= 8;
     menu.style.left = `${Math.max(8, (at.right - own.width) / scale)}px`;
-    menu.style.top = `${above ? Math.max(8, (at.top - own.height - 4) / scale) : (at.bottom + 4) / scale}px`;
+    if (holds) menu.style.bottom = `${(window.innerHeight - at.top + 4) / scale}px`;
+    else menu.style.top = `${above ? 8 : (at.bottom + 4) / scale}px`;
     menu.querySelector<HTMLElement>("button, input")?.focus();
   }, [from]);
   return (

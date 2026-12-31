@@ -91,7 +91,7 @@ impl Terminals {
     /// The terminal of a session, started when there is none.
     pub fn open(&self, app: &Fennec, id: &str) -> Result<Arc<Terminal>> {
         let c = app.store.get(id)?;
-        if c.job.is_some() {
+        if c.is_work() {
             return Err(ApiError::invalid("a work of the factory has no terminal"));
         }
         let mut all = lock(&self.0);

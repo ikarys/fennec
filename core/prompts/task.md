@@ -1,11 +1,11 @@
 The user has left. Work alone until this is finished, in /work.
 <<member>>Overall goal: <<goal>>
-Do not touch: <<limits>>
+<<brief>>Do not touch: <<limits>>
 Now do this: <<title>>
 It is finished when: <<proof>>
 <<check_line>><<notes>><<retry>>
 Rules: when a choice is easy to undo, take the safest option and record it with its reason. When only the user can decide,
-or when something you need is missing, stop and say blocked. Never weaken or edit the proof. Verify your work before you answer,
+or when something you need is missing, stop and say blocked. Never weaken or edit the proof: only the user can say that it is wrong. Verify your work before you answer,
 then remove what only served to try it: test data, databases, logs, screenshots, scratch files.
 End with ONLY a JSON object:
 {"status": "done" or "blocked", "summary": "the result in one short sentence, for the user: no path, no list of files",
@@ -16,6 +16,7 @@ End with ONLY a JSON object:
  "unchecked": ["what you did not see work yourself, one short sentence each: a page you never opened, a program you never ran; else empty"],
  "list_changes": {"add": [{"title": "...", "proof": "...", "check": "", "after": [], "why": "..."}], "drop": [{"id": "t3", "why": "..."}]},
  "next": "the message the user would type next to have this taken one step further, once they accept it: in their voice, an order under twelve words that names the real thing; empty when nothing stands out",
+ "correction": "only when a note above says that the proof itself is wrong: {\"wrong\": \"the exact words or number of the proof that are wrong, nothing around them\", \"right\": \"what the user says instead\"}; the proof is corrected before it is run; else leave it out",
  "session": "only when a note above asks for another session: the object you always describe one with; else leave it out"}
 Current task list: <<tasks>>
 Write in the user's language.

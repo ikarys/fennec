@@ -29,6 +29,9 @@ beforeEach(() => {
   vi.mocked(api.getBrain).mockResolvedValue(brain);
   vi.mocked(api.getTree).mockResolvedValue(shop);
   vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}` }));
+  vi.mocked(api.getFiling).mockImplementation(async ({ folder, filing = "ask" }) =>
+    folder === "" ? [] : ["ask", "session"].map((value) => ({ value, label: value, on: value === filing, off_limits: false })),
+  );
 });
 const start = () => act(async () => void render(<App />));
 const heading = () => screen.queryByRole("heading", { level: 2 })?.textContent;
@@ -52,9 +55,21 @@ test("the first words of a new request make its conversation", async () => {
   const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
-  expect(api.createItem).toHaveBeenCalledWith("", "", "Hello");
+  expect(api.createItem).toHaveBeenCalledWith({ folder: "", group: "", filing: undefined }, "Hello");
   expect(api.act).toHaveBeenCalledWith("c_9", "messages", { text: "Hello", files: [] });
   expect([heading(), line.value, window.location.hash]).toEqual(["Hello", "", "#c_9"]);
+});
+
+test("a new request can be left to a team at once", async () => {
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9" }));
+  vi.mocked(api.getLaunch).mockResolvedValue({ flows: [{ id: "w1", name: "Feature", about: "5 steps" }], ready: [] });
+  await start();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Add a card" } });
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /leave you/ })));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Feature/ })));
+  expect(api.act).toHaveBeenCalledWith("c_9", "handoff", { text: "Add a card", files: [], flow: "w1" });
+  expect(window.location.hash).toBe("#c_9");
 });
 
 test("words sent to a session that is still being read are for it", async () => {
@@ -210,9 +225,13 @@ test("a new request starts in the project and the group it is asked in", async (
   const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   await act(() => vi.waitFor(() => expect(heading()).toBe("New request")));
   expect(document.activeElement).toBe(line);
+  // Its files can already be told to go by themselves.
+  const files = screen.getByRole<HTMLSelectElement>("combobox", { name: /^Who puts the files/ });
+  await act(async () => void fireEvent.change(files, { target: { value: "session" } }));
+  expect(files.value).toBe("session");
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
-  expect(api.createItem).toHaveBeenCalledWith("/home/me/shop", "UI", "Hello");
+  expect(api.createItem).toHaveBeenCalledWith({ folder: "/home/me/shop", group: "UI", filing: "session" }, "Hello");
 });
 
 test("the figures take the place of the sessions, and what waits is still said", async () => {
@@ -233,14 +252,14 @@ test("a request in a picked folder is written right away", async () => {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pick a folder" })));
   fireEvent.change(screen.getByLabelText("Folder to work in"), { target: { value: "~/shop" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
-  expect(api.createItem).toHaveBeenCalledWith("~/shop", "");
+  expect(api.createItem).toHaveBeenCalledWith({ folder: "~/shop", group: "" });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement?.className).toBe("composer__input");
 });
 
 test("nothing is said to a prepared session, and a new request is ready to be typed from it", async () => {
   const prepared = { request: "Add a card", knows: [], from: "c_1", from_title: "The shop" };
-  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_2", prepared, tabs: [{ part: "now", label: "Request", count: null }], front: "now" }));
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_2", prepared, tabs: [{ part: "now", label: "Request", count: null, calls: false }], front: "now" }));
   window.location.hash = "c_2";
   await start();
   expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
@@ -254,9 +273,9 @@ test("nothing is said to a prepared session, and a new request is ready to be ty
 
 test("what is being typed is still there after a look at the figures, and no key acts on what is hidden", async () => {
   vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
-  const frame = { goal: "A site", proof: "It opens", check: "", limits: [], tasks: [] };
+  const frame = { goal: "A site", brief: "", proof: "It opens", check: "", limits: [], tasks: [] };
   vi.mocked(api.getItem).mockResolvedValue(
-    makeItem({ sheet: { kind: "plan", frame, proves_nothing: false }, tabs: [{ part: "now", label: "Plan", count: null }], front: "now" }),
+    makeItem({ sheet: { kind: "plan", frame, proves_nothing: false }, tabs: [{ part: "now", label: "Plan", count: null, calls: false }], front: "now" }),
   );
   window.location.hash = "c_0a";
   await start();

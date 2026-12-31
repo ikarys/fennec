@@ -62,7 +62,7 @@ pub fn drop_on(app: &Arc<Fennec>, id: &str, column: &str) -> Result<String> {
     });
     let to = to.transpose()?;
     // In line, nobody began: its work leaves with it. One that just started refuses.
-    if given.is_some_and(|c| c.job.is_some() && c.phase == Phase::Queued) {
+    if given.is_some_and(|c| c.is_work() && c.phase == Phase::Queued) {
         works::remove(app, &todo.link)?;
     }
     let Some(to) = to else {

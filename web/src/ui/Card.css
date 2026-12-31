@@ -72,3 +72,15 @@
   padding: 10px 14px;
   border-top: 1px solid var(--line);
 }
+
+.card--wide {
+  max-width: 1120px;
+}
+
+/* Against the edge of the part it is in, whatever its padding. */
+.card--wide > .card__foot {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  background: var(--panel);
+}

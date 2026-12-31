@@ -173,7 +173,7 @@ export function FactoryScreen({ shown, at, tree, work, foot }: FactoryScreenProp
                   )}
                   {flow !== null && (
                     <Suspense>
-                      <CanvasEditor key={flow.id} flow={flow} onEdit={(edit) => run(() => api.manage(own, edit))} />
+                      <CanvasEditor key={flow.id} flow={flow} error={error} onEdit={(edit) => run(() => api.manage(own, edit))} />
                     </Suspense>
                   )}
                   {task !== null && (
@@ -199,7 +199,8 @@ export function FactoryScreen({ shown, at, tree, work, foot }: FactoryScreenProp
                   <footer className="app__foot">
                     <GiveLine
                       give={factory.give}
-                      error={error}
+                      // Beside the drawing, when there is one.
+                      error={flow === null ? error : ""}
                       onGive={(to, project, text) => run(() => api.manage("tasks", { to, project, text }))}
                     />
                   </footer>

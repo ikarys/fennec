@@ -244,6 +244,7 @@ fn files_go_alone_in_a_session_once_the_user_said_so() {
         (filing(&c), &c["approval"]["brief"], &c["approval"]["asks"]),
         (Some("ask"), &json!(true), &json!(true))
     );
+    assert_eq!(c["can_always"], true);
     // What waits goes at once, then what comes.
     let c = place.act(&id, "settings", &json!({ "filing": "session" }));
     assert_eq!(
@@ -252,7 +253,15 @@ fn files_go_alone_in_a_session_once_the_user_said_so() {
     );
     assert!(place.project().join("b.txt").exists());
     let c = filed(&place, &id, "c.txt");
-    assert_eq!(log(&c).last().unwrap(), &"1 file put in ~/project.");
+    assert_eq!(
+        log(&c).last().unwrap(),
+        &"1 file put in ~/project, without asking, as you chose for this session."
+    );
+    let offers =
+        |c: &serde_json::Value| c["messages"].as_array().unwrap().last().unwrap()["offers"].clone();
+    assert_eq!(offers(&c)[0]["kind"], "ask_first");
+    let c = place.act(&id, "settings", &json!({ "filing": "ask" }));
+    assert_eq!(offers(&c), json!([]));
     // Another session asks.
     assert_eq!(
         filing(&place.show(&place.conversation("~/project"))),
@@ -276,6 +285,45 @@ fn files_go_alone_in_every_session_of_a_folder_until_the_user_takes_it_back() {
 }
 
 #[test]
+fn a_session_can_start_with_its_files_going_alone() {
+    let place = Place::new();
+    let picks = |query: &str| {
+        let shown = place.get(&format!("/api/filing?{query}"));
+        assert_eq!(shown.status, 200, "{query}");
+        filing(&json!({ "filing": shown.body })).map(str::to_owned)
+    };
+    assert_eq!(picks("folder="), None, "nowhere to put them");
+    assert_eq!(picks("folder=~/project").as_deref(), Some("ask"));
+    let chosen = picks("folder=~/project&chosen=session");
+    assert_eq!(chosen.as_deref(), Some("session"));
+    for query in [
+        "folder=/etc",
+        "folder=~/../..",
+        "folder=~/project&chosen=all",
+    ] {
+        let refused = place.get(&format!("/api/filing?{query}"));
+        assert_eq!(refused.status, 400, "{query}");
+    }
+    let make = |body: serde_json::Value| place.post("/api/conversations", &body);
+    let hostile = make(json!({ "source": "~/project", "filing": "all" }));
+    assert_eq!(hostile.status, 422);
+    let made = make(json!({ "source": "~/project", "filing": "session" }));
+    assert_eq!(filing(&made.body), Some("session"));
+    let id = made.body["id"].as_str().unwrap();
+    filed(&place, id, "b.txt");
+    // Without a folder there is nothing to choose, and nothing to refuse.
+    assert_eq!(make(json!({ "filing": "always" })).status, 201);
+    make(json!({ "source": "~/project", "filing": "always" }));
+    assert_eq!(picks("folder=~/project").as_deref(), Some("always"));
+    // A page cannot say that nobody was asked.
+    let path = format!("/api/conversations/{id}/accept");
+    assert_eq!(
+        place.post(&path, &json!({ "alone": "session" })).status,
+        422
+    );
+}
+
+#[test]
 fn what_other_agents_obey_and_what_the_user_changed_still_wait() {
     let place = Place::new();
     let id = place.conversation("~/project");
@@ -292,10 +340,12 @@ fn what_other_agents_obey_and_what_the_user_changed_still_wait() {
     let c = place.until(&id, |c| c["busy"] == false && c["approval"]["count"] == 2);
     assert_eq!(
         log(&c).last().unwrap(),
-        &"1 file put in ~/project. 2 files still waiting."
+        &"1 file put in ~/project, without asking, as you chose for this session. 2 files still waiting."
     );
     assert!(place.project().join("b.txt").exists());
     assert!(!place.project().join("AGENTS.md").exists());
     let mine = fs::read_to_string(place.project().join("a.txt")).unwrap();
     assert_eq!(mine, "mine\n");
+    let c = place.act(&id, "settings", &json!({ "filing": "ask" }));
+    assert_eq!(c["can_always"], false, "it would change nothing for them");
 }

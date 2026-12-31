@@ -62,6 +62,8 @@ pub enum Kind {
     Edit,
     /// Ask the same again.
     Replay,
+    /// Ask before files go in the folder, from now on.
+    AskFirst,
 }
 
 /// The whole log.
@@ -110,6 +112,13 @@ impl Offer {
     /// What can be done with the message at this place.
     fn of(c: &Conversation, at: usize, message: &Message) -> Vec<Self> {
         let role = message.role;
+        if message.unasked && c.auto_file && !c.messages[at + 1..].iter().any(|later| later.unasked)
+        {
+            return vec![Self {
+                kind: Kind::AskFirst,
+                warning: String::new(),
+            }];
+        }
         // What failed is only asked again when it was the answer.
         let unanswered = message.failed && at > 0 && c.messages[at - 1].role == Role::User;
         // Neither has what only led to a plan.
@@ -125,12 +134,12 @@ impl Offer {
         } else {
             vec![free(Kind::Copy)]
         };
-        if role == Role::User && !message.midway && c.job.is_none() && message.prompt.is_empty() {
+        if role == Role::User && !message.midway && !c.is_work() && message.prompt.is_empty() {
             offers.push(free(Kind::Keep));
         }
         // A work of the factory belongs to its team, nothing moves under an agent that works, and what was read on the
         // way is no request.
-        if message.midway || c.job.is_some() || c.at_rest().is_err() {
+        if message.midway || c.is_work() || c.at_rest().is_err() {
             return offers;
         }
         if c.messages[at].mark.is_some() {
@@ -220,6 +229,17 @@ mod tests {
         assert_eq!((&found[5], &found[7]), (&vec![], &vec![Kind::Replay]));
         assert_eq!(c.request_of(c.marked(7.0).unwrap()), Some(6));
         assert!(all(&c)[7].failed && !all(&c)[6].failed);
+    }
+
+    #[test]
+    fn the_last_files_that_went_alone_offer_to_ask_again() {
+        let mut c = talked();
+        c.say(Role::System, "2 files put in ~/a", 5.0);
+        c.messages[4].unasked = true;
+        c.messages[5].unasked = true;
+        assert!(kinds(&c)[5].is_empty(), "the user took it back already");
+        c.auto_file = true;
+        assert_eq!(kinds(&c)[4..], [vec![], vec![Kind::AskFirst]]);
     }
 
     #[test]

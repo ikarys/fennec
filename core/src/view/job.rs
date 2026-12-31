@@ -1,4 +1,4 @@
-//! What the page of a work of the factory shows besides what a session has.
+//! What the page of a work of the factory, or of a session with a team, shows of who does what.
 
 use serde::Serialize;
 
@@ -7,7 +7,7 @@ use crate::factory::graph::ME;
 use crate::view::canvas::{Canvas, Face};
 use crate::view::steps::Work;
 
-/// A work of the factory.
+/// Who has a work, and what each one did.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct JobView<'a> {
     /// Who has it now.
@@ -25,6 +25,8 @@ pub struct JobView<'a> {
 pub struct Turn<'a> {
     /// Who.
     pub face: Face,
+    /// The part it was for, "" for a step done once.
+    pub about: &'a str,
     /// It was handed on.
     pub ok: bool,
     /// Who got it back, "" when it was handed on.
@@ -38,11 +40,10 @@ pub struct Turn<'a> {
 }
 
 impl<'a> JobView<'a> {
-    /// Reads it from a conversation. `None` for a session of the user.
+    /// Reads it from a conversation. `None` for a session its own agent does.
     pub fn of(c: &'a Conversation) -> Option<Self> {
         let job = c.job.as_ref()?;
         let graph = job.graph.as_ref();
-        let canvas = |graph| Canvas::live(graph, job, c.frame.as_ref(), works(c));
         let last = |at: usize| {
             let pass = &job.trail[at];
             let mut later = job.trail[at + 1..].iter();
@@ -51,9 +52,10 @@ impl<'a> JobView<'a> {
         let work = |at: usize| Work::of(c.did.get(&job.trail[at].step).filter(|_| last(at))?);
         let trail = job.trail.iter().enumerate().map(|(at, pass)| Turn {
             face: Face::find(&job.team, &pass.who),
+            about: job.title_of(job.part_of(&pass.step)).unwrap_or_default(),
             ok: pass.ok,
             back: graph
-                .and_then(|graph| graph.node(&pass.back))
+                .and_then(|graph| graph.node(pass.back.first()?))
                 .map(|node| Face::find(&job.team, &node.who).name)
                 .unwrap_or_default(),
             note: &pass.note,
@@ -63,7 +65,7 @@ impl<'a> JobView<'a> {
         Some(Self {
             face: holder(c),
             flow: &job.name,
-            canvas: graph.map(canvas),
+            canvas: Canvas::live(job, c.frame.as_ref(), works(c)),
             trail: trail.collect(),
         })
     }
@@ -90,7 +92,7 @@ mod tests {
     use crate::conversation::{Ending, Role};
     use crate::factory::job::Job;
     use crate::factory::team::Team;
-    use crate::report::ItemStatus;
+    use crate::report::{ItemResult, ItemStatus};
     use crate::view::progress::Mark;
 
     #[test]
@@ -121,9 +123,14 @@ mod tests {
             (Some(Mark::Now), Some(Mark::Todo))
         );
         c.frame.as_mut().unwrap().tasks[0].status = ItemStatus::Done.of_task();
-        c.hand_on("s1", ItemStatus::Done, "fixed", 5.0);
+        let ended = |status, note: &str| ItemResult {
+            status,
+            summary: note.into(),
+            ..ItemResult::default()
+        };
+        c.hand_on("s1", &ended(ItemStatus::Done, "fixed"), 5.0);
         assert_eq!(taken(&c).iter().sum::<usize>(), 2);
-        c.hand_on("s2", ItemStatus::Refused, "still there", 9.0);
+        c.hand_on("s2", &ended(ItemStatus::Refused, "still there"), 9.0);
         let view = JobView::of(&c).unwrap();
         assert_eq!((view.face.name.as_str(), view.flow), ("Sam", "Quick fix"));
         assert_eq!(
@@ -147,7 +154,11 @@ mod tests {
         c.enlist(job, Role::User, "a bug", "a bug".into(), 1.0);
         for step in ["s1", "s2", "s1"] {
             c.keep_steps(step, vec![crate::step::Step::Name("read a".into())]);
-            c.hand_on(step, ItemStatus::Done, "", 2.0);
+            let done = ItemResult {
+                status: ItemStatus::Done,
+                ..ItemResult::default()
+            };
+            c.hand_on(step, &done, 2.0);
         }
         let trail = JobView::of(&c).unwrap().trail;
         let rows = trail

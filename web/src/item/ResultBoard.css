@@ -1,0 +1,116 @@
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.piece {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.piece:has(:checked) {
+  border-color: var(--you);
+  box-shadow: 0 0 0 1px var(--you);
+}
+
+.piece__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 0;
+  font-weight: 650;
+}
+
+.piece__line > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.piece__line > label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.piece__note {
+  padding: 2px 8px 7px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+/* The picture tells more than the words: the rest of them is in the tooltip, and in the log. */
+.board:not(.board--lines) .piece__note {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: 7px;
+  padding-bottom: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.piece__note > .icon {
+  margin-right: 5px;
+  color: var(--ok);
+  vertical-align: -0.2em;
+}
+
+.piece__note--doubt > .icon {
+  color: var(--you);
+}
+
+.piece > .button {
+  align-self: flex-start;
+  margin: 0 0 4px;
+}
+
+.board__why {
+  height: 30px;
+  margin: 0 8px 8px;
+  padding: 0 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.board__why:focus-visible {
+  border-color: var(--you);
+  outline: 0;
+}
+
+/* In one piece there is nothing to tick: the words are beside what they do. */
+.card__foot > .board__why {
+  flex: 1;
+  min-width: 200px;
+  height: 28px;
+  margin: 0;
+  background: var(--bg);
+}
+
+/* Texts and code: a line each, what was said of it on the right of its name. */
+.board--lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.board--lines .piece__line {
+  padding-top: 5px;
+}
+
+.board__soft {
+  color: var(--soft);
+  font-size: 13.5px;
+}

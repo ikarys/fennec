@@ -150,7 +150,7 @@ pub enum Kind {
 
 /// How many works of the factory wait for the user.
 pub fn calls(backlog: &Backlog, all: &[Conversation]) -> usize {
-    let works = all.iter().filter(|c| c.job.is_some());
+    let works = all.iter().filter(|c| c.is_work());
     works.filter(|c| waits(backlog, c)).count()
 }
 
@@ -166,7 +166,7 @@ impl<'a> Factory<'a> {
         look: &Look,
         known: &[Known],
     ) -> Self {
-        let works: Vec<&Conversation> = all.iter().filter(|c| c.job.is_some()).collect();
+        let works: Vec<&Conversation> = all.iter().filter(|c| c.is_work()).collect();
         let folders = folders(all, team, library, backlog);
         let agent = team.agent(&look.agent).ok();
         let flow = team.flow(&look.flow).ok();
@@ -198,7 +198,7 @@ impl<'a> Factory<'a> {
         // A session only counts here for the task it has: it calls from its own list too.
         let sessions = all.iter().filter(|c| {
             let open = |todo: &Todo| !todo.is_done() && todo.link == c.id;
-            c.job.is_none() && Place::of(c) == Place::You && backlog.todos.iter().any(open)
+            !c.is_work() && Place::of(c) == Place::You && backlog.todos.iter().any(open)
         });
         let you = calls(backlog, all) + sessions.count();
         let waiting: Vec<&Conversation> = works
@@ -230,7 +230,7 @@ impl<'a> Factory<'a> {
 
 /// A session of the user works, or is in line: the factory waits.
 fn sessions_work(all: &[Conversation]) -> bool {
-    all.iter().any(|c| c.job.is_none() && c.phase.under_way())
+    all.iter().any(|c| !c.is_work() && c.phase.under_way())
 }
 
 /// What the factory does now.

@@ -8,11 +8,11 @@ use crate::factory::team::Team;
 use crate::plan::Frame;
 use crate::report::Outcome;
 use crate::text::plural;
-use crate::view::canvas::Face;
+use crate::view::canvas::{Face, Hand};
 use crate::view::entry::{Project, urgency};
 use crate::view::factory::Calendar;
 use crate::view::job::{holder, works};
-use crate::view::progress::{self, Mark};
+use crate::view::progress;
 use crate::view::standing::{Bucket, Sign, Standing, Tone};
 
 /// How many of the works that are over are shown.
@@ -58,15 +58,6 @@ pub struct Row {
     pub at: f64,
     /// What can be done from its line.
     pub can: Vec<Act>,
-}
-
-/// Someone a work goes through.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct Hand {
-    /// Who.
-    pub face: Face,
-    /// How far their part is.
-    pub mark: Mark,
 }
 
 /// What can be done from a line.
@@ -170,7 +161,7 @@ pub(super) fn lots<'a>(
 
 /// What every line says.
 pub(super) fn row(c: &Conversation) -> Row {
-    let job = c.job.as_ref();
+    let job = c.job.as_ref().filter(|_| c.is_work());
     let frame = c.frame.as_ref();
     let hand = |job: &crate::factory::job::Job, frame: &Frame| -> Vec<Hand> {
         let marks = progress::marks(c);
@@ -197,7 +188,7 @@ pub(super) fn row(c: &Conversation) -> Row {
             .as_deref()
             .map(|folder| Project::of(Some(folder)).label)
             .unwrap_or_default(),
-        face: holder(c),
+        face: job.map(|_| holder(c)).unwrap_or_default(),
         flow: job.map(|job| job.name.clone()).unwrap_or_default(),
         chain: job
             .zip(frame)
@@ -301,6 +292,7 @@ mod tests {
     use super::*;
     use crate::conversation::{Ending, Role};
     use crate::factory::job::Job;
+    use crate::view::progress::Mark;
 
     fn work(team: &Team) -> Conversation {
         let mut c = Conversation::new("c".into(), None, 0.0);
