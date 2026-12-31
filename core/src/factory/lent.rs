@@ -99,8 +99,15 @@ impl Job {
 
     /// Tells who does a step for one part that the others are not theirs. "" for a step done once.
     pub(super) fn scope(&self, part: &str) -> String {
-        let Some(title) = self.title_of(part) else {
+        if self.parts.is_empty() {
             return String::new();
+        }
+        let Some(title) = self.title_of(part) else {
+            return format!(
+                "This step is done once. Each {} of the plan has steps of its own: do only what this step says, and make \
+                 none of them here.\n",
+                self.part_name()
+            );
         };
         format!(
             "This step is done once for each {}. You do it for this one only: {title}. Leave the others as they are.\n",
@@ -540,6 +547,12 @@ mod tests {
     fn each_part_is_done_to_its_end_then_the_whole_is_read() {
         let mut c = session();
         assert!(!c.is_work() && c.commits_alone() && c.begin_work(4.0));
+        let first = c
+            .job
+            .as_ref()
+            .unwrap()
+            .brief("bible", &c.job.as_ref().unwrap().team[0].id);
+        assert!(first.contains("make none of them here"), "{first}");
         let task = c.frame.as_ref().unwrap().task("write.b").unwrap();
         assert_eq!(task.title, "Does write: Chapter b");
         assert!(task.proof.starts_with("All of b."));
