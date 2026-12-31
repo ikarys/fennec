@@ -5,13 +5,14 @@
 /* The words on top, over the whole width; what can be done with them under. */
 .composer__box {
   padding: 7px 7px 7px 13px;
-  background: var(--raised);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 4px;
 }
 
 .composer__box:focus-within {
   border-color: var(--you);
+  box-shadow: 0 0 0 4px var(--you-soft);
 }
 
 .composer__input {

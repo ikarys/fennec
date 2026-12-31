@@ -15,7 +15,7 @@ const ABOUT: Record<Looks["look"], string> = {
   role: "Orange is you, blue is the agent. Each tab and each kind of step has its colour.",
   ember: "Orange for what is on, what is yours and what can be pressed.",
   desert: "A dusk on the left, tinted grounds, a colour and a picture for each project.",
-  plain: "Greys: only what matters has a colour.",
+  plain: "Greys, and orange for what is yours and what is open.",
 };
 
 const THEMES: [Looks["theme"], string][] = [

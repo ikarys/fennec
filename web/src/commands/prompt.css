@@ -5,12 +5,21 @@
   font-weight: 450;
 }
 
-/* The text of a command, as the model gets it. */
+/* The text of a command, as the model gets it. In the colour of the user: it is their words. */
 .prompt {
   max-height: 300px;
   overflow: auto;
+  padding: 8px 12px;
   font-weight: 450;
   white-space: pre-wrap;
+  background: var(--you-soft);
+  border: 1px solid color-mix(in srgb, var(--you) 35%, transparent);
+  border-radius: 4px;
+}
+
+/* A block of code in a message has its own ground: this one keeps the colour of the user. */
+.said pre.prompt {
+  background: var(--you-soft);
 }
 
 .prompt mark {
