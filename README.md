@@ -100,7 +100,8 @@ until then.
    of your files and the others are removed.
 2. Ask for something big, or press the cup under the line, "I leave you to it": it does not start yet. It asks what it
    is missing, all at once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as
-   you like: nothing is built before you approve.
+   you like: nothing is built before you approve. The cup asks who does it: the agent on its own, or a
+   [workflow](#a-workflow-in-a-session).
 3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
    at a time.
 4. It calls you when it is finished, blocked or off track.
@@ -108,7 +109,8 @@ until then.
    files to stage, what changed in each, and a message to correct. Elsewhere, you put the files in your folder.
    In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The folder
    under the line spares you the question: "Files: auto in this session", or "always auto in this folder". It is then
-   lit, and files go in place after each answer, without a commit. Still asked: a file you changed meanwhile, what other agents
+   lit, and files go in place after each answer, without a commit. You can also choose it before the first message, beside
+   Go, or with "Always, in this session" where the question is asked. Still asked: a file you changed meanwhile, what other agents
    obey (`AGENTS.md`, `CLAUDE.md`, `.claude/`), and the commit at the end of a planned work.
    A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
    all its changes, or those since your last request, are one choice away.
@@ -118,6 +120,27 @@ until then.
 
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
 title line says so. What the agent writes in it counts once you accept it.
+
+### A workflow in a session
+
+For what is made of parts: the chapters of a story, the pictures of a series, the tasks of a feature. A team does each
+part, has it read by somebody else, then looks at the whole. You frame it, leave, and decide.
+
+1. Write what you want, press the cup and pick a workflow. These are ready to add, with the agents they need, and `Quick fix`, which has no parts:
+
+   | Workflow | Once | For each part | At the end |
+   |---|---|---|---|
+   | Feature | a design | code, then a review | the tests |
+   | Long text | the characters, the tone and the plot, in a file | written, then read against that file | the whole is read, and a chapter can go back |
+   | Image series | a reference picture, which you approve | drawn from it, then checked | you, in front of all of them |
+
+2. The plan has a line per part, and a brief that everyone gets. Correct it by talking, then press Go.
+3. A part that is stuck does not stop those that do not need it. After two refusals of the same step, you are called.
+4. At the end a board shows what each part gave. Keep it all, or tick what to do again and say why: the other parts stay
+   as they are. Nothing goes in your folder before you say "All good".
+5. The session goes on with its own agent, who knows what the team made.
+
+The steps, and which ones are done for each part, are changed in the drawing of the workflow, in the factory.
 
 ### On your machine
 
@@ -246,6 +269,7 @@ Every colour is written once, as `light-dark(day, night)` in `web/src/app/base.c
 
 The second screen of the bar on the left: agents that work without a session. You set them up, leave, and come back
 to decide. It opens on your tasks. "Start with a ready team" hires five of them and two workflows.
+A session can follow a workflow too: [how](#a-workflow-in-a-session).
 
 - **A task** is what is to be done: a title, a note, a project. Keep it for later, or give it to an agent, a workflow or
   a session with you. Where it stands is read from what it started, and accepting all the files of its work ticks it.
