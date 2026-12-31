@@ -32,6 +32,8 @@ pub struct Tab {
     pub label: &'static str,
     /// How many things it holds, when it matters.
     pub count: Option<usize>,
+    /// It waits for the word of the user.
+    pub calls: bool,
 }
 
 /// The parts of a conversation that made `previews` things to look at, in their order.
@@ -49,12 +51,14 @@ pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<T
             part,
             label,
             count: Some(count),
+            calls: false,
         })
     };
     let plain = |part, label| Tab {
         part,
         label,
         count: None,
+        calls: part == Part::Now && c.to_decide(),
     };
     [
         started.then(|| plain(Part::Log, "Chat")),
@@ -85,6 +89,7 @@ fn now(c: &Conversation, sheet: Option<&Sheet<'_>>) -> Option<&'static str> {
         None => (c.phase == Phase::Questions && !c.busy).then_some("Questions"),
         Some(Sheet::Plan { .. }) => Some("Plan"),
         Some(Sheet::Work { .. }) => Some("Work"),
+        Some(Sheet::Report { board: Some(_), .. }) => Some("Your turn"),
         Some(Sheet::Report { .. }) if c.phase == Phase::Blocked => Some("Question"),
         Some(Sheet::Report { .. }) => Some("Result"),
     }

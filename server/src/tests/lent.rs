@@ -69,17 +69,28 @@ fn blocked(question: &str) -> String {
     json!({ "status": "blocked", "summary": "stuck", "question": question }).to_string()
 }
 
+/// A chapter is written, in its own file.
+fn wrote(id: &str) -> String {
+    let (summary, shows) = (format!("wrote {id}"), format!("{id}.md"));
+    json!({ "status": "done", "summary": summary, "shows": shows }).to_string()
+}
+
 /// A story in two chapters, done, whose result waits for the user.
 fn told(place: &Place) -> String {
     story(place, false);
     let id = planned(place, "~/project", &["a", "b"]);
-    place.writes("a.md", "a", done("wrote a"));
+    place.writes("a.md", "a", wrote("a"));
     place.says(done("a holds"));
-    place.writes("b.md", "b", done("wrote b"));
+    place.writes("b.md", "b", wrote("b"));
     place.says(done("b holds"));
     place.says(OK);
     place.act(&id, "start", &json!({}));
-    assert_eq!(place.rest(&id)["phase"], "done");
+    let c = place.rest(&id);
+    assert_eq!(c["phase"], "done");
+    let board = &c["sheet"]["board"];
+    assert_eq!(board["heading"], "2 chapters, for you to decide");
+    let shown = |at: usize| board["pieces"][at]["shows"]["path"].as_str();
+    assert_eq!((shown(0), shown(1)), (Some("a.md"), Some("b.md")));
     id
 }
 
@@ -164,21 +175,22 @@ fn what_is_sent_back_is_done_again_and_nothing_else() {
     let id = told(&place);
     let before = place.prompts().len();
     // Names nobody knows are not a choice.
-    let hostile = json!({ "redo": ["../a", "write.a", "", "z"], "text": "again" });
+    let hostile =
+        json!({ "redo": [{ "part": "../a" }, { "part": "write.a" }, {}, { "part": "z" }] });
     let path = format!("/api/conversations/{id}/verdict");
     assert_eq!(place.post(&path, &hostile).status, 409);
     assert_eq!(place.post(&path, &json!({})).status, 409);
     place.writes("b.md", "b again", done("wrote b again"));
     place.says(done("b holds now"));
     place.says(OK);
-    let again = json!({ "redo": ["b", "z"], "text": "make it sad" });
+    let again = json!({ "redo": [{ "part": "b", "why": "make it sad" }, { "part": "z" }] });
     place.act(&id, "verdict", &again);
     let c = place.rest(&id);
     assert_eq!(c["phase"], "done");
     let prompts = place.prompts();
     assert_eq!(prompts.len(), before + 4);
     assert!(prompts[before].contains("make it sad") && prompts[before].contains("Chapter b"));
-    assert!(log(&c).contains(&"make it sad"));
+    assert!(log(&c).contains(&"Chapter b: make it sad"));
     assert_eq!(
         fs::read_to_string(place.copy(&id, "work").join("a.md")).unwrap(),
         "a"
@@ -258,4 +270,39 @@ fn a_workflow_that_is_gone_or_empty_starts_nothing() {
     assert_eq!(place.post(&path, &empty).status, 409);
     assert_eq!(place.show(&id)["phase"], "chat");
     assert!(place.prompts().is_empty());
+}
+
+#[test]
+fn the_menu_lists_the_workflows_and_adds_one_that_is_ready() {
+    let place = Place::new();
+    let launch = || place.get("/api/factory/launch").body;
+    let ready = |id: &str| place.post("/api/factory/ready", &json!({ "id": id }));
+    assert_eq!(launch()["flows"], json!([]));
+    assert_eq!(launch()["ready"].as_array().unwrap().len(), 4);
+    assert_eq!(ready("../long-text").status, 409);
+    let added = ready("long-text");
+    assert_eq!(added.status, 200);
+    assert_eq!(ready("long-text").status, 409, "it is there");
+    let flows = launch()["flows"].clone();
+    assert_eq!(
+        flows,
+        json!([{ "id": added.body["id"], "name": "Long text", "about": "4 steps" }])
+    );
+
+    let id = place.conversation("");
+    place.says(chapters(&["a", "b"]));
+    let leaves = json!({ "text": "a story", "flow": added.body["id"] });
+    place.act(&id, "handoff", &leaves);
+    let c = place.until(&id, |c| c["phase"] == "ready");
+    let crew = &c["crew"];
+    assert_eq!(
+        (&crew["flow"], &crew["parts"]),
+        (&json!("Long text"), &json!("2 chapters, each on its own"))
+    );
+    assert_eq!(crew["legs"][1]["times"], 2);
+    // Removed meanwhile: the plan still shows, and does not start.
+    place.team(|team| team.flows.clear());
+    assert_eq!(place.show(&id)["crew"], Value::Null);
+    let start = place.post(&format!("/api/conversations/{id}/start"), &json!({}));
+    assert!(start.status >= 400);
 }

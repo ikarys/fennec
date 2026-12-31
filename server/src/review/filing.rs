@@ -4,12 +4,14 @@ use std::path::Path;
 
 use fennec_core::conversation::{Conversation, Phase, Refused};
 use fennec_core::filing::{Filing, waits_anyway};
+use fennec_core::view::pick::Pick;
 
 use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::review::accept::{self, Decision};
 use crate::review::git::Repository;
 use crate::store::now;
+use crate::workspace::folders;
 
 /// What the user chose for a session. `None` when there is nothing to choose: it has no folder, or the factory has it.
 pub fn of(app: &Fennec, c: &Conversation) -> Option<Filing> {
@@ -21,6 +23,22 @@ pub fn of(app: &Fennec, c: &Conversation) -> Option<Filing> {
     } else {
         Filing::Ask
     })
+}
+
+/// The choices of a session that is not started yet: `chosen` in this folder, unless the user trusts all of its
+/// sessions. None without a folder.
+pub fn before(app: &Fennec, folder: &str, chosen: Option<Filing>) -> Result<Vec<Pick>> {
+    if folder.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let folder = folders::open(&app.config.home, folder)?;
+    let trusted = app.trusted.read().contains(&folder.display().to_string());
+    let filing = match chosen {
+        Some(filing) => filing,
+        None if trusted => Filing::Always,
+        None => Filing::Ask,
+    };
+    Ok(filing.picks())
 }
 
 /// Keeps what the user chose. The files that wait already go too.
@@ -59,7 +77,8 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
         Phase::Done => proved() && Repository::of(source).is_none(),
         _ => false,
     };
-    if !ripe || c.at_rest().is_err() || matches!(of(app, &c), None | Some(Filing::Ask)) {
+    let chosen = of(app, &c).filter(|filing| *filing != Filing::Ask);
+    if !ripe || c.at_rest().is_err() || chosen.is_none() {
         return Ok(());
     }
     let copies = app.store.copies(id);
@@ -74,6 +93,7 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
     let decision = Decision {
         paths: Some(paths),
         commit: None,
+        alone: chosen,
     };
     let Err(error) = accept::accept(app, id, &decision) else {
         return Ok(());

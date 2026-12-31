@@ -37,18 +37,22 @@ impl Handed {
         if name.is_empty() || name.starts_with('.') || name.contains(odd) {
             return None;
         }
-        let ending = name.rsplit_once('.').map_or("", |(_, ending)| ending);
-        let is_picture = PICTURES.iter().any(|one| ending.eq_ignore_ascii_case(one));
         Some(Self {
             path: path.into(),
             name: name.into(),
-            kind: if is_picture {
+            kind: if is_picture(name) {
                 Kind::Picture
             } else {
                 Kind::File
             },
         })
     }
+}
+
+/// Whether a page shows this file as a picture.
+pub fn is_picture(path: &str) -> bool {
+    let ending = path.rsplit_once('.').map_or("", |(_, ending)| ending);
+    PICTURES.iter().any(|one| ending.eq_ignore_ascii_case(one))
 }
 
 /// The words of a message, and the files it names at its end. A path inside a sentence stays there.

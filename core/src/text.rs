@@ -29,6 +29,15 @@ pub fn shorten(text: &str, width: usize) -> String {
     kept
 }
 
+/// The same text, starting with a capital.
+pub fn capital(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next();
+    first.map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
+}
+
 /// `count` with its word, plural when needed: "1 file", "3 files".
 pub fn plural(count: usize, word: &str) -> String {
     format!("{count} {word}{}", if count == 1 { "" } else { "s" })

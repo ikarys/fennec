@@ -8,11 +8,11 @@ use crate::factory::team::Team;
 use crate::plan::Frame;
 use crate::report::Outcome;
 use crate::text::plural;
-use crate::view::canvas::Face;
+use crate::view::canvas::{Face, Hand};
 use crate::view::entry::{Project, urgency};
 use crate::view::factory::Calendar;
 use crate::view::job::{holder, works};
-use crate::view::progress::{self, Mark};
+use crate::view::progress;
 use crate::view::standing::{Bucket, Sign, Standing, Tone};
 
 /// How many of the works that are over are shown.
@@ -58,15 +58,6 @@ pub struct Row {
     pub at: f64,
     /// What can be done from its line.
     pub can: Vec<Act>,
-}
-
-/// Someone a work goes through.
-#[derive(Debug, PartialEq, Eq, Serialize)]
-pub struct Hand {
-    /// Who.
-    pub face: Face,
-    /// How far their part is.
-    pub mark: Mark,
 }
 
 /// What can be done from a line.
@@ -301,6 +292,7 @@ mod tests {
     use super::*;
     use crate::conversation::{Ending, Role};
     use crate::factory::job::Job;
+    use crate::view::progress::Mark;
 
     fn work(team: &Team) -> Conversation {
         let mut c = Conversation::new("c".into(), None, 0.0);

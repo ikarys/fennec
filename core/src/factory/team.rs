@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::conversation::{Conversation, Refused};
-use crate::factory::agent::{Agent, FACES, HUES, LIMITS, Rights};
+use crate::factory::agent::{Agent, FACES, HUES, LIMITS};
 use crate::factory::graph::{END, Edge, Graph, ME, Node, START};
 use crate::text::shorten;
 
@@ -308,58 +308,6 @@ impl Team {
         Ok(added)
     }
 
-    /// Hires a team that is ready, with two workflows, when there is nothing yet. None of them wakes up by itself.
-    pub fn start_up(&mut self, now: f64) -> Result<(), Refused> {
-        if !self.agents.is_empty() || !self.flows.is_empty() {
-            return Err(Refused("there is a team already"));
-        }
-        let mut ids = Vec::new();
-        for (name, role, face, may, limit, mission, done) in STARTERS {
-            let id = self.hire();
-            let agent = self.agent_mut(&id)?;
-            (agent.name, agent.role, agent.face) = (name.into(), role.into(), face.into());
-            (agent.mission, agent.done) = (mission.into(), done.into());
-            (agent.may, agent.limit) = (may, limit);
-            agent.turn(true, now)?;
-            ids.push(id);
-        }
-        let step = |at: usize, who: usize, does: &str| {
-            Node::step(
-                &format!("s{at}"),
-                ids.get(who).map_or(ME, String::as_str),
-                does,
-            )
-        };
-        for (name, graph) in [
-            (
-                "Feature",
-                Graph::line(&[
-                    (step(1, 0, "Draws the screen and its states"), ""),
-                    (step(2, 1, "Compares the drawing with the request"), "s1"),
-                    (step(3, 2, "Builds what was checked"), ""),
-                    (step(4, 3, "Reads it again and looks for what breaks"), "s3"),
-                    (step(5, 4, "Tests it, edge cases included"), "s3"),
-                ]),
-            ),
-            (
-                "Quick fix",
-                Graph::line(&[
-                    (step(1, 2, "Reproduces the bug, then fixes it"), ""),
-                    (step(2, 4, "Keeps the bug in a test"), "s1"),
-                ]),
-            ),
-        ] {
-            let id = self.free_id("w");
-            self.flows.push(Workflow {
-                id,
-                name: name.into(),
-                graph,
-                ..Workflow::default()
-            });
-        }
-        Ok(())
-    }
-
     /// Why a work in line cannot start, "" when it can. An agent who left does not hold what it was given.
     pub fn holds(&self, work: &Conversation) -> String {
         let turn = work.job.as_ref().map(|job| job.turn(work.frame.as_ref()));
@@ -373,72 +321,11 @@ impl Team {
     }
 
     /// An id nothing ever had.
-    fn free_id(&mut self, kind: &str) -> String {
+    pub(super) fn free_id(&mut self, kind: &str) -> String {
         self.made += 1;
         format!("{kind}{}", self.made)
     }
 }
-
-/// Reads only.
-const READS: Rights = Rights {
-    write: false,
-    run: true,
-    commit: false,
-};
-/// Changes files.
-const WRITES: Rights = Rights {
-    write: true,
-    ..READS
-};
-
-/// The first team: name, role, portrait, rights, minutes, mission, what shows that it is done.
-const STARTERS: [(&str, &str, &str, Rights, u32, &str, &str); 5] = [
-    (
-        "Iris",
-        "Designer",
-        "artist-palette",
-        WRITES,
-        60,
-        "Draw the screen and all its states before anyone codes it, in the style the project already has.",
-        "Each state that was asked for can be seen.",
-    ),
-    (
-        "Hugo",
-        "Checker",
-        "clipboard",
-        READS,
-        30,
-        "Compare what is proposed with what was asked.",
-        "Each point of the request is covered, or refused with its reason.",
-    ),
-    (
-        "Sam",
-        "Developer",
-        "hammer-and-wrench",
-        WRITES,
-        120,
-        "Write the smallest change that does what was asked, the way the project already does things.",
-        "What was asked works, and what worked before still does.",
-    ),
-    (
-        "Vera",
-        "Reviewer",
-        "magnifying-glass-tilted-left",
-        READS,
-        30,
-        "Read the change again and look for what breaks.",
-        "Each remark names a file and a concrete case.",
-    ),
-    (
-        "Ada",
-        "Tests",
-        "test-tube",
-        WRITES,
-        60,
-        "Write the missing tests on what just changed, edge cases included, and run them.",
-        "The new tests pass, and fail when the change is taken out.",
-    ),
-];
 
 /// Adds a step. Who only reads can only say yes or no: its no goes to the last one who made something.
 fn add(graph: &mut Graph, agents: &[Agent], who: &str, spot: Spot) -> String {
@@ -577,11 +464,12 @@ mod tests {
     fn a_step_done_once_never_breaks_the_parts() {
         let mut team = team();
         let flow = team.flows[0].id.clone();
-        let each = |id: &str| Edit::Each {
+        let set = |id: &str, each| Edit::Each {
             id: id.into(),
-            each: true,
+            each,
         };
-        team.edit(&flow, each("s3")).unwrap();
+        let each = |id: &str| set(id, true);
+        team.edit(&flow, set("s4", false)).unwrap();
         let before = team.clone();
         assert_eq!(team.edit(&flow, each("s5")), Err(BROKEN));
         assert_eq!(team, before, "a refusal changes nothing");

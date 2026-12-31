@@ -104,6 +104,9 @@ pub struct Message {
     /// From there on, the model reads a summary of all that is above.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub summed: bool,
+    /// Files went in the folder without a question, because the user chose so for this session.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unasked: bool,
 }
 
 impl Message {
@@ -120,6 +123,7 @@ impl Message {
             failed: false,
             midway: false,
             summed: false,
+            unasked: false,
         }
     }
 
@@ -688,6 +692,8 @@ impl Conversation {
                 (Outcome::Blocked, Phase::Blocked)
             }
             Ending::OffTrack { error } => {
+                // Whatever they agreed on, this is another result.
+                self.job.iter_mut().for_each(|job| job.agreed = false);
                 if !error.is_empty() {
                     self.fail(&format!("Mission error: {error}"), now);
                 }

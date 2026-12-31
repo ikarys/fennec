@@ -24,6 +24,10 @@ pub struct Composer<'a> {
     pub can_stop: bool,
     /// The work can be handed over.
     pub can_hand_over: bool,
+    /// Nothing was said yet: it is handed over with words, or not at all.
+    pub wants_words: bool,
+    /// The workflow of a team that was stopped before its end, and that can go on. "" otherwise.
+    pub unfinished: &'a str,
 }
 
 /// A message that waits.
@@ -106,10 +110,12 @@ impl<'a> Composer<'a> {
                 .collect(),
             can_stop: runs,
             // A work of the factory is handed over already.
-            can_hand_over: !runs
-                && !c.is_work()
-                && matches!(c.phase, Phase::Chat | Phase::Done)
-                && !c.messages.is_empty(),
+            can_hand_over: !runs && !c.is_work() && matches!(c.phase, Phase::Chat | Phase::Done),
+            wants_words: c.messages.is_empty(),
+            unfinished: match c.lent() {
+                Some(job) if !runs && c.unfinished() => &job.name,
+                _ => "",
+            },
         }
     }
 }
@@ -211,7 +217,8 @@ mod tests {
         let said = |c: &mut Conversation| c.say(Role::User, "x", 1.0);
         let idle = composer(Phase::Chat, said);
         assert_eq!((idle.can_stop, idle.can_hand_over), (false, true));
-        assert!(!composer(Phase::Chat, |_| ()).can_hand_over);
+        let fresh = composer(Phase::Chat, |_| ());
+        assert!(fresh.can_hand_over && fresh.wants_words && !idle.wants_words);
         let busy = composer(Phase::Chat, |c| {
             said(c);
             c.busy = true

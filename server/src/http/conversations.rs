@@ -6,6 +6,8 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use fennec_core::changes::Passage;
+use fennec_core::conversation::Phase;
+use fennec_core::factory::lent::Redo;
 use fennec_core::filing::Filing;
 use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
@@ -13,6 +15,7 @@ use fennec_core::reading::Since;
 use fennec_core::step::Detail;
 use fennec_core::view::care::Care;
 use fennec_core::view::context::Gauge;
+use fennec_core::view::crew::Crew;
 use fennec_core::view::entry::key_of;
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
@@ -51,6 +54,8 @@ struct Shown<'a> {
     /// The conversation.
     #[serde(flatten)]
     item: Item<'a>,
+    /// The team that will do its plan, when it follows a workflow.
+    crew: Option<Crew<'a>>,
     /// The group it is in, "" for none.
     group: &'a str,
     /// The groups of its project.
@@ -110,6 +115,18 @@ pub struct New {
     group: String,
     /// The first message, "" when it is not known yet. It is said after: here, only one that cannot be said is refused.
     text: String,
+    /// Who puts its files in its folder, as for the other sessions of this folder when absent.
+    filing: Option<Filing>,
+}
+
+/// A session that is not started yet.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Coming {
+    /// Its folder, "" for none.
+    folder: String,
+    /// What the user chose, when they did.
+    chosen: Option<Filing>,
 }
 
 /// The changes of a file.
@@ -146,15 +163,12 @@ pub struct Leaving {
 /// What the user says of the result of a team.
 #[derive(Debug, Deserialize)]
 pub struct Verdict {
-    /// The parts to do again. Empty when all is good, or when the work is in one piece.
+    /// The parts to do again, each with what to change. Empty when all is good.
     #[serde(default)]
-    redo: Vec<String>,
+    redo: Vec<Redo>,
     /// All is good.
     #[serde(default)]
     good: bool,
-    /// What to change in them.
-    #[serde(default)]
-    text: String,
 }
 
 /// A message that waits.
@@ -220,9 +234,20 @@ pub struct Settings {
 pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode, Json<Value>)> {
     let made = blocking(app, move |app| {
         let c = library::start(app, &new.source, &new.group, &new.text)?;
+        if let Some(filing) = new.filing.filter(|_| c.source.is_some()) {
+            filing::choose(app, &c.id, filing)?;
+        }
         shown(app, &c.id)
     });
     Ok((StatusCode::CREATED, Json(made.await?)))
+}
+
+/// Who can put the files of a new session in its folder.
+pub async fn filing(State(app): App, Query(coming): Query<Coming>) -> Result<Json<Vec<Pick>>> {
+    let picks = blocking(app, move |app| {
+        filing::before(app, &coming.folder, coming.chosen)
+    });
+    picks.await.map(Json)
 }
 
 /// One conversation.
@@ -349,11 +374,10 @@ pub async fn judge(
 ) -> Result<Json<Value>> {
     act(app, id, move |app, id| {
         if verdict.good {
-            app.store.change(id, |c| Ok(c.agree()?))?;
+            app.store.change(id, |c| Ok(c.agree(now())?))?;
             return mission::file(app, id);
         }
-        app.store
-            .change(id, |c| Ok(c.redo(&verdict.redo, &verdict.text, now())?))
+        app.store.change(id, |c| Ok(c.redo(&verdict.redo, now())?))
     })
     .await
 }
@@ -582,7 +606,12 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
     let copies = app.store.copies(id);
     let pages = pages::made(&c, &copies, app.config.port);
     let library = app.library.read();
+    let team = app.factory.read();
+    let planned = c.frame.as_ref().filter(|_| c.phase == Phase::Ready);
+    // A workflow removed meanwhile: "Go" says so.
+    let flow = team.flow(&c.flow).ok().zip(planned);
     let shown = Shown {
+        crew: flow.map(|(flow, frame)| Crew::of(flow, &team.agents, &frame.tasks)),
         item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
         group: library.group_of(id),
         groups: library.groups(key_of(&c)),

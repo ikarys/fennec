@@ -77,7 +77,9 @@ pub struct Node<'a> {
 impl<'a> Approval<'a> {
     /// The card of a conversation, when files wait.
     pub fn of(c: &'a Conversation, place: Place) -> Option<Self> {
-        let decides = c.phase.reviewable() && c.undecided();
+        // What a team made is looked at first. One the user stopped gives what it has.
+        let looked_at = c.phase == Phase::Chat || !c.unread_result();
+        let decides = c.phase.reviewable() && c.undecided() && looked_at;
         (!c.pending.is_empty()).then(|| Self {
             place,
             tree: tree(&c.pending, &|change| c.seen(change)),

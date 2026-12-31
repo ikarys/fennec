@@ -1,15 +1,27 @@
 //! A team lent to a session: it takes the plan the user approved, does it part by part, and gives the place back.
 
+use serde::Deserialize;
+
 use crate::conversation::{Conversation, Message, Phase, Refused, Role};
 use crate::factory::agent::Agent;
 use crate::factory::graph::{END, Graph, ME};
-use crate::factory::job::{Job, Pass};
+use crate::factory::job::{APPROVE, Job, Pass};
 use crate::factory::team::Workflow;
 use crate::plan::{MAX_TASKS, Task, TaskStatus};
 use crate::prompts;
 
 /// What the user means when they send a part back without a word.
 const OTHERWISE: &str = "The user wants another version of it.";
+
+/// A part of a result that the user sends back.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Redo {
+    /// Its id, "" for a work in one piece.
+    pub part: String,
+    /// What to change, "" for just another version.
+    pub why: String,
+}
 
 /// What one part is called, when nobody gave it a name.
 fn named(part: &str) -> &str {
@@ -79,7 +91,7 @@ impl Job {
     }
 
     /// The title of a part.
-    pub(super) fn title_of(&self, part: &str) -> Option<&str> {
+    pub(crate) fn title_of(&self, part: &str) -> Option<&str> {
         let mut parts = self.parts.iter();
         let found = parts.find(|one| one.id == part);
         found.map(|part| part.title.as_str())
@@ -211,7 +223,9 @@ impl Conversation {
         if !job.session {
             return;
         }
-        (job.agreed, job.told) = (false, false);
+        job.told = false;
+        // Their yes to the last step was a yes to the whole: there is nothing left to do.
+        job.agreed &= frame.all_settled();
         if job.drawn.is_some() {
             return;
         }
@@ -229,52 +243,87 @@ impl Conversation {
         }
     }
 
+    /// Whether the result of a team is in front of the user, to keep it or to send parts of it back: at its end, or at a
+    /// step that looks at all the parts and waits for their word.
+    pub fn to_decide(&self) -> bool {
+        let Some(job) = self.lent() else {
+            return false;
+        };
+        match self.phase {
+            Phase::Done | Phase::OffTrack => !job.agreed,
+            Phase::Blocked => self.awaited().is_some_and(|(step, _)| {
+                let about = |id: &String| !job.part_of(id).is_empty();
+                let mut graph = job.graph.iter();
+                !about(&step) && graph.any(|graph| graph.before(&step).iter().any(about))
+            }),
+            _ => false,
+        }
+    }
+
     /// The user has nothing to send back.
-    pub fn agree(&mut self) -> Result<(), Refused> {
+    pub fn agree(&mut self, now: f64) -> Result<(), Refused> {
         self.at_rest()?;
-        let ended = matches!(self.phase, Phase::Done | Phase::OffTrack);
-        let job = self.job.as_mut().filter(|job| job.session && ended);
-        job.ok_or(Refused("there is no result to look at now"))?
-            .agreed = true;
+        if !self.to_decide() {
+            return Err(Refused("there is no result to look at now"));
+        }
+        if self.phase == Phase::Blocked {
+            self.decide(APPROVE, now);
+        } else if let Some(job) = &mut self.job {
+            job.agreed = true;
+        }
         Ok(())
     }
 
-    /// Sends parts of the result back, with what to change. The others stay as they are.
-    pub fn redo(&mut self, parts: &[String], text: &str, now: f64) -> Result<(), Refused> {
+    /// Sends parts of the result back, each with what to change. The others stay as they are.
+    pub fn redo(&mut self, wanted: &[Redo], now: f64) -> Result<(), Refused> {
         self.at_rest()?;
         let nothing = Refused("pick what to do again first");
-        let known = self.lent().ok_or(nothing)?;
-        let known = |id: &&String| known.parts.iter().any(|part| part.id == **id);
-        let parts: Vec<String> = parts.iter().filter(known).cloned().collect();
-        let whole = self.lent().is_some_and(|job| job.parts.is_empty());
-        if parts.is_empty() && !whole {
+        let job = self.lent().ok_or(nothing)?;
+        let known = |one: &&Redo| {
+            // Without parts, there is only the whole to do again.
+            (job.parts.is_empty() && one.part.is_empty()) || job.title_of(&one.part).is_some()
+        };
+        let wanted: Vec<&Redo> = wanted.iter().filter(known).collect();
+        if wanted.is_empty() {
             return Err(nothing);
         }
-        let text = Some(text.trim()).filter(|text| !text.is_empty());
-        let note = text.unwrap_or(OTHERWISE);
-        let asked =
-            matches!(self.phase, Phase::Blocked) && self.awaited().is_some_and(|(_, back)| back);
-        if asked {
-            self.decide_on(note, &parts, now);
-        } else {
-            let ended = matches!(self.phase, Phase::Done | Phase::OffTrack);
-            let (Some(job), Some(frame), true) = (&mut self.job, &mut self.frame, ended) else {
-                return Err(Refused("there is no result to look at now"));
-            };
-            let back = job.starts(&parts);
+        if !self.to_decide() {
+            return Err(Refused("there is no result to look at now"));
+        }
+        let asked = self.awaited().filter(|_| self.phase == Phase::Blocked);
+        let asked = asked.map(|(step, _)| step);
+        let (Some(job), Some(frame)) = (&mut self.job, &mut self.frame) else {
+            return Err(nothing);
+        };
+        let mut said = Vec::new();
+        for Redo { part, why } in wanted {
+            let why = Some(why.trim()).filter(|why| !why.is_empty());
+            let parts = std::slice::from_ref(part);
+            let back = asked.as_ref().map(|step| job.returns(step, parts));
+            let back = back.filter(|back| !back.is_empty());
+            let back = back.unwrap_or_else(|| job.starts(parts));
             job.undo(frame, &back);
+            let title = job.title_of(part).map(|title| format!("{title}: "));
+            said.push(title.unwrap_or_default() + why.unwrap_or("do it again"));
+            // One for each: who does a part again only reads what is said of it.
             job.trail.push(Pass {
-                step: END.into(),
+                step: asked.clone().unwrap_or_else(|| END.into()),
                 who: ME.into(),
-                note: note.into(),
+                note: why.unwrap_or(OTHERWISE).into(),
                 back,
                 ..Pass::default()
             });
-            self.enqueue(now);
         }
-        if let Some(text) = text {
-            self.messages.push(Message::new(Role::User, text, now));
+        if let Some(step) = &asked
+            && let Some(task) = frame.task_mut(step)
+        {
+            // Their own step asks again, whatever it was drawn after.
+            task.status = TaskStatus::Todo;
+            task.options.clear();
         }
+        self.enqueue(now);
+        self.messages
+            .push(Message::new(Role::User, said.join("\n"), now));
         Ok(())
     }
 
@@ -391,6 +440,15 @@ mod tests {
             graph,
         };
         (flow, team.agents)
+    }
+
+    /// These parts, sent back for the same reason.
+    fn again(parts: &[&str], why: &str) -> Vec<Redo> {
+        let one = |part: &&str| Redo {
+            part: (*part).into(),
+            why: why.into(),
+        };
+        parts.iter().map(one).collect()
     }
 
     fn part(id: &str, after: &[&str]) -> Task {
@@ -533,8 +591,8 @@ mod tests {
         step(&mut c, ItemStatus::Refused, &["nope"]);
         assert_eq!(next(&c), "");
         c.end_work(Ending::Blocked, &[], 13.0);
-        assert!(c.redo(&["nope".into()], "", 14.0).is_err());
-        c.redo(&["d".into()], "it rains", 14.0).unwrap();
+        assert!(c.redo(&again(&["nope"], ""), 14.0).is_err());
+        c.redo(&again(&["d"], "it rains"), 14.0).unwrap();
         assert_eq!((c.phase, next(&c)), (Phase::Queued, "write.d".into()));
         let job = c.job.as_ref().unwrap();
         let told = job.brief("write.d", &job.team[0].id);
@@ -590,19 +648,52 @@ mod tests {
     fn the_user_sends_back_parts_of_the_result_or_agrees() {
         let mut c = session();
         c.begin_work(4.0);
-        assert!(c.agree().is_err() && c.redo(&["a".into()], "", 5.0).is_err());
+        assert!(c.agree(5.0).is_err() && c.redo(&again(&["a"], ""), 5.0).is_err());
         all(&mut c);
         finish(&mut c);
         assert!(c.unread_result());
-        c.agree().unwrap();
-        assert!(!c.unread_result());
-        assert!(c.redo(&[], "x", 21.0).is_err());
-        c.redo(&["a".into(), "b".into()], " ", 21.0).unwrap();
+        assert!(c.redo(&again(&[""], "x"), 21.0).is_err());
+        let each = [again(&["a"], "sadder"), again(&["b"], " ")].concat();
+        c.redo(&each, 21.0).unwrap();
+        assert_eq!(
+            c.messages.last().unwrap().text,
+            "Chapter a: sadder\nChapter b: do it again"
+        );
+        let told = |step: &str| {
+            let job = c.job.as_ref().unwrap();
+            job.brief(step, &job.team[0].id)
+        };
+        assert!(told("write.a").contains("sadder") && !told("write.b").contains("sadder"));
         assert!(c.begin_work(22.0) && c.unread_result());
         assert_eq!(
             all(&mut c),
             ["write.a", "read.a", "write.b", "read.b", "whole"]
         );
+        finish(&mut c);
+        c.agree(23.0).unwrap();
+        assert!(!c.unread_result() && c.agree(24.0).is_err());
+    }
+
+    #[test]
+    fn a_yes_to_the_last_step_is_a_yes_to_the_whole() {
+        let mut c = session();
+        c.begin_work(4.0);
+        while next(&c) != "whole" {
+            step(&mut c, ItemStatus::Done, &[]);
+        }
+        step(&mut c, ItemStatus::Refused, &["nope"]);
+        c.end_work(Ending::Blocked, &[], 13.0);
+        assert!(c.to_decide());
+        c.agree(14.0).unwrap();
+        assert!(c.begin_work(15.0));
+        finish(&mut c);
+        assert!(!c.unread_result(), "they are not asked twice");
+        let off = Ending::OffTrack {
+            error: String::new(),
+        };
+        c.phase = Phase::Working;
+        c.end_work(off, &[], 16.0);
+        assert!(c.to_decide(), "what went wrong is another result");
     }
 
     #[test]
@@ -620,7 +711,7 @@ mod tests {
         c.begin_work(4.0);
         assert_eq!(all(&mut c), ["bible", "write", "read", "whole"]);
         finish(&mut c);
-        c.redo(&[], "shorter", 21.0).unwrap();
+        c.redo(&again(&[""], "shorter"), 21.0).unwrap();
         assert_eq!(all(&mut c), ["write", "read", "whole"]);
     }
 

@@ -8,6 +8,7 @@ use fennec_core::factory::agent::Change;
 use fennec_core::factory::backlog::Rewrite;
 use fennec_core::factory::team::{Edit, Team};
 use fennec_core::view::factory::{Factory, Look};
+use fennec_core::view::launch::Launch;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -27,6 +28,13 @@ type App = State<Arc<Fennec>>;
 pub struct Switch {
     /// On, or off.
     on: bool,
+}
+
+/// A workflow that is ready.
+#[derive(Debug, Deserialize)]
+pub struct Wanted {
+    /// Which one.
+    id: String,
 }
 
 /// A task the user writes.
@@ -95,6 +103,20 @@ pub async fn start_up(State(app): App, Body(_): Body<Value>) -> Result<Json<Valu
         Ok(String::new())
     })
     .await
+}
+
+/// Who a session can hand its work to.
+pub async fn launch(State(app): App) -> Result<Json<Value>> {
+    let read = blocking(app, |app| {
+        serde_json::to_value(Launch::of(&app.factory.read()))
+            .map_err(|error| ApiError::new(500, error.to_string()))
+    });
+    read.await.map(Json)
+}
+
+/// Adds a workflow that is ready, and hires who it needs.
+pub async fn add_ready(State(app): App, Body(wanted): Body<Wanted>) -> Result<Json<Value>> {
+    team(app, move |team| Ok(team.add_ready(&wanted.id, now())?)).await
 }
 
 /// Adds an agent.

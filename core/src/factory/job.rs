@@ -8,6 +8,7 @@ use crate::conversation::{Conversation, Phase, Role};
 use crate::factory::agent::Agent;
 use crate::factory::graph::{Graph, ME, Node};
 use crate::factory::team::Workflow;
+use crate::handed;
 use crate::plan::{Choice, Frame, Task, TaskStatus};
 use crate::prompts;
 use crate::report::{ItemResult, ItemStatus};
@@ -18,7 +19,9 @@ const REFUSALS: usize = 2;
 /// Longest name of a work.
 const TITLE_WIDTH: usize = 90;
 /// The user's yes to a step.
-const APPROVE: &str = "Approve";
+pub(super) const APPROVE: &str = "Approve";
+/// The user's no to a step, without a word.
+const ANOTHER: &str = "Another version";
 /// The user's yes to what was refused.
 const GO_ON: &str = "Go on as it is";
 /// The user's no, for the reason that was given.
@@ -139,6 +142,13 @@ impl Job {
         current.map_or(self.who.as_str(), |task| task.who.as_str())
     }
 
+    /// The file that shows best what a step gave, the last time it was done.
+    pub(crate) fn shown(&self, step: &str) -> Option<&str> {
+        let mut passes = self.trail.iter();
+        let pass = passes.rfind(|pass| pass.step == step && pass.ok)?;
+        Some(pass.shows.as_str()).filter(|path| !path.is_empty())
+    }
+
     /// Who takes part, in the order of the steps.
     fn hands(&self) -> impl DoubleEndedIterator<Item = &Agent> {
         let steps = self.graph.as_ref().map(Graph::steps).unwrap_or_default();
@@ -242,7 +252,7 @@ impl Job {
 
     /// The steps that get back what this one refuses. One that looks at several parts names those it refuses: empty when
     /// it names none of them.
-    fn returns(&self, step: &str, parts: &[String]) -> Vec<String> {
+    pub(super) fn returns(&self, step: &str, parts: &[String]) -> Vec<String> {
         let Some(graph) = &self.graph else {
             return Vec::new();
         };
@@ -294,7 +304,7 @@ impl Job {
     }
 
     /// Name of someone, as the others know them.
-    pub(super) fn name_of(&self, who: &str) -> &str {
+    pub(crate) fn name_of(&self, who: &str) -> &str {
         if who == ME {
             "the user"
         } else {
@@ -504,12 +514,25 @@ impl Conversation {
 
     /// Asks the user for their yes, when their turn comes in a workflow.
     pub fn call(&mut self, step: &str) {
+        let job = self.job.as_ref();
+        let graph = job.and_then(|job| job.graph.as_ref());
+        let before = graph.map(|graph| graph.prev(step)).unwrap_or_default();
+        let mut shown = before.iter().filter_map(|id| job?.shown(id));
+        let picture = shown.find(|path| handed::is_picture(path)).unwrap_or("");
+        let picture = picture.to_owned();
+        // One step gets it back: a word is not needed to ask it for something else.
+        let returns = graph.is_some_and(|graph| graph.backs_of(step).count() == 1);
         let Some(task) = self.frame.as_mut().and_then(|frame| frame.task_mut(step)) else {
             return;
         };
         task.status = TaskStatus::Blocked;
         task.question.clone_from(&task.title);
-        task.options = choices(&[APPROVE]);
+        task.picture = picture;
+        task.options = choices(if returns {
+            &[APPROVE, ANOTHER]
+        } else {
+            &[APPROVE]
+        });
     }
 
     /// What typing words does, when a yes or a no is waited for: "" when it is not.
@@ -523,7 +546,7 @@ impl Conversation {
 
     /// The step that waits for a yes or a no of the user, and whether a no sends it back to somebody. The others wait for
     /// their turn to ask.
-    pub(super) fn awaited(&self) -> Option<(String, bool)> {
+    pub(crate) fn awaited(&self) -> Option<(String, bool)> {
         let (job, frame) = (self.job.as_ref()?, self.frame.as_ref()?);
         let step = frame.first_blocked()?;
         if step.who != ME && !job.stuck.contains(&step.id) {
@@ -535,11 +558,6 @@ impl Conversation {
 
     /// Takes the user's yes or no. False when none was waited for.
     pub(crate) fn decide(&mut self, text: &str, now: f64) -> bool {
-        self.decide_on(text, &[], now)
-    }
-
-    /// The same, for the parts the user names: all of them when they name none.
-    pub(super) fn decide_on(&mut self, text: &str, parts: &[String], now: f64) -> bool {
         let Some((step, returns)) = self.awaited() else {
             return false;
         };
@@ -553,7 +571,6 @@ impl Conversation {
         let reason = refused.map(|pass| pass.note.clone());
         let back = match refused {
             _ if yes => Vec::new(),
-            _ if !parts.is_empty() => job.returns(&step, parts),
             Some(pass) if !said && !pass.back.is_empty() => pass.back.clone(),
             _ => {
                 let graph = job.graph.iter();
@@ -579,6 +596,8 @@ impl Conversation {
                 task.status = TaskStatus::Done;
                 task.options.clear();
             }
+            // Nothing comes after a step about the whole: their yes is for all of it.
+            job.agreed = job.part_of(&step).is_empty() && frame.all_settled();
             if said {
                 self.notes.push(text.into());
             }

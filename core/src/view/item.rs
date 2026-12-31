@@ -11,6 +11,7 @@ use crate::view::approval::{Approval, Place};
 use crate::view::composer::Composer;
 use crate::view::entry::Project;
 use crate::view::job::JobView;
+use crate::view::parts::{self, Board};
 use crate::view::progress::{Now, Progress};
 use crate::view::report::ReportView;
 use crate::view::said::{self, Said};
@@ -54,7 +55,9 @@ pub struct Item<'a> {
     pub messages: Vec<Said<'a>>,
     /// The files that wait.
     pub approval: Option<Approval<'a>>,
-    /// Who has it, and what each one did, for a work of the factory.
+    /// The factory has it: it is not a session of the user.
+    pub factory: bool,
+    /// Who has it, and what each one did, when a team does.
     pub job: Option<JobView<'a>>,
     /// The line one writes in.
     pub composer: Composer<'a>,
@@ -95,6 +98,8 @@ pub enum Sheet<'a> {
     Report {
         /// How far it went.
         progress: Progress<'a>,
+        /// What the user keeps or sends back, when a team made it.
+        board: Option<Box<Board<'a>>>,
         /// The result itself.
         report: ReportView<'a>,
         /// Start, in Unix seconds.
@@ -135,6 +140,7 @@ impl<'a> Item<'a> {
             sheet,
             messages: said::all(c),
             approval: Approval::of(c, place),
+            factory: c.is_work(),
             job: JobView::of(c),
             composer: Composer::of(c),
             usage: c.usage,
@@ -165,6 +171,7 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
         }),
         Phase::Done | Phase::Blocked | Phase::OffTrack => Some(Sheet::Report {
             progress: Progress::of(c),
+            board: Board::of(c).map(Box::new),
             report: ReportView::of(c.report.as_ref()?, frame),
             started: times.0,
             ended: times.1,
@@ -187,19 +194,21 @@ fn reply(c: &Conversation, front: Part) -> Option<&str> {
 
 /// Project, branch, tasks and files, in one line.
 fn meta(c: &Conversation, project: &str, place: &Place) -> String {
-    let mut parts = vec![project.to_owned()];
+    let mut said = vec![project.to_owned()];
     if let Some(git) = place.git.as_ref().filter(|git| !git.branch.is_empty()) {
-        parts.push(git.branch.clone());
+        said.push(git.branch.clone());
     }
-    if let Some(frame) = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty()) {
+    if let Some(count) = parts::count(c) {
+        said.push(count);
+    } else if let Some(frame) = c.frame.as_ref().filter(|frame| !frame.tasks.is_empty()) {
         let done = frame.count(crate::plan::TaskStatus::Done);
         let unit = if c.is_work() { "steps" } else { "tasks" };
-        parts.push(format!("{done} of {} {unit} done", frame.tasks.len()));
+        said.push(format!("{done} of {} {unit} done", frame.tasks.len()));
     }
     if !c.pending.is_empty() {
-        parts.push(plural(c.pending.len(), "file") + " changed");
+        said.push(plural(c.pending.len(), "file") + " changed");
     }
-    parts.join(" · ")
+    said.join(" · ")
 }
 
 #[cfg(test)]
