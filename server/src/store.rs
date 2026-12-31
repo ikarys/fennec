@@ -18,7 +18,7 @@ use crate::stop::Stop;
 use crate::workspace::copies::Copies;
 use crate::workspace::tree;
 
-/// Largest folder that is copied.
+/// Largest folder that is copied, without what stays there.
 const LARGEST: u64 = 1024 * 1024 * 1024;
 
 /// Every conversation.
@@ -113,7 +113,7 @@ impl Store {
     ) -> Result<Conversation> {
         if source.is_some_and(|source| tree::measure(source) > LARGEST) {
             return Err(ApiError::invalid(
-                "This folder is too big to copy (over 1 GB)",
+                "This folder is too big to copy: over 1 GB, without its files over 100 MB",
             ));
         }
         let folder = source.map(|path| path.display().to_string());

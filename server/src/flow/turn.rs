@@ -22,6 +22,7 @@ use crate::models::take::take;
 use crate::store::now;
 use crate::workspace::copies::Copies;
 use crate::workspace::skills::{self, Found};
+use crate::workspace::tree;
 
 /// Longest turn.
 const LONGEST: Duration = Duration::from_secs(1800);
@@ -109,6 +110,8 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     // Without a session it starts afresh on purpose: an agent of the factory that just sat down, for one.
     let past = session.and_then(|_| past::told(&c.messages));
     let guide = copies.guide();
+    let source = c.source.as_deref().map(Path::new);
+    let large = source.map(tree::large).unwrap_or_default();
     let skills = skills_told(app, &copies);
     // A reader is asked about the work, nothing else. What acts on the world does so for good, whatever happens to the copy.
     let acts = on == On::Work && may.is_none_or(|may| may.write && may.run);
@@ -137,6 +140,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         session,
         session_length: c.session_length.filter(|_| on != On::Apart),
         past: past.as_deref(),
+        large: &large,
         guide: guide.as_ref().map(|guide| guide.text.as_str()),
         skills: &skills,
         lent: &lent,

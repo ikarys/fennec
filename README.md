@@ -294,7 +294,8 @@ When you are not writing. A key that changes something only selects its button: 
   15 minutes for your word, and a command stops after 10 minutes.
 - The network is open inside the sandbox, including the services on this machine. Fennec itself asks for its key.
 - Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
-  such as `node_modules`, are not copied: the agent does not see them.
+  such as `node_modules`, are not copied: the agent does not see them. Nor are files over 100 MB, which do not count
+  in that size: the agent is told their names.
 - A result with no command to prove it is judged by the same model, in a separate session. It can be wrong.
 - The pages it makes are kept away from the tool, not from the internet.
 - An app that needs a server is started by the `preview.sh` the agent writes, in the sandbox, on a throwaway copy.

@@ -35,14 +35,14 @@ impl Copies {
         Self { root }
     }
 
-    /// Makes the copies of a folder, or empty ones.
+    /// Makes the copies of a folder of the user, or empty ones. Their large files stay where they are.
     pub fn create(&self, source: Option<&Path>) -> io::Result<()> {
         for folder in [self.work(), self.base(), self.engine(), self.replaced()] {
             fs::create_dir_all(folder)?;
         }
         let Some(source) = source else { return Ok(()) };
-        tree::copy_folder(source, &self.work(), true)?;
-        tree::copy_folder(source, &self.base(), false)
+        tree::take_folder(source, &self.work(), true)?;
+        tree::take_folder(source, &self.base(), false)
     }
 
     /// What all of it takes on the disk.
@@ -220,5 +220,38 @@ mod tests {
         assert!(copies.pending().is_empty());
         copies.refresh(None).unwrap();
         copies.refresh(Some("/does/not/exist")).unwrap();
+    }
+
+    /// A file that is large, and takes no room.
+    fn heavy(path: &Path) {
+        let file = fs::File::create(path).unwrap();
+        file.set_len(100_000_001).unwrap();
+    }
+
+    #[test]
+    fn the_large_files_of_the_user_stay_in_their_folder() {
+        let source = source();
+        let large = source.path().join("model.bin");
+        heavy(&large);
+        heavy(&source.path().join(".git/pack"));
+        assert!(tree::measure(source.path()) < 101_000_000);
+        assert_eq!(tree::large(source.path()), ["model.bin"]);
+        let (_dir, copies) = made(source.path());
+        let held =
+            |name: &str| copies.work().join(name).exists() || copies.base().join(name).exists();
+        assert!(!held("model.bin"));
+        assert!(
+            copies.work().join(".git/pack").exists(),
+            "a repository goes whole"
+        );
+        // Copies made before, or a file that grew: it leaves them, and is never seen as removed by the agent.
+        for copy in [copies.work(), copies.base()] {
+            heavy(&copy.join("model.bin"));
+        }
+        copies.refresh(source.path().to_str()).unwrap();
+        assert!(!held("model.bin") && copies.pending().is_empty() && large.exists());
+        // The one the agent makes is a change like any other.
+        heavy(&copies.work().join("film.bin"));
+        assert_eq!(copies.pending().len(), 1);
     }
 }
