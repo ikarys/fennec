@@ -442,6 +442,8 @@ export interface Item {
   brain: Brain | null;
   /** Who can put its files in its folder. Empty when there is nothing to choose. */
   filing: Pick[];
+  /** Who gives the word for its commands. Empty while it is the user, each time. */
+  leave: Pick[];
   phase: string;
   updated: number;
   standing: Standing;

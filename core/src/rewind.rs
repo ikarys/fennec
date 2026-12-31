@@ -75,6 +75,7 @@ impl Conversation {
         fork.title = format!("Fork: {}", self.title);
         (fork.usage, fork.auto_commit, fork.auto_file) = (None, false, false);
         fork.allowed.clear();
+        fork.fenced = false;
         // Its files are another copy, which nobody read.
         fork.readings.clear();
         Some((fork, mark))

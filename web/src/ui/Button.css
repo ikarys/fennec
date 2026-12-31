@@ -17,6 +17,11 @@
   background: var(--hover);
 }
 
+.button:not(.button--primary, .button--danger, .button--quiet, .button--icon):hover:enabled {
+  background: var(--you-soft);
+  color: var(--ink);
+}
+
 .button[data-arm]:focus {
   outline: 2px solid var(--you);
   outline-offset: 2px;
@@ -34,7 +39,7 @@
 }
 
 .button--primary:hover:enabled {
-  background: color-mix(in srgb, var(--act) 86%, var(--ink));
+  background: var(--you-strong);
 }
 
 /* Stops, drops or removes: the drawing says it too, never the colour alone. */
@@ -61,5 +66,5 @@
 
 :is(.button--quiet, .button--icon):hover:enabled {
   background: var(--hover);
-  color: var(--ink);
+  color: var(--you);
 }

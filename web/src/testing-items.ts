@@ -37,6 +37,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   guide: null,
   brain: null,
   filing: [],
+  leave: [],
   phase: "chat",
   updated: 1,
   standing,

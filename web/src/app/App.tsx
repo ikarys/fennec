@@ -162,6 +162,8 @@ export function App() {
         closed={of?.prepared != null}
         filing={of?.filing ?? []}
         onFiling={(filing) => act("settings", { filing })}
+        leave={of?.leave ?? []}
+        onLeave={(leave) => act("settings", { leave })}
         filesUrl={of?.files_url ?? ""}
         error={fennec.error}
         onMind={fennec.think}

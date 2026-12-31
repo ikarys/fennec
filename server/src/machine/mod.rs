@@ -4,6 +4,7 @@
 //! the page, which has the key, gives a word.
 
 pub mod explorer;
+mod fence;
 pub mod terminal;
 
 use std::collections::HashMap;
@@ -16,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use fennec_core::conversation::{Conversation, Refused};
 use fennec_core::filing::Filing;
-use fennec_core::machine::{Errand, Word, is_by_hand, is_plain, outside};
+use fennec_core::machine::{Errand, Leave, Word, is_by_hand, is_plain, outside};
 use fennec_core::text::tail;
 use fennec_engine::protocol::Returned;
 use serde_json::{Map, Value};
@@ -25,6 +26,7 @@ use crate::engine::process::{self, Ended};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::live;
+use crate::machine::fence::Fence;
 use crate::machine::terminal::Terminals;
 use crate::mcp::failed;
 use crate::review::filing;
@@ -82,26 +84,41 @@ pub fn call(
         return failed("This session is gone.".into());
     };
     let command = outside(asked, &app.store.copies(id).work().to_string_lossy());
-    let errand = Errand {
+    let mut errand = Errand {
         number: app.machine.last.fetch_add(1, Ordering::Relaxed),
         why: text("why").trim().into(),
         by_hand: is_by_hand(&command),
         repeats: repeats(app, &c, &command),
+        fences: !c.fenced && !is_by_hand(&command),
         command,
     };
     let command = errand.command.clone();
-    let word = if errand.repeats && c.allowed.contains(&command) {
+    // What it changed in their folder. When it cannot come now, it comes with the next message.
+    let refresh = || drop(app.store.copies(id).refresh(c.source.as_deref()));
+    let known = errand.repeats && c.allowed.contains(&command);
+    let beyond = args.get("beyond").and_then(Value::as_bool) == Some(true);
+    if c.fenced && !known && !beyond && !errand.by_hand {
+        match behind_fence(app, &c, &command, stop, printed) {
+            Ok(gave) => {
+                refresh();
+                return gave;
+            }
+            // It did not run: the user decides, and knows why they are asked.
+            Err(error) => errand.why = format!("{} (no fence: {error})", errand.why),
+        }
+    }
+    let word = if known {
         Some(Word::Session)
     } else {
         ask(app, &c, errand, stop)
     };
     match word {
-        Some(Word::Run | Word::Session) => run(&command, &folder(app, &c), stop, printed)
-            .inspect(|_| {
-                // What it changed in their folder. When it cannot come now, it comes with the next message.
-                let _ = app.store.copies(id).refresh(c.source.as_deref());
-            })
-            .unwrap_or_else(|error| failed(format!("The command cannot be run: {error}."))),
+        Some(Word::Run | Word::Session | Word::Fence) => {
+            run(&mut alone(&command, &folder(app, &c)), stop, printed)
+                .inspect(|_| refresh())
+                .map(|(gave, _)| gave)
+                .unwrap_or_else(|error| failed(format!("The command cannot be run: {error}.")))
+        }
         Some(Word::Terminal) => Returned {
             text: "The user runs it in a terminal of theirs. You do not see what it gives: end your turn, and say in a \
                    sentence what they should tell you once it is over."
@@ -130,7 +147,7 @@ pub fn answer(app: &Fennec, id: &str, number: u64, word: Word) -> Result<()> {
         .map(|one| one.errand.clone())
         .ok_or_else(gone)?;
     match word {
-        Word::Run | Word::Session if errand.by_hand => {
+        Word::Run | Word::Session | Word::Fence if errand.by_hand => {
             return Err(ApiError::invalid(
                 "it asks for a password: run it in the terminal",
             ));
@@ -144,6 +161,7 @@ pub fn answer(app: &Fennec, id: &str, number: u64, word: Word) -> Result<()> {
             c.allowed.insert(errand.command.clone());
             Ok(())
         })?,
+        Word::Fence => leave(app, id, Leave::Fenced)?,
         Word::Run | Word::Refuse => {}
     }
     let mut waiting = lock(&app.machine.waiting);
@@ -154,6 +172,20 @@ pub fn answer(app: &Fennec, id: &str, number: u64, word: Word) -> Result<()> {
         let _ = one.hears.send(word);
     }
     Ok(())
+}
+
+/// Keeps who gives the word for the commands of a session. When it is the user again, it is for all of them.
+pub fn leave(app: &Fennec, id: &str, leave: Leave) -> Result<()> {
+    app.store.note(id, |c| {
+        if c.job.is_some() {
+            return Err(ApiError::invalid("a work of the factory runs nothing here"));
+        }
+        c.fenced = leave == Leave::Fenced;
+        if !c.fenced {
+            c.allowed.clear();
+        }
+        Ok(())
+    })
 }
 
 /// The folder commands start in: the one of the session, else the home.
@@ -202,14 +234,57 @@ fn wait(word: &Receiver<Word>, stop: &Stop) -> Option<Word> {
     None
 }
 
-/// Runs a command with the rights of the user, to its end.
-// ponytail: what it leaves in the background keeps it running to its limit, the agent is told not to.
-fn run(
+/// Runs a command without a word of the user, where it can do no harm. An error means that it did not run.
+fn behind_fence(
+    app: &Fennec,
+    c: &Conversation,
     command: &str,
-    folder: &Path,
     stop: &Stop,
     printed: &mut dyn FnMut(String),
 ) -> std::io::Result<Returned> {
+    let work = app.store.copies(&c.id).work();
+    let folder = folder(app, c);
+    let mut fence = Fence::around(&folder, &app.config.home, &app.config.data, &work)?;
+    let (mut gave, errors) = run(fence.command(command), stop, printed)?;
+    if !errors.trim().is_empty() {
+        return Err(std::io::Error::other(errors.trim().to_owned()));
+    }
+    gave.text += "\n[fenced: this ran without network, services nor processes of the machine; secrets and settings are \
+                  hidden, and only the folder of the session can be written, not its .git. When that blocked it, or made \
+                  what it says wrong (`docker`, `ps`, `df`…), do not conclude: call this tool again now with the same \
+                  command and `beyond` true. The user then decides.]";
+    match fence.put_aside() {
+        Ok(taken) if taken.is_empty() => {}
+        Ok(taken) => {
+            let taken: Vec<_> = taken.iter().map(|path| path.to_string_lossy()).collect();
+            gave.text += &format!(
+                "\n[renamed to .held, because it runs or is obeyed by itself: {}. Tell the user]",
+                taken.join(", ")
+            );
+        }
+        Err(error) => {
+            gave.text += &format!(
+                "\n[what it left in the folder could not be looked through: {error}. Tell the user]"
+            );
+        }
+    }
+    Ok(gave)
+}
+
+/// A command with the rights of the user.
+fn alone(command: &str, folder: &Path) -> Command {
+    let mut alone = Command::new("bash");
+    alone.args(["-c", ALONE, command]).current_dir(folder);
+    alone
+}
+
+/// Runs a command to its end. Gives what it printed, and the complaints of what runs it.
+// ponytail: what it leaves in the background keeps it running to its limit, the agent is told not to.
+fn run(
+    command: &mut Command,
+    stop: &Stop,
+    printed: &mut dyn FnMut(String),
+) -> std::io::Result<(Returned, String)> {
     let mut output = String::new();
     let mut keep = |line: String| {
         output.push_str(&line);
@@ -218,9 +293,7 @@ fn run(
         }
         printed(tail(&output, SHOWN).to_owned());
     };
-    let mut alone = Command::new("bash");
-    alone.args(["-c", ALONE, command]).current_dir(folder);
-    let Ended { code, .. } = process::run(&mut alone, &mut keep, stop, LONGEST)?;
+    let Ended { code, errors } = process::run(command, &mut keep, stop, LONGEST)?;
     let ending = match code {
         Some(0) => "[done]".into(),
         Some(code) => format!("[exit code {code}]"),
@@ -229,13 +302,14 @@ fn run(
             LONGEST.as_secs() / 60
         ),
     };
-    Ok(Returned {
+    let gave = Returned {
         text: format!("{}\n{ending}", output.trim_end())
             .trim_start()
             .into(),
         exit: code,
         ..Returned::default()
-    })
+    };
+    Ok((gave, errors))
 }
 
 #[cfg(test)]
@@ -246,7 +320,7 @@ mod tests {
     fn ran(command: &str, stop: &Stop) -> (Returned, Vec<String>) {
         let mut heard = Vec::new();
         let mut hear = |text| heard.push(text);
-        let gave = run(command, Path::new("/tmp"), stop, &mut hear).unwrap();
+        let (gave, _) = run(&mut alone(command, Path::new("/tmp")), stop, &mut hear).unwrap();
         (gave, heard)
     }
 
