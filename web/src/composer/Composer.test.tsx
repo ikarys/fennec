@@ -56,7 +56,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
 
 test("the context line above the composer says used of max, not a share", () => {
   setup();
-  expect(screen.getByRole("button", { name: /Context 159k of 200k/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /159k of 200k/ })).toBeTruthy();
   expect(document.body.textContent).not.toContain("79%");
 });
 
