@@ -8,6 +8,7 @@ import { HandedFiles } from "../files/HandedFiles";
 import { WorkFold } from "../steps/WorkFold";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { FlairIcon } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
 import { FilesContext, Markdown } from "../ui/Markdown";
 import { ago } from "../ui/text";
@@ -125,8 +126,18 @@ function Words({ message: { role, text, files, command, time, speed, at, note },
       <Markdown text={text} />
       <footer className="said__foot">
         {actions}
-        {time !== "" && <span title="How long it took">{time}</span>}
-        {speed !== "" && <span title="How fast the model wrote, on average">{speed}</span>}
+        {time !== "" && (
+          <span title="How long it took">
+            <FlairIcon hue="teal" name="clock" />
+            {time}
+          </span>
+        )}
+        {speed !== "" && (
+          <span title="How fast the model wrote, on average">
+            <FlairIcon hue="pink" name="usage" />
+            {speed}
+          </span>
+        )}
       </footer>
     </>
   );

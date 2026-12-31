@@ -18,12 +18,19 @@ export interface Standing {
   badge: string;
 }
 
+/** What tells a project from its neighbours: a drawing of `ui/signs.svg` and a colour. */
+export interface Mark {
+  sign: string;
+  hue: "teal" | "pink" | "violet" | "blue";
+}
+
 /** A folder conversations work in. */
 export interface Project {
   key: string;
   /** Where a new request of this project works, "" for nowhere. */
   folder: string;
   label: string;
+  mark: Mark;
 }
 
 /** One line of the tree. */

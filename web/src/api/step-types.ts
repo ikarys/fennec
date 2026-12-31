@@ -1,8 +1,8 @@
 /** A few words, with what they mean. */
 export interface Bit {
   text: string;
-  /** Lines written, lines taken away, what went wrong. */
-  tone: "plain" | "new" | "gone" | "bad";
+  /** How many steps, how many files, lines written, lines taken away, what went wrong. */
+  tone: "plain" | "steps" | "files" | "new" | "gone" | "bad";
 }
 
 /** What a step is for. */

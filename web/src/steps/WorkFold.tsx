@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { Work } from "../api/step-types";
+import emblem from "../app/emblem.png";
+import { Flair } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
 import { Bits } from "./Bits";
 import { StepRows } from "./StepRows";
@@ -17,6 +19,9 @@ export function WorkFold({ work: { summary, rows } }: WorkFoldProps) {
     <div className="sum">
       <button type="button" className="sum__line" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="chevron" />
+        <Flair hue="blue">
+          <img className="who" src={emblem} alt="" />
+        </Flair>
         <Bits bits={summary} />
       </button>
       {open && <StepRows rows={rows} />}

@@ -35,7 +35,7 @@ export function Step({ line }: StepProps) {
   const open = holds && (chosen ?? line.open);
   const running = state === "now";
   return (
-    <div className={`did did--${state}`}>
+    <div className={`did did--${state}`} data-step={kind}>
       <button
         type="button"
         className="did__row"

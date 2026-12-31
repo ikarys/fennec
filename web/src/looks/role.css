@@ -1,0 +1,109 @@
+/* By role: orange is the user, blue is the agent. Each part of a session has its colour, each kind of step too. */
+:is([data-look="role"], [data-look="desert"]) {
+  --violet: light-dark(#6a45c9, #b9a5ff);
+  --teal: light-dark(#0b7285, #5cc8d6);
+  --pink: light-dark(#ad2f75, #ee94c4);
+  --band: color-mix(in srgb, var(--talk) 13%, var(--panel));
+  --band-line: color-mix(in srgb, var(--talk) 30%, var(--panel));
+  --code-ink: light-dark(#174f9f, #9cc5fb);
+
+  .tabs [data-part="log"] {
+    --hue: var(--talk);
+  }
+
+  .tabs [data-part="now"] {
+    --hue: var(--ok);
+  }
+
+  .tabs [data-part="preview"] {
+    --hue: var(--violet);
+  }
+
+  .tabs [data-part="files"] {
+    --hue: var(--you);
+  }
+
+  .tabs [data-part="tasks"] {
+    --hue: var(--teal);
+  }
+
+  .tabs [data-part="workflow"] {
+    --hue: var(--pink);
+  }
+
+  .tabs .icon {
+    color: var(--hue);
+  }
+
+  .leaf--calm .icon {
+    color: var(--talk);
+  }
+
+  .mate > .icon {
+    color: var(--pink);
+  }
+
+  .composer__acts .button--icon,
+  .iconchoice:not(.iconchoice--lit) {
+    color: var(--teal);
+  }
+
+  .sum__line .icon {
+    color: var(--talk);
+  }
+
+  .said > .sum > .sum__line:hover {
+    background: color-mix(in srgb, var(--talk) 22%, var(--panel));
+  }
+
+  .markdown th {
+    background: var(--band);
+  }
+
+  .said__foot .button--icon:hover:enabled {
+    color: var(--talk);
+    background: var(--band);
+  }
+
+  [data-step="read"],
+  [data-step="search"],
+  [data-step="look"] {
+    --step: var(--talk);
+  }
+
+  [data-step="write"],
+  [data-step="draw"] {
+    --step: var(--you);
+  }
+
+  [data-step="test"] {
+    --step: var(--ok);
+  }
+
+  [data-step="run"],
+  [data-step="ask"] {
+    --step: var(--violet);
+  }
+
+  [data-step="think"],
+  [data-step="compact"] {
+    --step: var(--teal);
+  }
+
+  /* The colours of the projects, and of the drawings beside the words. */
+  [data-hue="teal"] {
+    --hue: var(--teal);
+  }
+
+  [data-hue="pink"] {
+    --hue: var(--pink);
+  }
+
+  [data-hue="violet"] {
+    --hue: var(--violet);
+  }
+
+  [data-hue="blue"] {
+    --hue: var(--talk);
+  }
+}

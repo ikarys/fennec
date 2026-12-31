@@ -100,6 +100,10 @@ pub struct Bit {
 pub enum Tone {
     /// Nothing special.
     Plain,
+    /// How many things were done.
+    Steps,
+    /// How many files were changed.
+    Files,
     /// Lines written.
     New,
     /// Lines taken away.
@@ -289,7 +293,7 @@ fn summary(steps: &[Step]) -> Vec<Bit> {
     let mut said = match (count, used().map(|used| used.ms).sum()) {
         (0, 0) => vec![Bit::new(Tone::Plain, "What it was saying")],
         (0, ms) => vec![Bit::new(Tone::Plain, format!("Thought for {}", lasted(ms)))],
-        _ => vec![Bit::new(Tone::Plain, plural(count, "step"))],
+        _ => vec![Bit::new(Tone::Steps, plural(count, "step"))],
     };
     let (mut files, mut added, mut removed) = (HashSet::new(), 0, 0);
     // A command that failed is fixed once the same one ends well.
@@ -314,7 +318,7 @@ fn summary(steps: &[Step]) -> Vec<Bit> {
         }
     }
     if !files.is_empty() {
-        said.push(Bit::new(Tone::Plain, plural(files.len(), "file")));
+        said.push(Bit::new(Tone::Files, plural(files.len(), "file")));
         said.extend(Bit::lines(added, removed));
     }
     if failures > 0 {

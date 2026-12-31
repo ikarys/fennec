@@ -1,0 +1,13 @@
+/* Hidden unless the theme wants it. */
+.flair {
+  display: none;
+  flex: none;
+  align-items: center;
+}
+
+.mark {
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 4px;
+}
