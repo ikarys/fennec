@@ -1,4 +1,4 @@
-.board {
+.pieces {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 10px;
@@ -52,7 +52,7 @@
 }
 
 /* The picture tells more than the words: the rest of them is in the tooltip, and in the log. */
-.board:not(.board--lines) .piece__note {
+.pieces:not(.pieces--lines) .piece__note {
   display: -webkit-box;
   overflow: hidden;
   margin-bottom: 7px;
@@ -76,7 +76,7 @@
   margin: 0 0 4px;
 }
 
-.board__why {
+.pieces__why {
   height: 30px;
   margin: 0 8px 8px;
   padding: 0 8px;
@@ -85,13 +85,13 @@
   border-radius: 4px;
 }
 
-.board__why:focus-visible {
+.pieces__why:focus-visible {
   border-color: var(--you);
   outline: 0;
 }
 
 /* In one piece there is nothing to tick: the words are beside what they do. */
-.card__foot > .board__why {
+.card__foot > .pieces__why {
   flex: 1;
   min-width: 200px;
   height: 28px;
@@ -100,17 +100,17 @@
 }
 
 /* Texts and code: a line each, what was said of it on the right of its name. */
-.board--lines {
+.pieces--lines {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 
-.board--lines .piece__line {
+.pieces--lines .piece__line {
   padding-top: 5px;
 }
 
-.board__soft {
+.pieces__soft {
   color: var(--soft);
   font-size: 13.5px;
 }

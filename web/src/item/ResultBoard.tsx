@@ -45,7 +45,7 @@ export function ResultBoard({ board: { heading, asks, pieces, pictures, referenc
         whole ? (
           <>
             {change.trim() === "" && kept}
-            <input type="text" className="board__why" aria-label="What should change?" placeholder="What should change?" value={change} onChange={(event) => (event.target.value === "" ? tick("", false) : write("", event.target.value))} />
+            <input type="text" className="pieces__why" aria-label="What should change?" placeholder="What should change?" value={change} onChange={(event) => (event.target.value === "" ? tick("", false) : write("", event.target.value))} />
             <Button kind={change.trim() === "" ? "plain" : "primary"} disabled={change.trim() === ""} onPress={again}>
               <Icon name="reload" />
               Do it again
@@ -54,7 +54,7 @@ export function ResultBoard({ board: { heading, asks, pieces, pictures, referenc
         ) : parts === 0 ? (
           <>
             {kept}
-            <span className="board__soft">Or tick what should be redone.</span>
+            <span className="pieces__soft">Or tick what should be redone.</span>
           </>
         ) : (
           <>
@@ -62,7 +62,7 @@ export function ResultBoard({ board: { heading, asks, pieces, pictures, referenc
               <Icon name="reload" />
               Redo {plural(parts, unit)}
             </Button>
-            <span className="board__soft">
+            <span className="pieces__soft">
               {[left > 0 && `The other ${left === 1 ? "one stays as it is" : `${left} stay as they are`}`, then].filter(Boolean).join(", then ")}
             </span>
           </>
@@ -74,7 +74,7 @@ export function ResultBoard({ board: { heading, asks, pieces, pictures, referenc
           <Markdown text={asks} inline />
         </p>
       )}
-      <ul className={pictures ? "board" : "board board--lines"}>
+      <ul className={pictures ? "pieces" : "pieces pieces--lines"}>
         {pieces.map((piece, at) => (
           <Piece
             key={piece.id}
@@ -128,7 +128,7 @@ function Piece({ piece: { title, note, done, shows }, name, pictures, reference,
         </p>
       )}
       {typeof why === "string" && (
-        <input type="text" className="board__why" autoFocus aria-label={`What should change in ${title}?`} placeholder="What should change?" value={why} onChange={(event) => onWhy(event.target.value)} />
+        <input type="text" className="pieces__why" autoFocus aria-label={`What should change in ${title}?`} placeholder="What should change?" value={why} onChange={(event) => onWhy(event.target.value)} />
       )}
     </li>
   );
