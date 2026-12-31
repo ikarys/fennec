@@ -9,7 +9,7 @@ vi.mock("../api/client");
 
 const here = { id: "c_0a", folder: "" };
 const state: ComposerState = {
-  placeholder: "Say what you want", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: true,
+  placeholder: "Say what you want", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: true, wants_words: false, unfinished: "",
 };
 /** A file as the agent was handed it. */
 const handed = (name: string): Handed => ({ path: `.fennec/${name}`, name, kind: name.endsWith(".png") ? "picture" : "file" });
@@ -18,7 +18,8 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onSend = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
   const onMove = vi.fn<(step: 1 | -1) => void>();
   const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
-  const onHandOver = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
+  const onGoOn = vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
+  const onHandOver = vi.fn<(text: string, files: string[], flow: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onNew = vi.fn<() => void>();
   const onCompact = vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
   const onGive = vi.fn<(file: File) => Promise<{ place: string; file: Handed } | null>>(async (file) => ({ place: "c_0a", file: handed(file.name) }));
@@ -42,12 +43,13 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       onStop={async () => undefined}
       onUnsay={onUnsay}
       onHandOver={onHandOver}
+      onGoOn={onGoOn}
       onGive={onGive}
       context={{ held: "79%", level: { used: 79, tight: 80, is_tight: false }, sums_up: false, cost: "11.0M in · 52k out" }}
       onCompact={onCompact}
     />,
   );
-  return { onMind, onNew, onCompact, onGive, onSend, onUnsay, onHandOver, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onMind, onNew, onCompact, onGive, onSend, onUnsay, onHandOver, onGoOn, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
@@ -67,12 +69,49 @@ test("what was refused stays in the line", async () => {
   expect(field.value).toBe("hello");
 });
 
-test("what is written goes with the work handed over", async () => {
+const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+
+test("what is written goes with the work handed over, to who is picked", async () => {
+  const flows = [{ id: "w1", name: "Image series", about: "4 steps" }];
+  vi.mocked(api.getLaunch).mockResolvedValue({ flows, ready: [] });
   const { onHandOver, field } = setup();
   fireEvent.change(field, { target: { value: "a loyalty card" } });
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: /leave you/ })));
-  expect(onHandOver).toHaveBeenCalledWith("a loyalty card", []);
-  expect(field.value).toBe("");
+  await press(/leave you/);
+  expect(onHandOver).not.toHaveBeenCalled();
+  await press(/On its own/);
+  expect(onHandOver).toHaveBeenLastCalledWith("a loyalty card", [], "");
+  expect([field.value, screen.queryByRole("dialog")]).toEqual(["", null]);
+  fireEvent.change(field, { target: { value: "six pictures" } });
+  await press(/leave you/);
+  await press(/Image series/);
+  expect(onHandOver).toHaveBeenLastCalledWith("six pictures", [], "w1");
+});
+
+test("a workflow that is ready is added first, then picked: a refusal is said there", async () => {
+  const way = { id: "text", name: "Long text", about: "hires 2 agents" };
+  vi.mocked(api.getLaunch).mockResolvedValueOnce({ flows: [], ready: [way] });
+  vi.mocked(api.manage).mockRejectedValueOnce(new Error("The team is full"));
+  const { onHandOver } = setup();
+  await press(/leave you/);
+  await press(/Long text/);
+  expect(screen.getByRole("alert").textContent).toBe("The team is full");
+  vi.mocked(api.manage).mockResolvedValueOnce("w9");
+  vi.mocked(api.getLaunch).mockResolvedValueOnce({ flows: [{ ...way, id: "w9", about: "4 steps" }], ready: [] });
+  await press(/Long text/);
+  expect(api.manage).toHaveBeenLastCalledWith("ready", { id: "text" });
+  expect([screen.queryByRole("alert"), onHandOver.mock.calls]).toEqual([null, []]);
+  await press(/Long text/);
+  expect(onHandOver).toHaveBeenCalledWith("", [], "w9");
+});
+
+test("a session is not left before anything was said, and a team that stopped can go on", async () => {
+  const { onGoOn, field } = setup({ wants_words: true, unfinished: "Feature" });
+  const cup = () => screen.getByRole<HTMLButtonElement>("button", { name: /leave it to them|leave you/ });
+  expect(cup().disabled).toBe(true);
+  fireEvent.change(field, { target: { value: "a card" } });
+  expect(cup().disabled).toBe(false);
+  await press("Let Feature go on");
+  expect(onGoOn).toHaveBeenCalled();
 });
 
 test("what waits can be changed in the line, or removed, unless it was read", async () => {
@@ -170,6 +209,7 @@ test("what is typed stays in its session, through a reload too", async () => {
       onStop={async () => undefined}
       onUnsay={async () => true}
       onHandOver={async () => true}
+      onGoOn={async () => undefined}
       onNew={() => undefined}
       context={null}
       onCompact={async () => undefined}

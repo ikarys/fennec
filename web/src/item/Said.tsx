@@ -16,12 +16,14 @@ import { EditField } from "./EditField";
 import { MessageActions } from "./MessageActions";
 import "./Said.css";
 
-/** How to go back to a message. It is named by the time it was said. */
+/** What a message can have done in its session. It is named by the time it was said. */
 export interface GoBack {
   /** Asks its request again, or this text in its place; resolves to whether it went. */
   replay: (at: number, text?: string, files?: string[]) => Promise<boolean>;
   /** Goes on another way from it, in a new session. */
   fork: (at: number) => Promise<unknown>;
+  /** Files no longer go to the folder without a word of the user. */
+  askFirst: () => Promise<unknown>;
 }
 
 /** Props for {@link Said}. */
@@ -42,6 +44,7 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
   const pick = (offer: Offer): void | Promise<unknown> => {
     if (offer.kind === "copy") return navigator.clipboard.writeText(text);
     if (offer.kind === "fork") return goBack.fork(at);
+    if (offer.kind === "ask_first") return goBack.askFirst();
     if (offer.kind === "replay" && offer.warning === "") return goBack.replay(at);
     setOpen(offer);
   };

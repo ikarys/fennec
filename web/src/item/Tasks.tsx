@@ -1,10 +1,12 @@
 import type { Doings } from "../api/step-types";
 import type { DoneTask, Progress, Task, TaskStatus } from "../api/types";
+import { Portrait } from "../factory/Portrait";
 import { LiveSteps } from "../steps/LiveSteps";
 import { WorkFold } from "../steps/WorkFold";
 import { Fold } from "../ui/Fold";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
+import { Look } from "../ui/Look";
 import "./Tasks.css";
 
 /** How each state of a task is drawn and said. */
@@ -93,7 +95,22 @@ function TaskRow({ task, current, live }: TaskRowProps) {
         <div className="task__title">
           <TaskTitle task={task} />
         </div>
+        {task.back > 0 && (
+          <span className="task__back" title={`Sent back ${task.back}×`}>
+            <Icon name="back" label="Sent back" />
+            {task.back}
+          </span>
+        )}
         {troubled && <span className="task__state">{word}</span>}
+        {task.after !== "" && <span className="task__wait">after {task.after}</span>}
+        {task.shows !== null && <Look sight={task.shows} title={task.title} />}
+        {task.hands.length > 0 && (
+          <span className="task__hands">
+            {task.hands.map(({ face, mark }, at) => (
+              <Portrait key={at} face={face} mark={mark} label={face.name} />
+            ))}
+          </span>
+        )}
       </div>
       {task.work !== null && <WorkFold work={task.work} />}
       {live !== null && <LiveSteps doings={live} />}

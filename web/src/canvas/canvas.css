@@ -86,6 +86,58 @@
   color: var(--faint);
 }
 
+.canvas__frame {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 16px 10px;
+  font-size: 13.5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.canvas__frame > span {
+  color: var(--soft);
+}
+
+.canvas__frame .field {
+  border-color: var(--line);
+}
+
+.canvas__error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 16px;
+  color: var(--bad);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.loop {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: color-mix(in srgb, var(--teal) 7%, transparent);
+  border: 1px dashed var(--teal);
+  border-radius: 5px;
+}
+
+.loop > span {
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  background: var(--bg);
+}
+
 .crew {
   display: flex;
   align-items: center;
@@ -179,6 +231,14 @@
   font-size: 13px;
   font-style: normal;
   line-height: 15px;
+}
+
+.step__count {
+  flex: none;
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .step > p {

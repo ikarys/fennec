@@ -4,6 +4,7 @@ import type { ItemPageProps } from "./ItemPage";
 import { PlanSheet } from "./PlanSheet";
 import { PreparedSheet } from "./PreparedSheet";
 import { ReportSheet } from "./ReportSheet";
+import { ResultBoard } from "./ResultBoard";
 import { WorkSheet } from "./WorkSheet";
 
 /** Props for {@link Now}. */
@@ -13,7 +14,7 @@ export interface NowProps {
 }
 
 /** What stands now: what another session prepared, the plan, the work, or its result. */
-export function Now({ item: { prepared, sheet, live, files_url: filesUrl }, act }: NowProps) {
+export function Now({ item: { prepared, sheet, live, crew, filing }, act }: NowProps) {
   if (prepared !== null) return <PreparedSheet prepared={prepared} act={act} />;
   switch (sheet?.kind) {
     case undefined:
@@ -23,6 +24,9 @@ export function Now({ item: { prepared, sheet, live, files_url: filesUrl }, act 
         <PlanSheet
           frame={sheet.frame}
           provesNothing={sheet.proves_nothing}
+          crew={crew}
+          filing={filing}
+          onFiling={(to) => act("settings", { filing: to })}
           onGo={() => {
             // Asked here, where it makes sense: the user is about to leave.
             if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
@@ -35,14 +39,16 @@ export function Now({ item: { prepared, sheet, live, files_url: filesUrl }, act 
       return <WorkSheet sheet={sheet} live={live} />;
     case "report": {
       const { heading: q, options, picture } = sheet.report;
+      const { board } = sheet;
       return (
         <>
-          <ReportSheet sheet={sheet} />
-          {options.length > 0 && (
+          {board !== null && <ResultBoard board={board} onVerdict={(verdict) => act("verdict", verdict)} />}
+          {/* A board that asks says already why it stands there. */}
+          {(board === null || board.asks === "") && <ReportSheet sheet={sheet} />}
+          {board === null && options.length > 0 && (
             <QuestionsCard
               key={q}
               questions={[{ tag: "", q, why: "", options, picture }]}
-              filesUrl={filesUrl}
               onSubmit={([text]) => act("messages", { text })}
             />
           )}

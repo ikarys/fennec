@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Question } from "../api/types";
+import { FilesContext } from "../ui/Markdown";
 import { QuestionsCard } from "./QuestionsCard";
 
 const plate: Question = {
@@ -16,14 +17,18 @@ const plate: Question = {
 const open: Question = { tag: "", q: "Which name?", why: "", options: [], picture: "" };
 const ask = (questions: Question[]) => {
   const onSubmit = vi.fn<(answers: string[]) => Promise<void>>().mockResolvedValue();
-  render(<QuestionsCard questions={questions} filesUrl="http://0a.localhost/" onSubmit={onSubmit} />);
+  render(
+    <FilesContext value={{ url: "http://0a.localhost/", version: 7, show: () => undefined, pictures: true }}>
+      <QuestionsCard questions={questions} onSubmit={onSubmit} />
+    </FilesContext>,
+  );
   return onSubmit;
 };
 const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: /Submit/ });
 
 test("a question shows its picture, its reasons and the advised answer first", () => {
   ask([plate]);
-  expect(screen.getByRole("img").getAttribute("src")).toBe("http://0a.localhost/.fennec/plates.png");
+  expect(screen.getByRole("img").getAttribute("src")).toBe("http://0a.localhost/.fennec/plates.png?v=7");
   expect(screen.getByText("The easiest to read")).toBeTruthy();
   expect(screen.getAllByRole("radio")).toHaveLength(3);
   expect(screen.getByText("(advised)").parentElement?.textContent).toContain("Dark red");
@@ -64,8 +69,8 @@ test("options with pictures show a sketch each, and clicking one picks it", () =
   const onSubmit = ask([sketch]);
   const images = [...document.querySelectorAll("img.option__sketch")];
   expect(images).toHaveLength(2);
-  expect(images[0]?.getAttribute("src")).toBe("http://0a.localhost/.fennec/red.png");
-  expect(images[1]?.getAttribute("src")).toBe("http://0a.localhost/.fennec/ember.png");
+  expect(images[0]?.getAttribute("src")).toBe("http://0a.localhost/.fennec/red.png?v=7");
+  expect(images[1]?.getAttribute("src")).toBe("http://0a.localhost/.fennec/ember.png?v=7");
   fireEvent.click(images[1] as Element);
   expect(submit().disabled).toBe(false);
   fireEvent.click(submit());

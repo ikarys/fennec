@@ -1,6 +1,6 @@
 /** What the server sends. The rules behind each field live in `fennec-core`, never here. */
 
-import type { Job } from "./factory-types";
+import type { Face, Job } from "./factory-types";
 import type { Doings, Work } from "./step-types";
 
 /** How a state calls the user. */
@@ -153,6 +153,8 @@ export interface Task {
 /** A plan. */
 export interface Frame {
   goal: string;
+  /** What everyone who works on it must know, "" for nothing. */
+  brief: string;
   proof: string;
   check: string;
   limits: string[];
@@ -166,6 +168,26 @@ export type StepMark = "todo" | "now" | "done" | "needs" | "bad";
 export interface DoneTask extends Task {
   /** `null` before anything. */
   work: Work | null;
+  /** Who it goes through, in a team. */
+  hands: Hand[];
+  /** How many times it was sent back. */
+  back: number;
+  /** The one it waits for, when that one cannot go on. "" otherwise. */
+  after: string;
+  /** What it gave, to look at. */
+  shows: Sight | null;
+}
+
+/** Someone a work goes through, and how far their part is. */
+export interface Hand {
+  face: Face;
+  mark: StepMark;
+}
+
+/** A file that shows what somebody made. */
+export interface Sight {
+  path: string;
+  picture: boolean;
 }
 
 /** How far a work is. */
@@ -177,6 +199,59 @@ export interface Progress {
   work: Work | null;
   current: number | null;
   under_way: boolean;
+  /** Its list is worth reading with the result: something in it did not go to its end. */
+  lists: boolean;
+}
+
+/** The result of a team, to keep or to send parts of it back. */
+export interface Board {
+  heading: string;
+  /** Why the team stopped there, "" at its end. */
+  asks: string;
+  /** A single one without an id for a work in one piece. */
+  pieces: BoardPiece[];
+  /** All of them are pictures. */
+  pictures: boolean;
+  /** The picture they were all made from. */
+  reference: Sight | null;
+  /** What a piece is called, "" for a work in one piece. */
+  unit: string;
+  /** What happens once what was sent back is done, "" for nothing. */
+  then: string;
+  /** What pressing yes says. */
+  keep: string;
+}
+
+/** A piece of the result. */
+export interface BoardPiece {
+  id: string;
+  title: string;
+  note: string;
+  done: boolean;
+  shows: Sight | null;
+}
+
+/** The team that will do a plan. */
+export interface Crew {
+  flow: string;
+  /** How many parts, and whether they need each other. "" for a work in one piece. */
+  parts: string;
+  /** Who works, the first first. `times` is 0 for a step done once. */
+  legs: { times: number; hands: { face: Face; does: string }[] }[];
+}
+
+/** Who a session can hand its work to. */
+export interface Launch {
+  flows: Way[];
+  /** Those that can be added at once. */
+  ready: Way[];
+}
+
+/** A workflow of that menu. */
+export interface Way {
+  id: string;
+  name: string;
+  about: string;
 }
 
 /** One line of proof. */
@@ -207,11 +282,11 @@ export interface Report {
 export type Sheet =
   | { kind: "plan"; frame: Frame; proves_nothing: boolean }
   | { kind: "work"; progress: Progress; now: { title: string; gives: string; step: string }; started: number }
-  | { kind: "report"; progress: Progress; report: Report; started: number; ended: number };
+  | { kind: "report"; progress: Progress; board: Board | null; report: Report; started: number; ended: number };
 
 /** Something to do with a message. */
 export interface Offer {
-  kind: "copy" | "keep" | "fork" | "edit" | "replay";
+  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "ask_first";
   /** What it costs, to read before. "" when nothing is lost. */
   warning: string;
 }
@@ -314,6 +389,10 @@ export interface ComposerState {
   waiting: Waiting[];
   can_stop: boolean;
   can_hand_over: boolean;
+  /** Nothing was said yet: it is handed over with words, or not at all. */
+  wants_words: boolean;
+  /** The workflow of a team that was stopped, and can go on. "" for none. */
+  unfinished: string;
 }
 
 /** Something the agent made, to look at. */
@@ -342,6 +421,8 @@ export interface Tab {
   part: Part;
   label: string;
   count: number | null;
+  /** It waits for the word of the user. */
+  calls: boolean;
 }
 
 /** What a session starts from, when another one prepared it. */
@@ -444,6 +525,8 @@ export interface Item {
   brain: Brain | null;
   /** Who can put its files in its folder. Empty when there is nothing to choose. */
   filing: Pick[];
+  /** The files that wait would go at once, were it no longer to ask. */
+  can_always: boolean;
   /** Who gives the word for its commands. Empty while it is the user, each time. */
   leave: Pick[];
   phase: string;
@@ -473,8 +556,12 @@ export interface Item {
   app: AppView | null;
   files_url: string;
   pages_at: number;
-  /** Set for a work of the factory. */
+  /** The factory has it: nobody types in it. */
+  factory: boolean;
+  /** Set when a team works on it. */
   job: Job | null;
+  /** The team that will do its plan, when it follows a workflow. */
+  crew: Crew | null;
   /** `null` for a work of the factory. */
   care: Care | null;
 }

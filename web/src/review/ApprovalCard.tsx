@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { Card, CardPart } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
+import { AlwaysButton } from "./AlwaysButton";
 import { Diff } from "./Diff";
 import { FileTree } from "./FileTree";
 import { selected } from "./selection";
@@ -19,6 +20,8 @@ export interface ApprovalCardProps {
   /** Changes with the files: their differences are read again. */
   version: number;
   onAccept: (decision: Decision) => Promise<Accepted | undefined>;
+  /** Puts them there, and the next ones of this session without asking. Without it, that is not possible. */
+  onAlways?: () => Promise<unknown>;
   /** Asks to drop every change. */
   onDiscard: () => void;
   /** Has the commit message written. */
@@ -30,7 +33,7 @@ export interface ApprovalCardProps {
 
 /** The files that wait: read them, choose them, then commit them or only put them in place. */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const { id, approval, version, draft, onAccept, onDiscard, onPropose, onAutoCommit, onFiles } = props;
+  const { id, approval, version, draft, onAccept, onAlways, onDiscard, onPropose, onAutoCommit, onFiles } = props;
   const { place, tree, count, open, later, unproved, analysis } = approval;
   const { out, setOut, done, setDone, setMessage } = draft;
 
@@ -83,6 +86,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
               {branch === null ? `Put in my folder${anyway}` : "Accept without commit"}
             </Button>
           )}
+          {!later && onAlways !== undefined && <AlwaysButton onPress={onAlways} />}
           {!later && (
             <Button kind="danger" hot="d" disabled={!open} onPress={onDiscard}>
               <Icon name="drop" />

@@ -66,6 +66,17 @@ test("commits without asking are offered only when the backend offers them", () 
   expect(screen.queryByRole("checkbox", { name: "Auto-approve commits" })).toBeNull();
 });
 
+test("the next files can be told to go by themselves, when these ones could", async () => {
+  const onAlways = vi.fn<() => Promise<void>>().mockResolvedValue();
+  const { rerender } = render(card());
+  expect(screen.queryByRole("button", { name: /Always/ })).toBeNull();
+  rerender(
+    <Kept id="c_0a" approval={approval} version={1} onAccept={onAccept} onAlways={onAlways} onDiscard={onDiscard} onPropose={async () => undefined} onAutoCommit={onAutoCommit} />,
+  );
+  await act(async () => fireEvent.click(button(/Always, in this session/)));
+  expect(onAlways).toHaveBeenCalled();
+});
+
 test("only the selected files are committed, with the message as the user left it", async () => {
   render(card());
   expect(screen.getByText("2 selected of 2")).toBeTruthy();

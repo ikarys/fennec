@@ -11,15 +11,17 @@ export interface CardProps {
   aside?: ReactNode;
   /** It waits for the user: its edge says so. */
   calls?: boolean;
+  /** It shows many things at once: it takes more room, and its decision stays in sight. */
+  wide?: boolean;
   children: ReactNode;
   /** The decision, at the bottom. */
   footer?: ReactNode;
 }
 
 /** A block of a session, set apart from the page: what it is about, what to look at, what to press. */
-export function Card({ icon, title, aside, calls = false, children, footer }: CardProps) {
+export function Card({ icon, title, aside, calls = false, wide = false, children, footer }: CardProps) {
   return (
-    <section className={calls ? "card card--calls" : "card"} aria-label={title}>
+    <section className={["card", calls && "card--calls", wide && "card--wide"].filter(Boolean).join(" ")} aria-label={title}>
       <header className="card__head">
         <Icon name={icon} />
         <h2 className="card__title">{title}</h2>

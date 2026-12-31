@@ -31,6 +31,10 @@ export interface Step {
   /** The steps it may send back what it refuses to. */
   back: string[];
   mark: StepMark | null;
+  /** It is done once for each part. */
+  each?: boolean;
+  /** How many of the parts it is done for, "" when it is done once. */
+  count: string;
 }
 
 /** What a link joins. `back` for what is refused. */
@@ -50,11 +54,15 @@ export interface Link extends Joined {
 export interface Canvas {
   steps: Step[];
   links: Link[];
+  /** What the steps done several times are done for. */
+  part: string;
 }
 
 /** What someone did when their turn came. */
 export interface Turn {
   face: Face;
+  /** The part it was for, "" for a step done once. */
+  about: string;
   ok: boolean;
   /** Who got it back, "" when it was handed on. */
   back: string;
@@ -65,7 +73,7 @@ export interface Turn {
   work: Work | null;
 }
 
-/** What a work of the factory shows besides what a session has. */
+/** What a work shows of the team that has it. */
 export interface Job {
   face: Face;
   /** The workflow it follows, "" for none. */
@@ -236,6 +244,10 @@ export interface AgentChange {
 export interface FlowSheet {
   id: string;
   name: string;
+  /** What a step may be done for: "chapter". "" when nobody said it. */
+  part: string;
+  /** What to settle with the user before the plan. */
+  settle: string;
   canvas: Canvas;
   /** Who can be given a step, the user last. */
   people: Face[];
@@ -254,6 +266,8 @@ export type FlowEdit =
   | { do: "rename"; name: string }
   | { do: "add"; who: string; spot: Spot }
   | { do: "set"; id: string; who: string; does: string }
+  | { do: "each"; id: string; each: boolean }
+  | { do: "frame"; part: string; settle: string }
   | { do: "move"; steps: { id: string; x: number; y: number }[] }
   | { do: "link"; from: string; to: string }
   | { do: "refuse"; from: string; to: string }

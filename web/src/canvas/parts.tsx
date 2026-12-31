@@ -3,12 +3,12 @@ import type { EdgeProps, NodeProps } from "@xyflow/react";
 import { Portrait } from "../factory/Portrait";
 import { Icon } from "../ui/Icon";
 import { END, REFUSAL, START } from "./draw";
-import type { LinkEdge, StepNode } from "./draw";
+import type { LinkEdge, LoopNode, StepNode } from "./draw";
 
 /** A step: who, and what they do. The dot on the right hands the work on, the red one sends it back. */
 function StepBox({ id, data: { step, edits, up, refuses } }: NodeProps<StepNode>) {
   const linking = useConnection((one) => one.inProgress && one.fromNode.id !== id);
-  const { face, mark, loose } = step;
+  const { face, mark, loose, count } = step;
   return (
     <div className={`step${face ? "" : " step--edge"}${mark ? ` step--${mark}` : ""}${loose ? " step--loose" : ""}`}>
       {id !== START && <Handle type="target" position={Position.Left} isConnectableStart={false} className={linking ? "is-wide" : ""} />}
@@ -25,7 +25,8 @@ function StepBox({ id, data: { step, edits, up, refuses } }: NodeProps<StepNode>
               <b>{face.name}</b>
               <i>{face.role}</i>
             </span>
-            {mark === "done" && <Icon name="done" label="Done" />}
+            {count !== "" && <span className="step__count">{count}</span>}
+            {mark === "done" && count === "" && <Icon name="done" label="Done" />}
             {mark === "now" && <Icon name="work" label="Working" spins />}
             {mark === "needs" && <Icon name="hand" label="Waits for you" />}
             {mark === "bad" && <Icon name="alert" label="Went wrong" />}
@@ -46,6 +47,18 @@ function StepBox({ id, data: { step, edits, up, refuses } }: NodeProps<StepNode>
           title={edits ? "Drag to who gets it back when it is refused" : undefined}
         />
       )}
+    </div>
+  );
+}
+
+/** What is done once for each part. */
+function LoopBox({ data: { part } }: NodeProps<LoopNode>) {
+  return (
+    <div className="loop">
+      <span>
+        <Icon name="groups" />
+        For each {part}
+      </span>
     </div>
   );
 }
@@ -75,4 +88,4 @@ function BackLink({ markerEnd, data }: EdgeProps<LinkEdge>) {
 }
 
 /** How the canvas draws each thing. Kept out of the components: a new object would draw everything again. */
-export const DRAWN = { nodeTypes: { step: StepBox }, edgeTypes: { onward: OnwardLink, back: BackLink } };
+export const DRAWN = { nodeTypes: { step: StepBox, loop: LoopBox }, edgeTypes: { onward: OnwardLink, back: BackLink } };

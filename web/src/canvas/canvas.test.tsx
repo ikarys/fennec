@@ -6,9 +6,9 @@ import { CanvasEditor } from "./CanvasEditor";
 import { draw } from "./draw";
 import { LiveCanvas } from "./LiveCanvas";
 
-const start = (flow = makeFlow()) => {
+const start = (flow = makeFlow(), error = "") => {
   const onEdit = vi.fn(async (edit: FlowEdit) => (edit.do === "add" ? "s3" : ""));
-  const page = render(<CanvasEditor flow={flow} onEdit={onEdit} />);
+  const page = render(<CanvasEditor flow={flow} error={error} onEdit={onEdit} />);
   const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
   const pick = (selector: string) => act(async () => void fireEvent.click(page.container.querySelector(selector) as Element));
   return { onEdit, press, pick, page };
@@ -75,10 +75,40 @@ test("a work shows who is done, who works, and what was sent back", () => {
   const { canvas } = makeFlow();
   const [first, last, sam, ada] = canvas.steps;
   const steps = [first, last, { ...sam, mark: "done" }, { ...ada, mark: "now" }] as typeof canvas.steps;
-  render(<LiveCanvas canvas={{ steps, links: canvas.links.map((link) => ({ ...link, taken: link.back ? 2 : 0 })) }} />);
+  render(<LiveCanvas canvas={{ part: "part", steps, links: canvas.links.map((link) => ({ ...link, taken: link.back ? 2 : 0 })) }} />);
   expect(screen.getByRole("img", { name: "Done" })).toBeTruthy();
   expect(screen.getByRole("img", { name: "Working" })).toBeTruthy();
   expect(screen.getByText("Sent back 2×")).toBeTruthy();
+});
+
+test("what is done for each part stands in a frame that says it, with how many are done", () => {
+  const { canvas } = makeFlow();
+  const steps = canvas.steps.map((step) => (step.face ? { ...step, each: true, count: "4/6" } : step));
+  render(<LiveCanvas canvas={{ ...canvas, steps, part: "picture" }} />);
+  expect(screen.getByText("For each picture")).toBeTruthy();
+  expect(screen.getAllByText("4/6")).toHaveLength(2);
+  const [frame] = draw({ ...canvas, steps }).nodes;
+  // Around both steps, behind them, and out of the way of the hand.
+  expect(frame).toMatchObject({ id: "loop", position: { x: 149, y: -14 }, width: 396, zIndex: -1, selectable: false });
+  expect(draw(canvas).nodes.some((node) => node.type === "loop")).toBe(false);
+});
+
+test("what a part is, what to settle and what is done for each one are set there, and a refusal is said there", async () => {
+  const { onEdit, pick } = start(makeFlow({ part: "picture", settle: "The style" }), "It would stand between two steps");
+  expect(screen.getByRole("alert").textContent).toBe("It would stand between two steps");
+  const write = async (name: string, value: string) => {
+    fireEvent.change(screen.getByLabelText(name), { target: { value } });
+    await act(async () => void fireEvent.blur(screen.getByLabelText(name)));
+  };
+  await write("What one part is", "chapter");
+  await write("What to settle before the plan", "The tone");
+  await pick(STEP);
+  await act(async () => void fireEvent.click(screen.getByRole("checkbox", { name: /For each/ })));
+  expect(onEdit.mock.calls.map(([edit]) => edit)).toEqual([
+    { do: "frame", part: "chapter", settle: "The style" },
+    { do: "frame", part: "picture", settle: "The tone" },
+    { do: "each", id: "s2", each: true },
+  ]);
 });
 
 test("two refusals never share a line, and one that goes down passes above", () => {
@@ -86,8 +116,8 @@ test("two refusals never share a line, and one that goes down passes above", () 
   const step = (id: string, x: number, y = 0) => makeStep(id, { x, y, face });
   const back = (from: string, to: string) => ({ from, to, back: true, taken: 0 });
   const steps = [step("a", 0), step("b", 200), step("c", 400), step("low", 200, 300)];
-  const { nodes, edges } = draw({ steps, links: [back("c", "a"), back("b", "a"), back("a", "low")] });
+  const { nodes, edges } = draw({ part: "part", steps, links: [back("c", "a"), back("b", "a"), back("a", "low")] });
   const heights = edges.map((edge) => edge.data?.spot[1]);
   expect(heights).toEqual([131, 114, -20]);
-  expect(nodes.map((node) => node.data.up)).toEqual([true, false, false, false]);
+  expect(nodes.map((node) => node.type === "step" && node.data.up)).toEqual([true, false, false, false]);
 });

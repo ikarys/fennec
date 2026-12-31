@@ -1,19 +1,19 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { Approval, DoneTask, Item, Message, Part, Progress, Report, Tab } from "../api/types";
-import { keep, makeItem, makeLine, makePage } from "../testing-items";
+import type { Approval, Board, DoneTask, Item, Message, Part, Progress, Report, Tab } from "../api/types";
+import { keep, makeFace, makeItem, makeLine, makePage } from "../testing-items";
 import { ItemPage } from "./ItemPage";
 import type { ItemPageProps } from "./ItemPage";
 
-const task = (id: string, status: DoneTask["status"], work: DoneTask["work"] = null): DoneTask => ({ id, title: `Task ${id}`, proof: `Proof ${id}`, summary: "", status, work });
-const progress: Progress = { marks: ["done", "now"], text: "Task 2 of 2", tasks: [task("a", "done"), task("b", "doing")], work: null, current: 1, under_way: true };
+const task = (id: string, status: DoneTask["status"], work: DoneTask["work"] = null): DoneTask => ({ id, title: `Task ${id}`, proof: `Proof ${id}`, summary: "", status, work, hands: [], back: 0, after: "", shows: null });
+const progress: Progress = { marks: ["done", "now"], text: "Task 2 of 2", tasks: [task("a", "done"), task("b", "doing")], work: null, current: 1, under_way: true, lists: false };
 const report: Report = {
   heading: "It is finished", options: [], picture: "", done: ["Made it"],
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
 const said = (role: Message["role"], text: string): Message => ({ role, text, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [] });
-const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count });
+const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count, calls: false });
 const LOG = tab("log", "Chat");
 /** The page of a conversation; with a sheet, that is what opens. */
 const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
@@ -38,7 +38,7 @@ const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
 const press = (name: RegExp) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
 
 test("a plan is approved or put off", async () => {
-  const frame = { goal: "A **site**", proof: "It opens", check: "just test", limits: ["No push"], tasks: [task("a", "todo")] };
+  const frame = { goal: "A **site**", brief: "", proof: "It opens", check: "just test", limits: ["No push"], tasks: [task("a", "todo")] };
   const page = show({ phase: "ready", sheet: { kind: "plan", frame, proves_nothing: true } });
   expect(page.text()).toContain("proves nothing");
   await press(/Go/);
@@ -65,13 +65,13 @@ test("what was done is under each task, and what is being done under the current
   // In one piece: there is no list to put it under.
   page.change({ sheet: { kind: "work", progress: { ...progress, tasks: [], work }, now, started: 1 } });
   expect(page.text()).toMatch(/2 steps.*make b/);
-  page.change({ sheet: { kind: "report", progress: { ...progress, tasks: [], work }, report, started: 1, ended: 2 }, live: null });
+  page.change({ sheet: { kind: "report", progress: { ...progress, tasks: [], work }, board: null, report, started: 1, ended: 2 }, live: null });
   expect(page.text()).toContain("2 steps");
 });
 
 test("a blocked work asks its question once, and the answer goes back to it", async () => {
   const asks = { ...report, heading: "Which colour?", options: [{ label: "Red", why: "Warm" }], proof: [] };
-  const page = show({ sheet: { kind: "report", progress, report: asks, started: 1, ended: 2 } });
+  const page = show({ sheet: { kind: "report", progress, board: null, report: asks, started: 1, ended: 2 } });
   expect(page.text().split("Which colour?")).toHaveLength(2);
   fireEvent.click(screen.getByRole("radio", { name: /Red/ }));
   await press(/Submit/);
@@ -90,7 +90,7 @@ const approval: Approval = {
   tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, files: 1, children: [] }],
   count: 1, open: true, asks: true, brief: false, later: false, unproved: false, analysis: "", message: "feat: a", auto_commit: false,
 };
-const result = { kind: "report", progress, report, started: 1, ended: 2 } as const;
+const result = { kind: "report", progress, board: null, report, started: 1, ended: 2 } as const;
 const decided: Partial<Item> = {
   phase: "done", sheet: result, approval,
   tabs: [tab("now", "Result"), tab("files", "Files", 1), tab("tasks", "Tasks", 2), LOG],
@@ -160,7 +160,7 @@ test("a file the agent speaks of opens in the preview, even when nothing is list
 });
 
 test("a loss that could not be checked is said", () => {
-  expect(show({ sheet: { kind: "report", progress, report: { ...report, removed: null }, started: 1, ended: 2 } }).text()).toContain(
+  expect(show({ sheet: { kind: "report", progress, board: null, report: { ...report, removed: null }, started: 1, ended: 2 } }).text()).toContain(
     "could not check",
   );
 });
@@ -374,4 +374,105 @@ test("a command that wants a password only goes to the terminal, which opens onc
   await press(/Run in the terminal/);
   expect(page.act).toHaveBeenLastCalledWith("errand", { number: 7, word: "terminal" });
   expect(page.terminal.show).toHaveBeenCalledOnce();
+});
+
+const filing = (on: string) => ["ask", "session", "always"].map((value) => ({ value, label: value, on: value === on, off_limits: false }));
+
+test("a plan for a team says who does it, and settles where its files go", async () => {
+  const frame = { goal: "A book", brief: "Maud has **red** boots", proof: "It reads well", check: "", limits: ["No text"], tasks: [task("t1", "todo")] };
+  const [nora, otto] = [makeFace("a1", "Nora", "Writer"), makeFace("a2", "Otto", "Reader")];
+  const crew = { flow: "Long text", parts: "1 chapter, each on its own", legs: [{ times: 0, hands: [{ face: nora, does: "Writes the bible" }] }, { times: 6, hands: [{ face: nora, does: "Writes it" }, { face: otto, does: "Reads it" }] }] };
+  const page = show({ phase: "ready", sheet: { kind: "plan", frame, proves_nothing: false }, crew, filing: filing("ask") });
+  expect(page.text()).toMatch(/what we will do, with Long text.*everyone must know.*red boots.*1 chapter, each on its own.*Nora6 ×NoraOttoYou decide.*Our limits/);
+  const box = () => screen.queryByRole<HTMLInputElement>("checkbox", { name: /without asking/ });
+  expect(box()?.checked).toBe(false);
+  await act(async () => void fireEvent.click(box() as HTMLElement));
+  expect(page.act).toHaveBeenLastCalledWith("settings", { filing: "session" });
+  page.change({ filing: filing("session") });
+  await act(async () => void fireEvent.click(box() as HTMLElement));
+  expect(page.act).toHaveBeenLastCalledWith("settings", { filing: "ask" });
+  // Already settled for the whole folder, or no folder at all.
+  page.change({ filing: filing("always") });
+  expect(box()).toBeNull();
+  page.change({ filing: [] });
+  expect(box()).toBeNull();
+});
+
+test("a part shows who has it, what was sent back, what it waits for and what it gave", () => {
+  const hands = [{ face: makeFace("a1", "Nora"), mark: "done" as const }, { face: makeFace("a2", "Otto"), mark: "now" as const }];
+  const tasks = [
+    { ...task("a", "done"), shows: { path: "pictures/1 #a.png", picture: true } },
+    { ...task("b", "doing"), hands, back: 2 },
+    { ...task("c", "todo"), after: "The boat" },
+  ];
+  const page = show({ pages_at: 5, sheet: { kind: "work", progress: { ...progress, tasks }, now: { title: "Six pictures", gives: "", step: "" }, started: 1 } });
+  expect(screen.getByRole("img", { name: "Otto" }).className).toContain("face--now");
+  expect(screen.getByTitle("Sent back 2×")).toBeTruthy();
+  expect(page.text()).toContain("after The boat");
+  // What a model named is an address like any other: it stays in the folder, and is read again when it changes.
+  expect(screen.getByRole("button", { name: "Enlarge Task a" }).querySelector("img")?.getAttribute("src")).toBe("http://0a.localhost/pictures/1%20%23a.png?v=5");
+});
+
+const board: Board = {
+  heading: "3 pictures, for you to decide", asks: "", pictures: true, reference: { path: "ref.png", picture: true }, unit: "picture",
+  then: "Otto goes over the whole again", keep: "All good",
+  pieces: ["p1", "p2", "p3"].map((id) => ({ id, title: `Picture ${id}`, note: "Otto: it fits", done: true, shows: { path: `${id}.png`, picture: true } })),
+};
+const judged = (changes: Partial<Board> = {}): Partial<Item> => ({ phase: "done", sheet: { ...result, board: { ...board, ...changes } } });
+
+test("what a team made is kept in one go", async () => {
+  const page = show(judged());
+  expect(page.text()).toContain("Or tick what should be redone.");
+  await press(/All good/);
+  expect(page.act).toHaveBeenCalledWith("verdict", { good: true });
+});
+
+test("the pieces that are ticked are done again, with what to change in each", async () => {
+  const page = show(judged());
+  fireEvent.click(screen.getByRole("checkbox", { name: "Redo Picture p2" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Redo Picture p1" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "What should change in Picture p2?" }), { target: { value: " The hat is missing " } });
+  expect(page.text()).toContain("The other one stays as it is, then Otto goes over the whole again");
+  expect(screen.queryByRole("button", { name: /All good/ })).toBeNull();
+  await press(/Redo 2 pictures/);
+  expect(page.act).toHaveBeenLastCalledWith("verdict", { redo: [{ part: "p2", why: "The hat is missing" }, { part: "p1", why: "" }] });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Redo Picture p2" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Redo Picture p1" }));
+  expect(screen.getByRole("button", { name: /All good/ })).toBeTruthy();
+});
+
+test("a picture opens beside the one they were all made from", async () => {
+  show(judged());
+  await press(/Enlarge Picture p1/);
+  expect(within(screen.getByRole("dialog")).getAllByRole("img").map((one) => one.getAttribute("alt"))).toEqual(["Reference", "Picture p1"]);
+});
+
+test("a work in one piece is kept, or done again with what to change", async () => {
+  const piece = { id: "", title: "The card", note: "Ada: it passes", done: true, shows: { path: "card.md", picture: false } };
+  const page = show(judged({ unit: "", then: "", pictures: false, reference: null, pieces: [piece] }));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /Do it again/ }).disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), { target: { value: "In red" } });
+  await press(/Do it again/);
+  expect(page.act).toHaveBeenLastCalledWith("verdict", { redo: [{ part: "", why: "In red" }] });
+  await press(/Read card.md|Read it/);
+  expect(screen.getByRole("region", { name: "Preview" }).textContent).toContain("card.md");
+});
+
+test("a team that stops on its result asks there, once", () => {
+  const asks = { ...report, heading: "Chapter 2 is late", options: [{ label: "Go on", why: "" }] };
+  const page = show({ phase: "blocked", sheet: { ...result, report: asks, board: { ...board, asks: "Chapter 2 is late" } } });
+  expect(page.text().split("Chapter 2 is late")).toHaveLength(2);
+  expect(screen.queryByRole("radio")).toBeNull();
+});
+
+test("a session whose team works stays a session, and its files can go by themselves from the line that asks", async () => {
+  const brief: Approval = { ...approval, brief: true, place: { folder: "~/shop", git: null } };
+  const job = { face: makeFace("a1", "Sam"), flow: "Feature", canvas: null, trail: [] };
+  const page = show({ job, approval: brief, can_always: true, tabs: [tab("files", "Files", 1), LOG], front: "log" });
+  expect(page.text()).not.toContain("Sam, Feature");
+  await press(/Always, in this session/);
+  expect(page.act).toHaveBeenCalledWith("settings", { filing: "session" });
+  page.change({ can_always: false });
+  expect(screen.queryByRole("button", { name: /Always/ })).toBeNull();
 });

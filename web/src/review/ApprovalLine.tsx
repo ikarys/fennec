@@ -3,6 +3,7 @@ import type { Approval } from "../api/types";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { plural } from "../ui/text";
+import { AlwaysButton } from "./AlwaysButton";
 import { selected } from "./selection";
 import type { Selection } from "./selection";
 import "./ApprovalLine.css";
@@ -13,6 +14,8 @@ export interface ApprovalLineProps {
   /** Files left out, on the card. */
   out: Selection;
   onAccept: (decision: Decision) => Promise<unknown>;
+  /** Puts them there, and the next ones of this session without asking. Without it, that is not possible. */
+  onAlways?: () => Promise<unknown>;
   /** Asks to drop every change. */
   onDiscard: () => void;
   /** Goes to the files, and to the commit. */
@@ -20,7 +23,7 @@ export interface ApprovalLineProps {
 }
 
 /** The files that wait, in one line: a talk goes on around it. */
-export function ApprovalLine({ approval: { place, tree, count }, out, onAccept, onDiscard, onSee }: ApprovalLineProps) {
+export function ApprovalLine({ approval: { place, tree, count }, out, onAccept, onAlways, onDiscard, onSee }: ApprovalLineProps) {
   const paths = selected(tree, out);
   const commits = place.git !== null && place.git.refusal === "";
   return (
@@ -37,6 +40,7 @@ export function ApprovalLine({ approval: { place, tree, count }, out, onAccept, 
         <Icon name="check" />
         Put in my folder
       </Button>
+      {onAlways !== undefined && <AlwaysButton onPress={onAlways} />}
       <Button kind="danger" hot="d" onPress={onDiscard}>
         <Icon name="drop" />
         Discard

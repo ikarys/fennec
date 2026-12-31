@@ -10,6 +10,8 @@ import "./Markdown.css";
 /** Where the files of a conversation are, and how to show one beside it. */
 export interface Files {
   url: string;
+  /** Changes when they do: a file that was made again is read again. */
+  version: number;
   show: (path: string) => void;
   /** Pictures are in the text. Otherwise each one is a link that shows it beside. */
   pictures: boolean;
@@ -17,6 +19,12 @@ export interface Files {
 
 /** The files the Markdown below it can speak of; without it, their names stay plain. */
 export const FilesContext = createContext<Files | null>(null);
+
+/** Gives the address of a file from its path. A picture that was made again has another one: the old one is not shown for it. */
+export function useFileAddress(): (path: string) => string {
+  const files = useContext(FilesContext);
+  return (path) => `${files?.url ?? ""}${path.split("/").map(encodeURIComponent).join("/")}?v=${files?.version ?? 0}`;
+}
 
 /** Files that are shown beside the conversation rather than opened. */
 const SHOWN = /(\.html?|\.md|(^|\/)preview\.sh)([?#].*)?$/i;

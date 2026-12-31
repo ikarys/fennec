@@ -54,7 +54,7 @@ export interface ItemPageProps {
 }
 
 /** For a file the agent speaks of when nothing else can be looked at. */
-const UNLISTED: Tab = { part: "preview", label: "Preview", count: null };
+const UNLISTED: Tab = { part: "preview", label: "Preview", count: null, calls: false };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
 export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin, keep, terminal }: ItemPageProps) {
@@ -100,6 +100,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
     if (message) goTo(message.offsetTop);
   }, [aim, part]);
 
+  const always = item.can_always ? () => act("settings", { filing: "session" }) : undefined;
   const review = approval !== null && (
     <ApprovalCard
       id={item.id}
@@ -107,6 +108,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
       draft={draft}
       version={item.updated}
       onAccept={accept}
+      onAlways={always}
       onDiscard={() => setDiscarding(true)}
       onPropose={() => act("proposal")}
       onAutoCommit={(on) => act("settings", { auto_commit: on })}
@@ -142,7 +144,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
         </Card>
       ),
     workflow: () => item.job && <WorkflowPart job={item.job} />,
-    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text, files) => act("replay", { at, text, files }) }} keeping={keeping} />,
+    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text, files) => act("replay", { at, text, files }), askFirst: () => act("settings", { filing: "ask" }) }} keeping={keeping} />,
   };
   const show = (path: string): void => {
     preview.show(path);
@@ -150,7 +152,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   };
   return (
     <SessionContext value={item.id}>
-      <FilesContext value={{ url: item.files_url, show, pictures }}>
+      <FilesContext value={{ url: item.files_url, version: item.pages_at, show, pictures }}>
         <header className="item__head" data-hue={item.project.mark.hue}>
           <div className="item__name">
             <ProjectMark mark={item.project.mark} />
@@ -182,7 +184,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
                 {item.guide.path}
               </button>
             )}
-            {item.job === null ? (
+            {!item.factory || item.job === null ? (
               <GroupPicker
                 group={item.group}
                 groups={item.groups}
@@ -212,7 +214,6 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
               <QuestionsCard
                 key={item.questions.map((question) => question.q).join("\n")}
                 questions={item.questions}
-                filesUrl={item.files_url}
                 onSubmit={(answers) => act("answers", { answers })}
                 onCancel={() => act("cancel")}
               />
@@ -245,7 +246,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
           </p>
         )}
         {approval?.asks && approval.brief && part === front && (
-          <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onDiscard={() => setDiscarding(true)} onSee={() => go("files")} />
+          <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onAlways={always} onDiscard={() => setDiscarding(true)} onSee={() => go("files")} />
         )}
         {live?.asks && (
           <ErrandCard

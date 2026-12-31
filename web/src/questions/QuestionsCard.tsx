@@ -4,6 +4,7 @@ import type { Question } from "../api/types";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
+import { useFileAddress } from "../ui/Markdown";
 import { Picture } from "../ui/Picture";
 import { QuestionField } from "./QuestionField";
 import "./QuestionsCard.css";
@@ -11,8 +12,6 @@ import "./QuestionsCard.css";
 /** Props for {@link QuestionsCard}. */
 export interface QuestionsCardProps {
   questions: Question[];
-  /** Address of the pictures the questions speak of. */
-  filesUrl: string;
   /** One answer per question, in their order. */
   onSubmit: (answers: string[]) => Promise<unknown>;
   /** Not now. Without it, there is nothing to cancel. */
@@ -20,8 +19,9 @@ export interface QuestionsCardProps {
 }
 
 /** What only the user can settle, with ready answers and what each one gives or costs. */
-export function QuestionsCard({ questions, filesUrl, onSubmit, onCancel }: QuestionsCardProps) {
+export function QuestionsCard({ questions, onSubmit, onCancel }: QuestionsCardProps) {
   const [answers, setAnswers] = useState(() => questions.map(() => ""));
+  const address = useFileAddress();
   const ready = answers.every((answer) => answer.trim() !== "");
   const answer = (at: number, text: string): void => setAnswers(answers.map((old, n) => (n === at ? text : old)));
   const submit = async (): Promise<void> => {
@@ -34,7 +34,7 @@ export function QuestionsCard({ questions, filesUrl, onSubmit, onCancel }: Quest
   return (
     <form onSubmit={enter}>
       {questions.map(
-        ({ picture, tag, q }) => picture !== "" && <Picture key={q} url={filesUrl + picture} caption={tag || q} />,
+        ({ picture, tag, q }) => picture !== "" && <Picture key={q} url={address(picture)} caption={tag || q} />,
       )}
       <Card
         icon="question"
@@ -63,7 +63,6 @@ export function QuestionsCard({ questions, filesUrl, onSubmit, onCancel }: Quest
             onAnswer={(text) => answer(at, text)}
             // One question: its answers are one key away.
             keys={questions.length === 1}
-            filesUrl={filesUrl}
           />
         ))}
       </Card>

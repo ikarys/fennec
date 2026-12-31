@@ -6,7 +6,7 @@ import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { took } from "../ui/text";
-import { Track } from "./Tasks";
+import { TaskList, Track } from "./Tasks";
 import "./sheets.css";
 
 /** Props for {@link ReportSheet}. */
@@ -20,6 +20,7 @@ export function ReportSheet({ sheet: { progress, report, started, ended } }: Rep
     // The card below asks the question itself when it comes with answers.
     <Card icon={report.went_wrong ? "alert" : "tasks"} title={report.options.length === 0 ? report.heading : "So far"}>
       <Track progress={progress} time={ended ? `Took ${took(started, ended)}` : ""} />
+      {progress.lists && <TaskList progress={progress} />}
       <div className="sheet">
         <Done lines={report.done} />
         {progress.work !== null && <WorkFold work={progress.work} />}

@@ -10,11 +10,12 @@ export function Trail({ turns }: { turns: Turn[] }) {
   if (turns.length === 0) return <p className="trail__none">Nobody has finished their part yet.</p>;
   return (
     <ol className="trail">
-      {turns.map(({ face, ok, back, note, took: spent, work }, at) => (
+      {turns.map(({ face, about, ok, back, note, took: spent, work }, at) => (
         <li key={at} className={ok ? undefined : "trail__refused"}>
           <Portrait face={face} />
           <b title={face.role}>{face.name}</b>
           <span>
+            {about !== "" && <em>{about}: </em>}
             {!ok && (
               <strong>
                 <Icon name="back" />

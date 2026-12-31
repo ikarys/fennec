@@ -1,8 +1,11 @@
-import type { Frame } from "../api/types";
+import type { Crew, Frame, Pick } from "../api/types";
+import { STILL_WAIT } from "../review/AlwaysButton";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
+import { plural } from "../ui/text";
+import { CrewLine } from "./CrewLine";
 import { TaskTitle } from "./Tasks";
 import "./sheets.css";
 
@@ -11,16 +14,22 @@ export interface PlanSheetProps {
   frame: Frame;
   /** The proof command already passes. */
   provesNothing: boolean;
+  /** The team that will do it, `null` for the agent of the session alone. */
+  crew: Crew | null;
+  /** Who can put its files in its folder, empty when there is nothing to choose. */
+  filing: Pick[];
+  onFiling: (filing: string) => Promise<unknown>;
   onGo: () => Promise<unknown>;
   onDrop: () => Promise<unknown>;
 }
 
 /** What the agent will do, before it does it. */
-export function PlanSheet({ frame, provesNothing, onGo, onDrop }: PlanSheetProps) {
+export function PlanSheet({ frame, provesNothing, crew, filing, onFiling, onGo, onDrop }: PlanSheetProps) {
+  const files = filing.find((pick) => pick.on)?.value;
   return (
     <Card
       icon="tasks"
-      title="Here is what I will do"
+      title={crew === null ? "Here is what I will do" : `Here is what we will do, with ${crew.flow}`}
       calls
       footer={
         <>
@@ -32,6 +41,12 @@ export function PlanSheet({ frame, provesNothing, onGo, onDrop }: PlanSheetProps
             <Icon name="close" />
             Drop the plan
           </Button>
+          {(files === "ask" || files === "session") && (
+            <label className="ahead" title={STILL_WAIT}>
+              <input type="checkbox" checked={files === "session"} onChange={(event) => void onFiling(event.target.checked ? "session" : "ask")} />
+              Put the files in my folder without asking, in this session
+            </label>
+          )}
         </>
       }
     >
@@ -39,9 +54,15 @@ export function PlanSheet({ frame, provesNothing, onGo, onDrop }: PlanSheetProps
         <p className="sheet__goal">
           <Markdown text={frame.goal} inline />
         </p>
+        {frame.brief !== "" && (
+          <>
+            <h3>{crew === null ? "What to know" : "What everyone must know"}</h3>
+            <Markdown text={frame.brief} />
+          </>
+        )}
         {frame.tasks.length > 0 && (
           <>
-            <h3>{frame.tasks.length} tasks, in this order</h3>
+            <h3>{crew?.parts || `${plural(frame.tasks.length, "task")}, in this order`}</h3>
             <ol className="plan">
               {frame.tasks.map((task) => (
                 <li key={task.id}>
@@ -49,6 +70,12 @@ export function PlanSheet({ frame, provesNothing, onGo, onDrop }: PlanSheetProps
                 </li>
               ))}
             </ol>
+          </>
+        )}
+        {crew !== null && (
+          <>
+            <h3>Who does it</h3>
+            <CrewLine legs={crew.legs} />
           </>
         )}
         {frame.proof !== "" && (
@@ -72,7 +99,7 @@ export function PlanSheet({ frame, provesNothing, onGo, onDrop }: PlanSheetProps
         )}
         {frame.limits.length > 0 && (
           <>
-            <h3>My limits</h3>
+            <h3>{crew === null ? "My limits" : "Our limits"}</h3>
             <ul>
               {frame.limits.map((limit) => (
                 <li key={limit}>{limit}</li>

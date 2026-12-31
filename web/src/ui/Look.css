@@ -1,0 +1,21 @@
+.look {
+  display: block;
+  flex: none;
+  padding: 0;
+  cursor: zoom-in;
+}
+
+.look > img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.look--large > img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+}

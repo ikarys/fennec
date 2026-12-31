@@ -34,10 +34,10 @@ export interface Fennec {
   /** Does something in the open conversation. Resolves to whether it went. */
   act: (action: api.Action, body?: object) => Promise<boolean>;
   accept: (decision: api.Decision) => Promise<Accepted | undefined>;
-  /** Says something, in a new conversation when none is open. */
-  say: (text: string, files: string[], folder: string, group: string) => Promise<boolean>;
+  /** Says something, in a new conversation when none is open. With a `flow`, hands the work over: "" for its agent alone. */
+  say: (words: { text: string; files: string[]; flow?: string }, start: api.Start) => Promise<boolean>;
   /** Hands a file to the agent, in a new conversation when none is open. Resolves to where it went, `null` when it did not. */
-  give: (file: File, folder: string, group: string) => Promise<Given | null>;
+  give: (file: File, start: api.Start) => Promise<Given | null>;
   /** Starts a conversation in a folder. A refusal is thrown: the dialog shows it. */
   create: (folder: string) => Promise<void>;
   /** Goes on another way from a message of the open conversation, in a new one. */
@@ -197,7 +197,7 @@ export function useFennec(): Fennec {
     online,
     error,
     act,
-    create: async (folder) => enter(await api.createItem(folder, "")),
+    create: async (folder) => enter(await api.createItem({ folder, group: "" })),
     fork: (at) =>
       attempt(async () => {
         if (item !== null) await enter(await api.fork(item.id, at));
@@ -209,12 +209,12 @@ export function useFennec(): Fennec {
         keep(await api.getItem(item.id));
         return done;
       }),
-    give: async (file, folder, group) => {
+    give: async (file, start) => {
       const given = await attempt(async () => {
         // The one that is wanted, read or not: a second file follows the first into the conversation it made.
         let place = item?.id ?? wanted.current.id;
         if (place === null) {
-          const made = await api.createItem(folder, group);
+          const made = await api.createItem(start);
           place = made.id;
           await enter(made);
         }
@@ -222,17 +222,18 @@ export function useFennec(): Fennec {
       });
       return given ?? null;
     },
-    say: async (text, files, folder, group) => {
-      if (item !== null) return act("messages", { text, files });
+    say: async (words, start) => {
+      const action = words.flow === undefined ? "messages" : "handoff";
+      if (item !== null) return act(action, words);
       const sent = await attempt(async () => {
         // Open, but not read yet: the words are for it, not for a new one.
         if (id !== null) {
-          keep(await api.act(id, "messages", { text, files }));
+          keep(await api.act(id, action, words));
           return true;
         }
-        const made = await api.createItem(folder, group, text);
+        const made = await api.createItem(start, words.text);
         wanted.current.id = made.id;
-        keep(await api.act(made.id, "messages", { text, files }));
+        keep(await api.act(made.id, action, words));
         open(made.id);
         return true;
       });

@@ -6,7 +6,7 @@ import { FilesContext, Markdown } from "./Markdown";
 const show = vi.fn<(path: string) => void>();
 const view = (text: string, pictures = true) =>
   render(
-    <FilesContext value={{ url: "http://0a.localhost:4780/", show, pictures }}>
+    <FilesContext value={{ url: "http://0a.localhost:4780/", version: 0, show, pictures }}>
       <Markdown text={text} />
     </FilesContext>,
   );

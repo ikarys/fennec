@@ -121,6 +121,25 @@
   white-space: nowrap;
 }
 
+.task__hands,
+.task__back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.task__back {
+  color: var(--bad);
+  font-size: 13px;
+}
+
+.task__wait {
+  flex: none;
+  color: var(--faint);
+  font-size: 13.5px;
+}
+
 .task--failed .task__state {
   color: var(--bad);
 }
