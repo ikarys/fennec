@@ -226,7 +226,8 @@ The rest is kept by Fennec, in its data folder:
   What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
   others cost in every request.
-- **Sessions**: how many there are, how many are archived and what each one takes on the disk. Tick several to archive
+- **Sessions**: how many there are, how many are archived and what each one takes on the disk, with what
+  takes the room in the large ones: earlier versions of the files, or copies of the folder. Tick several to archive
   them or delete them for good. A session under way cannot be ticked.
 - **MCP** (`mcp.json`): programs that lend their tools to the agent, at an address or started by a command. The ones
   of Claude Code are imported in one click. Tools that say they only read are ticked, the others wait for you. Fennec

@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader};
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use fennec_core::changes::{Change, ChangeKind};
@@ -21,22 +20,6 @@ pub fn measure(folder: &Path) -> u64 {
             Err(_) => 0,
         })
         .sum()
-}
-
-/// Bytes that a folder takes on the disk, all of it. A file that is there under two names counts once.
-pub fn taken(folder: &Path) -> u64 {
-    fn add(folder: &Path, seen: &mut BTreeSet<(u64, u64)>) -> u64 {
-        let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-        entries
-            .map(|entry| match entry.metadata() {
-                Ok(meta) if meta.is_dir() => add(&entry.path(), seen),
-                Ok(meta) if meta.nlink() > 1 && !seen.insert((meta.dev(), meta.ino())) => 0,
-                Ok(meta) => meta.blocks() * 512,
-                Err(_) => 0,
-            })
-            .sum()
-    }
-    add(folder, &mut BTreeSet::new())
 }
 
 /// Copies a file, a link or a folder over what is at `to`. A missing entry copies nothing.

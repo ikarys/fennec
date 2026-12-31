@@ -38,6 +38,13 @@ impl Copies {
         Ok(Kept { name, gone })
     }
 
+    /// Takes what another conversation kept. Nothing is written twice: a large file would be, once per message.
+    pub(super) fn share_history(&self, other: &Self) -> io::Result<()> {
+        let kept = tree::files(&other.history());
+        let mut kept = kept.iter();
+        kept.try_for_each(|(path, from)| link(from, &self.history().join(path)))
+    }
+
     /// Where a file that waits is, as it was then: the user's when the agent had not changed it. `None` when it was gone.
     pub fn at(&self, kept: &Kept, path: &str) -> Option<PathBuf> {
         if kept.gone.iter().any(|gone| gone == path) {
@@ -217,6 +224,28 @@ mod tests {
         );
         assert!(other.engine().join("sessions/s-1.jsonl").is_file());
         assert!(other.engine().join("pictures").is_symlink());
+    }
+
+    #[test]
+    fn a_copy_shares_the_past_and_outlives_it() {
+        let (_dir, copies) = made();
+        write(&copies, "sub/c", "1");
+        copies.keep(&copies.pending()).unwrap();
+        let then = copies.keep(&copies.pending()).unwrap();
+        let dir = tempfile::tempdir_in(copies.history().parent().unwrap()).unwrap();
+        let other = Copies::new(dir.path().join("other"));
+        other.create_from(&copies).unwrap();
+        let file = |copies: &Copies| copies.at(&then, "sub/c").unwrap();
+        let number = |copies| fs::metadata(file(copies)).unwrap().ino();
+        assert_eq!(number(&copies), number(&other));
+        assert_eq!(fs::metadata(file(&other)).unwrap().nlink(), 4);
+        // Neither one writes in what the other one keeps.
+        write(&other, "sub/c", "2");
+        other.keep(&other.pending()).unwrap();
+        assert_eq!(fs::read_to_string(file(&copies)).unwrap(), "1");
+        fs::remove_dir_all(copies.history()).unwrap();
+        other.put_back(&then).unwrap();
+        assert_eq!(read(&other, "sub/c").unwrap(), "1");
     }
 
     #[test]

@@ -8,7 +8,19 @@ use fennec_core::changes::Change;
 
 use crate::review::diff;
 use crate::workspace::details::Details;
+use crate::workspace::tally::Tally;
 use crate::workspace::tree;
+
+/// What the folder of a conversation takes on the disk, by kind.
+#[derive(Debug, Default)]
+pub struct Weight {
+    /// The files as they were at each message.
+    pub past: Tally,
+    /// The copies of the user's folder.
+    pub files: Tally,
+    /// All of it.
+    pub all: Tally,
+}
 
 /// The folder of a conversation.
 #[derive(Debug, Clone)]
@@ -33,9 +45,20 @@ impl Copies {
         tree::copy_folder(source, &self.base(), false)
     }
 
-    /// Bytes that all of it takes on the disk.
-    pub fn taken(&self) -> u64 {
-        tree::taken(&self.root)
+    /// What all of it takes on the disk.
+    pub fn weigh(&self) -> Weight {
+        let mut weight = Weight::default();
+        for entry in fs::read_dir(&self.root).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let tally = Tally::of(&path);
+            weight.all.add(&tally);
+            if path == self.history() {
+                weight.past = tally;
+            } else if path == self.work() || path == self.base() {
+                weight.files.add(&tally);
+            }
+        }
+        weight
     }
 
     /// What the agent works in.
@@ -99,7 +122,7 @@ impl Copies {
         self.create(None)?;
         tree::copy_folder(&other.base(), &self.base(), false)?;
         tree::copy_folder(&other.work(), &self.work(), true)?;
-        tree::copy_entry(&other.history(), &self.history())?;
+        self.share_history(other)?;
         tree::copy_entry(&other.details().0, &self.details().0)?;
         // One by one: what the agent left in place of these folders, a link for one, is copied as it is, never followed.
         for part in fennec_engine::KEPT {

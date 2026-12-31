@@ -55,7 +55,7 @@ export function SessionTable({ rows, ticked, onTick, onOpen }: SessionTableProps
         </tr>
       </thead>
       <tbody>
-        {shown.map(({ id, title, project, updated, archived, held, size, width }) => (
+        {shown.map(({ id, title, project, updated, archived, held, size, why, width }) => (
           <tr key={id} aria-selected={ticked.includes(id)}>
             <td>
               <input
@@ -72,6 +72,7 @@ export function SessionTable({ rows, ticked, onTick, onOpen }: SessionTableProps
                 {title || "Untitled"}
               </button>
               {archived && <Icon name="archive" label="Archived" />}
+              {why !== "" && <small title={why}>{why}</small>}
             </td>
             <td>{project}</td>
             <td>{ago(updated)}</td>

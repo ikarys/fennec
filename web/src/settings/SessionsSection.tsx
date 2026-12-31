@@ -66,7 +66,7 @@ export function SessionsSection({ onOpen, onRemoved }: SessionsSectionProps) {
         </div>
       </div>
       <div className="storage__acts">
-        <span aria-live="polite">{toll === null ? "Tick sessions to put them away or delete them." : `${toll.count} ticked, ${toll.size}`}</span>
+        <span aria-live="polite">{toll === null ? "Tick sessions to put them away or delete them." : `${toll.count} ticked, frees ${toll.size}`}</span>
         <Button kind="plain" disabled={toll === null} onPress={() => clean("archive")}>
           <Icon name="archive" />
           Archive
