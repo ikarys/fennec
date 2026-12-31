@@ -326,6 +326,15 @@ pub async fn unsay(
     .await
 }
 
+/// Stops what runs to send a message that waits.
+pub async fn hurry(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(unread): Body<Unread>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| flow::hurry(app, id, unread.at)).await
+}
+
 /// Asks a request again, or something else in its place: what is below it is dropped.
 pub async fn replay(
     State(app): App,

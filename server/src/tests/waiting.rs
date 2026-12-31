@@ -156,6 +156,41 @@ fn a_stop_gives_back_what_nobody_read() {
 }
 
 #[test]
+fn a_message_in_a_hurry_stops_what_runs_and_is_answered() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.does(|_, stop| {
+        stop.wait(Duration::from_secs(20));
+        Err("cut".into())
+    });
+    let (go, wait) = mpsc::channel::<()>();
+    place.does(move |_, stop| {
+        wait.recv().unwrap();
+        Ok(if stop.is_set() { "cut" } else { "Blue it is." }.into())
+    });
+    place.says("Big too.");
+    say(&place, &id, "long");
+    say(&place, &id, "and big");
+    let c = say(&place, &id, "in blue");
+    let blue = json!({ "at": c["composer"]["waiting"][1]["at"] });
+    assert_eq!(c["composer"]["waiting"][1]["can_hurry"], true);
+    place.act(&id, "hurry", &blue);
+    let c = place.until(&id, |c| log(c).len() == 3);
+    assert_eq!(log(&c), ["long", "Stopped.", "in blue"]);
+    assert_eq!(waiting(&c), ["and big"], "the other one still waits");
+    let twice = place.post(&format!("/api/conversations/{id}/hurry"), &blue);
+    assert_eq!(twice.status, 409);
+    go.send(()).unwrap();
+    let c = place.until(&id, |c| log(c).len() == 6);
+    assert_eq!(
+        log(&c)[3..],
+        ["Blue it is.", "and big", "Big too."],
+        "the stop was for the first answer only"
+    );
+    assert_eq!(place.prompts(), ["long", "in blue", "and big"]);
+}
+
+#[test]
 fn what_is_said_while_a_plan_is_written_corrects_it() {
     let place = Place::new();
     let id = place.conversation("");
@@ -174,6 +209,9 @@ fn what_is_said_while_a_plan_is_written_corrects_it() {
         c["composer"]["waiting"][0]["when"],
         "read once the plan is written"
     );
+    let at = json!({ "at": c["composer"]["waiting"][0]["at"] });
+    let hurry = place.post(&format!("/api/conversations/{id}/hurry"), &at);
+    assert_eq!(hurry.status, 409, "a plan is not stopped for a correction");
     go.send(()).unwrap();
     let c = place.until(&id, |c| c["sheet"]["frame"]["goal"] == "blue");
     assert_eq!(c["phase"], "ready");

@@ -377,6 +377,8 @@ export interface Waiting {
   at: number;
   /** When it will be read. */
   when: string;
+  /** What runs can be stopped to send it at once. */
+  can_hurry: boolean;
 }
 
 /** The line one writes in. */

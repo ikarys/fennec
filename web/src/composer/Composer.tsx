@@ -47,6 +47,8 @@ export interface ComposerProps {
   onStop: () => Promise<unknown>;
   /** Takes back a message that waits, named by its time; resolves to whether it was still time. */
   onUnsay: (at: number) => Promise<boolean>;
+  /** Stops what runs to send a message that waits, named by its time. */
+  onHurry: (at: number) => Promise<unknown>;
   /** Hands the work over, with what is written, to a workflow or to the agent alone (""); resolves to whether it went. */
   onHandOver: (text: string, files: string[], flow: string) => Promise<boolean>;
   /** Lets a team that was stopped go on. */
@@ -65,7 +67,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
+  const { place, here, state, brain, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   const [sending, setSending] = useState(false);
@@ -161,7 +163,14 @@ export function Composer(props: ComposerProps) {
         </p>
       )}
       {state.waiting.map((message) => (
-        <WaitingRow key={message.at} message={message} filesUrl={filesUrl} onChange={() => takeBack(message)} onRemove={() => onUnsay(message.at)} />
+        <WaitingRow
+          key={message.at}
+          message={message}
+          filesUrl={filesUrl}
+          onHurry={() => onHurry(message.at)}
+          onChange={() => takeBack(message)}
+          onRemove={() => onUnsay(message.at)}
+        />
       ))}
       {!closed && context !== null && <ContextLine key={place} id={here.id} gauge={context} works={state.can_stop} onCompact={onCompact} />}
       {!closed && <CommandList id={list} picks={commands.picks} chosen={commands.chosen} onPoint={commands.point} onPick={commands.pick} />}
