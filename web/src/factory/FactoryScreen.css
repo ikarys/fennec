@@ -40,6 +40,12 @@
   margin-right: 6px;
 }
 
+.factory__new {
+  flex: none;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
 .factory__body {
   flex: 1;
   min-height: 0;

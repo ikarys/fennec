@@ -281,6 +281,10 @@ export interface Target {
   label: string;
   /** A role, or how many steps. */
   about: string;
+  /** What giving it does, on the button. */
+  act: string;
+  /** What happens then, in a sentence. */
+  then: string;
   kind: "later" | "session" | "agent" | "flow";
   /** Its portrait, for an agent. */
   face: Face | null;

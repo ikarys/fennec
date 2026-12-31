@@ -19,6 +19,9 @@ pub struct Waiting {
     pub prompt: Vec<Piece>,
     /// When it was said, in Unix seconds. It names it.
     pub at: f64,
+    /// The user does not want to wait: what runs is being stopped for it. Forgotten by a restart, which stops all.
+    #[serde(skip)]
+    pub now: bool,
 }
 
 /// A message that came too late to be read by the turn that ran: it is the next request.
@@ -33,12 +36,57 @@ pub struct Late {
 impl Conversation {
     /// The user takes back a message nobody has read.
     pub fn take_back(&mut self, said_at: f64) -> Result<(), Refused> {
-        let mut waiting = self.waiting.iter();
-        let at = waiting
-            .position(|message| message.at.total_cmp(&said_at).is_eq())
-            .ok_or(Refused("it has already read this message"))?;
+        let at = self.place_of(said_at)?;
         self.waiting.remove(at);
         Ok(())
+    }
+
+    /// The user wants a message that waits to be read at once. What runs has to be stopped for it.
+    pub fn hurry(&mut self, said_at: f64) -> Result<(), Refused> {
+        let at = self.place_of(said_at)?;
+        if !self.can_hurry() {
+            return Err(Refused("this message cannot be sent now"));
+        }
+        self.waiting[at].now = true;
+        Ok(())
+    }
+
+    /// Whether what runs can be stopped for a message. A plan is not: the message corrects it, once it is written.
+    pub fn can_hurry(&self) -> bool {
+        self.busy && !self.phase.under_way() && self.phase != Phase::Framing
+    }
+
+    /// Whether a message waits for what runs to stop.
+    pub fn hurried(&self) -> bool {
+        self.waiting.iter().any(|message| message.now)
+    }
+
+    /// The user stops all: nothing is sent after it.
+    pub fn forget_hurry(&mut self) {
+        self.waiting
+            .iter_mut()
+            .for_each(|message| message.now = false);
+    }
+
+    /// What ran has stopped: the messages it was stopped for become a request. The others still wait.
+    pub fn hear_hurried(&mut self, now: f64) -> Option<Late> {
+        if self.at_rest().is_err() || self.phase == Phase::Framing {
+            return None;
+        }
+        let waiting = std::mem::take(&mut self.waiting);
+        let (first, others): (Vec<_>, Vec<_>) =
+            waiting.into_iter().partition(|message| message.now);
+        let late = self.hear_these(&first, now);
+        self.waiting = others;
+        late
+    }
+
+    /// Where a message that waits is, named by its time.
+    fn place_of(&self, said_at: f64) -> Result<usize, Refused> {
+        let mut waiting = self.waiting.iter();
+        waiting
+            .position(|message| message.at.total_cmp(&said_at).is_eq())
+            .ok_or(Refused("it has already read this message"))
     }
 
     /// The agent reads what waits, between two steps. What it `did` before goes in the log, above these words. Gives
@@ -52,7 +100,10 @@ impl Conversation {
                 message.steps = did;
             }
         }
-        for Waiting { text, prompt, at } in waiting {
+        for Waiting {
+            text, prompt, at, ..
+        } in waiting
+        {
             self.messages.push(Message {
                 midway: true,
                 ..Message::heard(Words { text, prompt }, at)
@@ -94,7 +145,13 @@ impl Conversation {
 
     /// What still waits once a turn is over becomes a request, or a note when the work goes on.
     pub fn hear_late(&mut self, now: f64) -> Option<Late> {
-        let words = joined(&std::mem::take(&mut self.waiting))?;
+        let waiting = std::mem::take(&mut self.waiting);
+        self.hear_these(&waiting, now)
+    }
+
+    /// Messages that waited become one request, or a note when the work goes on.
+    fn hear_these(&mut self, waiting: &[Waiting], now: f64) -> Option<Late> {
+        let words = joined(waiting)?;
         let text = words.received();
         match self.hear(words, now) {
             Ok(Heard::Answer { planned }) => Some(Late { text, planned }),
@@ -214,6 +271,35 @@ mod tests {
         );
         assert!(c.busy && c.waiting.is_empty() && !c.messages[1].midway);
         assert_eq!(c.hear_late(5.0), None);
+    }
+
+    #[test]
+    fn a_message_in_a_hurry_goes_first_and_the_others_still_wait() {
+        let mut c = working();
+        c.hurry(3.0).unwrap();
+        assert!(c.hurry(9.0).is_err());
+        assert_eq!(c.hear_hurried(4.0), None, "it still runs");
+        c.rest();
+        let late = c.hear_hurried(4.0).unwrap();
+        assert_eq!((late.text.as_str(), c.busy), ("and big", true));
+        assert_eq!((texts(&c), c.waiting.len()), (vec!["one", "and big"], 1));
+        assert!(!c.hurried());
+        // Nothing is in a hurry: what waits stays where it is.
+        c.rest();
+        assert_eq!((c.hear_hurried(5.0), c.unread()), (None, "in blue".into()));
+    }
+
+    #[test]
+    fn a_stop_wins_over_a_hurry_and_a_plan_is_not_stopped_for_one() {
+        let mut c = working();
+        c.hurry(2.0).unwrap();
+        c.forget_hurry();
+        c.rest();
+        assert_eq!(c.hear_hurried(4.0), None);
+        assert_eq!(c.unread(), "in blue\n\nand big");
+        assert!(c.hurry(2.0).is_err(), "nothing runs");
+        (c.busy, c.phase) = (true, Phase::Framing);
+        assert!(c.hurry(2.0).is_err());
     }
 
     #[test]

@@ -477,7 +477,12 @@ impl Conversation {
                 if self.busy || phase == Phase::Framing {
                     let Words { text, prompt } = words;
                     let at = now;
-                    self.waiting.push(Waiting { text, prompt, at });
+                    self.waiting.push(Waiting {
+                        text,
+                        prompt,
+                        at,
+                        now: false,
+                    });
                     return Ok(Heard::Noted);
                 }
                 let title = shorten(&handed::title(&words.text), TITLE_WIDTH);

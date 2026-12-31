@@ -2,8 +2,30 @@
   display: flex;
   flex: 1;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  min-width: 0;
+  padding-left: 7px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.give label {
+  display: flex;
+  align-items: center;
   gap: 6px;
   min-width: 0;
+  white-space: nowrap;
+}
+
+.give__title {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+
+.give__then {
+  margin-top: 6px;
   color: var(--soft);
   font-size: 13px;
 }

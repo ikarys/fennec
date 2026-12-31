@@ -29,11 +29,26 @@ const kanbanWith = (columns: Pile[]) => makeFactory({ kanban: { columns, project
 
 test("a task written for nobody leaves the line once given", async () => {
   await start("factory");
-  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Give work" });
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "New task" });
   fireEvent.change(line, { target: { value: "Fix the cart" } });
-  await press("Add");
+  expect(screen.getByText("It stays in the list.")).toBeTruthy();
+  await press("Add task");
   expect(api.manage).toHaveBeenLastCalledWith("tasks", { to: "", project: "/home/me/shop", text: "Fix the cart" });
   expect(line.value).toBe("");
+});
+
+test("the button and the line under it say what giving it does", async () => {
+  await start("factory");
+  fireEvent.change(screen.getByRole("combobox", { name: "Who does it" }), { target: { value: "a1" } });
+  expect(screen.getByRole("button", { name: "Give to Sam" })).toBeTruthy();
+  expect(screen.getByText("Sam works.")).toBeTruthy();
+});
+
+test("with only done tasks, it says that nothing is left to do", async () => {
+  const done = { key: "done", name: "Done", calls: false, sum: "1", folded: true, lines: [makeTaskLine("t1", { done: true })] };
+  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ board: [done] }));
+  await start("factory");
+  expect(screen.getByText(/^Nothing to do for now/)).toBeTruthy();
 });
 
 test("what is written without a team is shown under the welcome", async () => {

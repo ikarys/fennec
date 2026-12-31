@@ -41,6 +41,8 @@ pub struct Wait<'a> {
     pub at: f64,
     /// When it will be read.
     pub when: &'static str,
+    /// What runs can be stopped to send it at once.
+    pub can_hurry: bool,
 }
 
 impl<'a> Composer<'a> {
@@ -98,13 +100,18 @@ impl<'a> Composer<'a> {
             next_files,
             leave,
             waiting: waiting
-                .map(|Waiting { text, at, .. }| {
+                .map(|Waiting { text, at, now, .. }| {
                     let (text, files) = handed::split(text);
                     Wait {
                         text,
                         files,
                         at: *at,
-                        when,
+                        when: if *now {
+                            "sent as soon as it stops"
+                        } else {
+                            when
+                        },
+                        can_hurry: c.can_hurry() && !now,
                     }
                 })
                 .collect(),
@@ -235,6 +242,7 @@ mod tests {
                 prompt: Vec::new(),
                 text: "in blue".into(),
                 at: 2.0,
+                now: false,
             }];
         };
         let answers = |c: &mut Conversation| {
@@ -249,6 +257,17 @@ mod tests {
         }
         let framing = composer(Phase::Framing, answers);
         assert_eq!(framing.waiting[0].when, "read once the plan is written");
+        assert!(!framing.waiting[0].can_hurry);
+        assert!(composer(Phase::Chat, answers).waiting[0].can_hurry);
+        let hurried = composer(Phase::Chat, |c| {
+            answers(c);
+            c.hurry(2.0).unwrap();
+        });
+        let wait = &hurried.waiting[0];
+        assert_eq!(
+            (wait.when, wait.can_hurry),
+            ("sent as soon as it stops", false)
+        );
         for phase in [Phase::Chat, Phase::Ready, Phase::Questions] {
             let line = composer(phase, more);
             assert_eq!((line.next.as_str(), line.waiting.len()), ("in blue", 0));

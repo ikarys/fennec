@@ -80,26 +80,28 @@ export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, o
           </Button>
         )}
       </header>
+      {/* Above the tasks: it is where one looks to add one. */}
+      <div className="factory__new">
+        <GiveLine
+          title="New task"
+          give={factory.give}
+          error={error}
+          onGive={(to, project, text) => run(() => api.manage("tasks", { to, project, text }))}
+        />
+      </div>
       <main className={columns ? "factory__body factory__body--columns" : "factory__body"}>
         {factory.blank && <Welcome onTeam={onTeam} onAgent={onAgent} />}
         {factory.kanban !== null ? (
           <Columns columns={factory.kanban.columns} onDrop={onDrop} onTakers={onTakers} onOpen={openLine} onAct={onAct} onTick={onTick} />
         ) : (
           <>
-            <Board shelves={factory.board} onOpen={openLine} onAct={onAct} onTick={onTick} />
-            {factory.board.length === 0 && !factory.blank && (
-              <p className="factory__hint">Nothing to do. Write a task below: keep it for later, or give it right away.</p>
+            {factory.board.every((shelf) => shelf.key === "done") && !factory.blank && (
+              <p className="factory__hint">Nothing to do for now. The tasks you add show here, by project.</p>
             )}
+            <Board shelves={factory.board} onOpen={openLine} onAct={onAct} onTick={onTick} />
           </>
         )}
       </main>
-      <footer className="app__foot">
-        <GiveLine
-          give={factory.give}
-          error={error}
-          onGive={(to, project, text) => run(() => api.manage("tasks", { to, project, text }))}
-        />
-      </footer>
       {giveMenu && (
         <GiveMenu
           to={factory.give.to}

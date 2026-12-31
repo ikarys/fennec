@@ -18,6 +18,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onSend = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
   const onMove = vi.fn<(step: 1 | -1) => void>();
   const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
+  const onHurry = vi.fn<(at: number) => Promise<unknown>>().mockResolvedValue(undefined);
   const onGoOn = vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
   const onHandOver = vi.fn<(text: string, files: string[], flow: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onNew = vi.fn<() => void>();
@@ -42,15 +43,22 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       onMove={onMove}
       onStop={async () => undefined}
       onUnsay={onUnsay}
+      onHurry={onHurry}
       onHandOver={onHandOver}
       onGoOn={onGoOn}
       onGive={onGive}
-      context={{ held: "79%", level: { used: 79, tight: 80, is_tight: false }, sums_up: false, cost: "11.0M in · 52k out" }}
+      context={{ held: "159k of 200k", level: { used: 79, tight: 80, is_tight: false }, sums_up: false, cost: "11.0M in · 52k out" }}
       onCompact={onCompact}
     />,
   );
-  return { onMind, onNew, onCompact, onGive, onSend, onUnsay, onHandOver, onGoOn, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
+  return { onMind, onNew, onCompact, onGive, onSend, onUnsay, onHurry, onHandOver, onGoOn, onMove, field: screen.getByRole<HTMLTextAreaElement>("textbox") };
 };
+
+test("the context line above the composer says used of max, not a share", () => {
+  setup();
+  expect(screen.getByRole("button", { name: /Context 159k of 200k/ })).toBeTruthy();
+  expect(document.body.textContent).not.toContain("79%");
+});
 
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
   const { onSend, field } = setup();
@@ -116,12 +124,16 @@ test("a session is not left before anything was said, and a team that stopped ca
 
 test("what waits can be changed in the line, or removed, unless it was read", async () => {
   const waiting = [
-    { text: "in red", files: [handed("red.png")], at: 2, when: "read after this step" },
-    { text: "and big", files: [], at: 3, when: "read after this step" },
+    { text: "in red", files: [handed("red.png")], at: 2, when: "read after this step", can_hurry: true },
+    { text: "and big", files: [], at: 3, when: "sent as soon as it stops", can_hurry: false },
   ];
-  const { onUnsay, field } = setup({ waiting });
-  expect(screen.getAllByText("read after this step")).toHaveLength(2);
+  const { onUnsay, onHurry, field } = setup({ waiting });
+  expect(screen.getAllByText("read after this step")).toHaveLength(1);
   const press = (name: RegExp, at: number) => act(async () => fireEvent.click(screen.getAllByRole("button", { name })[at]!));
+  // Only the one that is not on its way already can be sent now.
+  expect(screen.getAllByRole("button", { name: /send this now/ })).toHaveLength(1);
+  await press(/send this now/, 0);
+  expect(onHurry.mock.calls).toEqual([[2]]);
   fireEvent.change(field, { target: { value: "please" } });
   await press(/change it/, 0);
   expect(field.value).toBe("in red\nplease");
@@ -208,6 +220,7 @@ test("what is typed stays in its session, through a reload too", async () => {
       onSend={() => new Promise((done) => (arrive = done))}
       onStop={async () => undefined}
       onUnsay={async () => true}
+      onHurry={async () => undefined}
       onHandOver={async () => true}
       onGoOn={async () => undefined}
       onNew={() => undefined}

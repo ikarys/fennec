@@ -31,7 +31,7 @@ pub fn spawn(
     thread::spawn(move || {
         let ended = catch_unwind(AssertUnwindSafe(|| step(&app, &id)));
         let reason = match ended {
-            Ok(Ok(())) => return,
+            Ok(Ok(())) => return send_hurried(&app, &id),
             Ok(Err(error)) => error.message,
             Err(_) => "something broke in Fennec, see its terminal".into(),
         };
@@ -44,7 +44,39 @@ pub fn spawn(
             }
             c.fail(&format!("Error: {reason}"), now());
         });
+        send_hurried(&app, &id);
     });
+}
+
+/// Stops what runs to send a message that waits, named by its time.
+pub fn hurry(app: &Fennec, id: &str, said_at: f64) -> Result<()> {
+    let stop = app.store.stop(id)?;
+    app.store.change(id, |c| {
+        c.hurry(said_at)?;
+        stop.set();
+        Ok(())
+    })
+}
+
+/// Answers the message that what ran was stopped for, if there is one. Every step ends here, however it ended.
+fn send_hurried(app: &Arc<Fennec>, id: &str) {
+    // A session deleted meanwhile has nothing left to send.
+    let (Ok(c), Ok(stop)) = (app.store.get(id), app.store.stop(id)) else {
+        return;
+    };
+    if !c.hurried() {
+        return;
+    }
+    let late = app.store.update(id, |c| {
+        let late = c.hear_hurried(now());
+        if late.is_some() {
+            stop.clear();
+        }
+        late
+    });
+    if let Ok(Some(late)) = late {
+        chat::go_on(app, id, late);
+    }
 }
 
 /// Stops what runs for a conversation, or takes it out of the line.
@@ -52,6 +84,7 @@ pub fn stop(app: &Fennec, id: &str) -> Result<()> {
     let stop = app.store.stop(id)?;
     app.store.update(id, |c| {
         c.leave_line(now());
+        c.forget_hurry();
         stop.set();
     })
 }

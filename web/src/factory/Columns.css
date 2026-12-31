@@ -2,21 +2,23 @@
   display: flex;
   align-items: stretch;
   flex: 1;
+  gap: 8px;
   min-height: 0;
+  padding: 10px 16px 12px;
   overflow-x: auto;
   font-size: 13.5px;
+  /* A card is always lighter than its lane, by day and by night. */
+  --lane: light-dark(var(--raised), var(--panel));
+  --card: light-dark(var(--panel), var(--raised));
 }
 
 .column {
   display: flex;
-  flex: 1 0 158px;
+  flex: 1 0 190px;
   flex-direction: column;
   min-width: 0;
-  border-right: 1px solid var(--line);
-}
-
-.column:last-child {
-  border-right: 0;
+  background: var(--lane);
+  border-radius: 4px;
 }
 
 .column__head {
@@ -24,10 +26,9 @@
   flex: none;
   align-items: center;
   gap: 7px;
-  height: 36px;
+  height: 34px;
   padding: 0 6px 0 12px;
   font-weight: 650;
-  border-bottom: 1px solid var(--line);
 }
 
 .column__head > span:not(.column__who) {
@@ -37,7 +38,7 @@
 }
 
 .column__head > small {
-  color: var(--faint);
+  color: var(--soft);
   font-size: 13px;
   font-weight: 450;
 }
@@ -59,25 +60,29 @@
 }
 
 .column > ul {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 6px 6px;
   overflow-y: auto;
   list-style: none;
 }
 
 .column__empty {
-  padding: 10px 12px;
-  color: var(--faint);
+  padding: 4px 6px;
+  color: var(--soft);
   font-size: 13px;
 }
 
 .column--open {
-  background: color-mix(in srgb, var(--accent, var(--you)) 5%, transparent);
+  background: color-mix(in srgb, var(--you) 9%, var(--lane));
 }
 
 .column--over {
-  background: color-mix(in srgb, var(--accent, var(--you)) 14%, transparent);
+  background: color-mix(in srgb, var(--you) 22%, var(--lane));
 }
 
 .columns__add {
@@ -85,24 +90,31 @@
   display: grid;
   justify-items: center;
   align-content: start;
-  padding-top: 10px;
-  color: var(--faint);
-  border-right: 1px solid var(--line);
+  padding-top: 9px;
+  color: var(--soft);
+  border-radius: 4px;
 }
 
 .columns__add:hover {
   color: var(--ink);
-  background: var(--raised);
+  background: var(--lane);
 }
 
 .ticket {
   position: relative;
-  border-bottom: 1px solid var(--line);
+  flex: none;
+  background: var(--card);
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.ticket--needs {
+  border-color: color-mix(in srgb, var(--you) 45%, var(--card));
 }
 
 .ticket:hover,
 .ticket:focus-within {
-  background: var(--raised);
+  border-color: var(--you);
 }
 
 .ticket[draggable="true"] {
@@ -117,7 +129,7 @@
   display: grid;
   gap: 5px;
   width: 100%;
-  padding: 9px 12px 8px;
+  padding: 8px 10px 7px;
   text-align: left;
   cursor: inherit;
 }
@@ -136,7 +148,7 @@
 }
 
 .ticket--done .ticket__title {
-  color: var(--faint);
+  color: var(--soft);
   text-decoration: line-through;
 }
 
@@ -145,13 +157,12 @@
 }
 
 .ticket__foot {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 18px;
   min-width: 0;
-  padding-right: 90px;
+  min-height: 19px;
+  /* The room of the actions, which are drawn over the card. */
+  margin-right: 76px;
   overflow: hidden;
-  color: var(--faint);
+  color: var(--soft);
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -159,7 +170,7 @@
 
 .ticket__acts {
   position: absolute;
-  right: 6px;
+  right: 4px;
   bottom: 5px;
 }
 
@@ -168,7 +179,7 @@
 }
 
 .ticket__acts .act {
-  color: var(--faint);
+  color: var(--soft);
 }
 
 .ticket__acts .act:hover {

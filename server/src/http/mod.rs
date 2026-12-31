@@ -50,6 +50,7 @@ fn router(app: Arc<Fennec>) -> Router {
             post(handed::take).layer(DefaultBodyLimit::max(handed::LARGEST)),
         )
         .route("/unsay", post(conversations::unsay))
+        .route("/hurry", post(conversations::hurry))
         .route("/replay", post(conversations::replay))
         .route("/fork", post(conversations::fork))
         .route("/handoff", post(conversations::hand_over))

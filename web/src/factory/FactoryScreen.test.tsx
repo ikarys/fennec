@@ -86,13 +86,13 @@ test("a work opened from a notification is shown in the factory", async () => {
 
 test("work is given to who is picked, where it is picked, and a refusal keeps the words", async () => {
   await start("factory");
-  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Give work" });
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "New task" });
   fireEvent.change(screen.getByRole("combobox", { name: "Who does it" }), { target: { value: "w1" } });
   fireEvent.change(line, { target: { value: "Add a cart" } });
   vi.mocked(api.manage).mockRejectedValueOnce(new Error("Sam is paused"));
   await act(async () => void fireEvent.keyDown(line, { key: "Enter" }));
   expect([screen.getByRole("alert").textContent, line.value]).toEqual(["Sam is paused", "Add a cart"]);
-  await press("Give");
+  await press("Give to Feature");
   expect(api.manage).toHaveBeenLastCalledWith("tasks", { to: "w1", project: "/home/me/shop", text: "Add a cart" });
   expect(line.value).toBe("");
 });

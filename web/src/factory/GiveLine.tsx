@@ -9,6 +9,8 @@ import "./GiveLine.css";
 /** Props for {@link GiveLine}. */
 export interface GiveLineProps {
   give: Give;
+  /** What the line is for, written above it. Without it, only its hint says so. */
+  title?: string;
   /** What went wrong last, "" when nothing did. */
   error: string;
   /** Gives the work; resolves to `undefined` when it was refused. */
@@ -51,15 +53,15 @@ export function GiveOptions({ to }: GiveOptionsProps) {
 }
 
 /** The line that gives work: what to do, who does it, and where. */
-export function GiveLine({ give: { hint, closed, to, projects }, error, onGive }: GiveLineProps) {
+export function GiveLine({ give: { hint, closed, to, projects }, title, error, onGive }: GiveLineProps) {
   const id = useId();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<{ to?: string; project?: string }>({});
   const giving = useRef(false);
   // What was picked holds as long as it is offered; else the first one.
-  const who = (to.find((one) => one.id === picked.to) ?? to[0])?.id ?? "";
+  const taker = to.find((one) => one.id === picked.to) ?? to[0];
+  const who = taker?.id ?? "";
   const where = (projects.find((one) => one.key === picked.project) ?? projects[0])?.key ?? "";
-  const isLater = to.find((one) => one.id === who)?.kind === "later";
   const send = async (): Promise<void> => {
     const said = text.trim();
     const folder = projects.find((one) => one.key === where)?.folder ?? "";
@@ -71,6 +73,11 @@ export function GiveLine({ give: { hint, closed, to, projects }, error, onGive }
   };
   return (
     <div className="composer">
+      {title !== undefined && (
+        <label className="give__title" htmlFor={id}>
+          {title}
+        </label>
+      )}
       {error !== "" && (
         <p className="composer__error" role="alert">
           {error}
@@ -79,28 +86,38 @@ export function GiveLine({ give: { hint, closed, to, projects }, error, onGive }
       {closed !== "" ? (
         <p className="composer__leave">{closed}</p>
       ) : (
-        <div className="composer__box">
-          <Line id={id} label={hint} placeholder={hint} text={text} onText={setText} onSend={() => void send()} />
-          <div className="composer__bar">
-            <span className="give">
-              <select aria-label="Who does it" value={who} onChange={(event) => setPicked({ ...picked, to: event.target.value })}>
-                <GiveOptions to={to} />
-              </select>
-              in
-              <select aria-label="Project" value={where} onChange={(event) => setPicked({ ...picked, project: event.target.value })}>
-                {projects.map(({ key, label }) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </span>
-            <Button kind="primary" title="Enter gives it, Shift+Enter starts a line" onPress={send}>
-              <Icon name={isLater ? "plus" : "send"} />
-              {isLater ? "Add" : "Give"}
-            </Button>
+        <>
+          <div className="composer__box">
+            <Line id={id} label={title ?? hint} placeholder={hint} text={text} onText={setText} onSend={() => void send()} />
+            <div className="composer__bar">
+              <span className="give">
+                <label>
+                  Project
+                  <select value={where} onChange={(event) => setPicked({ ...picked, project: event.target.value })}>
+                    {projects.map(({ key, label }) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Who does it
+                  <select value={who} onChange={(event) => setPicked({ ...picked, to: event.target.value })}>
+                    <GiveOptions to={to} />
+                  </select>
+                </label>
+              </span>
+              <Button kind="primary" title="Enter does it too, Shift+Enter starts a line" onPress={send}>
+                <Icon name={taker?.kind === "later" ? "plus" : "send"} />
+                {taker?.act}
+              </Button>
+            </div>
           </div>
-        </div>
+          <p className="give__then" aria-live="polite">
+            {taker?.then}
+          </p>
+        </>
       )}
     </div>
   );
