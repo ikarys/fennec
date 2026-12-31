@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { AppView, Page } from "../api/types";
+import { Acts } from "../ui/Acts";
 import { Icon } from "../ui/Icon";
 import { IconChoice } from "../ui/IconChoice";
 import { age } from "../ui/text";
@@ -20,11 +21,15 @@ export interface ShelfProps {
   slim: boolean;
   /** Slim leaves no room for it. */
   layout: Layout;
+  /** Why no file can be deleted now, "" when it can. */
+  held: string;
   onPick: (path: string) => void;
+  /** Asks before a file is deleted. */
+  onDelete: (path: string) => void;
 }
 
 /** The list of all that can be looked at: it holds two things or two hundred. */
-export function Shelf({ pages, current, app, slim, layout, onPick }: ShelfProps) {
+export function Shelf({ pages, current, app, slim, layout, held, onPick, onDelete }: ShelfProps) {
   const [picked, setOnly] = useState<Page["kind"] | null>(null);
   const [order, sort] = useOrder();
   const kinds = [...new Set(pages.map((page) => page.kind))];
@@ -56,26 +61,30 @@ export function Shelf({ pages, current, app, slim, layout, onPick }: ShelfProps)
       )}
       <div className={slim || layout === "list" ? "shelf__list" : `shelf__list shelf__list--icons shelf__list--${layout}`}>
         {shown.map((page) => (
-          <button
-            key={page.path}
-            type="button"
-            className="shelf__item"
-            data-kind={page.kind}
-            aria-pressed={page.path === current}
-            title={nameOf(page)}
-            onClick={() => onPick(page.path)}
-          >
-            {page.kind === "picture" ? <img src={page.url} alt="" loading="lazy" /> : <Icon name={KINDS[page.kind].icon} />}
-            <span>
-              {/* The end of a path tells files apart: the start is cut. */}
-              <bdi>{nameOf(page)}</bdi>
-            </span>
-            {page.kind === "app" && app?.state === "running" ? (
-              <small className="is-live">:{app.port}</small>
-            ) : (
-              <small>{page.kind === "app" ? "" : age(page.at)}</small>
+          <div key={page.path} className="shelf__line">
+            <button
+              type="button"
+              className="shelf__item"
+              data-kind={page.kind}
+              aria-pressed={page.path === current}
+              title={nameOf(page)}
+              onClick={() => onPick(page.path)}
+            >
+              {page.kind === "picture" ? <img src={page.url} alt="" loading="lazy" /> : <Icon name={KINDS[page.kind].icon} />}
+              <span>
+                {/* The end of a path tells files apart: the start is cut. */}
+                <bdi>{nameOf(page)}</bdi>
+              </span>
+              {page.kind === "app" && app?.state === "running" ? (
+                <small className="is-live">:{app.port}</small>
+              ) : (
+                <small>{page.kind === "app" ? "" : age(page.at)}</small>
+              )}
+            </button>
+            {!slim && page.loss !== "" && (
+              <Acts acts={[{ icon: "drop", label: "Delete", removes: true, held, onPress: () => onDelete(page.path) }]} />
             )}
-          </button>
+          </div>
         ))}
       </div>
     </aside>

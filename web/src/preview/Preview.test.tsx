@@ -141,8 +141,9 @@ test("the arrows go through the files as they are listed, past the server, and l
 test("files are deleted one after the other, once each loss was read, and never the server", async () => {
   onPick.mockClear();
   const page = (path: string, ...files: Page[]) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1" }} pages={[server, ...files]} app={null} {...does} />;
+  const looked = () => document.querySelector('.shelf__item[aria-pressed="true"]')!;
   const remove = async () => {
-    fireEvent.click(screen.getByTitle("Delete"));
+    fireEvent.keyDown(looked(), { key: "Delete" });
     expect(screen.getByText("It goes from the copy of the agent.")).toBeTruthy();
     await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -161,4 +162,32 @@ test("files are deleted one after the other, once each loss was read, and never 
   expect(onClose).toHaveBeenCalledOnce();
   rerender(page("preview.sh"));
   expect(screen.queryByTitle("Delete")).toBeNull();
+});
+
+test("any file is deleted from its own line, and what is looked at stays", async () => {
+  onPick.mockClear();
+  onClose.mockClear();
+  onDelete.mockReset().mockResolvedValue(true);
+  show(picture);
+  const line = screen.getByRole("button", { name: /^a.html/ }).parentElement!;
+  expect(within(screen.getByRole("button", { name: /^The app/ }).parentElement!).queryByTitle("Delete")).toBeNull();
+  fireEvent.click(within(line).getByTitle("Delete"));
+  const dialog = screen.getByRole("dialog", { name: "Delete “a.html”?" });
+  // A key pressed in the question does not change what it is about.
+  fireEvent.keyDown(dialog, { key: "Delete" });
+  await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Delete" })));
+  expect(onDelete.mock.calls).toEqual([["a.html"]]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect([onPick.mock.calls, onClose.mock.calls]).toEqual([[], []]);
+});
+
+test("nothing is deleted while it is held, by the key or by the line; the narrow list has it in the bar", async () => {
+  const held = "Stop the work first";
+  render(<Preview id="c_0a" view={{ path: "logo.png", url: "/logo.png", version: "1" }} pages={[picture]} app={null} {...does} held={held} />);
+  fireEvent.keyDown(screen.getByAltText("logo.png"), { key: "Delete" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const bin = () => screen.getByTitle<HTMLButtonElement>(`Delete. ${held}`);
+  expect([bin().disabled, bin().closest(".shelf__line") !== null]).toEqual([true, true]);
+  await press("Narrow list");
+  expect(bin().closest(".preview__bar")).not.toBeNull();
 });

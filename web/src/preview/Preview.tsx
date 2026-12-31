@@ -70,25 +70,36 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
   const [slim, thin] = useFlag(SLIM);
   const [layout, lay] = useLayout();
   const [output, setOutput] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  /** Path of the file to delete, once the user confirms. */
+  const [deleting, setDeleting] = useState<string | null>(null);
   const whole = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const known = pages.find((page) => page.path === view?.path);
+  const doomed = pages.find((page) => page.path === deleting);
   const server = known?.kind === "app" ? app : null;
   const stopped = server?.state === "stopped";
   const restart = (): Promise<unknown> => onRun("restart").then(onReload);
-  /** The next file takes its place: several go one after the other. */
+  /** The next file takes the place of the one that is looked at: several go one after the other. */
   const drop = async (path: string): Promise<void> => {
     const next = neighbour(whole.current, true) ?? neighbour(whole.current, false);
     if (!(await onDelete(path))) return;
     // Nothing takes the focus under a dialog.
-    flushSync(() => setDeleting(false));
+    flushSync(() => setDeleting(null));
+    if (path !== view?.path) return;
     if (next === undefined) return onClose();
     next.click();
     next.focus();
   };
+  /** Delete asks to delete what is looked at. The arrows go through the files. */
+  const press = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.key !== "Delete") return browse(event);
+    if (deleting !== null || held !== "" || known === undefined || known.loss === "" || (event.target as Element).matches("select")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDeleting(known.path);
+  };
   return (
-    <section ref={whole} className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview" onKeyDown={browse}>
+    <section ref={whole} className={`preview preview--${slim ? "slim" : layout}`} aria-label="Preview" onKeyDown={press}>
       <header className="preview__bar">
         {view !== null && (
           <>
@@ -118,8 +129,9 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
               <Icon name="folder" />
             </Button>
           )}
-          {known !== undefined && known.loss !== "" && (
-            <Acts acts={[{ icon: "drop", label: "Delete", removes: true, held, onPress: () => setDeleting(true) }]} />
+          {/* The narrow list has no room for it. */}
+          {slim && known !== undefined && known.loss !== "" && (
+            <Acts acts={[{ icon: "drop", label: "Delete", removes: true, held, onPress: () => setDeleting(known.path) }]} />
           )}
           {document.fullscreenEnabled && view !== null && !stopped && (
             <Button kind="icon" title="Full screen" onPress={() => body.current?.requestFullscreen()}>
@@ -155,16 +167,16 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
         )}
       </div>
       {server !== null && (output || stopped) && <AppOutput key={`${server.state} ${server.port}`} id={id} known={server.output} />}
-      <Shelf pages={pages} current={view?.path ?? null} app={app} slim={slim} layout={layout} onPick={onPick} />
-      {deleting && known !== undefined && (
+      <Shelf pages={pages} current={view?.path ?? null} app={app} slim={slim} layout={layout} held={held} onPick={onPick} onDelete={setDeleting} />
+      {doomed !== undefined && (
         <ConfirmDialog
-          title={`Delete “${nameOf(known)}”?`}
+          title={`Delete “${nameOf(doomed)}”?`}
           yes="Delete"
           no="Cancel"
-          onConfirm={() => drop(known.path)}
-          onClose={() => setDeleting(false)}
+          onConfirm={() => drop(doomed.path)}
+          onClose={() => setDeleting(null)}
         >
-          {known.loss}
+          {doomed.loss}
         </ConfirmDialog>
       )}
     </section>

@@ -67,6 +67,29 @@
   background: var(--hover);
 }
 
+/* What deletes a file shows on the one that is pointed at, where its age was. */
+.shelf__line {
+  position: relative;
+  min-width: 0;
+}
+
+.shelf__line .act {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  background: var(--raised);
+  opacity: 0;
+}
+
+.shelf__line:hover .act,
+.shelf__line .act:focus-visible {
+  opacity: 1;
+}
+
+.shelf__line:hover:has(.act) small {
+  visibility: hidden;
+}
+
 .shelf__item:focus-visible {
   outline-offset: -2px;
 }
@@ -176,7 +199,7 @@
     overflow-x: auto;
   }
 
-  .shelf--slim .shelf__item {
+  .shelf--slim .shelf__line {
     flex: none;
     width: 40px;
   }
