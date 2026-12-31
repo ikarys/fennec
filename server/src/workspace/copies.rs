@@ -11,6 +11,9 @@ use crate::workspace::details::Details;
 use crate::workspace::tally::Tally;
 use crate::workspace::tree;
 
+/// How the name of a copy made for one run starts. It stands beside `work`, so that it goes with the conversation.
+pub const THROWAWAY: &str = "fennec-check-";
+
 /// What the folder of a conversation takes on the disk, by kind.
 #[derive(Debug, Default)]
 pub struct Weight {
@@ -59,6 +62,17 @@ impl Copies {
             }
         }
         weight
+    }
+
+    /// Removes the copies made for one run that a cut left there.
+    pub fn sweep(&self) -> io::Result<()> {
+        for entry in fs::read_dir(&self.root)? {
+            let entry = entry?;
+            if entry.file_name().to_string_lossy().starts_with(THROWAWAY) {
+                tree::erase(&entry.path())?;
+            }
+        }
+        Ok(())
     }
 
     /// What the agent works in.

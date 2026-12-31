@@ -4,8 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, Metadata};
 use std::io::{self, BufRead, BufReader};
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use fennec_core::changes::{Change, ChangeKind};
 
@@ -134,6 +136,37 @@ pub fn remove(path: &Path) -> io::Result<()> {
     } else {
         Ok(())
     }
+}
+
+/// Removes a folder with all it holds, whatever the rights its folders were left with. An app that is ending may still
+/// write there: it is tried for as long as one is given to end.
+pub fn erase(folder: &Path) -> io::Result<()> {
+    let mut tries = 30;
+    while let Err(error) = fs::remove_dir_all(folder) {
+        if !exists(folder) {
+            break;
+        }
+        tries -= 1;
+        if tries == 0 {
+            return Err(error);
+        }
+        // What cannot be opened makes the next try fail, with its own error.
+        let _ = unseal(folder);
+        thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
+/// Lets the folders under this one, itself included, be read and emptied. Links are not followed.
+fn unseal(folder: &Path) -> io::Result<()> {
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            unseal(&entry.path())?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether there is something at this path, a broken link included.

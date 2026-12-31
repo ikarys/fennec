@@ -78,7 +78,7 @@ pub fn first(app: &Fennec, id: &str) -> Result<()> {
 
 /// Removes a work and its copies. What runs is stopped first, by the user.
 pub fn remove(app: &Fennec, id: &str) -> Result<()> {
-    app.store.remove(id, |c| {
+    let over = |c: &Conversation| {
         if c.job.is_none() {
             return Err(ApiError::invalid("this is not a work of the factory"));
         }
@@ -86,8 +86,11 @@ pub fn remove(app: &Fennec, id: &str) -> Result<()> {
             return Err(ApiError::busy("it is under way: stop it first"));
         }
         Ok(())
-    })?;
+    };
+    over(&app.store.get(id)?)?;
+    // Before its files: what still runs would write some again.
     app.apps.stop(id);
+    app.store.remove(id, over)?;
     app.store.events.arranged();
     Ok(())
 }

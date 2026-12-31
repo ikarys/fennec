@@ -8,6 +8,8 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
+use crate::workspace::copies::THROWAWAY;
+
 /// The user's home inside the sandbox: an empty one.
 const HOME: &str = "/home/agent";
 /// Where the folder of the work is, inside.
@@ -163,12 +165,16 @@ pub enum View<'a> {
 }
 
 impl<'a> View<'a> {
-    /// Opens a folder, or a copy of it. The copy shares its blocks when the disk can.
+    /// Opens a folder, or a copy of it. The copy shares its blocks when the disk can. It stands beside the folder: when
+    /// Fennec is cut before it is dropped, it still goes with the conversation.
     pub fn open(work: &'a Path, throwaway: bool) -> io::Result<Self> {
         if !throwaway {
             return Ok(Self::Real(work));
         }
-        let copy = tempfile::Builder::new().prefix("fennec-check-").tempdir()?;
+        let beside = work.parent().unwrap_or(work);
+        let copy = tempfile::Builder::new()
+            .prefix(THROWAWAY)
+            .tempdir_in(beside)?;
         let done = Command::new("cp")
             .args(["-a", "--reflink=auto"])
             .arg(work.join("."))
@@ -248,16 +254,19 @@ mod tests {
     use crate::stop::Stop;
 
     #[test]
-    fn a_copy_is_dropped_and_the_original_stays() {
-        let work = tempfile::tempdir().unwrap();
-        std::fs::write(work.path().join("a"), "1").unwrap();
-        let copy = View::open(work.path(), true).unwrap();
+    fn a_copy_stands_beside_the_original_and_is_dropped() {
+        let root = tempfile::tempdir().unwrap();
+        let work = root.path().join("work");
+        std::fs::create_dir(&work).unwrap();
+        std::fs::write(work.join("a"), "1").unwrap();
+        let copy = View::open(&work, true).unwrap();
         let place = copy.path().to_path_buf();
+        assert_eq!(place.parent(), work.parent());
         std::fs::write(place.join("a"), "2").unwrap();
         drop(copy);
         assert!(!place.exists());
-        assert_eq!(std::fs::read_to_string(work.path().join("a")).unwrap(), "1");
-        assert_eq!(View::open(work.path(), false).unwrap().path(), work.path());
+        assert_eq!(std::fs::read_to_string(work.join("a")).unwrap(), "1");
+        assert_eq!(View::open(&work, false).unwrap().path(), work);
         assert!(View::open(Path::new("/no/such/folder"), true).is_err());
     }
 

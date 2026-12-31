@@ -65,6 +65,12 @@ pub fn now() -> f64 {
         .as_secs_f64()
 }
 
+/// Whether a folder is named like a conversation, as `add` names them.
+fn is_id(name: &str) -> bool {
+    name.strip_prefix("c_")
+        .is_some_and(|rest| rest.len() == 8 && rest.bytes().all(|byte| byte.is_ascii_hexdigit()))
+}
+
 /// Locks, even after a thread panicked: a change is applied to a copy, so the state is never half written.
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -90,6 +96,14 @@ impl Store {
         };
         for entry in fs::read_dir(&store.data)?.flatten() {
             let path = entry.path().join("state.json");
+            if is_id(&entry.file_name().to_string_lossy()) {
+                // Without a state, it was being made or deleted when Fennec was cut. What resists waits for the next start.
+                let _ = if tree::exists(&path) {
+                    Copies::new(entry.path()).sweep()
+                } else {
+                    tree::erase(&entry.path())
+                };
+            }
             // An unreadable state is left alone on disk: hiding it beats losing it.
             let read = fs::read(&path)
                 .ok()
@@ -232,7 +246,7 @@ impl Store {
         let folder = self.data.join(id);
         // Its state first: cut in the middle, it is no longer a conversation, rather than one that lost its files.
         fs::remove_file(folder.join("state.json"))?;
-        fs::remove_dir_all(folder)?;
+        tree::erase(&folder)?;
         Ok(read)
     }
 
@@ -335,6 +349,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::workspace::copies::THROWAWAY;
     use fennec_core::factory::job::Job;
 
     #[test]
@@ -405,5 +420,53 @@ mod tests {
             fs::read_to_string(dir.path().join("c_broken00/state.json")).unwrap(),
             "{"
         );
+    }
+
+    #[test]
+    fn a_folder_the_agent_sealed_goes_with_its_conversation() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().into()).unwrap();
+        let id = store.make(None, |_| ()).unwrap().id;
+        let outside = dir.path().join("outside");
+        let sealed = store.copies(&id).work().join("sealed/deep");
+        for folder in [&outside, &sealed] {
+            fs::create_dir_all(folder).unwrap();
+            fs::write(folder.join("picture.png"), "png").unwrap();
+        }
+        std::os::unix::fs::symlink(&outside, sealed.join("link")).unwrap();
+        let seal = |path: &Path, mode| {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        };
+        seal(&sealed, 0o000);
+        seal(sealed.parent().unwrap(), 0o555);
+        seal(&outside, 0o555);
+        store.remove(&id, |_| Ok(())).unwrap();
+        assert!(!dir.path().join(&id).exists());
+        let mode = outside.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o555, "a link is never followed");
+        assert!(outside.join("picture.png").exists());
+        seal(&outside, 0o755);
+    }
+
+    #[test]
+    fn a_start_clears_what_a_cut_left_and_nothing_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().into()).unwrap();
+        let (kept, cut) = (
+            store.make(None, |_| ()).unwrap().id,
+            store.make(None, |_| ()).unwrap().id,
+        );
+        fs::write(store.copies(&cut).work().join("picture.png"), "png").unwrap();
+        fs::remove_file(dir.path().join(&cut).join("state.json")).unwrap();
+        let copy = dir.path().join(&kept).join(format!("{THROWAWAY}abc"));
+        // `engine` and `demo-shop` stand there too, and are no conversations.
+        let other = dir.path().join("demo-shop");
+        for folder in [&copy, &other] {
+            fs::create_dir(folder).unwrap();
+        }
+        let again = Store::open(dir.path().into()).unwrap();
+        assert!(again.get(&kept).is_ok() && again.copies(&kept).work().exists());
+        assert!(!dir.path().join(&cut).exists() && !copy.exists());
+        assert!(other.exists());
     }
 }
