@@ -1,9 +1,5 @@
-import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import "./Composer.css";
-
-/** The most a line grows, in pixels. */
-const TALLEST = 220;
 
 /** Props for {@link Line}. */
 export interface LineProps {
@@ -23,18 +19,10 @@ export interface LineProps {
 
 /** Where one writes: it grows with its words, Enter sends, Shift+Enter starts a line. */
 export function Line({ id, label, placeholder, text, onText, onSend, onKey, list, ref }: LineProps) {
-  const field = useRef<HTMLTextAreaElement>(null);
-  useImperativeHandle(ref, () => field.current as HTMLTextAreaElement, []);
-  useLayoutEffect(() => {
-    const line = field.current;
-    if (line === null) return;
-    line.style.height = "auto";
-    line.style.height = `${Math.min(TALLEST, line.scrollHeight)}px`;
-  }, [text, placeholder]);
   return (
     <textarea
       id={id}
-      ref={field}
+      ref={ref}
       className="composer__input"
       rows={1}
       aria-label={label}
