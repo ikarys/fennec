@@ -95,14 +95,13 @@ impl Shelf {
         self.told(model).context
     }
 
-    /// The model that makes pictures: one that is loaded, else one that can be. One of the Internet only does when the
-    /// user says so.
+    /// The model that makes pictures: one that can start from a picture, else one that cannot; loaded rather than not. One
+    /// of the Internet only does when the user says so.
     pub fn drawing(&self) -> Option<Model> {
         let chosen = self.given().image_model;
         let mut models = self.all();
         models.retain(|one| one.draws && (!one.known.away || one.known.id == chosen));
-        let up = models.iter().position(|one| one.known.up);
-        (!models.is_empty()).then(|| models.swap_remove(up.unwrap_or(0)).model)
+        painter(models)
     }
 
     /// A session chose its model: new ones start with it, unless the user keeps that apart.
@@ -255,5 +254,43 @@ impl Shelf {
             });
         }
         read
+    }
+}
+
+/// The best of these models that make pictures, the first one when they are alike.
+fn painter(models: Vec<Served>) -> Option<Model> {
+    let rank = |one: &Served| (one.model.sees != Some(true), !one.known.up);
+    models.into_iter().min_by_key(rank).map(|one| one.model)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::models::listed;
+
+    #[test]
+    fn pictures_are_made_by_a_model_that_can_change_one() {
+        let model = |id: &str, takes: &str, state: &str| {
+            let line = json!({
+                "id": id, "status": { "value": state },
+                "architecture": { "input_modalities": ["text", takes], "output_modalities": ["image"] },
+            });
+            listed::read("http://here/v1", &line).unwrap()
+        };
+        let first = |models: &[Served]| painter(models.to_vec()).map(|one| one.id);
+        let (words, other) = (
+            model("words", "text", "loaded"),
+            model("other", "text", "unloaded"),
+        );
+        let (klein, late) = (
+            model("klein", "image", "unloaded"),
+            model("late", "image", "loaded"),
+        );
+        assert_eq!(first(&[words.clone(), klein.clone()]).unwrap(), "klein");
+        assert_eq!(first(&[klein.clone(), late]).unwrap(), "late");
+        assert_eq!(first(&[other, words]).unwrap(), "words");
+        assert!(first(&[]).is_none());
     }
 }

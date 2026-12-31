@@ -52,7 +52,7 @@ a model that reads images. Without them it works, but it cannot look at its page
 | `FENNEC_PORT` | `4780` |
 | `FENNEC_DATA` | `~/.local/share/new-fennec` |
 | `FENNEC_MODEL_URL` | the usual ports of this machine, see below |
-| `FENNEC_IMAGE_MODEL` | none: the model whose server says it makes pictures |
+| `FENNEC_IMAGE_MODEL` | none: the model whose server says it makes pictures, one that can also change a picture first |
 | `FENNEC_CONTEXT` | none: the number of tokens the server gives |
 
 ### The model servers
