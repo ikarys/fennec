@@ -78,8 +78,8 @@ function Level({ gauge: { held, level, sums_up: sumsUp } }: { gauge: Gauge }) {
   return (
     <>
       <span className="gauge" data-tight={level.is_tight || undefined}>
-        <i style={{ width: `${level.used}%` }} />
         <u style={{ left: `${level.tight}%` }} />
+        <i style={{ width: `${level.used}%` }} />
       </span>
       <b>{held}</b>
       {level.is_tight && (

@@ -92,7 +92,7 @@ test("a new request can be left to a team at once", async () => {
   vi.mocked(api.getLaunch).mockResolvedValue({ flows: [{ id: "w1", name: "Feature", about: "5 steps" }], ready: [] });
   await start();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Add a card" } });
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /leave you/ })));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Big job/ })));
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Feature/ })));
   expect(api.act).toHaveBeenCalledWith("c_9", "handoff", { text: "Add a card", files: [], flow: "w1" });
   expect(window.location.hash).toBe("#c_9");

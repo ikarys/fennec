@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { FilingMenu } from "./FilingMenu";
 
-test("the folder says who puts the files there, and is lit when nobody is asked", () => {
+test("the ticked file says who puts the files there, and is lit when nobody is asked", () => {
   const picks = (on: string) => ["ask", "session"].map((value) => ({ value, label: `Files: ${value}`, on: value === on, off_limits: false }));
   const onPick = vi.fn(async () => undefined);
   const { container, rerender } = render(<FilingMenu picks={picks("ask")} onPick={onPick} />);

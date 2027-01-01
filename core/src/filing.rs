@@ -31,9 +31,17 @@ impl Filing {
     /// The choices, for the menu.
     pub fn picks(self) -> Vec<Pick> {
         let all = [
-            (Self::Ask, "ask", "Files: ask me"),
-            (Self::Session, "session", "Files: auto in this session"),
-            (Self::Always, "always", "Files: always auto in this folder"),
+            (Self::Ask, "ask", "Changed files: ask me"),
+            (
+                Self::Session,
+                "session",
+                "Changed files: accept in this session",
+            ),
+            (
+                Self::Always,
+                "always",
+                "Changed files: always accept in this folder",
+            ),
         ];
         all.map(|(one, value, label)| Pick::new(value, label, one == self))
             .into()

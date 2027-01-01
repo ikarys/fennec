@@ -79,7 +79,7 @@ export function Composer(props: ComposerProps) {
   const [taking, setTaking] = useState(false);
   /** What was pressed to leave: who does the work is picked beside it. */
   const [leaving, setLeaving] = useState<Element | null>(null);
-  const cup = useRef<HTMLSpanElement>(null);
+  const handing = useRef<HTMLSpanElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -237,15 +237,15 @@ export function Composer(props: ComposerProps) {
               </Button>
             )}
             {state.can_hand_over && (
-              <span ref={cup}>
+              <span ref={handing}>
                 <Button
                   kind="icon"
-                  title={unsaid ? "Say what you want, then leave it to them" : "I leave you to it: pick who works, they call you"}
+                  title={unsaid ? "Big job: say what you want first" : "Big job: a plan first, then it works without you"}
                   hot="h"
                   disabled={unsaid || taking}
-                  onPress={() => setLeaving(cup.current)}
+                  onPress={() => setLeaving(handing.current)}
                 >
-                  <Icon name="coffee" />
+                  <Icon name="tasks" />
                 </Button>
               </span>
             )}
