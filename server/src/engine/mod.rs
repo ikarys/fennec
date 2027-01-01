@@ -12,7 +12,7 @@ mod rules;
 pub mod sandbox;
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use fennec_core::context::Part;
@@ -29,6 +29,15 @@ use crate::workspace::skills::Found;
 /// Who hears what the engine does. The answer to `Between` is what the user said meanwhile, the one to `Call` what
 /// the tool gave; the rest has none.
 pub type Hear<'a> = dyn FnMut(Report) -> Option<Value> + 'a;
+
+/// What the user keeps from one session to the next, for an agent.
+#[derive(Debug, Clone, Copy)]
+pub struct Remembers<'a> {
+    /// What it is told.
+    pub told: &'a str,
+    /// The folder of the sheets it can read.
+    pub sheets: &'a Path,
+}
 
 /// One turn to ask of the engine.
 #[derive(Debug, Clone, Copy)]
@@ -59,6 +68,8 @@ pub struct Ask<'a> {
     pub guide: Option<&'a str>,
     /// The skills it can read. It is only told of the ones that are on.
     pub skills: &'a [Found],
+    /// What the user kept from earlier sessions. `None` for an agent that is not told.
+    pub remembers: Option<Remembers<'a>>,
     /// Tools it can ask for with `Call`.
     pub lent: &'a [Lent],
     /// It works on a copy, dropped afterwards.
@@ -67,6 +78,16 @@ pub struct Ask<'a> {
     pub shell: bool,
     /// Longest time given.
     pub timeout: Duration,
+}
+
+impl Ask<'_> {
+    /// What it can only read beside its folder: here, then there.
+    pub fn shown(&self) -> Vec<(PathBuf, String)> {
+        let skills = self.skills.iter().map(Found::inside);
+        skills
+            .chain(self.remembers.map(|one| one.inside()))
+            .collect()
+    }
 }
 
 /// What the engine answered.

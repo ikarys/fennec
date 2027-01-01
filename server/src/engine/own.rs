@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use fennec_core::context::Part;
-use fennec_core::skill::Skill;
 use fennec_engine::protocol::{Painter, Report, Request, Served, Work};
 use fennec_engine::session::{self, makeup};
 use serde_json::{Value, json};
@@ -18,7 +17,6 @@ use crate::engine::{Ask, Checked, Hear, Reply, commands, rules};
 use crate::models::efforts;
 use crate::profile::timing;
 use crate::stop::Stop;
-use crate::workspace::skills::{Found, told};
 
 /// The word that starts the engine instead of Fennec.
 pub const COMMAND: &str = "engine";
@@ -45,9 +43,8 @@ impl Own {
     /// Runs one turn, for what can fail before it starts.
     pub fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
-        let skills: Vec<Skill> = told(ask.skills);
-        let rules = rules::standing(ask.model, &self.sandbox, ask.large, ask.guide, &skills);
-        let shown: Vec<(PathBuf, String)> = ask.skills.iter().map(Found::inside).collect();
+        let rules = rules::standing(ask, &self.sandbox);
+        let shown = ask.shown();
         let request = request(ask, rules);
         let given = tempfile::tempdir()?;
         std::fs::write(given.path().join(REQUEST), serde_json::to_vec(&request)?)?;
@@ -301,6 +298,7 @@ mod tests {
             large: &[],
             guide: None,
             skills: &[],
+            remembers: None,
             lent: &[],
             throwaway: false,
             shell: false,
@@ -349,6 +347,7 @@ mod tests {
             large: &[],
             guide: None,
             skills: &[],
+            remembers: None,
             lent: &[],
             throwaway: false,
             shell: true,

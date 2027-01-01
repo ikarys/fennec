@@ -1,0 +1,77 @@
+/* It asks something of the user: it stands out of the answer until they say. */
+.keeps {
+  margin: 10px 0 6px;
+  padding: 8px 8px 8px 12px;
+  background: var(--you-soft);
+  border: 1px solid var(--you);
+  border-radius: 4px;
+}
+
+.keeps h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  color: var(--you-strong);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.keeps ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keeps li,
+.keeps form {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  align-items: center;
+}
+
+.keeps li {
+  min-height: 34px;
+}
+
+.keeps p {
+  flex: 1;
+  min-width: 0;
+  margin: 0 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.keeps small {
+  color: var(--soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.keeps .field {
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+.keeps .field:focus {
+  border-color: var(--you);
+}
+
+.keeps .field[name="place"] {
+  flex: 0 0 8rem;
+}
+
+/* Once answered, it asks nothing any more. */
+.said > .kept {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.kept > .icon {
+  flex: none;
+  color: var(--ok);
+}

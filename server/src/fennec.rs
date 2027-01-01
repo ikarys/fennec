@@ -7,6 +7,7 @@ use std::sync::Arc;
 use fennec_core::factory::backlog::Backlog;
 use fennec_core::factory::team::Team;
 use fennec_core::library::Library;
+use fennec_core::memory::Memory;
 
 use crate::config::Config;
 use crate::engine::Engine;
@@ -38,6 +39,8 @@ pub struct Fennec {
     pub tasks: Kept<Backlog>,
     /// The names of the skills the agent is not told of.
     pub silenced: Kept<BTreeSet<String>>,
+    /// What they keep from one session to the next.
+    pub memory: Kept<Memory>,
     /// The folders where files go without asking.
     pub trusted: Kept<BTreeSet<String>>,
     /// The models it can use.
@@ -70,6 +73,7 @@ impl Fennec {
             factory: Kept::open(config.data.join("factory.json"))?,
             tasks: Kept::open(config.data.join("tasks.json"))?,
             silenced: Kept::open(config.data.join("skills.json"))?,
+            memory: Kept::open(config.data.join("memory.json"))?,
             trusted: Kept::open(config.data.join("trusted.json"))?,
             models: Shelf::open(&config, Arc::clone(&engine))?,
             relayed: http::relay::client().map_err(io::Error::other)?,

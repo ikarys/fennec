@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as api from "../api/settings";
 import type { StorageRow, Toll } from "../api/settings-types";
+import { useAttempt } from "../app/useAttempt";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Icon } from "../ui/Icon";
@@ -16,9 +17,10 @@ export interface SessionsSectionProps {
   onRemoved: (ids: string[]) => void;
 }
 
-/** How many sessions there are and what they take, with a way to put several away or delete them. */
+/** How many sessions there are and what they take, with what can be done to several at once. */
 export function SessionsSection({ onOpen, onRemoved }: SessionsSectionProps) {
   const { value, error, change } = useSettings(api.getStorage);
+  const { error: refused, attempt } = useAttempt();
   const [archived, setArchived] = useState(false);
   const [ticked, setTicked] = useState<string[]>([]);
   const [toll, setToll] = useState<Toll | null>(null);
@@ -49,7 +51,11 @@ export function SessionsSection({ onOpen, onRemoved }: SessionsSectionProps) {
     if (what === "remove") onRemoved(ticked);
     setTicked([]);
   };
-  const trouble = error || value.said;
+  const learn = async (): Promise<void> => {
+    const started = await attempt(() => api.learnFrom(ticked));
+    if (started !== undefined) onOpen(started);
+  };
+  const trouble = error || refused || value.said;
   return (
     <section className="storage" aria-label="Sessions">
       <div className="storage__sum">
@@ -66,7 +72,11 @@ export function SessionsSection({ onOpen, onRemoved }: SessionsSectionProps) {
         </div>
       </div>
       <div className="storage__acts">
-        <span aria-live="polite">{toll === null ? "Tick sessions to put them away or delete them." : `${toll.count} ticked, frees ${toll.size}`}</span>
+        <span aria-live="polite">{toll === null ? "Tick sessions to find what to keep from them, put them away or delete them." : `${toll.count} ticked, frees ${toll.size}`}</span>
+        <Button kind="plain" disabled={toll === null} title="An agent reads them and proposes facts for your next sessions" onPress={learn}>
+          <Icon name="pin" />
+          Find what to keep
+        </Button>
         <Button kind="plain" disabled={toll === null} onPress={() => clean("archive")}>
           <Icon name="archive" />
           Archive

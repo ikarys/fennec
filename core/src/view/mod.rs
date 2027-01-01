@@ -15,6 +15,7 @@ pub mod job;
 pub mod launch;
 pub mod mark;
 pub mod mcp;
+pub mod memory;
 pub mod mind;
 pub mod models;
 pub mod parts;

@@ -72,3 +72,14 @@ test("sessions are put away without a question, and what stays is said", async (
   expect(screen.getByRole("alert").textContent).toContain("stays");
   expect(onRemoved).not.toHaveBeenCalled();
 });
+
+test("a new session looks for what to keep in the ones that are ticked", async () => {
+  vi.mocked(api.learnFrom).mockRejectedValueOnce(new Error("pick 1 to 10 sessions")).mockResolvedValue("c_new");
+  await show();
+  await tick("Tick Title a");
+  await press("Find what to keep");
+  expect(screen.getByRole("alert").textContent).toBe("pick 1 to 10 sessions");
+  await press("Find what to keep");
+  expect(api.learnFrom).toHaveBeenLastCalledWith(["a"]);
+  expect(onOpen).toHaveBeenCalledWith("c_new");
+});

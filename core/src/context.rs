@@ -53,3 +53,44 @@ pub struct Piece {
     /// How many times it is there.
     pub count: usize,
 }
+
+/// Tells what the user kept from earlier sessions from the rules it is sent with. `weight` is about its tokens.
+pub fn set_apart(parts: &mut [Part], weight: u64) {
+    let standing = parts.iter_mut().find(|part| part.kind == Kind::Standing);
+    let Some(pieces) = standing.map(|part| &mut part.pieces) else {
+        return;
+    };
+    if let Some(rules) = pieces.iter_mut().find(|piece| piece.name == "rules") {
+        let weight = weight.min(rules.weight);
+        rules.weight -= weight;
+        pieces.push(Piece {
+            name: "memory".into(),
+            weight,
+            count: 0,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_memory_is_taken_out_of_the_rules() {
+        let piece = |name: &str, weight| Piece {
+            name: name.into(),
+            weight,
+            count: 0,
+        };
+        let mut parts = [Part {
+            kind: Kind::Standing,
+            weight: 90,
+            count: 0,
+            pieces: vec![piece("rules", 60), piece("tools", 30)],
+        }];
+        set_apart(&mut parts, 20);
+        let apart = [piece("rules", 40), piece("tools", 30), piece("memory", 20)];
+        assert_eq!(parts[0].pieces, apart);
+        set_apart(&mut [], 20);
+    }
+}

@@ -12,6 +12,7 @@ mod live;
 mod machine;
 mod mcp;
 mod mcp_login;
+mod memory;
 mod mind;
 mod mission;
 mod models;

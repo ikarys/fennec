@@ -1,6 +1,6 @@
 import { useContext, useState } from "react";
 import type { ReactNode } from "react";
-import type { Message, Offer } from "../api/types";
+import type { Keep, Message, Offer } from "../api/types";
 import { KeepDialog } from "../commands/KeepDialog";
 import type { Keeping } from "../commands/KeepDialog";
 import { Received } from "../commands/Received";
@@ -13,6 +13,7 @@ import { Icon } from "../ui/Icon";
 import { FilesContext, Markdown } from "../ui/Markdown";
 import { ago } from "../ui/text";
 import { EditField } from "./EditField";
+import { Keeps } from "./Keeps";
 import { MessageActions } from "./MessageActions";
 import "./Said.css";
 
@@ -24,6 +25,8 @@ export interface GoBack {
   fork: (at: number) => Promise<unknown>;
   /** Files no longer go to the folder without a word of the user. */
   askFirst: () => Promise<unknown>;
+  /** Keeps a fact it proposes, as the user words it, or drops it. Resolves to whether it was done. */
+  keepFact: (at: number, offer: string, keep: Pick<Keep, "place" | "text"> | null) => Promise<boolean>;
 }
 
 /** Props for {@link Said}. */
@@ -37,7 +40,7 @@ export interface SaidProps {
 
 /** One message, with what can be done with it. */
 export function Said({ message, goBack, keeping, found = false }: SaidProps) {
-  const { role, text, work, at, failed, offers } = message;
+  const { role, text, work, at, failed, offers, keeps } = message;
   /** What was picked and waits for a word of the user. */
   const [open, setOpen] = useState<Offer | null>(null);
   const close = (): void => setOpen(null);
@@ -83,6 +86,7 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
       ) : (
         <Words message={message} actions={actions} />
       )}
+      {keeps.length > 0 && <Keeps keeps={keeps} onKeep={(offer, keep) => goBack.keepFact(at, offer, keep)} />}
       {!editing && message.prompt.length > 0 && <Received prompt={message.prompt} />}
       {open?.kind === "keep" && <KeepDialog text={text} project={keeping.project} onSave={keeping.save} onClose={close} />}
       {open?.kind === "replay" && (

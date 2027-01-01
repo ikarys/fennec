@@ -1,5 +1,5 @@
 import { ask } from "./client";
-import type { McpEdit, McpSettings, ModelEdit, ModelSettings, SkillGroup, Storage, Toll } from "./settings-types";
+import type { McpEdit, McpSettings, MemoryEdit, MemoryView, ModelEdit, ModelSettings, SkillGroup, Storage, Toll } from "./settings-types";
 
 /** The settings of the models. */
 export const getModels = (): Promise<ModelSettings> => ask("settings/models");
@@ -38,3 +38,12 @@ export const cleanSessions = (what: "archive" | "remove", ids: string[]): Promis
 
 /** What deleting these sessions frees and loses. */
 export const getToll = (ids: string[]): Promise<Toll> => ask("settings/sessions/toll", { ids });
+
+/** Has a new session look for what to keep in these ones. Gives the new one. */
+export const learnFrom = async (ids: string[]): Promise<string> => (await ask<{ id: string }>("settings/memory/learn", { ids })).id;
+
+/** What is kept from one session to the next. */
+export const getMemory = (): Promise<MemoryView> => ask("settings/memory");
+
+/** Changes something about it. Gives what it leaves. */
+export const editMemory = (edit: MemoryEdit): Promise<MemoryView> => ask("settings/memory", edit);

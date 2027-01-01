@@ -95,6 +95,7 @@ pub fn wake(app: &Arc<Fennec>) {
                 large: &[],
                 guide: None,
                 skills: &[],
+                remembers: None,
                 lent: &[],
                 throwaway: false,
                 shell: true,

@@ -16,7 +16,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use fennec_core::skill::Skill;
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -32,7 +31,6 @@ use crate::engine::model::Runner;
 use crate::engine::sandbox::{Mounts, Sandbox, View};
 use crate::engine::{Ask, Hear, Reply, rules};
 use crate::stop::Stop;
-use crate::workspace::skills::{Found, told};
 
 /// Who it is.
 pub static WHO: Who = Who {
@@ -193,10 +191,9 @@ impl Codex {
                 Some(past.map_or_else(|| prompt.to_owned(), |past| format!("{past}\n\n{prompt}")))
             }
         };
-        let skills: Vec<Skill> = told(ask.skills);
-        let rules = rules::standing(ask.model, &self.sandbox, ask.large, ask.guide, &skills);
+        let rules = rules::standing(ask, &self.sandbox);
         let given = self.given()?;
-        let shown: Vec<(PathBuf, String)> = ask.skills.iter().map(Found::inside).collect();
+        let shown = ask.shown();
         let view = View::open(ask.work, ask.throwaway)?;
         let command = self.command(view.path(), &kept.logs(), given.path(), &program, &shown);
         let holds = match from {

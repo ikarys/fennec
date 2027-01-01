@@ -19,7 +19,8 @@ issue. The report stays private, and the maintainer acknowledges it within 7 day
 |---|---|---|
 | The folder of the user does not change before they accept. | The agent works on a copy. A file the user changed meanwhile is a conflict, and nothing is written through a link that leaves the folder. | `server/src/review/accept.rs::a_file_the_user_changed_or_removed_meanwhile_is_a_conflict`, `::nothing_is_written_through_a_link_out_of_the_folder` |
 | Files whose name looks like a secret are not shown to the agent. | They are left out of the copy, by name. | `server/src/workspace/names.rs::secrets_and_heavy_folders_are_left_out` |
-| The agent does not see the home of the user. | `bwrap` shows it the system read-only, its copy, its own memory, and the skills that are switched on. | `server/src/engine/sandbox.rs::the_home_of_the_user_is_never_shown` |
+| Nothing goes from one session to the next without the user. | The agent can only propose a fact, shown whole under its answer without what would be invisible in it. Only the page keeps it. The sheets are read-only in the sandbox, and who judges a work is told nothing of them. | `server/src/tests/memory.rs::nothing_is_kept_before_the_user_says_so_and_then_the_next_session_knows`, `::earlier_sessions_are_read_by_a_new_one_which_only_proposes`, `core/src/memory.rs::what_does_not_show_is_not_kept` |
+| The agent does not see the home of the user. | `bwrap` shows it the system read-only, its copy, its own memory, the facts the user kept, and the skills that are switched on. | `server/src/engine/sandbox.rs::the_home_of_the_user_is_never_shown` |
 | Nothing it starts outlives its turn. | The sandbox has its own processes, which end with it. | `server/src/engine/sandbox.rs::what_is_left_running_ends_with_the_program` |
 | Nothing it wrote runs outside of the sandbox before the user read it. | An automatic commit is refused in a repository that has hooks. | `server/src/tests/commit.rs::nothing_the_agent_wrote_runs_outside_the_sandbox_before_the_user_read_it` |
 | A command leaves the sandbox only when the user allows it. | The exact command is shown. It can be allowed until the session ends only when it uses no file the agent can change, and one that hides something is refused. | `server/src/tests/machine.rs::a_refusal_a_stop_and_a_command_that_hides_something_run_nothing`, `::the_same_command_is_allowed_for_the_session_only_when_the_agent_cannot_change_it` |
@@ -43,6 +44,8 @@ issue. The report stays private, and the maintainer acknowledges it within 7 day
   takes that back. It can also change what the user runs later, such as a `Makefile` or a script. What it reads in the
   home goes to the agent, whose sandbox has the network.
 - Behind the fence, secrets are not looked for in folders a tool made (`node_modules`, `target`…), nor in `/etc`.
+- What the user keeps in the memory can be read by the agent of any session, on any project, and goes where its model
+  runs: the sheets are not the place for a secret. A fact the user keeps is believed in every session it is told in.
 - A secret is recognised by the name of its file. One written in an ordinary file is copied like the rest.
 - The keys of the providers and the tokens of the MCP servers are kept in clear in the data folder. The agent cannot
   read them, another program of the user can.

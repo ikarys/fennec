@@ -1,0 +1,86 @@
+.memory h2 {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.memory h2 > .act {
+  margin-left: auto;
+}
+
+.memory ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory li,
+.memory__add {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.memory li {
+  border-top: 1px solid var(--line);
+}
+
+.memory .field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* What a fact is about, beside it. */
+.memory__add > .field:first-child,
+.memory li > textarea + .field {
+  flex: 0 0 14rem;
+}
+
+.memory__add {
+  margin: 8px 0;
+}
+
+.memory__add > .field,
+.memory li > textarea + .field {
+  background: var(--raised);
+}
+
+.memory h2 + .field {
+  color: var(--soft);
+  font-size: 13.5px;
+}
+
+.memory__from,
+.memory time {
+  flex: none;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.memory__from {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory__from:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.memory time {
+  min-width: 4.5rem;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .memory li,
+  .memory__add {
+    flex-wrap: wrap;
+  }
+
+  .memory li > textarea {
+    flex-basis: 100%;
+  }
+}

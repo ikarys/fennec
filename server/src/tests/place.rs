@@ -37,6 +37,9 @@ pub const SUM_UP: &str = "(sum up)";
 /// What the engine does for one turn, in the folder it is given.
 type Turn = Box<dyn FnOnce(&Path, &mut Hear, &Stop) -> Result<String, String> + Send>;
 
+/// What an agent was told of the memory of the user, and the sheets it could read.
+type Recall = (String, Vec<String>);
+
 /// An engine that plays a script, and remembers what it was asked.
 #[derive(Default)]
 pub struct Script {
@@ -62,6 +65,8 @@ pub struct Script {
     shells: Mutex<Vec<bool>>,
     /// The skills it could read, and whether it was told of them.
     skills: Mutex<Vec<Vec<(String, bool)>>>,
+    /// What it was told of the memory of the user, each time, and the sheets it could read.
+    memories: Mutex<Vec<Option<Recall>>>,
     /// The tools it was lent, each time.
     lent: Mutex<Vec<Vec<String>>>,
     /// How many tokens its sessions hold, 15 until it is said.
@@ -83,6 +88,13 @@ impl Engine for Script {
         lock(&self.shells).push(ask.shell);
         let skills = ask.skills.iter();
         lock(&self.skills).push(skills.map(|one| (one.skill.name.clone(), one.on)).collect());
+        lock(&self.memories).push(ask.remembers.map(|one| {
+            let files = fs::read_dir(one.sheets)
+                .unwrap()
+                .map(|file| file.unwrap().path());
+            let sheets = files.map(|file| fs::read_to_string(file).unwrap());
+            (one.told.into(), sheets.collect())
+        }));
         lock(&self.lent).push(ask.lent.iter().map(|one| one.name.clone()).collect());
         lock(&self.minds).push((ask.model.id.clone(), ask.effort.into()));
         lock(&self.doors).push(ask.model.door().into());
@@ -397,6 +409,11 @@ impl Place {
     /// The skills it could read and whether it was told of them, each time.
     pub fn skills(&self) -> Vec<Vec<(String, bool)>> {
         lock(&self.script.skills).clone()
+    }
+
+    /// What it was told of the memory of the user, each time, and the sheets it could read.
+    pub fn memories(&self) -> Vec<Option<Recall>> {
+        lock(&self.script.memories).clone()
     }
 
     /// The tools it was lent, each time.

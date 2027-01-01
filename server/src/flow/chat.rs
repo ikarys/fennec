@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use fennec_core::command::Words;
 use fennec_core::conversation::{Conversation, Heard, Role};
 use fennec_core::plan::{self, Frame, Question};
 use fennec_core::prepared::Prepared;
@@ -14,6 +15,7 @@ use crate::flow::framing::{self, Brief};
 use crate::flow::prepare::prepare;
 use crate::flow::turn::{self, On};
 use crate::flow::{rewind, spawn};
+use crate::memory;
 use crate::review::filing;
 use crate::store::now;
 use crate::workspace::commands;
@@ -30,9 +32,22 @@ pub fn hear_after(
     text: &str,
     ready: impl FnOnce(&mut Conversation) -> Result<()>,
 ) -> Result<()> {
-    let stop = app.store.stop(id)?;
     let source = app.store.get(id)?.source;
+    if let Some(fact) = commands::to_remember(&app.config.home, source.as_deref(), text) {
+        return memory::remember(app, id, fact);
+    }
     let words = commands::words(&app.config.home, source.as_deref(), text)?;
+    take(app, id, words, ready)
+}
+
+/// Takes words whose prompt is ready.
+pub fn take(
+    app: &Arc<Fennec>,
+    id: &str,
+    words: Words,
+    ready: impl FnOnce(&mut Conversation) -> Result<()>,
+) -> Result<()> {
+    let stop = app.store.stop(id)?;
     let received = words.received();
     let heard = app.store.change(id, |c| {
         ready(c)?;
@@ -118,13 +133,18 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
             }
             Ok(said) => {
                 c.debriefed();
+                let (said, mut keeps) = reply::to_keep(&said);
+                let known = app.memory.read();
+                // The factory works without the user, and what is kept is not proposed again.
+                keeps.retain(|offer| !c.is_work() && !known.knows(&offer.text));
                 let read = read(&said, c);
                 // What it did to come to a plan is worth seeing, even without a word.
-                if !read.said.is_empty() || !turn.did.steps.is_empty() {
+                if !read.said.is_empty() || !turn.did.steps.is_empty() || !keeps.is_empty() {
                     c.say(Role::Agent, read.said, now());
                     c.attach(turn.did.steps, turn.did.took);
                     if let Some(answer) = c.messages.last_mut() {
                         answer.mark = after;
+                        answer.keeps = keeps;
                     }
                 }
                 c.asked = read.asked;

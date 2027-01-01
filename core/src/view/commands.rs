@@ -12,11 +12,14 @@ const MODEL: &str = "model";
 const NEW: &str = "new";
 /// Sums the conversation up.
 const COMPACT: &str = "compact";
+/// Keeps a fact for the next sessions.
+pub const REMEMBER: &str = "remember";
 /// What Fennec does itself, with what each does.
-const OWN: [(&str, &str); 3] = [
+const OWN: [(&str, &str); 4] = [
     (MODEL, "Choose who answers"),
     (NEW, "Start another session"),
     (COMPACT, "Sum up the conversation, to free the context"),
+    (REMEMBER, "Keep a fact for your next sessions"),
 ];
 /// Where these come from.
 const FENNEC: &str = "Fennec";
@@ -115,6 +118,10 @@ impl Menu {
                 .iter()
                 .find(|one| Some(one.name.as_str()) == named)
         };
+        let command = command.or_else(|| {
+            let ours = around.session && named == Some(REMEMBER);
+            ours.then(Expected::of_remember)
+        });
         let command = command.or_else(|| skill().map(Expected::of_skill));
         let picks = match rest.split_once(char::is_whitespace) {
             None => names(&rest.to_lowercase(), around),
@@ -139,6 +146,17 @@ impl Expected {
 }
 
 impl Expected {
+    /// How to keep a fact.
+    fn of_remember() -> Self {
+        Self {
+            usage: format!("/{REMEMBER} the fact, or me: the fact, or a subject: the fact"),
+            what: "Kept for this project when it does not say where. The model is not asked."
+                .into(),
+            path: String::new(),
+            text: String::new(),
+        }
+    }
+
     /// What calling this skill does.
     fn of_skill(skill: &Skill) -> Self {
         Self {
@@ -291,11 +309,12 @@ mod tests {
             "/[]model",
             "/[]new",
             "/[]compact",
+            "/[]remember",
         ];
         assert_eq!(offered("/"), all);
         let from: Vec<&str> = menu("/").picks.iter().map(|one| one.from).collect();
         assert_eq!(from[..3], ["this project", "yours", "yours"]);
-        assert_eq!(from[3..], [FENNEC; 3]);
+        assert_eq!(from[3..], [FENNEC; 4]);
     }
 
     #[test]
@@ -357,6 +376,7 @@ mod tests {
             made(NEW, "Mine", Scope::User),
             made(MODEL, "Mine too", Scope::User),
             made(COMPACT, "And mine", Scope::User),
+            made(REMEMBER, "Mine again", Scope::User),
         ];
         let models = [Pick::new("a", "Glimmer", true)];
         let around = Around {
@@ -366,7 +386,7 @@ mod tests {
             ..Around::default()
         };
         let menu = Menu::of("/", around);
-        assert_eq!(menu.picks.len(), 3);
+        assert_eq!(menu.picks.len(), 4);
         let text = "/new ".into();
         assert_eq!(menu.picks[0].act, Act::Write { text });
         assert_eq!(Menu::of("/model g", around).picks, []);
