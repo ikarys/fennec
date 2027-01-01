@@ -660,12 +660,24 @@ export interface Passage {
   text: string;
 }
 
-/** Folders to pick from. Paths are seen from home. */
+/** A folder the user can go to. Its path is seen from home. */
+export interface Folder {
+  name: string;
+  path: string;
+}
+
+/** Folders to pick from. */
 export interface Folders {
   path: string;
   parent: string | null;
   exact: boolean;
-  folders: { name: string; path: string }[];
+  /** The name that no folder has yet, as it was typed. */
+  unfinished: string;
+  /** Where to start from: the home, and the disks of Windows. `here` is the one the folder is in. */
+  places: (Folder & { here: boolean })[];
+  /** From the place down to the folder itself. */
+  trail: Folder[];
+  folders: Folder[];
 }
 
 /** What answers at the model address. */

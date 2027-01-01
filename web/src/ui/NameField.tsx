@@ -9,14 +9,16 @@ export interface NameFieldProps {
   label: string;
   /** The name it has now. */
   initial?: string;
+  /** The name makes something: only Enter gives it, even the one proposed, and leaving the field gives up. */
+  makes?: boolean;
   /** Gives the name. A refusal is thrown: the field shows it and stays. */
   onName: (name: string) => Promise<unknown>;
   /** Named, or given up. */
   onClose: () => void;
 }
 
-/** A name, typed in place. Enter or leaving the field keeps it, Escape does not. */
-export function NameField({ label, initial = "", onName, onClose }: NameFieldProps) {
+/** A name, typed in place. Enter or leaving the field keeps it, Escape does not. See `makes` for one that is not kept so easily. */
+export function NameField({ label, initial = "", makes = false, onName, onClose }: NameFieldProps) {
   const [name, setName] = useState(initial);
   const [refusal, setRefusal] = useState("");
   // Leaving the field comes right after Enter: the name is only given once.
@@ -24,7 +26,7 @@ export function NameField({ label, initial = "", onName, onClose }: NameFieldPro
   const keep = async (): Promise<void> => {
     if (giving.current) return;
     const wanted = name.trim();
-    if (wanted === "" || wanted === initial) return onClose();
+    if (wanted === "" || (wanted === initial && !makes)) return onClose();
     giving.current = true;
     try {
       await onName(wanted);
@@ -58,7 +60,7 @@ export function NameField({ label, initial = "", onName, onClose }: NameFieldPro
         onFocus={(event) => event.target.select()}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={press}
-        onBlur={() => (refusal === "" ? void keep() : onClose())}
+        onBlur={() => (refusal === "" && !makes ? void keep() : onClose())}
       />
       {refusal !== "" && <span role="alert">{refusal}</span>}
     </span>
