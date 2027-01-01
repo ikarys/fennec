@@ -137,3 +137,17 @@ fn a_project_that_is_removed_starts_again_from_nothing() {
     talk(&place, &again, 3, 1);
     assert_eq!(tokens(&place), (3, 1));
 }
+
+#[test]
+fn the_page_shows_what_was_counted_and_refuses_what_it_does_not_know() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    talk(&place, &id, 1000, 50);
+    let page = place.get("/api/insight").body;
+    assert_eq!(page["charts"][1]["total"], "1.1k", "{page}");
+    assert_eq!(page["charts"][0]["bars"].as_array().unwrap().len(), 30);
+    assert_eq!(page["tables"][0]["rows"][0]["name"], "project", "{page}");
+    let other = place.get("/api/insight?period=7&project=/nowhere").body;
+    assert_eq!(other["charts"], json!([]), "{other}");
+    assert_eq!(place.get("/api/insight?period=1000000").status, 400);
+}

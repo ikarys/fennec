@@ -1,0 +1,56 @@
+.insight {
+  min-width: 0;
+  padding: 8px 16px 24px;
+  overflow-y: auto;
+}
+
+.insight > * {
+  max-width: 1000px;
+}
+
+.insight__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  min-height: 32px;
+  padding-bottom: 6px;
+}
+
+.insight__head h2 {
+  font-size: 16px;
+}
+
+.insight__head > div {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.insight__head button {
+  height: 26px;
+  padding: 0 8px;
+  color: var(--faint);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.insight__head button:hover {
+  color: var(--ink);
+}
+
+.insight__head [aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--hover);
+  font-weight: 650;
+}
+
+.insight > p {
+  padding: 8px 0;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+}
+
+.insight > [role="alert"] {
+  color: var(--bad);
+}

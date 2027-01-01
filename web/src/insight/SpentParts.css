@@ -1,0 +1,56 @@
+/* Each three told apart by a colourblind eye too, by day and by night: measured, not chosen by taste. */
+.kind[data-kind="sessions"] {
+  --kind: var(--talk);
+}
+
+.kind[data-kind="factory"] {
+  --kind: light-dark(#00b894, #00a888);
+}
+
+.kind[data-kind="you"] {
+  --kind: var(--you);
+}
+
+.kind[data-kind="cached"] {
+  --kind: light-dark(#6a4ce2, #9887ef);
+}
+
+.kind[data-kind="read"] {
+  --kind: light-dark(#ad2f75, #d9679f);
+}
+
+.kind[data-kind="written"] {
+  --kind: light-dark(#008a17, #0aac23);
+}
+
+.parts,
+.parts dd {
+  margin: 0;
+}
+
+.parts > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+}
+
+.parts dt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--soft);
+}
+
+.parts dt::before {
+  width: 8px;
+  height: 8px;
+  background: var(--kind);
+  border-radius: 1px;
+  content: "";
+}
+
+.parts dd {
+  font-variant-numeric: tabular-nums;
+}

@@ -57,54 +57,7 @@
   border-radius: 1px;
 }
 
-.spent [data-kind="sessions"] {
-  --kind: var(--talk);
-}
-
-.spent [data-kind="factory"] {
-  --kind: light-dark(#6a45c9, #b9a5ff);
-}
-
-.spent [data-kind="you"] {
-  --kind: var(--you);
-}
-
-.spent [data-kind="read"] {
-  --kind: light-dark(#0b7285, #5cc8d6);
-}
-
-.spent [data-kind="written"] {
-  --kind: var(--ok);
-}
-
-.spent dl,
-.spent dd {
-  margin: 0;
-}
-
-.spent dl > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 22px;
-}
-
-.spent dt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--soft);
-}
-
-.spent dt::before {
-  width: 8px;
-  height: 8px;
-  background: var(--kind);
-  border-radius: 1px;
-  content: "";
-}
-
-.spent :is(b, dd) {
+.spent b {
   font-variant-numeric: tabular-nums;
 }
 

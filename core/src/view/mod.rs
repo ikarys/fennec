@@ -12,6 +12,7 @@ pub mod crew;
 pub mod entry;
 pub mod factory;
 pub mod hosts;
+pub mod insight;
 pub mod item;
 pub mod job;
 pub mod launch;

@@ -9,6 +9,7 @@ mod events;
 mod factory;
 mod guard;
 mod handed;
+mod insight;
 mod library;
 mod machine;
 mod own;
@@ -161,6 +162,7 @@ fn router(app: Arc<Fennec>) -> Router {
             &format!("{PATH}/{{ticket}}/v1/{{*call}}"),
             post(relay::pass).layer(DefaultBodyLimit::max(relay::LARGEST)),
         )
+        .route("/api/insight", get(insight::show))
         .route("/api/profile", get(machine::profile))
         .route("/api/wake", post(machine::wake))
         .route("/api/events", get(events::listen))

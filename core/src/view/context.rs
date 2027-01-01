@@ -223,7 +223,7 @@ fn percent(part: u64, whole: u64) -> u64 {
 }
 
 /// A share, in words: a small one is not nothing.
-fn share(part: u64, whole: u64) -> String {
+pub(super) fn share(part: u64, whole: u64) -> String {
     match percent(part, whole) {
         0 if part > 0 => "<1%".into(),
         percent => format!("{percent}%"),
