@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getApp } from "../api/client";
 import type { AppView, Page } from "../api/types";
-import { makePage } from "../testing-items";
+import { makeBoard, makePage } from "../testing-items";
 import { Preview } from "./Preview";
 import type { PreviewProps } from "./Preview";
 
@@ -21,7 +21,7 @@ const show = (current: Page | null, app: AppView | null = null) =>
   render(
     <Preview
       id="c_0a"
-      view={current && { path: current.path, url: current.url, version: "1" }}
+      view={current && { path: current.path, url: current.url, version: "1", asked: 1 }}
       pages={[server, makePage("a.html"), picture]}
       app={app}
       {...does}
@@ -101,7 +101,7 @@ test("a picture is shown as one", () => {
 test("the list is put in another order, and stays so", async () => {
   const files = [{ ...makePage("b/shot-10.png"), at: 5 }, { ...makePage("shot-9.png"), at: 9 }, { ...makePage("a/shot-10.png"), at: 7 }];
   const list = () =>
-    render(<Preview id="c_0a" view={{ path: "shot-9.png", url: "/shot-9.png", version: "1" }} pages={files} app={null} {...does} />);
+    render(<Preview id="c_0a" view={{ path: "shot-9.png", url: "/shot-9.png", version: "1", asked: 1 }} pages={files} app={null} {...does} />);
   const names = () => [...document.querySelectorAll(".shelf__item bdi")].map((name) => name.textContent);
   const pick = (value: string) => fireEvent.change(screen.getByRole("combobox", { name: "Order of the list" }), { target: { value } });
   const { unmount } = list();
@@ -120,7 +120,7 @@ test("the arrows go through the files as they are listed, past the server, and l
   const files = [makePage("a.html"), server, picture];
   const sessions = vi.fn<(event: Event) => void>();
   document.addEventListener("keydown", sessions);
-  const page = (path: string) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1" }} pages={files} app={null} {...does} />;
+  const page = (path: string) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1", asked: 1 }} pages={files} app={null} {...does} />;
   onPick.mockClear();
   const { rerender } = render(page("a.html"));
   const item = (name: RegExp) => screen.getByRole("button", { name });
@@ -140,7 +140,7 @@ test("the arrows go through the files as they are listed, past the server, and l
 
 test("files are deleted one after the other, once each loss was read, and never the server", async () => {
   onPick.mockClear();
-  const page = (path: string, ...files: Page[]) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1" }} pages={[server, ...files]} app={null} {...does} />;
+  const page = (path: string, ...files: Page[]) => <Preview id="c_0a" view={{ path, url: `/${path}`, version: "1", asked: 1 }} pages={[server, ...files]} app={null} {...does} />;
   const looked = () => document.querySelector('.shelf__item[aria-pressed="true"]')!;
   const remove = async () => {
     fireEvent.keyDown(looked(), { key: "Delete" });
@@ -183,11 +183,47 @@ test("any file is deleted from its own line, and what is looked at stays", async
 
 test("nothing is deleted while it is held, by the key or by the line; the narrow list has it in the bar", async () => {
   const held = "Stop the work first";
-  render(<Preview id="c_0a" view={{ path: "logo.png", url: "/logo.png", version: "1" }} pages={[picture]} app={null} {...does} held={held} />);
+  render(<Preview id="c_0a" view={{ path: "logo.png", url: "/logo.png", version: "1", asked: 1 }} pages={[picture]} app={null} {...does} held={held} />);
   fireEvent.keyDown(screen.getByAltText("logo.png"), { key: "Delete" });
   expect(screen.queryByRole("dialog")).toBeNull();
   const bin = () => screen.getByTitle<HTMLButtonElement>(`Delete. ${held}`);
   expect([bin().disabled, bin().closest(".shelf__line") !== null]).toEqual([true, true]);
   await press("Narrow list");
   expect(bin().closest(".preview__bar")).not.toBeNull();
+});
+
+test("the screens of a mock-up stand side by side, and one is opened alone to be used", async () => {
+  onPick.mockClear();
+  const board = makeBoard("home", "basket");
+  const [home] = board.board!.screens;
+  const look = (path: string) => <Preview id="c_0a" view={{ path, url: "", version: "1", asked: 1 }} pages={[board, picture]} app={null} {...does} />;
+  const { rerender } = render(look(board.path));
+  const seen = await screen.findByTitle("home");
+  expect(seen.getAttribute("sandbox")).not.toContain("allow-modals");
+  expect(screen.getByTitle("basket")).toBeTruthy();
+  expect(screen.getByText("Dark")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /All screens|file explorer/ })).toBeNull();
+  await press("Open home");
+  expect(onPick).toHaveBeenLastCalledWith(home!.path);
+
+  rerender(look(home!.path));
+  expect(screen.getByTitle("home").getAttribute("sandbox")).toContain("allow-modals");
+  expect(screen.queryByTitle("basket")).toBeNull();
+  expect(screen.getByText("Shop / home")).toBeTruthy();
+  expect(document.querySelector('.shelf__item[aria-pressed="true"]')!.textContent).toContain("Shop");
+  await press("All screens");
+  expect(onPick).toHaveBeenLastCalledWith(board.path);
+});
+
+test("only the screens that changed are loaded again", async () => {
+  const look = (at: number) => {
+    const board = makeBoard("home", "basket");
+    board.board!.screens[0]!.at = at;
+    return <Preview id="c_0a" view={{ path: board.path, url: "", version: `${at}`, asked: 1 }} pages={[board]} app={null} {...does} />;
+  };
+  const { rerender } = render(look(1));
+  const [home, basket] = [await screen.findByTitle("home"), screen.getByTitle("basket")];
+  rerender(look(2));
+  expect(screen.getByTitle("home")).not.toBe(home);
+  expect(screen.getByTitle("basket")).toBe(basket);
 });

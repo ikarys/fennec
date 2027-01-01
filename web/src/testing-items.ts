@@ -112,6 +112,22 @@ export const makePage = (path: string): Page => ({
   at: 1,
   url: `http://0a.localhost/${path}`,
   loss: "It goes from the copy of the agent.",
+  board: null,
+});
+
+/** A mock-up with these screens, by the name of their files. */
+export const makeBoard = (...names: string[]): Page => ({
+  ...makePage(".fennec/mockups/shop"),
+  kind: "board",
+  url: "",
+  board: {
+    name: "Shop",
+    rows: [{ name: "Dark", y: 0 }],
+    screens: names.map((name, at) => {
+      const { path, url } = makePage(`.fennec/mockups/shop/${name}.html`);
+      return { path, url, name, at: 1, x: at * 510, y: 140, wide: 390, tall: 844 };
+    }),
+  },
 });
 
 /** A line of the tree. */

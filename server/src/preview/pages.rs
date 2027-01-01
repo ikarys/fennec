@@ -1,12 +1,15 @@
 //! The files of a conversation worth showing, and where to read them.
 
 use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use fennec_core::changes::{Passage, passages};
 use fennec_core::conversation::{Conversation, Role};
+use fennec_core::view::board::{Board, Drawn, folder_of, size_of};
 use serde::Serialize;
 
 use crate::error::{ApiError, Result};
@@ -27,6 +30,8 @@ const PARTS: [&str; 13] = [
 pub enum Kind {
     /// The app itself.
     App,
+    /// The screens of a mock-up, side by side.
+    Board,
     /// A web page.
     Page,
     /// Markdown.
@@ -44,14 +49,18 @@ pub struct Page {
     pub kind: Kind,
     /// Its last change, in Unix seconds.
     pub at: f64,
-    /// Its own address, "" for a text: the client shows it itself.
+    /// Its own address, "" for a text or a mock-up: the client shows it itself.
     pub url: String,
     /// What deleting it does, "" for the app: it is more than a file.
     pub loss: &'static str,
+    /// The screens of a mock-up, `None` for the rest.
+    pub board: Option<Board>,
 }
 
 /// The time of a file comes from a clock that moves by steps: it can be a little behind, in seconds.
 const CLOCK_STEP: f64 = 0.02;
+/// A page says its size in its first bytes: no more of it is read.
+const HEAD: u64 = 4096;
 
 /// Everything to show, what answers the last request on top.
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -69,7 +78,7 @@ pub struct Pages {
 // ponytail: walks the copy at every read; keep the list in the state if big folders make it slow
 pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
     let (work, base) = (copies.work(), copies.base());
-    let mut fresh: Vec<(String, f64)> = listed(&work)
+    let fresh: Vec<(String, f64)> = listed(&work)
         .filter_map(|(path, file)| Some((path, modified(&file)?)))
         .filter(|(_, at)| *at + CLOCK_STEP >= c.created)
         .collect();
@@ -80,40 +89,17 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
         .filter(|(path, _)| app || is_part(path))
         .map(|(_, at)| *at)
         .fold(0.0, f64::max);
-    fresh.retain(|(path, _)| kind_of(path).is_some());
-    let asked = c
-        .messages
-        .iter()
-        .filter(|message| message.role == Role::User)
-        .map(|m| m.at)
-        .fold(0.0, f64::max);
-    // What answers the last request comes first, then the index, then what is the least deep.
-    fresh.sort_by_cached_key(|(path, at)| {
-        let index = Path::new(path)
-            .file_stem()
-            .is_some_and(|stem| stem.eq_ignore_ascii_case("index"));
-        (
-            Reverse(*at + CLOCK_STEP >= asked),
-            kind_of(path),
-            Reverse(index),
-            path.matches('/').count(),
-            path.clone(),
-        )
-    });
     let host = c.id.trim_start_matches("c_");
-    let first = app.then(|| Page {
-        path: APP.into(),
-        kind: Kind::App,
-        at: pages_at,
-        url: format!("http://app-{host}.localhost:{port}/"),
-        loss: "",
-    });
-    let pages = fresh.into_iter().filter_map(|(path, at)| {
+    let files_url = format!("http://{host}.localhost:{port}/");
+    let (drawn, fresh): (Vec<_>, Vec<_>) = fresh
+        .into_iter()
+        .partition(|(path, _)| folder_of(path).is_some());
+    let alone = fresh.into_iter().filter_map(|(path, at)| {
         let kind = kind_of(&path)?;
         let url = if kind == Kind::Text {
             String::new()
         } else {
-            format!("http://{host}.localhost:{port}/{}", encoded(&path))
+            format!("{files_url}{}", encoded(&path))
         };
         let loss = if tree::exists(&base.join(&path)) {
             "It goes from the copy of the agent. The one in your folder goes once you accept it."
@@ -128,27 +114,115 @@ pub fn made(c: &Conversation, copies: &Copies, port: u16) -> Pages {
             at,
             url,
             loss,
+            board: None,
         })
     });
+    let mut pages: Vec<Page> = alone.chain(boards(drawn, &work, &files_url)).collect();
+    let asked = c
+        .messages
+        .iter()
+        .filter(|message| message.role == Role::User)
+        .map(|m| m.at)
+        .fold(0.0, f64::max);
+    // What answers the last request comes first, then the index, then what is the least deep.
+    pages.sort_by_cached_key(|page| {
+        let index = Path::new(&page.path)
+            .file_stem()
+            .is_some_and(|stem| stem.eq_ignore_ascii_case("index"));
+        (
+            Reverse(page.at + CLOCK_STEP >= asked),
+            page.kind,
+            Reverse(index),
+            page.path.matches('/').count(),
+            page.path.clone(),
+        )
+    });
+    let first = app.then(|| Page {
+        path: APP.into(),
+        kind: Kind::App,
+        at: pages_at,
+        url: format!("http://app-{host}.localhost:{port}/"),
+        loss: "",
+        board: None,
+    });
     Pages {
-        files_url: format!("http://{host}.localhost:{port}/"),
         pages: first.into_iter().chain(pages).collect(),
+        files_url,
         pages_at,
     }
 }
 
-/// Every file of the agent's copy, with the pictures of the talk. No link is followed on the way to one.
+/// The mock-ups these files make, with the time of each file. A folder without a screen is not one yet.
+fn boards(files: Vec<(String, f64)>, work: &Path, files_url: &str) -> Vec<Page> {
+    let mut folders: BTreeMap<String, Vec<(String, f64)>> = BTreeMap::new();
+    for (path, at) in files {
+        if let Some(folder) = folder_of(&path) {
+            folders
+                .entry(folder.to_owned())
+                .or_default()
+                .push((path, at));
+        }
+    }
+    let boards = folders.into_iter().filter_map(|(folder, files)| {
+        let is_screen = |path: &str| kind_of(path) == Some(Kind::Page);
+        let latest = |at: f64, (_, other): &(String, f64)| at.max(*other);
+        // A style or a picture can change any of its screens.
+        let shared = files
+            .iter()
+            .filter(|(path, _)| !is_screen(path))
+            .fold(0.0, latest);
+        let drawn: Vec<Drawn> = files
+            .iter()
+            .filter(|(path, _)| is_screen(path))
+            .filter_map(|(path, at)| {
+                Some(Drawn {
+                    size: size_of(&head(work, path)?),
+                    url: format!("{files_url}{}", encoded(path)),
+                    path: path.clone(),
+                    at: at.max(shared),
+                })
+            })
+            .collect();
+        (!drawn.is_empty()).then(|| Page {
+            board: Some(Board::of(&folder, drawn)),
+            path: folder,
+            kind: Kind::Board,
+            at: files.iter().fold(0.0, latest),
+            url: String::new(),
+            loss: "All its screens go from this session. Nothing changes in your folder.",
+        })
+    });
+    boards.collect()
+}
+
+/// The start of a page, `None` when it cannot be served: a link can lead out of the copy.
+fn head(work: &Path, path: &str) -> Option<String> {
+    let mut start = Vec::new();
+    let file = fs::File::open(find(work, path).ok()?).ok()?;
+    file.take(HEAD).read_to_end(&mut start).ok()?;
+    Some(String::from_utf8_lossy(&start).into_owned())
+}
+
+/// Every file of the agent's copy, with the pictures of the talk and the mock-ups. No link is followed on the way to one.
 fn listed(work: &Path) -> impl Iterator<Item = (String, PathBuf)> {
     let shown = tree::files(&work.join(PICTURES))
         .into_iter()
         .map(|(path, file)| (format!("{PICTURES}/{path}"), file))
-        .filter(|(path, _)| kind_of(path) == Some(Kind::Picture));
+        .filter(|(path, _)| kind_of(path) == Some(Kind::Picture) || folder_of(path).is_some());
     tree::files(work).into_iter().chain(shown)
 }
 
-/// Deletes one of the files to show from the agent's copy. The path comes from the page: only one that is listed is
-/// taken, so that nothing outside of the copy can be named.
+/// Deletes one of the files to show from the agent's copy, or a whole mock-up. The path comes from the page: only one
+/// that is listed is taken, so that nothing outside of the copy can be named.
 pub fn delete(work: &Path, path: &str) -> Result<()> {
+    if listed(work).any(|(own, _)| folder_of(&own) == Some(path)) {
+        let folder = work.join(path);
+        // The agent could have put a link on the way, to a folder of the user.
+        if folder.canonicalize()? != work.canonicalize()?.join(path) {
+            return Err(ApiError::missing("This mock-up is not in the preview"));
+        }
+        return Ok(fs::remove_dir_all(folder)?);
+    }
     let found = listed(work).find(|(own, _)| own == path && kind_of(own).is_some());
     let (_, file) = found.ok_or_else(|| ApiError::missing("This file is not in the preview"))?;
     Ok(fs::remove_file(file)?)
@@ -295,6 +369,56 @@ mod tests {
             shown.pages[0].url,
             "http://0a0a0a0a.localhost:4780/.fennec/fox.png"
         );
+    }
+
+    #[test]
+    fn the_screens_of_a_mock_up_are_one_thing_to_look_at() {
+        let shop = ".fennec/mockups/shop";
+        let (_dir, copies, mut c) = setup(&["a.html", ".fennec/mockups/empty/style.css"]);
+        write(
+            &copies,
+            &format!("{shop}/01-home.html"),
+            r#"<meta name="viewport" content="width=390, height=844">"#,
+        );
+        for file in ["02-a b.html", "style.css", "logo.png"] {
+            write(&copies, &format!("{shop}/{file}"), "x");
+        }
+        let style = fs::File::open(copies.work().join(shop).join("style.css")).unwrap();
+        let later = SystemTime::now() + Duration::from_secs(100);
+        style.set_modified(later).unwrap();
+        let shown = made(&c, &copies, 4780);
+        assert_eq!(paths(&shown), [shop, "a.html"]);
+        let board = shown.pages[0].board.as_ref().unwrap();
+        let sizes: Vec<_> = board.screens.iter().map(|one| one.wide).collect();
+        assert_eq!(sizes, [390, 1280]);
+        assert_eq!(
+            board.screens[1].url,
+            "http://0a0a0a0a.localhost:4780/.fennec/mockups/shop/02-a%20b.html"
+        );
+        // The style changed last: every screen did.
+        assert!(board.screens.iter().all(|one| one.at == shown.pages_at));
+        c.created = f64::MAX;
+        assert!(made(&c, &copies, 1).pages.is_empty());
+    }
+
+    #[test]
+    fn a_mock_up_reads_and_deletes_nothing_through_a_link() {
+        let (dir, copies, c) = setup(&[".fennec/mockups/shop/a.html"]);
+        let (work, theirs) = (copies.work(), dir.path().join("theirs"));
+        fs::create_dir_all(theirs.join("mockups/trap")).unwrap();
+        let kept = theirs.join("mockups/trap/b.html");
+        fs::write(&kept, "x").unwrap();
+        let link = work.join(".fennec/mockups/shop/b.html");
+        std::os::unix::fs::symlink(&kept, link).unwrap();
+        let screens = |shown: Pages| shown.pages[0].board.as_ref().unwrap().screens.len();
+        assert_eq!(screens(made(&c, &copies, 1)), 1);
+        delete(&work, ".fennec/mockups/shop").unwrap();
+        assert!(!work.join(".fennec/mockups/shop").exists() && kept.exists());
+
+        fs::rename(work.join(".fennec"), work.join("old")).unwrap();
+        std::os::unix::fs::symlink(&theirs, work.join(".fennec")).unwrap();
+        assert!(made(&c, &copies, 1).pages.is_empty());
+        assert!(delete(&work, ".fennec/mockups/trap").is_err() && kept.exists());
     }
 
     #[test]

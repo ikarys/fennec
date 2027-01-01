@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, test } from "vitest";
 import type { Item } from "../api/types";
-import { makeItem, makePage } from "../testing-items";
+import { makeBoard, makeItem, makePage } from "../testing-items";
 import { usePreview } from "./usePreview";
 
 const watch = (item: Item) => renderHook((now: Item) => usePreview(now), { initialProps: item });
@@ -37,4 +37,15 @@ test("a file the agent speaks of can be shown even when it is not listed", () =>
   expect(result.current.view?.url).toBe("");
   act(() => result.current.show("old.html"));
   expect(result.current.view?.url).toBe("http://0a.localhost/old.html");
+});
+
+test("a screen of a mock-up stays open as long as it is there", () => {
+  const { result, rerender } = watch(made(1, makeBoard("home", "basket")));
+  const basket = ".fennec/mockups/shop/basket.html";
+  act(() => result.current.show(basket));
+  expect(result.current.view?.url).toBe(`http://0a.localhost/${basket}`);
+  rerender(made(2, makeBoard("home", "basket")));
+  expect(result.current.view?.path).toBe(basket);
+  rerender(made(3, makeBoard("home")));
+  expect(result.current.view).toBeNull();
 });

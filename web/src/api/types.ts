@@ -460,11 +460,34 @@ export interface ComposerState {
 /** Something the agent made, to look at. */
 export interface Page {
   path: string;
-  kind: "app" | "page" | "text" | "picture";
+  kind: "app" | "board" | "page" | "text" | "picture";
   at: number;
   url: string;
   /** What deleting it does, "" when it cannot be. */
   loss: string;
+  /** The screens of a mock-up, `null` for the rest. */
+  board: Mockup | null;
+}
+
+/** A screen of a mock-up, at its place. */
+export interface Screen {
+  path: string;
+  name: string;
+  url: string;
+  /** Changes with what it is made of. */
+  at: number;
+  x: number;
+  y: number;
+  wide: number;
+  tall: number;
+}
+
+/** The screens of a mock-up, side by side. */
+export interface Mockup {
+  name: string;
+  /** The names of its rows, each above its screens. */
+  rows: { name: string; y: number }[];
+  screens: Screen[];
 }
 
 /** Where the app of a conversation stands. */

@@ -19,6 +19,13 @@ test("a page of the conversation is shown beside it, the web opens in a new tab"
   expect(screen.queryByRole("link", { name: "code" })).toBeNull();
 });
 
+test("a mock-up is shown from the name of its folder, no other folder is", () => {
+  view("[the screens](/work/.fennec/mockups/shop/) and [the code](src/)");
+  fireEvent.click(screen.getByRole("button", { name: "the screens" }));
+  expect(show).toHaveBeenLastCalledWith(".fennec/mockups/shop");
+  expect(screen.queryByRole("button", { name: "the code" })).toBeNull();
+});
+
 test("a picture of the conversation is framed with its caption", () => {
   view("![Two plates](.fennec/plates.png)");
   expect(screen.getByRole("img").getAttribute("src")).toBe("http://0a.localhost:4780/.fennec/plates.png");
