@@ -14,7 +14,8 @@
   max-width: 60ch;
 }
 
-.item__terminal {
+.item__tools {
+  display: flex;
   margin-left: auto;
 }
 

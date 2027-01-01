@@ -62,6 +62,18 @@ fn a_file_is_shown_in_the_folder_of_the_user_once_it_is_the_same_there() {
 }
 
 #[test]
+fn the_folder_of_the_project_is_shown_when_no_file_is_named() {
+    let place = Place::new();
+    let nowhere = place.conversation("");
+    assert_eq!(place.shown_at(&nowhere, ""), Err(404));
+    let id = place.conversation("~/project");
+    let theirs = place.project().canonicalize().unwrap();
+    assert_eq!(place.shown_at(&id, ""), Ok(theirs.clone()));
+    fs::rename(&theirs, theirs.with_extension("moved")).unwrap();
+    assert_eq!(place.shown_at(&id, ""), Err(404));
+}
+
+#[test]
 fn the_tool_loads_nothing_from_elsewhere_and_a_page_is_not_held_to_it() {
     let place = Place::new();
     let id = place.conversation("");
