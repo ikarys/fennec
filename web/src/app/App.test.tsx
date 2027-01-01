@@ -443,6 +443,33 @@ test("a block of commands runs in the terminal, which opens beside and stays unt
   expect(screen.queryByRole("complementary", { name: "Terminal" })).toBeNull();
 });
 
+test("what a server prints shows beside, stays once it ended, and is linked again when it starts again", async () => {
+  window.location.hash = "c_1";
+  const site = { id: 4, name: "site", command: "just dev", inside: "", port: null, press: "stop", note: "Running", tone: "running", address: "", round: 1 } as const;
+  const changes = (): void => server.onChange({});
+  const item = (more = {}) => makeItem({ id: "c_1", servers: { list: [{ ...site, ...more }], tone: "running" } });
+  vi.mocked(api.getItem).mockResolvedValue(item());
+  vi.mocked(api.getOffers).mockResolvedValue([]);
+  vi.mocked(api.outputAddress).mockImplementation((id, one) => `ws://fennec/${id}/${one}`);
+  await start();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Servers" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Output" })));
+  const pane = await screen.findByRole("complementary", { name: "site" });
+  expect(showTerminal.mock.lastCall?.[1]).toBe("ws://fennec/c_1/4");
+  act(() => showTerminal.mock.lastCall?.[2]());
+  const links = showTerminal.mock.calls.length;
+  vi.mocked(api.getItem).mockResolvedValue(item({ press: "start", note: "Failed, exit code 1" }));
+  await act(async () => changes());
+  expect(pane.textContent).toContain("Failed, exit code 1");
+  expect(showTerminal).toHaveBeenCalledTimes(links);
+  vi.mocked(api.getItem).mockResolvedValue(item({ round: 2 }));
+  await act(async () => changes());
+  expect(showTerminal).toHaveBeenCalledTimes(links + 1);
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", servers: { list: [], tone: "calm" } }));
+  await act(async () => changes());
+  expect(screen.queryByRole("complementary", { name: "site" })).toBeNull();
+});
+
 test("Q writes a note for the project of the open session, and Alt+Q while writing", async () => {
   vi.mocked(api.getFactory).mockResolvedValue(makeFactory());
   window.location.hash = "c_1";

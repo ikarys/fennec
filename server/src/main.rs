@@ -92,6 +92,7 @@ async fn serve() -> Result<(), Box<dyn Error>> {
         _ = asked.recv() => {}
     }
     app.apps.leave();
+    app.machine.servers.leave();
     // The threads at work are left as they are: a work goes on by itself at the next start.
     std::process::exit(0)
 }

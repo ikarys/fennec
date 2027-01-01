@@ -13,6 +13,7 @@ mod library;
 mod machine;
 mod own;
 pub mod relay;
+mod servers;
 mod settings;
 mod terminal;
 
@@ -70,6 +71,8 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/proposal", post(conversations::propose))
         .route("/app", get(conversations::app).post(conversations::run_app))
         .route("/terminal", get(terminal::show).post(terminal::run))
+        .route("/servers", get(servers::offers).post(servers::order))
+        .route("/servers/{server}/terminal", get(servers::output))
         .route("/errand", post(terminal::decide))
         .route("/settings", post(conversations::settle));
     let factory = Router::new()

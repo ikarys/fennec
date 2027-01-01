@@ -102,7 +102,7 @@ pub async fn door(
 }
 
 /// Links a page and a terminal until one of them leaves. The first piece is what it shows already.
-async fn link(terminal: Arc<Terminal>, mut socket: WebSocket) {
+pub async fn link(terminal: Arc<Terminal>, mut socket: WebSocket) {
     let (shown, mut news) = terminal.look();
     if socket.send(Message::Binary(shown)).await.is_err() {
         return;

@@ -1,7 +1,7 @@
 import { HEADER, key, refuse } from "./key";
 import type { Factory, Listing, Refined } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Recipe, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 export async function ask<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
@@ -62,7 +62,7 @@ export const getHosts = (chosen: string): Promise<Hosts> => ask(`hosts?${new URL
 export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "compact" | "reveal" | "keep";
+export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "servers" | "compact" | "reveal" | "keep";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
@@ -73,6 +73,12 @@ const terminalAt = (place: string): string => `ws://${window.location.host}/api/
 
 /** Where the terminal of a conversation is. */
 export const terminalAddress = (id: string): string => terminalAt(`conversations/${id}`);
+
+/** Where what a server prints is. */
+export const outputAddress = (id: string, server: number): string => terminalAt(`conversations/${id}/servers/${server}`);
+
+/** What the project of a conversation can start, read in its files. */
+export const getOffers = async (id: string): Promise<Recipe[]> => (await ask<{ offers: Recipe[] }>(`conversations/${id}/servers`)).offers;
 
 /** Where the user logs in to an agent, or out of it. */
 export const doorAddress = (agent: string, way: "in" | "out"): string => terminalAt(`settings/agents/${agent}/${way}`);

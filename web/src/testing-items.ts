@@ -79,6 +79,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   context: null,
   pages: [],
   app: null,
+  servers: null,
   files_url: "http://0a.localhost/",
   pages_at: 0,
   factory: false,

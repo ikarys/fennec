@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
+use crate::machine::servers;
 use crate::profile::timing;
 use crate::store::now;
 use crate::workspace::{commands, folders};
@@ -130,6 +131,7 @@ pub fn remove_project(app: &Fennec, project: &str) -> Result<()> {
     for session in &sessions {
         remove(app, &session.id)?;
     }
+    servers::leave(app, project);
     arrange(app, |library| {
         library.forget_project(project);
         Ok(())

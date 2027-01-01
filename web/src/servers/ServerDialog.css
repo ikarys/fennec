@@ -1,0 +1,41 @@
+.recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recipe label {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  color: var(--soft);
+}
+
+.recipe input {
+  height: 30px;
+  padding: 0 8px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.recipe input:focus {
+  border-color: var(--you);
+  outline: 0;
+}
+
+.recipe__code {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.recipe__hint {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.recipe [role="alert"] {
+  color: var(--bad);
+  font-size: 13px;
+}

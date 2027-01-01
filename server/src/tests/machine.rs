@@ -36,20 +36,20 @@ fn will_ask(place: &Place, commands: &'static [&'static str]) {
 }
 
 /// Waits for a command to be asked. Gives it as the page gets it.
-fn asked(place: &Place, id: &str) -> Value {
+pub fn asked(place: &Place, id: &str) -> Value {
     let c = place.until(id, |c| c["live"]["asks"].is_object());
     c["live"]["asks"].clone()
 }
 
 /// Gives a word for a command.
-fn say(place: &Place, id: &str, errand: &Value, word: &str) -> (u16, Value) {
+pub fn say(place: &Place, id: &str, errand: &Value, word: &str) -> (u16, Value) {
     let path = format!("/api/conversations/{id}/errand");
     let answer = place.post(&path, &json!({ "number": errand["number"], "word": word }));
     (answer.status, answer.body)
 }
 
 /// What the agent read, once its turn is over.
-fn read(place: &Place, id: &str) -> Vec<Value> {
+pub fn read(place: &Place, id: &str) -> Vec<Value> {
     let c = place.rest(id);
     let last = c["messages"].as_array().unwrap().last().unwrap().clone();
     let read: Value = serde_json::from_str(last["text"].as_str().unwrap()).unwrap();
@@ -57,7 +57,7 @@ fn read(place: &Place, id: &str) -> Vec<Value> {
 }
 
 /// Sends a message without waiting for its answer.
-fn talk(place: &Place, id: &str) {
+pub fn talk(place: &Place, id: &str) {
     place.act(id, "messages", &json!({ "text": "go" }));
 }
 
@@ -227,7 +227,7 @@ fn the_tool_is_only_lent_where_the_user_is() {
 }
 
 /// A page on a terminal.
-type Page = WebSocket<TcpStream>;
+pub type Page = WebSocket<TcpStream>;
 
 /// Opens the terminal of a session, with the key or without. Else gives the status of the refusal.
 fn open(place: &Place, id: &str, known: bool) -> Result<Page, u16> {
@@ -236,7 +236,7 @@ fn open(place: &Place, id: &str, known: bool) -> Result<Page, u16> {
 }
 
 /// Opens a terminal with this key. Else gives the status of the refusal.
-fn open_at(place: &Place, of: &str, key: &str) -> Result<Page, u16> {
+pub fn open_at(place: &Place, of: &str, key: &str) -> Result<Page, u16> {
     let port = place.port;
     let url = format!("ws://127.0.0.1:{port}/api/{of}/terminal?key={key}");
     let request = url.into_client_request().unwrap();
@@ -254,7 +254,7 @@ fn open_at(place: &Place, of: &str, key: &str) -> Result<Page, u16> {
 }
 
 /// Reads a terminal until it shows something.
-fn shows(page: &mut Page, wanted: &str) -> String {
+pub fn shows(page: &mut Page, wanted: &str) -> String {
     let mut text = String::new();
     while !text.contains(wanted) {
         match page.read() {

@@ -129,7 +129,7 @@ body:has(:is(textarea, input:not([type="radio"], [type="checkbox"])):focus) :is(
 }
 
 /* The terminal takes every key. */
-body:has(.terminal :focus) :is(.button, .option) > kbd {
+body:has(:is(.terminal-pane, .xterm) :focus) :is(.button, .option) > kbd {
   display: none;
 }
 

@@ -15,6 +15,7 @@ import { ApprovalCard } from "../review/ApprovalCard";
 import { ApprovalLine } from "../review/ApprovalLine";
 import { DiscardDialog } from "../review/DiscardDialog";
 import { useDraft } from "../review/useDraft";
+import { ServersButton } from "../servers/ServersButton";
 import { SessionContext } from "../steps/session";
 import { ErrandCard } from "../terminal/ErrandCard";
 import { Button } from "../ui/Button";
@@ -51,7 +52,7 @@ export interface ItemPageProps {
   /** What keeps the sessions in order. */
   keep: Keep;
   /** The terminal of the user, beside the session. `null` where there is none. */
-  terminal: { open: boolean; show: () => void; hide: () => void } | null;
+  terminal: { open: boolean; show: () => void; hide: () => void; watch: (server: number) => void } | null;
 }
 
 /** For a file the agent speaks of when nothing else can be looked at. */
@@ -176,6 +177,9 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
                 <Button kind="icon" title="Open the folder" onPress={() => act("reveal", { path: "" })}>
                   <Icon name="folder" />
                 </Button>
+              )}
+              {terminal !== null && item.servers !== null && (
+                <ServersButton id={item.id} servers={item.servers} onOrder={(order) => act("servers", order)} onOutput={terminal.watch} />
               )}
               {terminal !== null && (
                 <Button kind="icon" title={terminal.open ? "Hide the terminal" : "Open a terminal"} onPress={terminal.open ? terminal.hide : terminal.show}>

@@ -26,6 +26,7 @@ mod providers;
 mod refine;
 mod review;
 mod rewind;
+mod servers;
 mod settings;
 mod tasks;
 mod waiting;

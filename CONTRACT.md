@@ -46,6 +46,9 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `POST …/ID/errand {"number", "word"}` | What the user says of the command that waits in `live.asks`: `run` it, run it and allow the same one for the `session`, run it and allow all those without risk, which run behind the `fence`, `refuse` it, or run it in the `terminal`. 409 when it no longer waits, 400 for a word that is not offered |
 | `POST …/ID/terminal {"text"}` | Runs a block of the chat in the terminal of the session, opened when there is none. 409 while something else runs there |
 | `GET …/ID/terminal?key=` | A WebSocket on that terminal. Binary messages are what it shows and what is typed; the first one is what it shows already. The page sends its size as text, `{"cols", "rows"}`. It closes when the shell ends; the shell goes on when the page leaves |
+| `GET …/ID/servers` | What the files of the folder say can be started, as `{"offers"}`: each has a `name`, a `command`, and the folder it runs in (`inside`, "" for the project). Found by reading `package.json`, `justfile` and `compose.yaml`; nothing is run. 400 without a folder |
+| `POST …/ID/servers {"do", "id"?, …}` | The servers of the project, the same for all its sessions. `write` keeps one (`name`, `command`, `inside`, `port`: a number, or `null` to read its address in what it prints), a new one without `id`, and starts it with `start`; `start` (again when it runs), `stop` and `remove` take an `id`. 400 for a folder that is not in the project |
+| `GET …/ID/servers/N/terminal?key=` | A WebSocket on what that server prints, like the one of the terminal. It starts nothing |
 | `POST /api/projects/place {"key", "beside", "after": bool}` | Puts a project before or after another one, whose pin it takes, or lack of one |
 | `POST /api/projects/pin {"key", "on": bool}` | Keeps a project at the top, or no longer |
 | `POST /api/projects/remove {"key"}` | Takes a project out of Fennec: deletes all its sessions, the archived ones too, its groups and its pin. The folder of the user is not touched. 409 while one of the sessions is under way: nothing goes. In the tree, `leaving` says why it is `held` and what the `loss` is |
@@ -85,8 +88,14 @@ long the answer took (`time`) and how fast the model wrote on average (`speed`),
 the conversation has the same rows in `live`, as `{"rows", "line", "asks"}`: `line` says what happens now in a few words,
 and `live` is `null` once the answer is in the log. `asks` is a command that waits for the user, else `null`: `number`,
 `command`, `why`, `by_hand` when it wants a password and only goes to the terminal, `repeats` when it can be allowed for
-the session, `fences` when all that is without risk can be allowed with it. A row is what it said (`words`) or a `step`, whose `id` asks for what
+the session, `fences` when all that is without risk can be allowed with it, `server` the name of
+the server it starts, "" for another command: then only `run` and `refuse` are offered. A row is what it said (`words`) or a `step`, whose `id` asks for what
 there is to see of it, `null` when nothing was kept.
+
+`servers` are those of its project, `null` without a folder: `{"list", "tone"}`. Each has its `id`, `name`, `command`,
+`inside` and `port`, what its button does (`press`: `start`, `stop`, or `wait` while it ends), a `note` such as "Failed,
+exit code 1", its `tone`, its `address` while it runs, "" when unknown, and its `round`: how many times it was started, 0
+when there is no output to read.
 
 ## The factory
 

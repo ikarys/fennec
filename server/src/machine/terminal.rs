@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use axum::body::Bytes;
 use fennec_core::machine::{is_plain, outside, typed};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use rustix::process::{Pid, Signal, kill_process_group};
 use tokio::sync::broadcast::{self, Receiver};
 
 use crate::error::{ApiError, Result};
@@ -33,7 +34,7 @@ const PROMPT: [&[u8]; 2] = [b"\x1b[?2004h", b"\x1b[?2004l"];
 const PASTE: [&str; 2] = ["\x05\x15\x1b[200~", "\x1b[201~\r"];
 
 /// A terminal that was started, or why not.
-type Started = std::result::Result<Arc<Terminal>, Box<dyn std::error::Error + Send + Sync>>;
+pub type Started = std::result::Result<Arc<Terminal>, Box<dyn std::error::Error + Send + Sync>>;
 
 /// The terminals, by conversation or by agent.
 #[derive(Default)]
@@ -64,6 +65,8 @@ struct Shown {
     ready: bool,
     /// The shell ended.
     over: bool,
+    /// How it ended.
+    code: u32,
 }
 
 impl Shown {
@@ -147,7 +150,7 @@ impl Terminals {
 
 impl Terminal {
     /// Starts a shell in a folder, or only a command.
-    fn start(folder: &Path, command: Option<&str>) -> Started {
+    pub fn start(folder: &Path, command: Option<&str>) -> Started {
         let pair = native_pty_system().openpty(PtySize {
             rows: 30,
             cols: 100,
@@ -180,8 +183,11 @@ impl Terminal {
                 // Under the lock: who starts to look has either seen it or hears it. An error: nobody looks.
                 let _ = own.news.send(Bytes::copy_from_slice(&piece[..read]));
             }
-            let _ = child.wait();
-            lock(&own.shown).over = true;
+            let code = child.wait().map_or(1, |status| status.exit_code());
+            {
+                let mut shown = lock(&own.shown);
+                (shown.over, shown.code) = (true, code);
+            }
             let _ = own.news.send(Bytes::new());
         });
         Ok(terminal)
@@ -196,6 +202,22 @@ impl Terminal {
     /// Whether its shell ended.
     pub fn is_over(&self) -> bool {
         lock(&self.shown).over
+    }
+
+    /// Its exit code, once its shell ended.
+    pub fn ended(&self) -> Option<u32> {
+        let shown = lock(&self.shown);
+        shown.over.then_some(shown.code)
+    }
+
+    /// Sends a signal to all that its command started.
+    pub fn signal(&self, signal: Signal) {
+        let group = self.shell.and_then(|id| i32::try_from(id).ok());
+        // Once it is over, its number can be the one of another program.
+        if let Some(group) = group.and_then(Pid::from_raw).filter(|_| !self.is_over()) {
+            // An error only means that it just ended by itself.
+            let _ = kill_process_group(group, signal);
+        }
     }
 
     /// Takes what the user types.
