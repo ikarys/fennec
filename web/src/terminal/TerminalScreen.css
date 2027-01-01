@@ -1,0 +1,9 @@
+.terminal__screen {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0 6px 10px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+}

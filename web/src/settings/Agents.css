@@ -1,0 +1,10 @@
+/* A terminal has no height of its own. */
+.agents__door {
+  display: flex;
+  height: 320px;
+  border: 1px solid var(--line);
+}
+
+.agents__door > * {
+  min-width: 0;
+}

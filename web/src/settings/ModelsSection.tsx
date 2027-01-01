@@ -4,6 +4,7 @@ import type { ModelEdit } from "../api/settings-types";
 import { MindMenus } from "../mind/MindMenus";
 import { Choice } from "../ui/Choice";
 import { Field } from "../ui/Field";
+import { Agents } from "./Agents";
 import { tokensOf } from "./Models";
 import { Providers } from "./Providers";
 import { Setting } from "./Setting";
@@ -19,7 +20,7 @@ export interface ModelsSectionProps {
 export function ModelsSection({ onChange }: ModelsSectionProps) {
   const { value, error, change } = useSettings(api.getModels, onChange);
   if (value === null) return <p>{error || "Asking the model servers"}</p>;
-  const { start, apart, servers, public: known, pictures, context, usual_context } = value;
+  const { start, apart, agents, servers, public: known, pictures, context, usual_context } = value;
   const edit = (what: ModelEdit): Promise<boolean> => change(() => api.editModels(what));
   return (
     <section aria-label="Models">
@@ -47,6 +48,7 @@ export function ModelsSection({ onChange }: ModelsSectionProps) {
           onSave={(typed) => edit({ do: "context", tokens: tokensOf(typed) })}
         />
       </Setting>
+      <Agents agents={agents} onEdit={edit} />
       <Providers servers={servers} known={known} onEdit={edit} />
     </section>
   );

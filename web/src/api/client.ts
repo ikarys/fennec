@@ -63,8 +63,14 @@ export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "ve
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
   ask(`conversations/${id}/${action}`, body);
 
-/** Where the terminal of a conversation is. A browser cannot send a header there. */
-export const terminalAddress = (id: string): string => `ws://${window.location.host}/api/conversations/${id}/terminal?key=${key()}`;
+/** Where a terminal is. A browser cannot send a header there. */
+const terminalAt = (place: string): string => `ws://${window.location.host}/api/${place}/terminal?key=${key()}`;
+
+/** Where the terminal of a conversation is. */
+export const terminalAddress = (id: string): string => terminalAt(`conversations/${id}`);
+
+/** Where the user logs in to an agent, or out of it. */
+export const doorAddress = (agent: string, way: "in" | "out"): string => terminalAt(`settings/agents/${agent}/${way}`);
 
 /** Hands a file to the agent of a conversation; resolves to what the message that goes with it names. */
 export const hand = async (id: string, file: File): Promise<Handed> => {
