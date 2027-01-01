@@ -8,12 +8,12 @@ export interface FilingMenuProps {
   onPick: (value: string) => Promise<unknown>;
 }
 
-/** Who puts the files the agent makes in the folder: a drawing, lit when they go there by themselves. */
+/** Who puts the files the agent makes in the folder: a ticked file, lit when they go there by themselves. */
 export function FilingMenu({ picks, onPick }: FilingMenuProps) {
   const alone = picks.find((pick) => pick.on) !== picks[0];
   return (
     <IconChoice
-      icon={alone ? "folderDown" : "folder"}
+      icon="fileCheck"
       lit={alone}
       label="Who puts the files the agent makes in your folder"
       picks={picks}

@@ -1,3 +1,8 @@
+/* On a narrow screen, what giving it does goes under the choices with the button. */
+.give__bar {
+  flex-wrap: wrap;
+}
+
 .give {
   display: flex;
   flex: 1;
@@ -18,15 +23,26 @@
   white-space: nowrap;
 }
 
-.give__title {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 650;
+.give__bar > .give {
+  flex: 0 1 auto;
+}
+
+/* What giving it does, beside the button that does it. */
+.give__do {
+  display: flex;
+  flex: 1 1 260px;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.give__do .button {
+  flex: none;
 }
 
 .give__then {
-  margin-top: 6px;
-  color: var(--soft);
+  min-width: 0;
+  color: var(--faint);
   font-size: 13px;
 }
 
@@ -35,8 +51,8 @@
   max-width: 180px;
   height: 26px;
   padding: 0 4px;
-  color: var(--you);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 500;
   background: var(--hover);
   border: 0;
   border-radius: 4px;

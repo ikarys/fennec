@@ -32,15 +32,14 @@ export function LaunchMenu({ from, onPick, onClose }: LaunchMenuProps) {
   if (launch === null && error === "") return null;
   const { flows, ready } = launch ?? { flows: [], ready: [] };
   return (
-    <Menu label="I leave you to it" from={from} onClose={onClose}>
-      <h4>I leave you to it</h4>
+    <Menu label="Big job" from={from} onClose={onClose}>
+      <h4>A plan, your Go, then without you</h4>
       <button type="button" onClick={() => onPick("")}>
-        <Icon name="coffee" />
-        <span>On its own</span>
-        <small>one agent</small>
+        <Icon name="agent" />
+        <span>One agent</span>
       </button>
       <Ways title="With your team" icon="workflow" ways={flows} onPick={onPick} />
-      <Ways title="Add a ready one" icon="plus" ways={ready} onPick={(id) => void read(() => manage("ready", { id }))} />
+      <Ways title="Add a ready-made team" icon="plus" ways={ready} onPick={(id) => void read(() => manage("ready", { id }))} />
       {error !== "" && <p role="alert">{error}</p>}
     </Menu>
   );

@@ -4,6 +4,7 @@ import type { Keep, Message, Offer } from "../api/types";
 import { KeepDialog } from "../commands/KeepDialog";
 import type { Keeping } from "../commands/KeepDialog";
 import { Received } from "../commands/Received";
+import { Portrait } from "../factory/Portrait";
 import { HandedFiles } from "../files/HandedFiles";
 import { WorkFold } from "../steps/WorkFold";
 import { Button } from "../ui/Button";
@@ -106,7 +107,7 @@ interface WordsProps {
 }
 
 /** What a message says. */
-function Words({ message: { role, text, files, command, time, speed, at, note }, actions }: WordsProps) {
+function Words({ message: { role, by, text, files, command, time, speed, at, note }, actions }: WordsProps) {
   const url = useContext(FilesContext)?.url ?? "";
   if (role !== "agent") {
     return (
@@ -130,6 +131,12 @@ function Words({ message: { role, text, files, command, time, speed, at, note },
   if (text === "") return null;
   return (
     <>
+      {by !== null && (
+        <p className="said__by">
+          <Portrait face={by} />
+          {by.name}
+        </p>
+      )}
       <Markdown text={text} />
       <footer className="said__foot">
         {actions}

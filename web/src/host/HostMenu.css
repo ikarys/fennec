@@ -1,0 +1,16 @@
+/* Beside the model: a face and a name, as in the menu it opens. */
+.host {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  height: 26px;
+  padding: 0 6px 0 3px;
+  color: var(--ink);
+  font-size: 13px;
+  border-radius: 4px;
+}
+
+.host:is(:hover, :focus-visible) {
+  background: var(--hover);
+}

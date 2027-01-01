@@ -21,76 +21,86 @@ export interface AgentRulesProps {
 export function AgentRules({ agent, onChange, onLook }: AgentRulesProps) {
   const chosen = agent.folders.filter((folder) => folder.on).map((folder) => folder.value);
   return (
-    <dl className="rules">
-      <Rule icon="agent" name="Role">
-        <Field label="Role" value={agent.role} placeholder="What it is on the team" onSave={(role) => onChange({ role })} />
-      </Rule>
-      <Rule icon="edit" name="Mission">
-        <Field long label="Mission" value={agent.mission} placeholder="What it must do, each time" onSave={(mission) => onChange({ mission })} />
-      </Rule>
-      <Rule icon="proof" name="Done when">
-        <Field long label="Done when" value={agent.done} placeholder="What shows that it is done, without you" onSave={(done) => onChange({ done })} />
-      </Rule>
-      <Rule icon="commit" name="Proof command">
-        <Field label="Proof command" value={agent.check} placeholder="Optional: a command that fails when it is not done" onSave={(check) => onChange({ check })} />
-      </Rule>
-      <Rule icon="clock" name="Starts">
-        <Choice label="Starts" picks={agent.wakes} onPick={(wake) => onChange({ wake })} />
-      </Rule>
-      <Rule icon="folder" name="Looks after">
-        {agent.folders.length === 0 && <span className="rules__none">Projects appear here once you have worked in them.</span>}
-        <Ticks
-          picks={agent.folders}
-          onTick={(folder, on) => onChange({ projects: on ? [...chosen, folder] : chosen.filter((one) => one !== folder) })}
-        />
-      </Rule>
-      <Rule icon="lock" name="May">
-        <Ticks picks={agent.rights} onTick={(right, on) => onChange({ [right]: on })} />
-      </Rule>
-      {agent.flows.length > 0 && (
-        <Rule icon="workflow" name="Takes part in">
-          {agent.flows.map(({ value, label }) => (
-            <button key={value} type="button" className="rules__link" onClick={() => onLook(`flow/${value}`)}>
-              {label}
-            </button>
-          ))}
+    <>
+      <dl className="rules">
+        <Rule icon="agent" name="Role">
+          <Field label="Role" value={agent.role} placeholder="What it is on the team" onSave={(role) => onChange({ role })} />
         </Rule>
-      )}
-      {agent.brain.agents.length > 0 && (
-        <Rule icon="agent" name="Works with">
-          <Choice label="Works with" picks={agent.brain.agents} onPick={(model) => onChange({ model })} />
+        <Rule icon="edit" name="Mission">
+          <Field long label="Mission" value={agent.mission} placeholder="What it must do, each time" onSave={(mission) => onChange({ mission })} />
         </Rule>
-      )}
-      {agent.brain.models.length > 0 && (
-        <Rule icon="model" name="Model">
-          <Choice label="Model" picks={agent.brain.models} onPick={(model) => onChange({ model })} />
-          {agent.brain.note !== "" && <span className="rules__none">{agent.brain.note}</span>}
+        <Rule icon="lock" name="May">
+          <Ticks picks={agent.rights} onTick={(right, on) => onChange({ [right]: on })} />
         </Rule>
-      )}
-      {agent.brain.efforts.length > 0 && (
-        <Rule icon="usage" name="Effort">
-          <Choice label="Effort" picks={agent.brain.efforts} onPick={(effort) => onChange({ effort })} />
+        {agent.brain.agents.length > 0 && (
+          <Rule icon="agent" name="Provider">
+            <Choice label="Provider" picks={agent.brain.agents} onPick={(model) => onChange({ model })} />
+          </Rule>
+        )}
+        {agent.brain.models.length > 0 && (
+          <Rule icon="model" name="Model">
+            <Choice label="Model" picks={agent.brain.models} onPick={(model) => onChange({ model })} />
+            {agent.brain.note !== "" && <span className="rules__none">{agent.brain.note}</span>}
+          </Rule>
+        )}
+        {agent.brain.efforts.length > 0 && (
+          <Rule icon="usage" name="Effort">
+            <Choice label="Effort" picks={agent.brain.efforts} onPick={(effort) => onChange({ effort })} />
+          </Rule>
+        )}
+        <Rule icon="picture" name="Portrait">
+          <span className="rules__faces">
+            {agent.faces.map((face) => (
+              <button
+                key={face}
+                type="button"
+                aria-label={face.replaceAll("-", " ")}
+                aria-pressed={face === agent.face}
+                onClick={() => void onChange({ face })}
+              >
+                <Portrait face={{ face, hue: agent.hue }} />
+              </button>
+            ))}
+          </span>
         </Rule>
-      )}
-      <Rule icon="timer" name="Gives up after">
-        <Choice label="Gives up after" picks={agent.limits} onPick={(limit) => onChange({ limit: Number(limit) })} />
-      </Rule>
-      <Rule icon="picture" name="Portrait">
-        <span className="rules__faces">
-          {agent.faces.map((face) => (
-            <button
-              key={face}
-              type="button"
-              aria-label={face.replaceAll("-", " ")}
-              aria-pressed={face === agent.face}
-              onClick={() => void onChange({ face })}
-            >
-              <Portrait face={{ face, hue: agent.hue }} />
-            </button>
-          ))}
-        </span>
-      </Rule>
-    </dl>
+      </dl>
+      <h3 className="rules__alone">
+        When it works without you <small>on a task, in a workflow or by itself. Not used when you talk to it in a session.</small>
+      </h3>
+      <dl className="rules">
+        <Rule icon="proof" name="Done when">
+          <Field long label="Done when" value={agent.done} placeholder="What shows that it is done, without you" onSave={(done) => onChange({ done })} />
+        </Rule>
+        <Rule icon="commit" name="Proof command">
+          <Field label="Proof command" value={agent.check} placeholder="Optional: a command that fails when it is not done" onSave={(check) => onChange({ check })} />
+        </Rule>
+        <Rule icon="clock" name="Starts">
+          <Choice label="Starts" picks={agent.wakes} onPick={(wake) => onChange({ wake })} />
+        </Rule>
+        <Rule icon="folder" name="Projects">
+          {agent.folders.length === 0 && <span className="rules__none">Projects appear here once you have worked in them.</span>}
+          <Ticks
+            picks={agent.folders}
+            onTick={(folder, on) => onChange({ projects: on ? [...chosen, folder] : chosen.filter((one) => one !== folder) })}
+          />
+        </Rule>
+        <Rule icon="lock" name="May also">
+          <Ticks picks={agent.alone} onTick={(right, on) => onChange({ [right]: on })} />
+        </Rule>
+        <Rule icon="timer" name="Time limit">
+          <Choice label="Time limit" picks={agent.limits} onPick={(limit) => onChange({ limit: Number(limit) })} />
+        </Rule>
+        {agent.flows.length > 0 && (
+          <Rule icon="workflow" name="Takes part in">
+            {agent.flows.map(({ value, label }) => (
+              <button key={value} type="button" className="rules__link" onClick={() => onLook(`flow/${value}`)}>
+                {label}
+              </button>
+            ))}
+          </Rule>
+        )}
+      </dl>
+    </>
   );
 }
 

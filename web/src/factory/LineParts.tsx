@@ -28,6 +28,16 @@ export function LineState({ line }: LineStateProps) {
   );
 }
 
+/** Puts what is done out of sight: nothing is removed, so nothing is asked. */
+export function CleanButton({ onPress }: { onPress: () => void }) {
+  return (
+    <button type="button" className="clean" title="Put what is done out of sight. Nothing is removed" onClick={onPress}>
+      <Icon name="clean" />
+      Clean
+    </button>
+  );
+}
+
 /** Props for {@link LineActs}. */
 export interface LineActsProps {
   line: Line;

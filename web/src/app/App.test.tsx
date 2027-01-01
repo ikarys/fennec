@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
 import { listen } from "../api/events";
-import { brain, makeBranch, makeEntry, makeItem, makeTree } from "../testing-items";
+import { brain, build, makeBranch, makeEntry, makeItem, makeTree } from "../testing-items";
 import { App } from "./App";
 
 vi.mock("../api/client");
@@ -18,6 +18,10 @@ const { showTerminal, focus, leave } = vi.hoisted(() => {
   return { focus, leave, showTerminal: vi.fn<(box: HTMLElement, address: string, onEnd: () => void) => object>(() => ({ focus, leave })) };
 });
 
+const plan = { ...build, id: "plan", name: "Plan", on: false };
+/** Brings her model. */
+const vera = { ...plan, id: "a1", name: "Vera", model: "Qwen4" };
+
 let server: Listener;
 beforeEach(() => {
   vi.mocked(listen).mockImplementation((listener) => {
@@ -27,6 +31,7 @@ beforeEach(() => {
   vi.mocked(api.wake).mockResolvedValue(undefined);
   vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, tight: 80, reachable: true });
   vi.mocked(api.getBrain).mockResolvedValue(brain);
+  vi.mocked(api.getHosts).mockResolvedValue({ ready: [build, plan], team: [vera] });
   vi.mocked(api.getTree).mockResolvedValue(shop);
   vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, title: `Title of ${id}` }));
   vi.mocked(api.getFiling).mockImplementation(async ({ folder, filing = "ask" }) =>
@@ -60,13 +65,34 @@ test("the first words of a new request make its conversation", async () => {
   expect([heading(), line.value, window.location.hash]).toEqual(["Hello", "", "#c_9"]);
 });
 
+test("a new request starts with who was picked, and the next one with the agent of the session", async () => {
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9", host: plan }));
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_9", host: plan }));
+  await start();
+  const pick = async (from: RegExp, name: RegExp) => {
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: from })));
+    await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name })));
+  };
+  expect(screen.getByRole("button", { name: "Answers with Qwen4" })).toBeTruthy();
+  await pick(/talk to Build/, /Vera/);
+  expect(screen.queryByRole("button", { name: /^Answers with/ }), "she brings hers").toBeNull();
+  await pick(/talk to Vera/, /Plan/);
+  const line = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(line, { target: { value: "A card" } });
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(api.createItem).toHaveBeenCalledWith({ folder: "", group: "", agent: "plan" }, "A card");
+  await pick(/talk to Plan/, /Build/);
+  expect(api.act).toHaveBeenLastCalledWith("c_9", "settings", { agent: "" });
+});
+
 test("a new request can be left to a team at once", async () => {
   vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
   vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9" }));
   vi.mocked(api.getLaunch).mockResolvedValue({ flows: [{ id: "w1", name: "Feature", about: "5 steps" }], ready: [] });
   await start();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Add a card" } });
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /leave you/ })));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Big job/ })));
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Feature/ })));
   expect(api.act).toHaveBeenCalledWith("c_9", "handoff", { text: "Add a card", files: [], flow: "w1" });
   expect(window.location.hash).toBe("#c_9");
@@ -293,8 +319,11 @@ test("what is being typed is still there after a look at the figures, and no key
 test("the model is chosen before the first words, then for the open session", async () => {
   vi.mocked(api.think).mockResolvedValue({ ...brain, note: "Glimmer is not loaded: it loads first." });
   await start();
-  const pick = (value: string) => act(async () => void fireEvent.change(screen.getByRole("combobox", { name: "Model" }), { target: { value } }));
-  await pick("glimmer");
+  const pick = async (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /^Answers with/ }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+  };
+  await pick("Glimmer");
   expect(api.think).toHaveBeenCalledWith({ model: "glimmer" });
   expect(screen.getByText(/loads first/)).toBeTruthy();
   vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", brain }));
@@ -304,12 +333,12 @@ test("the model is chosen before the first words, then for the open session", as
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
   expect(screen.queryByText(/loads first/)).toBeNull();
-  await pick("glimmer");
+  await pick("Glimmer");
   expect(api.act).toHaveBeenCalledWith("c_1", "settings", { model: "glimmer" });
 });
 
 test("pictures leave the conversation when the settings say so, and that is remembered", async () => {
-  const messages = [{ role: "agent" as const, text: "![Two plates](plates.png)", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] }];
+  const messages = [{ role: "agent" as const, by: null, text: "![Two plates](plates.png)", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] }];
   vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", messages }));
   window.location.hash = "c_1";
   await start();
@@ -326,7 +355,7 @@ const answered = "```bash\nbash /work/install.sh\n```\n```json\n{}\n```";
 
 test("a block of commands runs in the terminal, which opens beside and stays until it ends or is hidden", async () => {
   window.location.hash = "c_1";
-  const said = { role: "agent", text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] } as const;
+  const said = { role: "agent", by: null, text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] } as const;
   const item = makeItem({ id: "c_1", messages: [{ ...said, files: [], prompt: [], offers: [], keeps: [] }] });
   vi.mocked(api.getItem).mockResolvedValue(item);
   vi.mocked(api.act).mockResolvedValue(item);

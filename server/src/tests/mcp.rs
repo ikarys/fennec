@@ -36,7 +36,7 @@ done
 "#;
 
 /// A server at an address that wants a token. It has `look`, which only reads, and `drop`, which does not say so.
-struct Box {
+pub struct Box {
     /// Runs it.
     _runtime: Runtime,
     /// Where it answers.
@@ -45,7 +45,7 @@ struct Box {
 
 impl Box {
     /// Starts one that opens with this token.
-    fn new(token: &'static str) -> Self {
+    pub fn new(token: &'static str) -> Self {
         let runtime = Runtime::new().unwrap();
         let router = Router::new().route("/v1", post(answer)).with_state(token);
         Self {
@@ -104,7 +104,7 @@ pub fn set(place: &Place, edit: &Value) -> Value {
 }
 
 /// Adds a server at an address.
-fn add(place: &Place, server: &Box, token: &str) -> Value {
+pub fn add(place: &Place, server: &Box, token: &str) -> Value {
     let way = json!({ "by": "key", "key": token });
     let edit = json!({ "do": "add", "name": "box", "at": server.url, "way": way });
     set(place, &edit)

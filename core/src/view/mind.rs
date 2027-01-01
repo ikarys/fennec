@@ -8,6 +8,8 @@ use crate::view::pick::Pick;
 /// What there is to choose from.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct MindView {
+    /// What is chosen, in one line: the agent unless it is Fennec, the model, and the effort when the user set one.
+    pub told: String,
     /// The agents, each one by the model it starts with. Empty when there is only Fennec.
     pub agents: Vec<Pick>,
     /// The models of the chosen agent. Empty when nothing answers.
@@ -46,7 +48,12 @@ impl MindView {
             // Only models of the Internet are left: none of them is taken without being asked for.
             models.insert(0, Pick::new("", "Pick a model", true));
         }
+        let now = models.iter().find(|pick| pick.on);
+        let effort = model.map_or("", |model| mind.effort_for(&model.efforts));
+        let told = [worker, now.map_or("", |pick| &pick.label), effort];
+        let told = told.into_iter().filter(|part| !part.is_empty());
         Self {
+            told: told.collect::<Vec<_>>().join(" · "),
             agents: agents(known, worker),
             models,
             efforts: model.map_or_else(Vec::new, |model| efforts(mind, model, open)),
@@ -83,7 +90,8 @@ fn efforts(mind: &Mind, model: &Known, open: bool) -> Vec<Pick> {
         .iter()
         .map(|level| Pick::new(level, level, level == asked))
         .collect();
-    if open || asked.is_empty() {
+    // When nobody knows which one is usual, it stays the only way back to it.
+    if open || usual.is_empty() {
         picks.insert(0, Pick::new("", "usual", asked.is_empty()));
     }
     picks
@@ -134,8 +142,9 @@ mod tests {
         let view = MindView::of_session(&Mind::default(), &two());
         assert_eq!(told(&view.models), "glimmer [qwen]");
         assert_eq!(told(&view.efforts), "off low [high] xhigh");
-        assert_eq!(view.note, "");
+        assert_eq!((view.note.as_str(), view.told.as_str()), ("", "Qwen4"));
         let view = MindView::of_session(&mind("glimmer", "medium"), &two());
+        assert_eq!(view.told, "Glimmer · medium");
         assert_eq!(told(&view.models), "[glimmer] qwen");
         assert_eq!(told(&view.efforts), "low [medium] high xhigh");
         assert_eq!(view.note, "Glimmer is not loaded: it loads first.");
@@ -197,6 +206,7 @@ mod tests {
         assert_eq!(view.agents[1].label, "Helper");
         assert_eq!(told(&view.models), "glimmer [qwen]");
         let view = MindView::of_agent(&mind("h/tiny", ""), &known);
+        assert_eq!(view.told, "Helper · h/tiny");
         let on: Vec<bool> = view.agents.iter().map(|pick| pick.on).collect();
         assert_eq!(on, [false, true]);
         assert_eq!(told(&view.models), "h/small [h/tiny]");
@@ -225,6 +235,8 @@ mod tests {
         known[1].efforts.usual.clear();
         let view = MindView::of_session(&Mind::default(), &known);
         assert_eq!(told(&view.efforts), "[] off low high xhigh");
+        let view = MindView::of_session(&mind("qwen", "low"), &known);
+        assert_eq!(told(&view.efforts), " off [low] high xhigh");
         assert_eq!(
             MindView::of_agent(&Mind::default(), &[]),
             MindView::default()

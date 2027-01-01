@@ -8,7 +8,7 @@ export const STILL_WAIT = "Without a commit. What other agents obey (AGENTS.md, 
 export function AlwaysButton({ onPress }: { onPress: () => Promise<unknown> }) {
   return (
     <Button kind="plain" title={STILL_WAIT} onPress={onPress}>
-      <Icon name="folderDown" />
+      <Icon name="fileCheck" />
       Always, in this session
     </Button>
   );

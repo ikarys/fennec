@@ -51,7 +51,7 @@ beforeEach(() => {
 test("new sessions start with the agent that is picked, unless they follow the last one", async () => {
   const think = vi.spyOn(client, "think").mockResolvedValue(brain);
   await show();
-  fireEvent.change(screen.getByRole("combobox", { name: /^Agent/ }), { target: { value: model.id } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Provider" }), { target: { value: model.id } });
   expect(think).toHaveBeenCalledWith({ model: model.id });
   await vi.waitFor(() => expect(changed).toHaveBeenCalled());
   fireEvent.click(screen.getByRole("checkbox", { name: /^Follow/ }));

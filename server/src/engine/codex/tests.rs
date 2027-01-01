@@ -152,6 +152,7 @@ impl Place {
             remembers: None,
             lent: &[],
             throwaway: false,
+            keeps_pictures: false,
             shell: true,
             timeout: Duration::from_secs(20),
         };

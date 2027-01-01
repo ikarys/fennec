@@ -55,6 +55,8 @@ impl<'a> Composer<'a> {
         let runs = c.busy || c.phase.under_way() || c.phase == Phase::Framing;
         let when = if c.phase == Phase::Framing {
             "read once the plan is written"
+        } else if c.host_waits() {
+            "read after this answer, by who you picked"
         } else {
             "read after this step"
         };
@@ -65,6 +67,9 @@ impl<'a> Composer<'a> {
             }
             Phase::Queued => "Leave a note, read when it starts",
             Phase::Blocked => "Answer, and it goes on",
+            Phase::OffTrack if c.host_answers() => {
+                "Ask about it: nothing goes on until you are back to Build"
+            }
             Phase::OffTrack => "Tell it what to change, and it goes on",
             Phase::Ready | Phase::Questions => "Correct something, or just talk",
             Phase::Chat | Phase::Done => "Say what you want",

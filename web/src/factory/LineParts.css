@@ -65,3 +65,27 @@
   background: color-mix(in srgb, var(--bad) 15%, transparent);
   color: var(--bad);
 }
+
+.clean {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  height: 26px;
+  margin-left: auto;
+  padding: 0 8px;
+  color: var(--soft);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.clean:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.clean .icon {
+  width: 14px;
+  height: 14px;
+}

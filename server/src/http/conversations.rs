@@ -9,6 +9,7 @@ use fennec_core::changes::Passage;
 use fennec_core::conversation::Phase;
 use fennec_core::factory::lent::Redo;
 use fennec_core::filing::Filing;
+use fennec_core::host;
 use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
 use fennec_core::reading::Since;
@@ -17,6 +18,7 @@ use fennec_core::view::care::Care;
 use fennec_core::view::context::Gauge;
 use fennec_core::view::crew::Crew;
 use fennec_core::view::entry::key_of;
+use fennec_core::view::hosts::{Host, Hosts};
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
 use fennec_core::view::pick::Pick;
@@ -69,6 +71,8 @@ struct Shown<'a> {
     guide: Option<Guide>,
     /// The models and the efforts there are. An agent of the factory has them on its own page.
     brain: Option<MindView>,
+    /// Who answers. `None` while it works: that is not chosen then.
+    host: Option<Host>,
     /// Who can put its files in its folder. Empty when there is nothing to choose.
     filing: Vec<Pick>,
     /// Those that wait would go at once, were it no longer to ask.
@@ -120,6 +124,16 @@ pub struct New {
     text: String,
     /// Who puts its files in its folder, as for the other sessions of this folder when absent.
     filing: Option<Filing>,
+    /// Who answers, "" for its own agent.
+    agent: String,
+}
+
+/// Who a session talks to.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Picked {
+    /// The one the user chose, "" for its own agent.
+    chosen: String,
 }
 
 /// A session that is not started yet.
@@ -228,6 +242,8 @@ pub struct Settings {
     title: Option<String>,
     /// It is put away, or taken back.
     archived: Option<bool>,
+    /// Who answers from the next message on, "" for its own agent.
+    agent: Option<String>,
     /// Another model, another effort, from the next message on.
     #[serde(flatten)]
     mind: MindChange,
@@ -236,9 +252,14 @@ pub struct Settings {
 /// Starts a conversation, on a copy of a folder or on nothing.
 pub async fn create(State(app): App, Body(new): Body<New>) -> Result<(StatusCode, Json<Value>)> {
     let made = blocking(app, move |app| {
+        // Before it is made: a refusal leaves nothing behind.
+        let host = host::find(&new.agent, &app.factory.read())?;
         let c = library::start(app, &new.source, &new.group, &new.text)?;
         if let Some(filing) = new.filing.filter(|_| c.source.is_some()) {
             filing::choose(app, &c.id, filing)?;
+        }
+        if host.is_some() {
+            app.store.change(&c.id, |c| Ok(c.talk_to(host)?))?;
         }
         shown(app, &c.id)
     });
@@ -251,6 +272,18 @@ pub async fn filing(State(app): App, Query(coming): Query<Coming>) -> Result<Jso
         filing::before(app, &coming.folder, coming.chosen)
     });
     picks.await.map(Json)
+}
+
+/// Who a session can talk to.
+pub async fn hosts(State(app): App, Query(picked): Query<Picked>) -> Result<Json<Hosts>> {
+    let hosts = blocking(app, move |app| {
+        Ok(Hosts::of(
+            &picked.chosen,
+            &app.factory.read(),
+            &app.models.known(),
+        ))
+    });
+    hosts.await.map(Json)
 }
 
 /// One conversation.
@@ -585,14 +618,20 @@ pub async fn settle(
         if let Some(leave) = settings.leave {
             machine::leave(app, id, leave)?;
         }
+        if let Some(agent) = &settings.agent {
+            let host = host::find(agent, &app.factory.read())?;
+            app.store.change(id, |c| Ok(c.talk_to(host)?))?;
+        }
         if !settings.mind.is_empty() {
             let known = app.models.known();
             let mind = app.store.change(id, |c| {
                 if c.is_work() {
                     return Err(ApiError::busy("each agent has its own model, on its page"));
                 }
-                c.mind.change(&settings.mind, &known)?;
-                Ok(c.mind.clone())
+                let mut mind = c.mind.clone();
+                mind.change(&settings.mind, &known)?;
+                c.keep_mind(mind.clone());
+                Ok(mind)
             })?;
             app.models.follow(mind)?;
         }
@@ -640,6 +679,9 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
         heads: library::heads(app, &library, &c),
         guide: copies.guide(),
         brain: (!c.is_work()).then(|| MindView::of_session(&c.mind, &app.models.known())),
+        host: c
+            .picks_host()
+            .then(|| Host::now(c.host.as_ref(), &app.models.known())),
         context: context::gauge(app, &c),
         filing: filing::of(app, &c).map_or_else(Vec::new, Filing::picks),
         can_always: filing::can_always(app, &c),

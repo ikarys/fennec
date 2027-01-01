@@ -176,7 +176,8 @@ impl<'a> Floor<'a> {
         }
     }
 
-    /// Everything there is to show: each task with its conversation, then the works without an open task.
+    /// Everything there is to show: each task with its conversation, then the works without an open task. What is done and
+    /// was put out of sight is not there.
     pub fn shown<'t>(
         &'t self,
         backlog: &'t Backlog,
@@ -185,7 +186,11 @@ impl<'a> Floor<'a> {
         let tasks = tasks.map(|todo| (Some(todo), self.given(todo)));
         let works = self.all.iter();
         let works = works.filter(|c| c.is_work() && !covered(backlog, c));
-        tasks.chain(works.map(|c| (None, Some(c))))
+        let all = tasks.chain(works.map(|c| (None, Some(c))));
+        all.filter(|(todo, c)| {
+            let at = todo.map_or_else(|| c.map_or(0.0, |c| c.updated), |todo| todo.done);
+            Stand::of(*todo, *c) != Stand::Done || !backlog.is_cleared(&home(*todo, *c).key, at)
+        })
     }
 
     /// The board: one line per task, and one per work without an open task.

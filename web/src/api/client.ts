@@ -1,7 +1,7 @@
 import { HEADER, key, refuse } from "./key";
 import type { Factory } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 export async function ask<T>(path: string, body?: unknown): Promise<T> {
@@ -43,15 +43,20 @@ export interface Start {
   group: string;
   /** Who puts its files in its folder, as in the others of this folder when absent. */
   filing?: string;
+  /** Who answers, the agent of the session when absent. */
+  agent?: string;
 }
 
 /** Starts a conversation. Refused when `text` cannot be said there. */
-export const createItem = ({ folder, group, filing }: Start, text = ""): Promise<Item> =>
-  ask("conversations", { source: folder, group, text, ...(filing !== undefined && { filing }) });
+export const createItem = ({ folder, group, filing, agent }: Start, text = ""): Promise<Item> =>
+  ask("conversations", { source: folder, group, text, ...(filing !== undefined && { filing }), ...(agent !== undefined && { agent }) });
 
 /** Who can put the files of a new conversation in its folder. */
 export const getFiling = ({ folder, filing }: Start): Promise<Pick[]> =>
   ask(`filing?${new URLSearchParams({ folder, ...(filing !== undefined && { chosen: filing }) })}`);
+
+/** Who one can talk to, and who is `chosen`, "" for the agent of the session. */
+export const getHosts = (chosen: string): Promise<Hosts> => ask(`hosts?${new URLSearchParams({ chosen })}`);
 
 /** What fills the model of a conversation. */
 export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);

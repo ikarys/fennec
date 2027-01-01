@@ -2,17 +2,19 @@ import { useState } from "react";
 import type { Line, Shelf } from "../api/factory-types";
 import { Icon } from "../ui/Icon";
 import { age, ago } from "../ui/text";
-import { LineActs, LineState } from "./LineParts";
+import { CleanButton, LineActs, LineState } from "./LineParts";
 import type { LineHandlers } from "./LineParts";
 import "./Board.css";
 
 /** Props for {@link Board}. */
 export interface BoardProps extends LineHandlers {
   shelves: Shelf[];
+  /** Puts what is done out of sight. */
+  onClear: () => void;
 }
 
 /** The tasks by shelf, folded or open as the user left them. */
-export function Board({ shelves, onOpen, onAct, onTick }: BoardProps) {
+export function Board({ shelves, onClear, onOpen, onAct, onTick }: BoardProps) {
   const [turned, setTurned] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (key: string): void => {
     setTurned((now) => {
@@ -28,11 +30,14 @@ export function Board({ shelves, onOpen, onAct, onTick }: BoardProps) {
         const folded = turned.has(shelf.key) ? !shelf.folded : shelf.folded;
         return (
           <section key={shelf.key} className="board__project" aria-label={shelf.name}>
-            <button type="button" className="board__head" aria-expanded={!folded} onClick={() => toggle(shelf.key)}>
-              <Icon name="chevron" />
-              {shelf.name}
-              <span className="board__sum">{shelf.calls ? <em>{shelf.sum}</em> : shelf.sum}</span>
-            </button>
+            <header className="board__top">
+              <button type="button" className="board__head" aria-expanded={!folded} onClick={() => toggle(shelf.key)}>
+                <Icon name="chevron" />
+                {shelf.name}
+                <span className="board__sum">{shelf.calls ? <em>{shelf.sum}</em> : shelf.sum}</span>
+              </button>
+              {shelf.key === "done" && <CleanButton onPress={onClear} />}
+            </header>
             {!folded && (
               <ul>
                 {shelf.lines.map((line) => (

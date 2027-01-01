@@ -23,6 +23,7 @@ use serde_json::Value;
 
 use crate::engine::agent::Agent;
 use crate::engine::model::Model;
+use crate::engine::sandbox::View;
 use crate::stop::Stop;
 use crate::workspace::skills::Found;
 
@@ -74,13 +75,25 @@ pub struct Ask<'a> {
     pub lent: &'a [Lent],
     /// It works on a copy, dropped afterwards.
     pub throwaway: bool,
+    /// The pictures it made there for the user are kept all the same.
+    pub keeps_pictures: bool,
     /// It may run commands.
     pub shell: bool,
     /// Longest time given.
     pub timeout: Duration,
 }
 
-impl Ask<'_> {
+impl<'a> Ask<'a> {
+    /// The folder it works in, or a copy of it.
+    pub fn view(&self) -> io::Result<View<'a>> {
+        let view = View::open(self.work, self.throwaway)?;
+        Ok(if self.keeps_pictures {
+            view.keeping_pictures(self.work)
+        } else {
+            view
+        })
+    }
+
     /// What it can only read beside its folder: here, then there.
     pub fn shown(&self) -> Vec<(PathBuf, String)> {
         let skills = self.skills.iter().map(Found::inside);

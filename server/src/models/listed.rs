@@ -48,7 +48,8 @@ pub fn read(url: &str, line: &Value) -> Option<Served> {
     let gives = gives.filter(|gives| !gives.is_empty());
     let makes = |what: &str| gives.map(|gives| gives.iter().any(|one| one == what));
     // A name llama-swap gives to one of its other models: it is in the list already, and nothing is told of this one.
-    let shortcut = line["meta"]["llamaswap"]["type"] == "profile";
+    let swap = &line["meta"]["llamaswap"];
+    let shortcut = swap["type"] == "profile";
     let name = line["name"].as_str().filter(|name| !name.is_empty());
     Some(Served {
         known: Known {
@@ -64,6 +65,8 @@ pub fn read(url: &str, line: &Value) -> Option<Served> {
             id: id.into(),
             holds: model::window(line),
             sees: model::sees(line),
+            // One that does not say what is loaded is not asked more: that would load it.
+            swapped: swap.is_object() && state.is_some(),
             ..Model::default()
         },
         talks: !shortcut

@@ -88,6 +88,15 @@ pub struct Rights {
     pub commit: bool,
 }
 
+impl Rights {
+    /// What the agent of a session may do.
+    pub const ALL: Self = Self {
+        write: true,
+        run: true,
+        commit: false,
+    };
+}
+
 /// A teammate.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

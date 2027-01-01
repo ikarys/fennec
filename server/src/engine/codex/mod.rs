@@ -28,7 +28,7 @@ use crate::engine::codex::command::{GIVEN, PROGRAM, SETTINGS};
 use crate::engine::codex::heard::{Asked, Heard, SHUT};
 use crate::engine::codex::session::WAY;
 use crate::engine::model::Runner;
-use crate::engine::sandbox::{Mounts, Sandbox, View};
+use crate::engine::sandbox::{Mounts, Sandbox};
 use crate::engine::{Ask, Hear, Reply, rules};
 use crate::stop::Stop;
 
@@ -194,7 +194,7 @@ impl Codex {
         let rules = rules::standing(ask, &self.sandbox);
         let given = self.given()?;
         let shown = ask.shown();
-        let view = View::open(ask.work, ask.throwaway)?;
+        let view = ask.view()?;
         let command = self.command(view.path(), &kept.logs(), given.path(), &program, &shown);
         let holds = match from {
             From::Nothing => 0,

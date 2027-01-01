@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as api from "../api/client";
 import type { Card, Factory, Line, Pile, RowAct } from "../api/factory-types";
 import { openFactory } from "../app/useAddress";
@@ -31,6 +31,7 @@ export interface TasksProps {
 
 /** The main screen of the factory: the tasks, in a list or in columns. */
 export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, onAgent }: TasksProps) {
+  const columnButton = useRef<HTMLSpanElement>(null);
   const [giveMenu, setGiveMenu] = useState<{ line: Line; from: Element } | null>(null);
   const [takersMenu, setTakersMenu] = useState<{ pile: Pile | null; from: Element } | null>(null);
   const [removingLine, setRemovingLine] = useState<Line | null>(null);
@@ -47,6 +48,11 @@ export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, o
     if (pile.asks) setGiveMenu({ line: card, from });
     else void run(() => api.manage(`tasks/${card.task}/drop`, { column: pile.key }));
   };
+  /** What is done goes out of sight where one looks: the project shown, else all of them. */
+  const onClear = (): void => {
+    const project = factory.kanban?.projects.find((pick) => pick.on)?.value ?? "";
+    void run(() => api.manage("tasks/clear", { project }));
+  };
   const onTakers = (pile: Pile | null, from: Element): void => setTakersMenu({ pile, from });
   return (
     <>
@@ -60,6 +66,14 @@ export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, o
               picks={factory.kanban.projects}
               onPick={async (key) => onProject(key)}
             />
+          </span>
+        )}
+        {factory.kanban !== null && (
+          <span ref={columnButton}>
+            <Button kind="quiet" title="Add a column: what you drop there goes to who you pick" onPress={() => void (columnButton.current && onTakers(null, columnButton.current))}>
+              <Icon name="plus" />
+              Column
+            </Button>
           </span>
         )}
         <span className="views">
@@ -92,13 +106,13 @@ export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, o
       <main className={columns ? "factory__body factory__body--columns" : "factory__body"}>
         {factory.blank && <Welcome onTeam={onTeam} onAgent={onAgent} />}
         {factory.kanban !== null ? (
-          <Columns columns={factory.kanban.columns} onDrop={onDrop} onTakers={onTakers} onOpen={openLine} onAct={onAct} onTick={onTick} />
+          <Columns columns={factory.kanban.columns} onDrop={onDrop} onTakers={onTakers} onClear={onClear} onOpen={openLine} onAct={onAct} onTick={onTick} />
         ) : (
           <>
             {factory.board.every((shelf) => shelf.key === "done") && !factory.blank && (
               <p className="factory__hint">Nothing to do for now. The tasks you add show here, by project.</p>
             )}
-            <Board shelves={factory.board} onOpen={openLine} onAct={onAct} onTick={onTick} />
+            <Board shelves={factory.board} onClear={onClear} onOpen={openLine} onAct={onAct} onTick={onTick} />
           </>
         )}
       </main>

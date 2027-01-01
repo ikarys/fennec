@@ -1,7 +1,7 @@
 import type { AgentSheet, Card, Face, Factory, FlowSheet, Line, Pile, Row, Step, TaskSheet } from "./api/factory-types";
 import type { WorkRow } from "./api/step-types";
 import type { Keep } from "./care/SessionActs";
-import type { Brain, Branch, Care, Entry, Item, Page, Standing, Stem, Tree } from "./api/types";
+import type { Brain, Branch, Care, Entry, Host, Item, Page, Standing, Stem, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
 
@@ -15,8 +15,12 @@ export const keep: Keep = {
   rename: async () => undefined,
 };
 
+/** The agent of a session, as the page shows it. */
+export const build: Host = { id: "", name: "Build", about: "does what you ask", face: "fox", hue: 4, model: "", on: true };
+
 /** Two models, the second one loaded. */
 export const brain: Brain = {
+  told: "Qwen4",
   agents: [],
   models: [
     { value: "glimmer", label: "Glimmer", on: false, off_limits: false },
@@ -37,6 +41,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   heads: [],
   guide: null,
   brain: null,
+  host: null,
   filing: [],
   can_always: false,
   leave: [],
@@ -191,6 +196,7 @@ export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
   can_pause: true,
   flows: [],
   brain: {
+    told: "The one already loaded",
     agents: [],
     models: [
       { value: "", label: "The one already loaded", on: true, off_limits: false },
@@ -212,6 +218,7 @@ export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
     { value: "/home/me/zoo", label: "zoo", on: false, off_limits: false },
   ],
   rights: [{ value: "write", label: "Write in a private copy", on: true, off_limits: false }],
+  alone: [{ value: "commit", label: "Commit without you", on: false, off_limits: false }],
   faces: ["fox", "owl"],
   ...changes,
 });

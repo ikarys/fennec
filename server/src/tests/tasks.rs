@@ -125,6 +125,34 @@ fn a_task_goes_back_to_do_with_its_work_and_leaves_it_when_removed() {
 }
 
 #[test]
+fn what_is_done_is_put_out_of_sight_and_stays() {
+    let place = Place::new();
+    hire(&place);
+    let (old, open) = (write(&place, "say two"), write(&place, "say three"));
+    post(&place, &format!("tasks/{old}/done"), &json!({ "on": true }));
+    assert_eq!(board(&place).len(), 2);
+    let elsewhere = place.post("/api/factory/tasks/clear", &json!({ "project": "/etc" }));
+    assert_eq!((elsewhere.status, board(&place).len()), (404, 2));
+    post(
+        &place,
+        "tasks/clear",
+        &json!({ "project": place.project() }),
+    );
+    let place = place.restart();
+    shows(&place, "project", "To do");
+    let sheet = place.get(&format!("/api/factory?task={old}")).body;
+    assert_eq!(sheet["task"]["title"], "say two", "nothing is removed");
+    post(
+        &place,
+        &format!("tasks/{open}/done"),
+        &json!({ "on": true }),
+    );
+    shows(&place, "Done", "Done");
+    post(&place, "tasks/clear", &json!({}));
+    assert!(board(&place).is_empty());
+}
+
+#[test]
 fn what_cannot_be_written_or_given_leaves_nothing() {
     let place = Place::new();
     let team = hire(&place);

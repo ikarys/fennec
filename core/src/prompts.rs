@@ -8,6 +8,10 @@ pub const PLAN_NOTE: &str = include_str!("../prompts/plan_note.md");
 pub const TASK: &str = include_str!("../prompts/task.md");
 /// Tells an agent of the factory who it is, before the task it is handed.
 pub const MEMBER: &str = include_str!("../prompts/member.md");
+/// Tells the agent of a session who it is from now on, with the message of the user.
+pub const HOST: &str = include_str!("../prompts/host.md");
+/// Tells it that it is itself again.
+pub const HOST_LEFT: &str = include_str!("../prompts/host_left.md");
 /// Added to what asks for a plan, when a team will do the work.
 pub const FLOW: &str = include_str!("../prompts/flow.md");
 /// Tells the agent of a session what a team did while it was away.
@@ -144,6 +148,8 @@ mod tests {
             PLAN_NOTE,
             TASK,
             MEMBER,
+            HOST,
+            HOST_LEFT,
             REVIEW,
             CLOSE,
             LOSS,

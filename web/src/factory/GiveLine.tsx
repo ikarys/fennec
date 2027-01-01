@@ -9,7 +9,7 @@ import "./GiveLine.css";
 /** Props for {@link GiveLine}. */
 export interface GiveLineProps {
   give: Give;
-  /** What the line is for, written above it. Without it, only its hint says so. */
+  /** The name of the line. Without it, its hint is. */
   title?: string;
   /** What went wrong last, "" when nothing did. */
   error: string;
@@ -73,11 +73,6 @@ export function GiveLine({ give: { hint, closed, to, projects }, title, error, o
   };
   return (
     <div className="composer">
-      {title !== undefined && (
-        <label className="give__title" htmlFor={id}>
-          {title}
-        </label>
-      )}
       {error !== "" && (
         <p className="composer__error" role="alert">
           {error}
@@ -86,38 +81,38 @@ export function GiveLine({ give: { hint, closed, to, projects }, title, error, o
       {closed !== "" ? (
         <p className="composer__leave">{closed}</p>
       ) : (
-        <>
-          <div className="composer__box">
-            <Line id={id} label={title ?? hint} placeholder={hint} text={text} onText={setText} onSend={() => void send()} />
-            <div className="composer__bar">
-              <span className="give">
-                <label>
-                  Project
-                  <select value={where} onChange={(event) => setPicked({ ...picked, project: event.target.value })}>
-                    {projects.map(({ key, label }) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Who does it
-                  <select value={who} onChange={(event) => setPicked({ ...picked, to: event.target.value })}>
-                    <GiveOptions to={to} />
-                  </select>
-                </label>
-              </span>
+        <div className="composer__box">
+          <Line id={id} label={title ?? hint} placeholder={hint} text={text} onText={setText} onSend={() => void send()} />
+          <div className="composer__bar give__bar">
+            <span className="give">
+              <label>
+                Project
+                <select value={where} onChange={(event) => setPicked({ ...picked, project: event.target.value })}>
+                  {projects.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Who does it
+                <select value={who} onChange={(event) => setPicked({ ...picked, to: event.target.value })}>
+                  <GiveOptions to={to} />
+                </select>
+              </label>
+            </span>
+            <div className="give__do">
+              <p className="give__then" aria-live="polite">
+                {taker?.then}
+              </p>
               <Button kind="primary" title="Enter does it too, Shift+Enter starts a line" onPress={send}>
                 <Icon name={taker?.kind === "later" ? "plus" : "send"} />
                 {taker?.act}
               </Button>
             </div>
           </div>
-          <p className="give__then" aria-live="polite">
-            {taker?.then}
-          </p>
-        </>
+        </div>
       )}
     </div>
   );

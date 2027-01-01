@@ -6,6 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use fennec_core::handed;
 use tempfile::TempDir;
 
 use crate::workspace::copies::THROWAWAY;
@@ -170,7 +171,12 @@ pub enum View<'a> {
     /// The folder itself.
     Real(&'a Path),
     /// A copy.
-    Copy(TempDir),
+    Copy {
+        /// Where it is.
+        copy: TempDir,
+        /// Where the pictures made in it go.
+        pictures: Option<&'a Path>,
+    },
 }
 
 impl<'a> View<'a> {
@@ -190,7 +196,10 @@ impl<'a> View<'a> {
             .arg(copy.path())
             .output()?;
         if done.status.success() {
-            Ok(Self::Copy(copy))
+            Ok(Self::Copy {
+                copy,
+                pictures: None,
+            })
         } else {
             Err(io::Error::other(
                 String::from_utf8_lossy(&done.stderr).trim().to_owned(),
@@ -202,9 +211,51 @@ impl<'a> View<'a> {
     pub fn path(&self) -> &Path {
         match self {
             Self::Real(path) => path,
-            Self::Copy(folder) => folder.path(),
+            Self::Copy { copy, .. } => copy.path(),
         }
     }
+
+    /// The pictures made in a copy go to `work` once it is dropped: what the agent shows must outlive its turn.
+    pub fn keeping_pictures(mut self, work: &'a Path) -> Self {
+        if let Self::Copy { pictures, .. } = &mut self {
+            *pictures = Some(work);
+        }
+        self
+    }
+}
+
+impl Drop for View<'_> {
+    fn drop(&mut self) {
+        if let Self::Copy {
+            copy,
+            pictures: Some(work),
+        } = self
+        {
+            // A picture that is lost is no reason to lose the answer.
+            let _ = keep_pictures(copy.path(), work);
+        }
+    }
+}
+
+/// Moves the files handed in `copy` to `work`. The agent wrote both, and this runs outside of the sandbox: a link is never
+/// followed, neither to read nor to write.
+fn keep_pictures(copy: &Path, work: &Path) -> io::Result<()> {
+    let [from, to] = [copy, work].map(|root| root.join(handed::FOLDER));
+    if !from.symlink_metadata()?.is_dir() {
+        return Ok(());
+    }
+    match to.symlink_metadata() {
+        Ok(found) if !found.is_dir() => return Ok(()),
+        Ok(_) => {}
+        Err(_) => std::fs::create_dir(&to)?,
+    }
+    for entry in std::fs::read_dir(&from)?.flatten() {
+        // Both are on the same disk: a rename takes the place of a link, and does not write through it.
+        if entry.file_type()?.is_file() {
+            std::fs::rename(entry.path(), to.join(entry.file_name()))?;
+        }
+    }
+    Ok(())
 }
 
 /// Writes `look` where the sandbox can mount it.
@@ -277,6 +328,57 @@ mod tests {
         assert_eq!(std::fs::read_to_string(work.join("a")).unwrap(), "1");
         assert_eq!(View::open(&work, false).unwrap().path(), work);
         assert!(View::open(Path::new("/no/such/folder"), true).is_err());
+    }
+
+    #[test]
+    fn the_pictures_of_a_copy_are_kept_and_no_link_leads_out_of_it() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let (work, home) = (root.path().join("work"), root.path().join("home"));
+        for folder in [&work, &home] {
+            std::fs::create_dir(folder).unwrap();
+        }
+        std::fs::write(home.join("private"), "mine").unwrap();
+        let turn = |does: &dyn Fn(&Path)| {
+            let view = View::open(&work, true).unwrap().keeping_pictures(&work);
+            does(view.path());
+        };
+        let read = |path: &Path| std::fs::read_to_string(path).unwrap();
+        turn(&|copy| {
+            std::fs::create_dir(copy.join(".fennec")).unwrap();
+            std::fs::write(copy.join(".fennec/a.png"), "a").unwrap();
+            std::fs::write(copy.join("b"), "b").unwrap();
+            symlink(home.join("private"), copy.join(".fennec/c.png")).unwrap();
+        });
+        let kept = work.join(".fennec");
+        assert_eq!(read(&kept.join("a.png")), "a");
+        assert!(!work.join("b").exists() && kept.join("c.png").symlink_metadata().is_err());
+
+        // A link left there by an earlier turn is replaced, never written through.
+        symlink(home.join("private"), kept.join("d.png")).unwrap();
+        turn(&|copy| {
+            std::fs::remove_file(copy.join(".fennec/d.png")).unwrap();
+            std::fs::write(copy.join(".fennec/d.png"), "d").unwrap();
+        });
+        assert_eq!(
+            (read(&kept.join("d.png")), read(&home.join("private"))),
+            ("d".into(), "mine".into())
+        );
+
+        // The folder itself is a link: on either side, nothing moves.
+        turn(&|copy| {
+            std::fs::remove_dir_all(copy.join(".fennec")).unwrap();
+            symlink(&home, copy.join(".fennec")).unwrap();
+        });
+        assert!(!kept.join("private").exists());
+        std::fs::remove_dir_all(&kept).unwrap();
+        symlink(&home, &kept).unwrap();
+        turn(&|copy| {
+            std::fs::remove_file(copy.join(".fennec")).unwrap();
+            std::fs::create_dir(copy.join(".fennec")).unwrap();
+            std::fs::write(copy.join(".fennec/private"), "theirs").unwrap();
+        });
+        assert_eq!(read(&home.join("private")), "mine");
     }
 
     #[test]

@@ -12,6 +12,15 @@
   margin-top: 14px;
 }
 
+.board__top {
+  display: flex;
+  align-items: center;
+}
+
+.board__top > .clean {
+  margin-right: 12px;
+}
+
 .board__head {
   display: flex;
   align-items: center;

@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use fennec_core::conversation::Phase;
 use fennec_core::factory::backlog::{Backlog, Rewrite, Todo};
+use fennec_core::view::entry::NO_FOLDER;
 use fennec_core::view::factory::{SESSION, free, kanban};
 
 use crate::error::{ApiError, Result};
@@ -143,6 +144,29 @@ pub fn tick(app: &Fennec, id: &str, on: bool) -> Result<()> {
 /// Removes a task. What it was given to goes on.
 pub fn remove(app: &Fennec, id: &str) -> Result<()> {
     change(app, |backlog| Ok(backlog.remove(id)?))
+}
+
+/// Puts what is done out of sight, in the project with this key or in all of them (""). Nothing is removed.
+pub fn clear(app: &Fennec, project: &str) -> Result<()> {
+    let known = ["", NO_FOLDER].contains(&project)
+        || app
+            .tasks
+            .read()
+            .todos
+            .iter()
+            .any(|todo| todo.project == project)
+        || app
+            .store
+            .all()
+            .iter()
+            .any(|c| c.source.as_deref() == Some(project));
+    if !known {
+        return Err(ApiError::missing("No such project"));
+    }
+    change(app, |backlog| {
+        backlog.clear(project, now());
+        Ok(())
+    })
 }
 
 /// Ticks the task of a work of the factory: the user has all its files.

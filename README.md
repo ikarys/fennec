@@ -96,9 +96,9 @@ until then.
 
 A session can also be given to Claude Code or to Codex, with the plan you already have. Install the program yourself
 (under WSL, in Linux: the one of Windows is not used), then press "Log in" in Settings > Agents: its own login runs there,
-in a terminal. That login is apart from the one you use elsewhere, and Fennec never reads it. The line then starts with a
-menu of the agents, Fennec first, and the next one holds the models of the agent you pick. None is ever taken without you:
-what you ask and the files it reads go to Anthropic or to OpenAI.
+in a terminal. That login is apart from the one you use elsewhere, and Fennec never reads it. The button in
+the line that says what answers then has a Provider part, Fennec first, beside the models and the efforts of the one you pick.
+None is ever taken without you: what you ask and the files it reads go to Anthropic or to OpenAI.
 
 It works as Fennec's own engine does: on the copy, in the sandbox, with the same review, commit and way back. You can go
 from one of its models to a local one and back in the same session. What changes:
@@ -117,17 +117,17 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
    answers and a picture when seeing helps to choose. A request that can be read in several ways that would look
    different is made in each of them, three at most: click the picture of the version you want, it takes the place
    of your files and the others are removed.
-2. Ask for something big, or press the cup under the line, "I leave you to it": it does not start yet. It asks what it
+2. Ask for something big, or press the checklist under the line, "Big job": it does not start yet. It asks what it
    is missing, all at once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as
-   you like: nothing is built before you approve. The cup asks who does it: the agent on its own, or a
+   you like: nothing is built before you approve. The checklist asks who does it: one agent, or a
    [workflow](#a-workflow-in-a-session).
 3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
    at a time.
 4. It calls you when it is finished, blocked or off track.
 5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
    files to stage, what changed in each, and a message to correct. Elsewhere, you put the files in your folder.
-   In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The folder
-   under the line spares you the question: "Files: auto in this session", or "always auto in this folder". It is then
+   In a talk, one line above the message asks it, and goes away once you decided or while the agent works. The ticked
+   file under the line spares you the question: "accept in this session", or "always accept in this folder". It is then
    lit, and files go in place after each answer, without a commit. You can also choose it before the first message, beside
    Go, or with "Always, in this session" where the question is asked. Still asked: a file you changed meanwhile, what other agents
    obey (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/`, `.codex/`), and the commit at the end of a planned work.
@@ -140,12 +140,28 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
 title line says so. What the agent writes in it counts once you accept it.
 
+### Who you talk to
+
+The portrait in the line, before the model, says who answers. Press it to pick another one: it stays until you change, and
+signs its answers.
+
+| | What it does |
+|---|---|
+| **Build** | What you ask. It is there when a session starts |
+| **Plan** | Thinks the work through with you, says what is missing or risky, compares the ways to do it. Ends on the usual plan: Go gives the work to Build |
+| **Ask** | Answers a question on the project and shows what proves it. For a bug: the cause, and the fix in words |
+| **Your team** | The agents of the [factory](#the-factory) that have a mission, with the rights and the model on their page. **New agent** makes one: to talk to it, a mission is enough |
+
+Plan and Ask change no file, whatever the model does: they work on a copy that is dropped after the answer, and only the
+pictures they show you are kept. To have something changed, go back to Build: it knows all that was said. What you say
+after a change of agent waits for the one you picked. They work the same with Claude Code and Codex.
+
 ### A workflow in a session
 
 For what is made of parts: the chapters of a story, the pictures of a series, the tasks of a feature. A team does each
 part, has it read by somebody else, then looks at the whole. You frame it, leave, and decide.
 
-1. Write what you want, press the cup and pick a workflow. These are ready to add, with the agents they need, and `Quick fix`, which has no parts:
+1. Write what you want, press the checklist ("Big job") and pick a workflow. These are ready to add, with the agents they need, and `Quick fix`, which has no parts:
 
    | Workflow | Once | For each part | At the end |
    |---|---|---|---|
@@ -239,7 +255,7 @@ Point at a message, or reach it with Tab, to act on it:
 
 A message from before this existed, or a work of the factory, can only be copied.
 
-Add files with **+**, paste a picture in the line, or drop any file on it. A picture shows as a thumbnail that opens
+Add files with the paperclip, paste a picture in the line, or drop any file on it. A picture shows as a thumbnail that opens
 large, any other file by its name; the cross takes it off the message. A file can go without a word. Files are kept
 in `.fennec/` of the agent's copy, at most 25 MB each. The agent reads them before it answers, and sees a picture
 when its model can. Adding one before the first message starts the session.
@@ -254,11 +270,11 @@ them. An agent of the factory has its own, on its page.
 
 - The models are the ones of your [model servers](#the-model-servers). Without a choice, the one that is loaded answers,
   else the first.
-- [Claude Code and Codex](#claude-code-and-codex) have their own, shown once you pick the agent. When you are logged out of it, the session says so at once.
+- [Claude Code and Codex](#claude-code-and-codex) have their own, shown once you pick that provider. When you are logged out of it, the session says so at once.
 - A model that is not loaded is loaded when its turn comes, not when you pick it. The page says so, when its server tells.
 - When the server of the model you chose stops, Fennec waits for it: no other model answers in its place.
 - The efforts are the ones its server tells, else the ones the model really tells apart, known once it has been loaded a
-  first time. A server that gives neither has no such menu.
+  first time, behind llama-swap too. A server that gives neither has no such menu.
 
 ## Sessions
 
@@ -314,8 +330,9 @@ A session can follow a workflow too: [how](#a-workflow-in-a-session).
 
 - **A task** is what is to be done: a title, a note, a project. Keep it for later, or give it to an agent, a workflow or
   a session with you. Where it stands is read from what it started, and accepting all the files of its work ticks it.
-- The tasks are a list by project, or columns: to do, under way, for you, done. Add a column with who takes what you
-  drop there: an agent, several (the first one free takes it), or a workflow.
+- The tasks are a list by project, or columns: to do, under way, for you, done. "Clean" puts what is done out of sight,
+  in the project you look at or in all of them: nothing is removed. Add a column with who takes what you drop there: an
+  agent, several (the first one free takes it), or a workflow.
 - **An agent** has a mission, a way to know it is done, and rights: write in a private copy, run commands, commit
   without you. It starts when you give it work, at each commit, every 15 minutes, every night or every Monday.
 - **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to

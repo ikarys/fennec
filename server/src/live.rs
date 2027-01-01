@@ -118,7 +118,7 @@ fn between(app: &Fennec, id: &str) -> Option<String> {
         if c.phase == Phase::Working {
             return c.read_notes();
         }
-        if c.waiting.is_empty() {
+        if c.waiting.is_empty() || c.host_waits() {
             return None;
         }
         let did = app.lives.change(id, |live| {

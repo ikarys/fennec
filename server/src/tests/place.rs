@@ -107,7 +107,7 @@ impl Engine for Script {
             gave: Gave::Exit { code: Some(0) },
             detail: Detail::new(Form::Output, "a.txt"),
         });
-        let view = View::open(ask.work, ask.throwaway).unwrap();
+        let view = ask.view().unwrap();
         let text = turn.map_or_else(
             || Err("nothing left in the script".into()),
             |turn| turn(view.path(), hear, stop),
