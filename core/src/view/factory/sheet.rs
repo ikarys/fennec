@@ -2,13 +2,19 @@
 
 use serde::Serialize;
 
-use crate::factory::agent::{Agent, FACES, LIMITS, NOT_READY, Wake};
+use crate::factory::agent::{Agent, FACES, LIMITS, Wake};
 use crate::factory::team::{Team, Workflow};
 use crate::mind::Known;
 use crate::view::canvas::{Canvas, Face};
 use crate::view::entry::Project;
 use crate::view::mind::MindView;
 use crate::view::pick::Pick;
+
+/// What an agent that has nothing to do is missing.
+const NO_MISSION: &str = "Write its mission: you can then talk to it in any session.";
+/// What one that can only be talked to is missing.
+const NO_PROOF: &str =
+    "You can talk to it in any session. To work without you, it needs to know when it is done.";
 
 /// Everything the user can set in an agent.
 #[derive(Debug, PartialEq, Serialize)]
@@ -34,6 +40,8 @@ pub struct AgentSheet<'a> {
     pub folders: Vec<Pick>,
     /// What it can be allowed.
     pub rights: Vec<Pick>,
+    /// What it can be allowed when it works alone.
+    pub alone: Vec<Pick>,
     /// The portraits there are.
     pub faces: &'static [&'static str],
 }
@@ -69,7 +77,8 @@ impl<'a> AgentSheet<'a> {
         };
         Self {
             hint: match agent.wake {
-                _ if !agent.ready() => NOT_READY,
+                _ if agent.mission.trim().is_empty() => NO_MISSION,
+                _ if !agent.ready() => NO_PROOF,
                 Wake::Commit if agent.projects.is_empty() => {
                     "It wakes up at each commit: choose the projects it looks at."
                 }
@@ -87,15 +96,15 @@ impl<'a> AgentSheet<'a> {
             rights: vec![
                 Pick::new("write", "Write in a private copy", agent.may.write),
                 Pick::new("run", "Run commands", agent.may.run),
-                Pick {
-                    off_limits: !agent.may.write,
-                    ..Pick::new(
-                        "commit",
-                        "Commit without you, when its proof passes",
-                        agent.may.commit,
-                    )
-                },
             ],
+            alone: vec![Pick {
+                off_limits: !agent.may.write,
+                ..Pick::new(
+                    "commit",
+                    "Commit without you, when its proof passes",
+                    agent.may.commit,
+                )
+            }],
             faces: &FACES,
             agent,
         }
@@ -158,10 +167,13 @@ mod tests {
             assert!(serde_json::from_value::<Wake>(wake.value.clone().into()).is_ok());
         }
         let hugo = AgentSheet::of(&team.agents[1], &team, &folders, &[]);
-        assert!(hugo.rights[2].off_limits);
+        assert!(hugo.alone[0].off_limits);
         let new = team.hire();
-        let new = AgentSheet::of(team.agent(&new).unwrap(), &team, &folders, &[]);
-        assert_eq!((new.hint, new.can_start), (NOT_READY, false));
+        let sheet = AgentSheet::of(team.agent(&new).unwrap(), &team, &folders, &[]);
+        assert_eq!((sheet.hint, sheet.can_start), (NO_MISSION, false));
+        team.agent_mut(&new).unwrap().mission = "be harsh".into();
+        let sheet = AgentSheet::of(team.agent(&new).unwrap(), &team, &folders, &[]);
+        assert_eq!((sheet.hint, sheet.can_start), (NO_PROOF, false));
     }
 
     #[test]

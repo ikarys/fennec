@@ -219,6 +219,8 @@ export interface AgentSheet {
   limits: Pick[];
   folders: Pick[];
   rights: Pick[];
+  /** What it can be allowed when it works alone. */
+  alone: Pick[];
   faces: string[];
 }
 

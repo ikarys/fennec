@@ -216,6 +216,7 @@ export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
     { value: "/home/me/zoo", label: "zoo", on: false, off_limits: false },
   ],
   rights: [{ value: "write", label: "Write in a private copy", on: true, off_limits: false }],
+  alone: [{ value: "commit", label: "Commit without you", on: false, off_limits: false }],
   faces: ["fox", "owl"],
   ...changes,
 });

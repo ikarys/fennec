@@ -4,6 +4,19 @@
   font-size: 13.5px;
 }
 
+.rules__alone {
+  margin: 14px 0 4px;
+  padding-left: 16px;
+  font-size: 14.5px;
+}
+
+.rules__alone small {
+  margin-left: 6px;
+  color: var(--faint);
+  font-size: 13px;
+  font-weight: 450;
+}
+
 .rules__one {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
