@@ -22,5 +22,5 @@ fn a_word_it_does_not_know_starts_nothing() {
     let refused = fennec(&["remote", "enable"]);
     assert!(!refused.status.success() && refused.stdout.is_empty());
     let why = String::from_utf8(refused.stderr).unwrap();
-    assert!(why.contains("usage: fennec [serve | --version]"), "{why}");
+    assert!(why.contains("usage: fennec [serve | service "), "{why}");
 }

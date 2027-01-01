@@ -1,212 +1,199 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
-import { listFolders } from "../api/client";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import * as api from "../api/client";
 import type { Folders } from "../api/types";
+import { makeFolders } from "../testing-items";
 import { NewRequestDialog } from "./NewRequestDialog";
 
-vi.mock("../api/client", () => ({ listFolders: vi.fn() }));
+vi.mock("../api/client");
 
-const mockedListFolders = vi.mocked(listFolders);
+const docs = { name: "Docs", path: "~/docs" };
+const guides = { name: "Guides", path: "~/docs/guides" };
+const old = { name: "Old", path: "~/docs/old" };
 
-/** A promise the test resolves or rejects by hand. */
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
+/** What the server says of each path. */
+const home: Record<string, Folders> = {
+  "": makeFolders({ folders: [{ name: "Art", path: "~/art" }, docs] }),
+  "~/docs": makeFolders({ path: "~/docs", parent: "", trail: [docs], folders: [guides, old] }),
+  "~/docs/old": makeFolders({ path: "~/docs/old", parent: "~/docs", trail: [docs, old] }),
+  "~/docs/My": makeFolders({ path: "~/docs", parent: "", exact: false, unfinished: "My", trail: [docs] }),
+  "/mnt/c": makeFolders({ path: "/mnt/c", folders: [{ name: "Users", path: "/mnt/c/Users" }] }),
+};
+
+beforeEach(() => {
+  vi.mocked(api.makeFolder).mockReset();
+  vi.mocked(api.listFolders).mockReset();
+  vi.mocked(api.listFolders).mockImplementation(async (path) => {
+    const listed = home[path];
+    if (!listed) throw new Error("Cannot read folders.");
+    return listed;
   });
-  return { promise, resolve, reject };
-}
+});
 
-/** Lets pending promises settle. */
-async function flush(): Promise<void> {
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 0);
-  });
-}
-
-/** Renders the dialog with default callbacks. */
-function renderDialog(options: {
-  initial?: string;
-  onStart?: (folder: string) => Promise<unknown>;
-  onClose?: () => void;
-} = {}) {
-  const onStart =
-    options.onStart ?? vi.fn<(folder: string) => Promise<unknown>>().mockResolvedValue(undefined);
-  const onClose = options.onClose ?? vi.fn<() => void>();
-  render(<NewRequestDialog initial={options.initial ?? ""} onStart={onStart} onClose={onClose} />);
+/** Opens the dialog on a folder, and waits for its list. */
+async function open(initial = "", onStart = vi.fn<(folder: string) => Promise<unknown>>().mockResolvedValue(undefined)) {
+  const onClose = vi.fn<() => void>();
+  await act(async () => void render(<NewRequestDialog initial={initial} onStart={onStart} onClose={onClose} />));
   return { onStart, onClose };
 }
 
-test("shows the initial folder and lists its folders", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders.mockResolvedValue({
-    path: "docs",
-    parent: "",
-    exact: true,
-    folders: [{ name: "Guides", path: "docs/guides" }],
-  });
-  renderDialog({ initial: "docs" });
-  const input = screen.getByLabelText("Folder to work in") as HTMLInputElement;
-  expect(input.value).toBe("docs");
-  expect(input.placeholder).toBe("Pick a folder below or type its path");
-  expect(await screen.findByRole("button", { name: "Guides" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Up to home" })).toBeTruthy();
-  expect(mockedListFolders).toHaveBeenCalledWith("docs");
+const field = (): HTMLInputElement => screen.getByLabelText("Folder to work in");
+const list = (): HTMLElement => screen.getByRole("group", { name: "Folders" });
+const button = (name: string): HTMLElement => screen.getByRole("button", { name });
+const press = (name: string): Promise<void> => act(async () => void fireEvent.click(button(name)));
+const type = (value: string): Promise<void> => act(async () => void fireEvent.change(field(), { target: { value } }));
+/** A key, where the keyboard is. */
+const key = (name: string): Promise<void> => act(async () => void fireEvent.keyDown(document.activeElement ?? document.body, { key: name }));
+/** What the keyboard is on. */
+const focused = (): string | null | undefined => document.activeElement?.textContent;
+
+test("it opens on the last folder, and says what it does", async () => {
+  await open("~/docs");
+  expect(field().value).toBe("~/docs");
+  expect(field().placeholder).toBe("Pick a folder below or type its path");
+  expect(button("Guides")).toBeTruthy();
+  expect(field().getAttribute("aria-describedby")).toBe(screen.getByText(/^It gets a private copy/).id);
 });
 
-test("picking a folder writes its path and lists it", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders
-    .mockResolvedValueOnce({
-      path: "",
-      parent: null,
-      exact: true,
-      folders: [{ name: "Docs", path: "docs" }],
-    })
-    .mockResolvedValueOnce({
-      path: "docs",
-      parent: "",
-      exact: true,
-      folders: [{ name: "Guides", path: "docs/guides" }],
-    });
-  renderDialog();
-  fireEvent.click(await screen.findByRole("button", { name: "Docs" }));
-  expect(await screen.findByRole("button", { name: "Guides" })).toBeTruthy();
-  expect((screen.getByLabelText("Folder to work in") as HTMLInputElement).value).toBe("docs");
-  expect(mockedListFolders).toHaveBeenLastCalledWith("docs");
+test("a folder that is picked is written and listed, and Enter starts in it", async () => {
+  const { onStart } = await open();
+  await press("Docs");
+  expect(field().value).toBe("~/docs");
+  expect(button("Guides")).toBeTruthy();
+  expect(document.activeElement).toBe(field());
+  await key("Enter");
+  expect(onStart).toHaveBeenCalledWith("~/docs");
 });
 
-test("the up button goes to the parent folder", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders
-    .mockResolvedValueOnce({ path: "~/docs/guides", parent: "~/docs", exact: true, folders: [] })
-    .mockResolvedValueOnce({
-      path: "~/docs",
-      parent: "",
-      exact: true,
-      folders: [{ name: "Guides", path: "~/docs/guides" }],
-    });
-  renderDialog({ initial: "~/docs/guides" });
-  fireEvent.click(await screen.findByRole("button", { name: "Up to ~/docs" }));
-  expect(await screen.findByRole("button", { name: "Guides" })).toBeTruthy();
-  expect((screen.getByLabelText("Folder to work in") as HTMLInputElement).value).toBe("~/docs");
+test("the places and the folders above are one click away", async () => {
+  await open("~/docs/old");
+  expect(button("Home").getAttribute("aria-current")).toBe("true");
+  expect(button("C:").getAttribute("aria-current")).toBeNull();
+  await press("Docs");
+  expect(field().value).toBe("~/docs");
+  await press("C:");
+  expect(field().value).toBe("/mnt/c");
+  expect(button("Users")).toBeTruthy();
+  await press("Home");
+  expect(field().value).toBe("");
 });
 
-test("typing lists folders for the typed path", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders
-    .mockResolvedValueOnce({ path: "", parent: null, exact: true, folders: [] })
-    .mockResolvedValueOnce({
-      path: "do",
-      parent: null,
-      exact: false,
-      folders: [{ name: "Docs", path: "docs" }],
-    });
-  renderDialog();
-  fireEvent.change(screen.getByLabelText("Folder to work in"), { target: { value: "do" } });
-  expect(await screen.findByRole("button", { name: "Docs" })).toBeTruthy();
-  expect(mockedListFolders).toHaveBeenLastCalledWith("do");
+test("the arrows browse the list", async () => {
+  await open();
+  field().focus();
+  await key("ArrowDown");
+  expect(focused()).toBe("Art");
+  await key("ArrowDown");
+  await key("ArrowDown");
+  expect(focused()).toBe("Docs");
+  await key("ArrowRight");
+  expect([field().value, focused()]).toEqual(["~/docs", "Guides"]);
+  await key("ArrowDown");
+  await key("ArrowRight");
+  // Nothing in it: the list itself keeps the keyboard, to go back up.
+  expect(field().value).toBe("~/docs/old");
+  expect(document.activeElement).toBe(list());
+  await key("ArrowLeft");
+  expect([field().value, focused()]).toEqual(["~/docs", "Old"]);
+  await key("ArrowUp");
+  await key("ArrowUp");
+  expect(document.activeElement).toBe(field());
+});
+
+test("typing lists what completes the path", async () => {
+  await open();
+  await type("~/docs/My");
+  expect(api.listFolders).toHaveBeenLastCalledWith("~/docs/My");
+  expect(screen.getByText("No folder starts with this name.")).toBeTruthy();
+  await type("~/docs/old");
+  expect(screen.getByText("No folders inside this one.")).toBeTruthy();
 });
 
 test("only the last listing counts", async () => {
-  mockedListFolders.mockReset();
-  const first = deferred<Folders>();
-  const second = deferred<Folders>();
-  mockedListFolders.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-  renderDialog();
-  fireEvent.change(screen.getByLabelText("Folder to work in"), { target: { value: "b" } });
-  second.resolve({
-    path: "b",
-    parent: "",
-    exact: false,
-    folders: [{ name: "Bee", path: "b/bee" }],
-  });
-  expect(await screen.findByRole("button", { name: "Bee" })).toBeTruthy();
-  first.resolve({
-    path: "",
-    parent: null,
-    exact: true,
-    folders: [{ name: "Aye", path: "aye" }],
-  });
-  await flush();
-  expect(screen.queryByRole("button", { name: "Aye" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Bee" })).toBeTruthy();
+  await open();
+  let late: (folders: Folders) => void = () => undefined;
+  vi.mocked(api.listFolders).mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+  await type("slow");
+  await type("~/docs");
+  await act(async () => late(makeFolders({ folders: [{ name: "Late", path: "~/late" }] })));
+  expect(screen.queryByRole("button", { name: "Late" })).toBeNull();
+  expect(button("Guides")).toBeTruthy();
 });
 
-test("shows the empty message for an exact folder", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders.mockResolvedValue({ path: "docs", parent: "", exact: true, folders: [] });
-  renderDialog({ initial: "docs" });
-  expect(await screen.findByText("No folders inside this one.")).toBeTruthy();
+test("a path that leads nowhere says why, and the places are still there", async () => {
+  await open("~/docs");
+  await type("/etc");
+  expect(screen.getByText("Cannot read folders.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
+  expect(button("Home").getAttribute("aria-current")).toBeNull();
+  await press("C:");
+  expect(button("Users")).toBeTruthy();
 });
 
-test("shows the empty message for a partial name", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders.mockResolvedValue({ path: "do", parent: null, exact: false, folders: [] });
-  renderDialog({ initial: "do" });
-  expect(await screen.findByText("No folder starts with this name.")).toBeTruthy();
+test("a last folder that is gone leads back to home", async () => {
+  await open("~/gone");
+  await press("Back to home");
+  expect(field().value).toBe("");
+  expect(button("Docs")).toBeTruthy();
 });
 
-test("shows the reading failure and goes back to home", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders
-    .mockRejectedValueOnce(new Error("Cannot read folders."))
-    .mockResolvedValueOnce({
-      path: "",
-      parent: null,
-      exact: true,
-      folders: [{ name: "Docs", path: "docs" }],
-    });
-  renderDialog({ initial: "docs" });
-  expect(await screen.findByText("Cannot read folders.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Back to home" }));
-  expect(await screen.findByRole("button", { name: "Docs" })).toBeTruthy();
-  expect((screen.getByLabelText("Folder to work in") as HTMLInputElement).value).toBe("");
+test("a new folder is made where one is, then it is the one picked", async () => {
+  const made = { name: "My shop", path: "~/docs/My shop" };
+  vi.mocked(api.makeFolder).mockResolvedValue(makeFolders({ path: made.path, parent: "~/docs", trail: [docs, made] }));
+  const { onStart } = await open("~/docs");
+  await press("New folder");
+  fireEvent.change(screen.getByLabelText("New folder name"), { target: { value: "My shop" } });
+  await key("Enter");
+  expect(api.makeFolder).toHaveBeenCalledWith("~/docs", "My shop");
+  expect(field().value).toBe("~/docs/My shop");
+  expect(button("My shop")).toBeTruthy();
+  expect(onStart).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(field());
 });
 
-test("starts with the trimmed folder and shows a failure", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders.mockResolvedValue({ path: " docs ", parent: null, exact: true, folders: [] });
-  const onStart = vi
-    .fn<(folder: string) => Promise<unknown>>()
-    .mockRejectedValue(new Error("Could not start."));
-  renderDialog({ initial: " docs ", onStart });
-  fireEvent.click(screen.getByRole("button", { name: "Start" }));
-  expect((await screen.findByRole("alert")).textContent).toBe("Could not start.");
-  expect(onStart).toHaveBeenCalledWith("docs");
+test("the name that was typed is proposed for a new folder", async () => {
+  vi.mocked(api.makeFolder).mockResolvedValue(makeFolders({ path: "~/docs/My" }));
+  await open();
+  await type("~/docs/My");
+  await press("New folder");
+  await key("Enter");
+  expect(api.makeFolder).toHaveBeenCalledWith("~/docs", "My");
 });
 
-test("Enter in the input starts", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders.mockResolvedValue({ path: "", parent: null, exact: true, folders: [] });
-  const onStart = vi.fn<(folder: string) => Promise<unknown>>().mockResolvedValue(undefined);
-  renderDialog({ onStart });
-  fireEvent.keyDown(screen.getByLabelText("Folder to work in"), { key: "Enter" });
-  await vi.waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
-  expect(onStart).toHaveBeenCalledWith("");
+test("a new folder that is refused says why under its name, which stays", async () => {
+  vi.mocked(api.makeFolder).mockRejectedValue(new Error("old is already there"));
+  await open("~/docs");
+  await press("New folder");
+  const name = screen.getByLabelText("New folder name");
+  fireEvent.change(name, { target: { value: "old" } });
+  await key("Enter");
+  expect(screen.getByRole("alert").textContent).toBe("old is already there");
+  expect(document.activeElement).toBe(name);
 });
 
-test("Cancel closes without starting", () => {
-  mockedListFolders.mockReset();
-  mockedListFolders.mockResolvedValue({ path: "", parent: null, exact: true, folders: [] });
-  const onClose = vi.fn<() => void>();
-  const onStart = vi.fn<(folder: string) => Promise<unknown>>().mockResolvedValue(undefined);
-  renderDialog({ onClose, onStart });
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+test("leaving the name of a new folder makes nothing", async () => {
+  await open("~/docs");
+  for (const leave of [() => key("Escape"), () => act(async () => screen.getByLabelText("New folder name").blur())]) {
+    await press("New folder");
+    fireEvent.change(screen.getByLabelText("New folder name"), { target: { value: "shop" } });
+    await leave();
+    expect(screen.queryByLabelText("New folder name")).toBeNull();
+  }
+  expect(api.makeFolder).not.toHaveBeenCalled();
+});
+
+test("it starts in the trimmed folder, and shows a failure", async () => {
+  const onStart = vi.fn<(folder: string) => Promise<unknown>>().mockRejectedValue(new Error("Could not start."));
+  await open("~/docs", onStart);
+  await type(" ~/docs ");
+  await press("Start");
+  expect(screen.getByRole("alert").textContent).toBe("Could not start.");
+  expect(onStart).toHaveBeenCalledWith("~/docs");
+});
+
+test("Cancel closes without starting", async () => {
+  const { onStart, onClose } = await open();
+  await press("Cancel");
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(onStart).not.toHaveBeenCalled();
-});
-
-test("shows the hint under the list", async () => {
-  mockedListFolders.mockReset();
-  mockedListFolders.mockResolvedValue({ path: "", parent: null, exact: true, folders: [] });
-  renderDialog();
-  expect(
-    screen.getByText(
-      "It gets a private copy. Your files change only when you accept. Leave empty to start from nothing.",
-    ),
-  ).toBeTruthy();
-  expect(screen.getByRole("group", { name: "Folders" })).toBeTruthy();
 });

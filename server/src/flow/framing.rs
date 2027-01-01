@@ -98,16 +98,27 @@ pub fn answers(app: &Arc<Fennec>, id: &str, answers: &[String]) -> Result<()> {
     )
 }
 
-/// Writes the plan, or says why there is none.
+/// Writes the plan, or says why there is none. Stopped for a message that could not wait, it starts again with it.
 fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     let copies = app.store.copies(id);
     let c = app.store.get(id)?;
     copies.refresh(c.source.as_deref())?;
     let (asks, repeats) = asked_by_flow(app, &c)?;
-    let (mut written, did) = match brief.given {
+    let again = |said: String| Brief {
+        extra: format!(
+            "{}\nThe user just said, while you wrote the plan: {said}",
+            brief.extra
+        ),
+        last: brief.last,
+        ..Brief::default()
+    };
+    let (mut written, did) = match brief.given.clone() {
         Some(frame) => (Ok(frame), Did::default()),
         None => write(app, id, &(c.debrief() + &asks + &brief.extra))?,
     };
+    if let Some(said) = hurried(app, id, &did)? {
+        return run(app, id, again(said));
+    }
     if let Ok(frame) = &mut written
         && !repeats
     {
@@ -144,6 +155,9 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
             Err(_) => CheckBefore::Unknown,
         };
     }
+    if let Some(said) = hurried(app, id, &did)? {
+        return run(app, id, again(said));
+    }
     let pending = copies.pending();
     app.lives.end(id);
     let late = app.store.update(id, |c| {
@@ -164,6 +178,29 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
         chat::go_on(app, id, late);
     }
     Ok(())
+}
+
+/// What the user could not wait to say, when the plan was stopped for it. What was done until then stays above it.
+fn hurried(app: &Fennec, id: &str, did: &Did) -> Result<Option<String>> {
+    let stop = app.store.stop(id)?;
+    if !stop.is_set() {
+        return Ok(None);
+    }
+    let said = app.store.update(id, |c| {
+        if !c.hurried() {
+            return None;
+        }
+        stop.clear();
+        if !did.steps.is_empty() {
+            c.say(Role::Agent, "", now());
+            c.attach(did.steps.clone(), did.took);
+        }
+        c.read_hurried(now())
+    })?;
+    if said.is_some() {
+        app.lives.end(id);
+    }
+    Ok(said)
 }
 
 /// What the workflow of a conversation wants in its plan, and whether it does something for each task. Nothing, and yes,

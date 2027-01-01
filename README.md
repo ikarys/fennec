@@ -25,6 +25,17 @@ The script checks the latest release, puts it in `~/.local/bin` and starts it as
 how to read the address to open. That address ends with a key that each browser needs once: without it, what the agent
 runs could use the page in your place. The key stays the same, in `key` of the data folder.
 
+The service is driven with `fennec service` and one of these words:
+
+| Word | Does |
+|---|---|
+| `status` | Says whether it is installed, whether it runs, and where. Its exit code is 0 when it runs, 3 when it is stopped, 4 when it is not installed |
+| `start`, `stop`, `restart` | What they say |
+| `install` | Writes the service for this binary, with the `PATH` of your shell, and starts it, now and at each login. A service that exists is left as it is |
+| `uninstall` | Stops it and removes its file, never your data nor the program. A file that you changed is left in place, and it says so |
+
+It needs systemd with a user session. Without one, run `fennec serve`.
+
 **Coming from version 0.11 or before?** This is another program, written from scratch, on another port: 4780. It does
 not read the sessions and settings of the first one, which stay in `~/.local/share/fennec`. Its last state is on the
 branch [`legacy`](https://github.com/ikarys/fennec/tree/legacy), and `FENNEC_VERSION=v0.11.0` before `sh` installs it
@@ -386,9 +397,13 @@ When you are not writing. A key that changes something only selects its button: 
 - A command you allow has all your rights, and nothing takes back what it did: read it first. The agent waits
   15 minutes for your word, and a command stops after 10 minutes.
 - The network is open inside the sandbox, including the services on this machine. Fennec itself asks for its key.
-- Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
-  such as `node_modules`, are not copied: the agent does not see them. Nor are files over 100 MB, which do not count
-  in that size: the agent is told their names. Going back to a message leaves the ones it made as they are.
+- Only folders up to 1 GB can be opened, inside your home and, under WSL, on the disks of Windows mounted as `/mnt/c`,
+  `/mnt/d`… Files whose name looks like a secret, and heavy folders such as `node_modules`, are not copied: the agent
+  does not see them. Nor are files over 100 MB, which do not count in that size: the agent is told their names. Going
+  back to a message leaves the ones it made as they are.
+- On a disk of Windows, reading and copying a folder is much slower than in Linux. Git runs in Linux there: when the one
+  of Windows turned the ends of lines into CRLF, yours sees every file as changed, and no commit is made over changes of
+  your own. `git config --global core.autocrlf true` in Linux makes both agree.
 - A result with no command to prove it is judged by the same model, in a separate session. It can be wrong.
 - The pages it makes are kept away from the tool, not from the internet.
 - An app that needs a server is started by the `preview.sh` the agent writes, in the sandbox, on a throwaway copy.

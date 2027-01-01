@@ -27,7 +27,7 @@ pub fn start(app: &Fennec, source: &str, group: &str, text: &str) -> Result<Conv
     let _span = timing::span("folder copy");
     let source = match source.trim() {
         "" => None,
-        folder => Some(folders::open(&app.config.home, folder)?),
+        folder => Some(folders::open(&app.config.places()?, folder)?),
     };
     // Before the copy: a refusal leaves nothing behind.
     commands::words(&app.config.home, source.as_deref(), text)?;

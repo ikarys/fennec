@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stands in for systemctl: it writes what it is asked in the folder $FAKE, and answers what the test put there.
+# Nothing but words of the shell: the tests give no other program.
+: "${FAKE:?}"
+[ "$1" = --user ] || exit 64
+shift
+echo "$*" >>"$FAKE/calls"
+if [ -f "$FAKE/fails-$1" ]; then
+    echo "systemd refuses $1" >&2
+    exit 1
+fi
+case "$1" in
+    show) while read -r line; do echo "$line"; done <"$FAKE/show" ;;
+    is-active) [ -f "$FAKE/active" ] ;;
+esac

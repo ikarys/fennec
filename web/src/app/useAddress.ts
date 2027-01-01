@@ -12,7 +12,11 @@ const subscribe = (tell: () => void): (() => void) => {
 
 const address = (): string => window.location.hash.slice(1);
 
+/** How many times the page was sent somewhere, the place it was in included. */
+let trips = 0;
+
 const go = (to: string): void => {
+  trips += 1;
   window.location.hash = to;
   // The event of the browser comes later: what follows must already find the page it asked for.
   window.dispatchEvent(new Event("hashchange"));
@@ -48,6 +52,12 @@ export function useFactoryAddress(): string | null {
     return head === FACTORY ? rest.join("/") : null;
   });
 }
+
+/** Remembers where the user is. The answer says whether they are still there, and asked for no other page since. */
+export const stay = (): (() => boolean) => {
+  const [from, trip] = [address(), trips];
+  return () => trips === trip && address() === from;
+};
 
 /** Whether the address asks for nothing. */
 export const isBlank = (): boolean => address() === "";

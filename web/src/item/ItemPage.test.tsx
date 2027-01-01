@@ -476,3 +476,11 @@ test("a session whose team works stays a session, and its files can go by themse
   page.change({ can_always: false });
   expect(screen.queryByRole("button", { name: /Always/ })).toBeNull();
 });
+
+test("the folder of the project opens from the head of its session, where there is one", async () => {
+  const page = show({});
+  await press(/Open the folder/);
+  expect(page.act).toHaveBeenLastCalledWith("reveal", { path: "" });
+  page.change({ project: { ...makeItem().project, folder: "" } });
+  expect(screen.queryByRole("button", { name: /Open the folder/ })).toBeNull();
+});

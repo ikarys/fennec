@@ -154,6 +154,9 @@ export const keepCommand = async (here: Here, command: NewCommand): Promise<stri
 /** Folders to pick from. */
 export const listFolders = (path: string): Promise<Folders> => ask(`folders${at(path)}`);
 
+/** Makes a folder in another one, and gives what it holds. */
+export const makeFolder = (inside: string, name: string): Promise<Folders> => ask("folders", { inside, name });
+
 /** The model that answers in a session, "" for a new one. */
 export const getStatus = (session: string): Promise<ModelStatus> => ask(`status?${new URLSearchParams({ session })}`);
 

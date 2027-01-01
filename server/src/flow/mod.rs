@@ -48,11 +48,14 @@ pub fn spawn(
     });
 }
 
-/// Stops what runs to send a message that waits, named by its time.
-pub fn hurry(app: &Fennec, id: &str, said_at: f64) -> Result<()> {
+/// Stops what runs to send a message that waits, named by its time, or the notes left to a work when none is named.
+pub fn hurry(app: &Fennec, id: &str, said_at: Option<f64>) -> Result<()> {
     let stop = app.store.stop(id)?;
     app.store.change(id, |c| {
-        c.hurry(said_at)?;
+        match said_at {
+            Some(at) => c.hurry(at)?,
+            None => c.hurry_notes()?,
+        }
         stop.set();
         Ok(())
     })

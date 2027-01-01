@@ -22,6 +22,10 @@ use crate::store::now;
 /// Attempts at one piece of work before it is called off track.
 const ATTEMPTS: usize = 3;
 
+/// What an attempt is told when the one before was stopped for the notes of the user.
+const CUT_FOR_NOTES: &str = "You were stopped in the middle of this task so that you read the notes of the user at once. \
+                             What you did so far is still in the folder: go on from there.\n";
+
 /// Runs a work that is in line, to its end or until it is stopped.
 pub fn run(app: &Arc<Fennec>, id: &str) {
     let mut summaries = Vec::new();
@@ -63,6 +67,7 @@ fn start(app: &Fennec, id: &str) -> Result<bool> {
 fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> {
     let stop = app.store.stop(id)?;
     loop {
+        heeds(app, id)?;
         let c = app.store.get(id)?;
         let frame = c.frame.clone().unwrap_or_default();
         let piece = match frame.next_task() {
@@ -104,6 +109,21 @@ fn work(app: &Arc<Fennec>, id: &str, summaries: &mut Vec<String>) -> Result<()> 
     end(app, id, ending, summaries)
 }
 
+/// Whether the user stopped what ran to have their notes read at once. This stop is over then: the work goes on.
+fn heeds(app: &Fennec, id: &str) -> Result<bool> {
+    let stop = app.store.stop(id)?;
+    if !stop.is_set() {
+        return Ok(false);
+    }
+    app.store.update(id, |c| {
+        let heeds = c.heed_notes();
+        if heeds {
+            stop.clear();
+        }
+        heeds
+    })
+}
+
 /// A work of the factory leaves its place between two steps: to a session of the user, or while who comes next rests.
 fn gives_way(app: &Fennec, c: &Conversation) -> bool {
     let first = || app.store.next_in_line(|c| !c.is_work()).is_some();
@@ -128,6 +148,7 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
     let mut piece = piece.clone();
     app.store.update(id, |c| c.seat(&whose(c, &piece), now()))?;
     while attempts < ATTEMPTS {
+        heeds(app, id)?;
         if stop.is_set() {
             return Ok(ItemResult::stopped());
         }
@@ -140,6 +161,11 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
         app.lives.end(id);
         app.store
             .update(id, |c| c.keep_steps(task, turn.did.steps))?;
+        if heeds(app, id)? {
+            // The user cut it: this was not an attempt.
+            retry = CUT_FOR_NOTES.into();
+            continue;
+        }
         let said = match turn.text {
             Ok(said) => said,
             // It is waited for, and this was not an attempt.
@@ -185,6 +211,10 @@ fn attempt(app: &Fennec, id: &str, piece: &Piece) -> Result<ItemResult> {
         }
         let summary = reply::text(&raw, "summary");
         let (passed, evidence) = judge::verify(app, id, &piece, &summary)?;
+        if heeds(app, id)? {
+            retry = CUT_FOR_NOTES.into();
+            continue;
+        }
         if passed {
             note(app, id, &raw)?;
             return Ok(ItemResult::done(&raw, evidence));
@@ -357,11 +387,11 @@ fn conclude(app: &Fennec, id: &str, summaries: &[String]) -> Result<Ending> {
     })
 }
 
-/// Ends the work. A stop that came meanwhile wins.
+/// Ends the work. A stop that came meanwhile wins, unless it was for a note: that one sends the work back in line.
 fn end(app: &Arc<Fennec>, id: &str, ending: Ending, summaries: &[String]) -> Result<()> {
     let (pending, stop) = (app.store.copies(id).pending(), app.store.stop(id)?);
     app.store.update(id, |c| {
-        let stopped = stop.is_set() && matches!(ending, Ending::Judged { .. });
+        let stopped = stop.is_set() && !c.heed_notes() && matches!(ending, Ending::Judged { .. });
         c.set_pending(pending);
         c.end_work(
             if stopped { Ending::Stopped } else { ending },

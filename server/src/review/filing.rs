@@ -31,7 +31,7 @@ pub fn before(app: &Fennec, folder: &str, chosen: Option<Filing>) -> Result<Vec<
     if folder.trim().is_empty() {
         return Ok(Vec::new());
     }
-    let folder = folders::open(&app.config.home, folder)?;
+    let folder = folders::open(&app.config.places()?, folder)?;
     let trusted = app.trusted.read().contains(&folder.display().to_string());
     let filing = match chosen {
         Some(filing) => filing,

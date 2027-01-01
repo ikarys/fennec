@@ -120,51 +120,19 @@ install_binary() {
 }
 
 install_systemd_service() {
-    dir="$1"
-
     if ! systemctl --user show-environment >/dev/null 2>&1; then
         warn "no systemd user session: start fennec by hand (fennec serve)"
         return 0
     fi
 
-    case "$dir" in
-        /*)
-            ;;
-        *)
-            dir="$(pwd)/$dir"
-            ;;
-    esac
-
-    unit_dir="${XDG_CONFIG_HOME:-${HOME:-}/.config}/systemd/user"
-    unit="$unit_dir/fennec.service"
-
-    if [ ! -f "$unit" ]; then
-        mkdir -p "$unit_dir" || fail "could not create systemd unit directory: $unit_dir"
-        # A unit owned by the user is never overwritten: if one exists we only
-        # manage its state below. The PATH is the installer's: the agent runs the
-        # tools of the user, which a bare session does not find.
-        {
-            printf '[Unit]\n'
-            printf 'Description=fennec\n'
-            printf '\n'
-            printf '[Service]\n'
-            printf 'ExecStart="%s/fennec" serve\n' "$dir"
-            printf 'Environment="PATH=%s"\n' "${PATH:-/usr/bin:/bin}"
-            printf 'Restart=on-failure\n'
-            printf '\n'
-            printf '[Install]\n'
-            printf 'WantedBy=default.target\n'
-        } > "$unit" || fail "could not write systemd unit: $unit"
-        systemctl --user daemon-reload || fail "systemd daemon-reload failed"
-        systemctl --user enable --now fennec || fail "could not enable fennec service"
-        printf 'fennec runs as a systemd user service\n'
-    else
-        if [ "${FENNEC_SERVICE:-}" = "keep" ]; then
-            return 0
-        fi
-        if systemctl --user is-active --quiet fennec; then
-            systemctl --user restart fennec || fail "could not restart fennec service"
-        fi
+    # A unit that exists is the user's: only its state is managed here. fennec writes the first one, with the PATH
+    # of this script.
+    if [ ! -f "${XDG_CONFIG_HOME:-${HOME:-}/.config}/systemd/user/fennec.service" ]; then
+        # Since v0.2.3, the first Fennec has this command too.
+        "$1/fennec" service install \
+            || fail "fennec is in $1, but its service could not be installed: start it by hand (fennec serve)"
+    elif [ "${FENNEC_SERVICE:-}" != "keep" ] && systemctl --user is-active --quiet fennec; then
+        systemctl --user restart fennec || fail "could not restart fennec service"
     fi
 }
 

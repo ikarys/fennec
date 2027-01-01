@@ -117,7 +117,10 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/api/commands", get(commands::menu).post(commands::keep))
         .route("/api/filing", get(conversations::filing))
         .route("/api/hosts", get(conversations::hosts))
-        .route("/api/folders", get(machine::folders))
+        .route(
+            "/api/folders",
+            get(machine::folders).post(machine::make_folder),
+        )
         .route("/api/status", get(machine::status))
         .route("/api/mind", get(machine::mind).post(machine::think))
         .route(

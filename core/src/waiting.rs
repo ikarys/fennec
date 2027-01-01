@@ -51,9 +51,28 @@ impl Conversation {
         Ok(())
     }
 
-    /// Whether what runs can be stopped for a message. A plan is not: the message corrects it, once it is written.
+    /// Whether what runs can be stopped for a message: an answer, or a plan that is being written.
     pub fn can_hurry(&self) -> bool {
-        self.busy && !self.phase.under_way() && self.phase != Phase::Framing
+        self.busy && !self.phase.under_way()
+    }
+
+    /// The user wants the notes left to a work to be read at once. Its step has to be stopped for them.
+    pub fn hurry_notes(&mut self) -> Result<(), Refused> {
+        if !self.can_hurry_notes() {
+            return Err(Refused("there is nothing to send now"));
+        }
+        self.rush = true;
+        Ok(())
+    }
+
+    /// Whether the step of a work can be stopped for its notes.
+    pub fn can_hurry_notes(&self) -> bool {
+        self.busy && self.phase == Phase::Working && !self.rush && !self.unread_notes().is_empty()
+    }
+
+    /// The step was stopped for the notes: it starts again with them. False when it was stopped for good.
+    pub fn heed_notes(&mut self) -> bool {
+        std::mem::take(&mut self.rush)
     }
 
     /// Whether a message waits for what runs to stop.
@@ -66,6 +85,7 @@ impl Conversation {
         self.waiting
             .iter_mut()
             .for_each(|message| message.now = false);
+        self.rush = false;
     }
 
     /// What ran has stopped: the messages it was stopped for become a request. The others still wait.
@@ -73,12 +93,28 @@ impl Conversation {
         if self.at_rest().is_err() || self.phase == Phase::Framing {
             return None;
         }
-        let waiting = std::mem::take(&mut self.waiting);
-        let (first, others): (Vec<_>, Vec<_>) =
-            waiting.into_iter().partition(|message| message.now);
+        let first = self.take_hurried();
+        let others = std::mem::take(&mut self.waiting);
         let late = self.hear_these(&first, now);
         self.waiting = others;
         late
+    }
+
+    /// The plan that was being written was stopped for these messages: they go in the log, and it is written again with
+    /// them. Gives what the agent is told, `None` when nothing is in a hurry. The others still wait.
+    pub fn read_hurried(&mut self, now: f64) -> Option<String> {
+        let words = joined(&self.take_hurried())?;
+        let told = words.received();
+        self.messages.push(Message::heard(words, now));
+        Some(told)
+    }
+
+    /// Takes the messages what runs was stopped for out of the ones that wait.
+    fn take_hurried(&mut self) -> Vec<Waiting> {
+        let waiting = std::mem::take(&mut self.waiting);
+        let (first, others) = waiting.into_iter().partition(|message| message.now);
+        self.waiting = others;
+        first
     }
 
     /// Where a message that waits is, named by its time.
@@ -290,7 +326,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_wins_over_a_hurry_and_a_plan_is_not_stopped_for_one() {
+    fn a_stop_wins_over_a_hurry() {
         let mut c = working();
         c.hurry(2.0).unwrap();
         c.forget_hurry();
@@ -298,8 +334,37 @@ mod tests {
         assert_eq!(c.hear_hurried(4.0), None);
         assert_eq!(c.unread(), "in blue\n\nand big");
         assert!(c.hurry(2.0).is_err(), "nothing runs");
-        (c.busy, c.phase) = (true, Phase::Framing);
-        assert!(c.hurry(2.0).is_err());
+    }
+
+    #[test]
+    fn a_plan_that_is_written_reads_what_is_in_a_hurry_and_goes_on() {
+        let mut c = working();
+        c.phase = Phase::Framing;
+        assert_eq!(c.read_hurried(4.0), None);
+        c.hurry(3.0).unwrap();
+        assert_eq!(c.read_hurried(4.0), Some("and big".into()));
+        assert_eq!((texts(&c), c.waiting.len()), (vec!["one", "and big"], 1));
+        assert!(c.busy && c.phase == Phase::Framing && !c.hurried());
+    }
+
+    #[test]
+    fn a_step_is_stopped_once_for_the_notes_nobody_read() {
+        let mut c = working();
+        c.phase = Phase::Working;
+        assert!(c.hurry_notes().is_err(), "nothing was noted");
+        c.hear("no tax", 4.0).unwrap();
+        c.hurry_notes().unwrap();
+        assert!(c.hurry_notes().is_err(), "it is being stopped already");
+        assert!(c.heed_notes() && !c.heed_notes());
+        assert_eq!(c.tell_notes(), "no tax");
+        assert!(c.hurry_notes().is_err(), "it is read");
+        // The user stops all meanwhile.
+        c.hear("no shop", 5.0).unwrap();
+        c.hurry_notes().unwrap();
+        c.forget_hurry();
+        assert!(!c.heed_notes());
+        c.phase = Phase::Queued;
+        assert!(c.hurry_notes().is_err(), "nothing runs");
     }
 
     #[test]
