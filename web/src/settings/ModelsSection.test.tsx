@@ -32,6 +32,7 @@ const server = (url: string, over: Partial<ModelServer> = {}): ModelServer => ({
 const settings = (over: Partial<ModelSettings> = {}): ModelSettings => ({
   start: { told: "", agents: [], models: [], efforts: [], note: "" },
   apart: false,
+  refine: { told: "", agents: [], models: [], efforts: [], note: "" },
   agents: [],
   servers: [server("http://a/v1", { models: [model("glimmer", { label: "Glimmer", holds: 4096 })] }), server("http://b/v1", { name: "Box", has_key: true })],
   public: [{ value: "https://router/v1", label: "Router", on: false, off_limits: false }],

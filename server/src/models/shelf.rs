@@ -109,6 +109,14 @@ impl Shelf {
         painter(models)
     }
 
+    /// What makes a task ready for an agent, and whether the user picked it for that: it is else what new sessions start
+    /// with. It may no longer be there.
+    pub fn refining(&self) -> (Mind, bool) {
+        let own = self.chosen.read().refine;
+        let picked = !own.model.is_empty();
+        (if picked { own } else { self.last.read() }, picked)
+    }
+
     /// A session chose its model: new ones start with it, unless the user keeps that apart.
     pub fn follow(&self, mind: Mind) -> Result<()> {
         if self.chosen.read().apart {
@@ -142,6 +150,12 @@ impl Shelf {
             }
             self.servers.ask_again(url);
         }
+        if let Edit::Refine(change) = &edit {
+            let known = self.known();
+            return self
+                .chosen
+                .change(|chosen| Ok(chosen.refine.change(change, &known)?));
+        }
         self.chosen.change(|chosen| edit.make(chosen, &self.config))
     }
 
@@ -172,6 +186,7 @@ impl Shelf {
         ModelsView {
             start: MindView::of_session(&self.last.read(), &known),
             apart: chosen.apart,
+            refine: MindView::of_refine(&chosen.refine, &known),
             servers: self.lines(&given.servers, &shown),
             agents: agents.into_iter().map(agent_line).collect(),
             public: models::public(&addresses),

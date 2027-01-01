@@ -16,7 +16,7 @@ export interface AgentsSectionProps {
 export function AgentsSection({ onChange }: AgentsSectionProps) {
   const { value, error, change } = useSettings(api.getModels, onChange);
   if (value === null) return <p>{error || "Looking for the agents"}</p>;
-  const { start, apart, agents } = value;
+  const { start, apart, refine, agents } = value;
   const edit = (what: ModelEdit): Promise<boolean> => change(() => api.editModels(what));
   return (
     <section aria-label="Agents">
@@ -32,6 +32,12 @@ export function AgentsSection({ onChange }: AgentsSectionProps) {
           <input type="checkbox" checked={!apart} onChange={() => void edit({ do: "apart", apart: !apart })} />
           Follow the last choice made in a session
         </label>
+      </Setting>
+      <Setting
+        label="Refine a task"
+        note={refine.note || "It reads the project and writes what the agent needs. A small model costs less, and a better one finds more."}
+      >
+        <MindMenus brain={refine} onChange={(mind) => edit({ do: "refine", ...mind })} />
       </Setting>
       <Agents agents={agents} onEdit={edit} />
     </section>

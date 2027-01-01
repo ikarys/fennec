@@ -24,6 +24,16 @@ const settings = (agents: ModelAgent[]): ModelSettings => ({
     ],
   },
   apart: false,
+  refine: {
+    ...brain,
+    agents: [],
+    models: [
+      { value: "", label: "The one of new sessions", on: true, off_limits: false },
+      { value: "small", label: "Small", on: false, off_limits: false },
+    ],
+    efforts: [],
+    note: "",
+  },
   agents,
   servers: [],
   public: [],
@@ -56,6 +66,14 @@ test("new sessions start with the agent that is picked, unless they follow the l
   await vi.waitFor(() => expect(changed).toHaveBeenCalled());
   fireEvent.click(screen.getByRole("checkbox", { name: /^Follow/ }));
   expect(sent()).toEqual({ do: "apart", apart: true });
+});
+
+test("a task can be refined by another model than the one of new sessions", async () => {
+  await show();
+  const menu = screen.getByRole("option", { name: "The one of new sessions" }).closest("select") as HTMLSelectElement;
+  fireEvent.change(menu, { target: { value: "small" } });
+  expect(sent()).toEqual({ do: "refine", model: "small" });
+  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
 });
 
 test("the user logs in to an agent in a terminal, and it is looked at once that is over", async () => {

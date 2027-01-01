@@ -37,7 +37,7 @@ impl Drop for Gone {
     }
 }
 
-/// Asks the model of new sessions to make a task ready. It reads a copy of the project, dropped afterwards, and runs no
+/// Asks a model to make a task ready. It reads a copy of the project, dropped afterwards, and runs no
 /// command: what is there is not trusted, and nothing has to be built to be understood.
 pub fn ask(app: &Fennec, id: &str, wish: &str, stop: &Stop) -> Result<Refined> {
     let todo = app.tasks.read().open(id)?.clone();
@@ -97,13 +97,21 @@ pub fn ask(app: &Fennec, id: &str, wish: &str, stop: &Stop) -> Result<Refined> {
     refined.ok_or_else(|| failed("the answer holds no title".into()))
 }
 
-/// The model of new sessions, loaded, and the effort they ask of it.
+/// The model that makes tasks ready, loaded, and the effort to ask of it.
 fn taken(app: &Fennec) -> Result<(Model, String)> {
-    let mind = app.models.last.read();
+    let (mind, picked) = app.models.refining();
     let silent = || ApiError::new(502, "No model answers now");
     let mut served = app.models.list();
     let known: Vec<_> = served.iter().map(|one| one.known.clone()).collect();
     let wanted = mind.of(&known).map(|one| one.id.clone());
+    // Another one could cost more, or send the project where the user did not choose to.
+    if picked && wanted.as_ref() != Some(&mind.model) {
+        let gone = format!(
+            "{} is not there now: pick another model for it in Settings, under Agents",
+            mind.model
+        );
+        return Err(ApiError::new(502, gone));
+    }
     let at = served
         .iter()
         .position(|one| Some(&one.known.id) == wanted.as_ref());
