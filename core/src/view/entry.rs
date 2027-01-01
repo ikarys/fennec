@@ -39,6 +39,11 @@ impl Project {
             mark: Mark::of(source.unwrap_or(NO_FOLDER)),
         }
     }
+
+    /// The project that has this key.
+    pub fn named(key: &str) -> Self {
+        Self::of(Some(key).filter(|key| *key != NO_FOLDER))
+    }
 }
 
 /// One line of the tree.

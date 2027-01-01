@@ -1,0 +1,73 @@
+.took {
+  width: 100%;
+  margin-bottom: 14px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.took :is(th, td) {
+  width: 15%;
+  height: 28px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+}
+
+.took :is(th, td):first-child {
+  width: 40%;
+  padding-left: 0;
+  text-align: left;
+}
+
+.took th {
+  color: var(--faint);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.took tbody tr:hover {
+  background: var(--hover);
+}
+
+.took button:hover {
+  color: var(--you-strong);
+  text-decoration: underline;
+}
+
+.took small {
+  margin-left: 8px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+/* No room: the figures stay whole, the name says enough. */
+@media (max-width: 720px) {
+  .took {
+    table-layout: auto;
+  }
+
+  .took :is(th, td) {
+    width: 1%;
+    padding: 0 5px;
+  }
+
+  .took :is(th, td):first-child {
+    width: auto;
+    max-width: 0;
+  }
+
+  .took th {
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+
+  .took small {
+    display: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { Spent } from "../api/types";
+import { SpentParts } from "../insight/SpentParts";
 import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import "./SpentButton.css";
@@ -34,17 +35,10 @@ export function SpentButton({ project, spent }: { project: string; spent: Spent 
                 </h4>
                 <div className="spent__bar" aria-hidden>
                   {parts.map(({ kind, width }) => (
-                    <i key={kind} data-kind={kind} style={{ flexGrow: width }} />
+                    <i key={kind} className="kind" data-kind={kind} style={{ flexGrow: width }} />
                   ))}
                 </div>
-                <dl>
-                  {parts.map((part) => (
-                    <div key={part.kind}>
-                      <dt data-kind={part.kind}>{part.name}</dt>
-                      <dd>{part.amount}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <SpentParts parts={parts} />
               </section>
             ))}
             <p>{spent.foot}</p>

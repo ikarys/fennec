@@ -4,12 +4,13 @@ import emblem from "./emblem.png";
 import "./Dock.css";
 
 /** A screen of Fennec. */
-export type Screen = "sessions" | "factory" | "usage" | "settings";
+export type Screen = "sessions" | "factory" | "insight" | "usage" | "settings";
 
 /** The screens, in the order of the bar. */
 const SCREENS: { screen: Screen; icon: IconName; name: string }[] = [
   { screen: "sessions", icon: "sessions", name: "Sessions" },
   { screen: "factory", icon: "factory", name: "Factory" },
+  { screen: "insight", icon: "insight", name: "Insight" },
   { screen: "usage", icon: "usage", name: "Usage" },
   { screen: "settings", icon: "settings", name: "Settings" },
 ];

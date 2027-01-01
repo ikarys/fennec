@@ -14,6 +14,7 @@ mod http;
 mod http_json;
 mod kept;
 mod key;
+mod ledger;
 mod library;
 mod live;
 mod machine;
@@ -29,7 +30,6 @@ mod storage;
 mod store;
 #[cfg(test)]
 mod tests;
-mod totals;
 mod workspace;
 
 use std::error::Error;

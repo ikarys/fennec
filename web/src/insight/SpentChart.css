@@ -1,0 +1,90 @@
+.chart {
+  padding: 8px 0 6px;
+  border-top: 1px solid var(--line);
+}
+
+.chart header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  align-items: center;
+}
+
+.chart h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.chart h3 .icon {
+  color: var(--soft);
+}
+
+.chart b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.chart__seen {
+  color: var(--soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dashed line is the highest bar. */
+.chart__bars {
+  display: flex;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px dashed var(--line);
+}
+
+.chart__bars li {
+  flex: 1;
+  min-width: 0;
+}
+
+.chart__bars li:hover {
+  background: var(--hover);
+}
+
+.chart__bars div {
+  display: flex;
+  flex-direction: column-reverse;
+  height: 110px;
+  padding: 0 min(1px, 10%);
+  border-bottom: 1px solid var(--line);
+}
+
+.chart__bars i {
+  flex-shrink: 1;
+  width: 100%;
+  max-width: 28px;
+  margin: 0 auto;
+  background: var(--kind);
+  border-top: 1px solid var(--bg);
+}
+
+/* A little is not nothing. Only once a bar: more would make it look like a lot. */
+.chart__bars i:first-child {
+  min-height: 3px;
+}
+
+.chart__bars span {
+  display: flex;
+  justify-content: center;
+  height: 20px;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}

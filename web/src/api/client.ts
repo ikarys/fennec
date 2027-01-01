@@ -1,7 +1,7 @@
 import { HEADER, key, refuse } from "./key";
 import type { Factory, Listing, Refined } from "./factory-types";
 import type { Detail } from "./step-types";
-import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Recipe, Search, Tree } from "./types";
+import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Insight, Item, Launch, InsightLook, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Recipe, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
 export async function ask<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
@@ -171,6 +171,9 @@ export const getBrain = (): Promise<Brain> => ask("mind");
 
 /** Chooses what new sessions think with. */
 export const think = (change: MindChange): Promise<Brain> => ask("mind", change);
+
+/** What the projects took over a period. */
+export const getInsight = (look: InsightLook): Promise<Insight> => ask(`insight?${new URLSearchParams({ ...look })}`);
 
 /** What Fennec costs, and where the time goes. */
 export const getProfile = (): Promise<Profile> => ask("profile");

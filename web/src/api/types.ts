@@ -111,16 +111,54 @@ export interface Group {
   sessions: Stem[];
 }
 
+/** What gives a part of what was spent its colour. */
+export type SpentKind = "sessions" | "factory" | "you" | "cached" | "read" | "written";
+
+/** One thing that was spent, and what it is made of. */
+export interface Count {
+  name: string;
+  icon: "clock" | "layers";
+  total: string;
+  parts: { kind: SpentKind; name: string; amount: string; /** In hundredths. */ width: number }[];
+}
+
 /** What a project took since it is there, whatever became of its sessions. */
 export interface Spent {
   /** Time, then tokens: only what is known. Empty before anything was spent. */
-  counts: {
-    name: string;
-    icon: "clock" | "layers";
-    total: string;
-    parts: { kind: "sessions" | "factory" | "you" | "read" | "written"; name: string; amount: string; /** In hundredths. */ width: number }[];
-  }[];
+  counts: Count[];
   foot: string;
+}
+
+/** What is looked at in the insight. What is absent is up to the server. */
+export interface InsightLook {
+  period?: string;
+  project?: string;
+}
+
+/** A count over a period, with a bar for each day or month. */
+export interface Chart extends Count {
+  /** What the highest bar comes to. */
+  highest: string;
+  /** The oldest first. Each `height` is in hundredths of the highest bar, from the bottom. */
+  bars: { /** "" when there is no room. */ label: string; title: string; parts: { kind: SpentKind; height: number }[] }[];
+}
+
+/** What was spent by project, or by model. */
+export interface SpentTable {
+  name: string;
+  /** A row can be looked at alone. */
+  opens: boolean;
+  rows: { key: string; name: string; with: string; time: string; read: string; cached: string; written: string }[];
+}
+
+/** What all the projects took over a period. */
+export interface Insight {
+  periods: Pick[];
+  projects: Pick[];
+  charts: Chart[];
+  tables: SpentTable[];
+  /** Why there is nothing, "" when there is something. */
+  empty: string;
 }
 
 /** A project and what is under it. */

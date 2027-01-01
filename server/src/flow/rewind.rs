@@ -72,7 +72,7 @@ pub fn fork(app: &Fennec, id: &str, said_at: f64) -> Result<String> {
         c.set_pending(pending);
         // Some engines copy their counts with their sessions: these tokens were spent before it.
         if let (Some(usage), Some(counted)) = (usage, &mut c.counted) {
-            (counted.input, counted.output) = (usage.input, usage.output);
+            counted.usage = usage;
         }
     })?;
     library::follow(app, &made.id, &c, true)?;

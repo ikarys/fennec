@@ -7,6 +7,7 @@ import type { Keep } from "../care/SessionActs";
 import { Composer } from "../composer/Composer";
 import { FactoryScreen } from "../factory/FactoryScreen";
 import { QuickNote } from "../factory/QuickNote";
+import { InsightScreen } from "../insight/InsightScreen";
 import { ItemPage } from "../item/ItemPage";
 import type { ItemPageProps } from "../item/ItemPage";
 import { Hint } from "../keys/Hint";
@@ -73,7 +74,7 @@ export function App() {
   const { tree, id, item, act, attempt } = fennec;
   const factoryAt = useFactoryAddress();
   /** A screen that has no address of its own, over the others. */
-  const [over, setOver] = useState<"usage" | "settings" | null>(isBack() ? "settings" : null);
+  const [over, setOver] = useState<"insight" | "usage" | "settings" | null>(isBack() ? "settings" : null);
   // A work can be opened by its own address too, from a notification: it still belongs to the factory.
   const work = item !== null && item.id === id && item.factory ? item : null;
   const session = work === null && factoryAt === null ? id : null;
@@ -131,7 +132,7 @@ export function App() {
 
   const show = (to: Screen): void => {
     if (to === "sessions" && screen === "sessions") fold();
-    setOver(to === "usage" || to === "settings" ? to : null);
+    setOver(to === "sessions" || to === "factory" ? null : to);
     if (to === "sessions" && screen !== "sessions" && (factoryAt !== null || work !== null)) open(left.current);
     // From one of its pages too: the button leads to all the work.
     if (to === "factory") openFactory();
@@ -283,6 +284,7 @@ export function App() {
     <>
       <div className="app">
         <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} onNote={() => setNoting(true)} />
+        {screen === "insight" && <InsightScreen />}
         {screen === "usage" && <UsageScreen />}
         {screen === "settings" && (
           <SettingsScreen
