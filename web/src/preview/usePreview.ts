@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Item } from "../api/types";
+import { screenOf, shows } from "./kinds";
 
 /** What is looked at. */
 export interface View {
@@ -8,6 +9,8 @@ export interface View {
   url: string;
   /** Changes when it must be loaded again. */
   version: string;
+  /** How many times the user asked for something: a mock-up knows itself which of its screens changed. */
+  asked: number;
 }
 
 /** What {@link usePreview} gives. */
@@ -31,8 +34,8 @@ interface Shown {
 
 /** Address of a file: a listed one knows its own, a text has none, the others are in the folder. */
 function urlOf(item: Item, path: string): string {
-  const page = item.pages.find((one) => one.path === path);
-  if (page !== undefined) return page.url;
+  const page = item.pages.find((one) => shows(one, path));
+  if (page !== undefined) return screenOf(page, path)?.url ?? page.url;
   return /\.md$/i.test(path) ? "" : item.files_url + path;
 }
 
@@ -46,13 +49,13 @@ export function usePreview(item: Item): PreviewControls {
     const { pages, pages_at: at, standing } = item;
     setShown((was) => {
       if (was === null || was.at === at || standing.bucket === "running") return was;
-      return pages.some((one) => one.path === was.path) ? { ...was, at } : null;
+      return pages.some((one) => shows(one, was.path)) ? { ...was, at } : null;
     });
   }, [item]);
 
   const show = (path: string): void => setShown((was) => ({ path, at: item.pages_at, asked: (was?.asked ?? 0) + 1 }));
   return {
-    view: shown && { path: shown.path, url: urlOf(item, shown.path), version: `${shown.at} ${shown.asked}` },
+    view: shown && { path: shown.path, url: urlOf(item, shown.path), version: `${shown.at} ${shown.asked}`, asked: shown.asked },
     show,
     close: () => setShown(null),
     reload: () => shown && show(shown.path),

@@ -26,12 +26,12 @@ export function useFileAddress(): (path: string) => string {
   return (path) => `${files?.url ?? ""}${path.split("/").map(encodeURIComponent).join("/")}?v=${files?.version ?? 0}`;
 }
 
-/** Files that are shown beside the conversation rather than opened. */
-const SHOWN = /(\.html?|\.md|(^|\/)preview\.sh)([?#].*)?$/i;
+/** Files that are shown beside the conversation rather than opened, and the folders of the mock-ups. */
+const SHOWN = /(\.html?|\.md|(^|\/)preview\.sh|^\.fennec\/mockups\/[^/]+)([?#].*)?$/i;
 
 /** A path in the folder, as an agent writes it; `null` for an address of the web. */
 function own(address: string): string | null {
-  return /^([a-z][a-z+.-]*:|\/\/)/i.test(address) ? null : address.replace(/^(\/work\/|\.\/|\/)/, "");
+  return /^([a-z][a-z+.-]*:|\/\/)/i.test(address) ? null : address.replace(/^(\/work\/|\.\/|\/)/, "").replace(/\/$/, "");
 }
 
 /** A link of the text: the web in a new tab, a file of the conversation beside it. */

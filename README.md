@@ -147,6 +147,9 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
    Preview lists what can be looked at by name, as icons or as large icons, as in a file explorer.
    Nothing opens before you pick it.
+   Ask for a mock-up of several screens and they stand side by side on a board: the wheel zooms, a drag moves it, a click
+   opens one screen at its size, to try it and follow its links. Flows or versions are rows. Nothing of it goes in your
+   folder.
 
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
 title line says so. What the agent writes in it counts once you accept it.

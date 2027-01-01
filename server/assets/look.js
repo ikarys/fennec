@@ -21,6 +21,10 @@ setTimeout(() => { console.log("Stopped: more than 60 seconds."); process.exit(1
   page.on("dialog", (d) => { console.log(`Dialog: ${d.message()}`); d.accept(); });
   try {
     await page.goto(address, { waitUntil: "load", timeout: 15000 });
+    // A screen of a mock-up says its size: it is seen as the user will see it.
+    const said = await page.evaluate(() => document.querySelector('meta[name="viewport" i]')?.content ?? "");
+    const side = (name, usual) => Math.min(4000, Math.max(200, Number(said.match(new RegExp(`(?:^|[,;\\s])${name}\\s*=\\s*(\\d+)`, "i"))?.[1] ?? usual)));
+    await page.setViewportSize({ width: side("width", 1280), height: side("height", 800) });
     await page.waitForTimeout(1000);
     if (steps) {
       const run = Object.getPrototypeOf(async () => {}).constructor;

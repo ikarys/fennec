@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { AppView, Page } from "../api/types";
@@ -9,13 +9,16 @@ import { Icon } from "../ui/Icon";
 import { ago } from "../ui/text";
 import { useFlag } from "../ui/useFlag";
 import { AppOutput } from "./AppOutput";
-import { KINDS, nameOf } from "./kinds";
+import { KINDS, nameOf, screenOf, shows } from "./kinds";
 import { LayoutPicker } from "./LayoutPicker";
 import { useLayout } from "./layouts";
+import { SANDBOX } from "./sandbox";
 import { Shelf } from "./Shelf";
 import { TextPage } from "./TextPage";
 import type { View } from "./usePreview";
 import "./Preview.css";
+
+const BoardView = lazy(async () => ({ default: (await import("./BoardView")).BoardView }));
 
 /** Name under which it is remembered that the list only shows its drawings. */
 const SLIM = "slimShelf";
@@ -74,7 +77,11 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
   const [deleting, setDeleting] = useState<string | null>(null);
   const whole = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const known = pages.find((page) => page.path === view?.path);
+  const known = pages.find((page) => view !== null && shows(page, view.path));
+  /** The screen of a mock-up that is opened alone. */
+  const screen = screenOf(known, view?.path ?? "");
+  /** All the screens of a mock-up have no address of their own. */
+  const together = known?.kind === "board" && screen === undefined;
   const doomed = pages.find((page) => page.path === deleting);
   const server = known?.kind === "app" ? app : null;
   const stopped = server?.state === "stopped";
@@ -85,7 +92,7 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
     if (!(await onDelete(path))) return;
     // Nothing takes the focus under a dialog.
     flushSync(() => setDeleting(null));
-    if (path !== view?.path) return;
+    if (path !== known?.path) return;
     if (next === undefined) return onClose();
     next.click();
     next.focus();
@@ -104,11 +111,19 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
         {view !== null && (
           <>
             <Icon name={known === undefined ? "file" : KINDS[known.kind].icon} />
-            <b title={view.path}>{known === undefined ? view.path : nameOf(known)}</b>
+            <b title={view.path}>
+              {known === undefined ? view.path : nameOf(known)}
+              {screen && ` / ${screen.name}`}
+            </b>
             <Said server={server} at={known?.at ?? 0} />
           </>
         )}
         <div className="preview__tools">
+          {screen && known && (
+            <Button kind="icon" title="All screens" onPress={() => onPick(known.path)}>
+              <Icon name="columns" />
+            </Button>
+          )}
           {server !== null && (
             <Button kind="icon" title="Output of the server" onPress={() => setOutput(!output)}>
               <Icon name="log" />
@@ -124,7 +139,7 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
               <Icon name="open" />
             </a>
           )}
-          {view !== null && (
+          {view !== null && !together && (
             <Button kind="icon" title="Show in the file explorer" onPress={() => onReveal(view.path)}>
               <Icon name="folder" />
             </Button>
@@ -163,11 +178,11 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
             </Button>
           </div>
         ) : (
-          <Looked id={id} view={view} kind={known?.kind} />
+          <Looked id={id} view={view} page={known} onPick={onPick} />
         )}
       </div>
       {server !== null && (output || stopped) && <AppOutput key={`${server.state} ${server.port}`} id={id} known={server.output} />}
-      <Shelf pages={pages} current={view?.path ?? null} app={app} slim={slim} layout={layout} held={held} onPick={onPick} onDelete={setDeleting} />
+      <Shelf pages={pages} current={known?.path ?? null} app={app} slim={slim} layout={layout} held={held} onPick={onPick} onDelete={setDeleting} />
       {doomed !== undefined && (
         <ConfirmDialog
           title={`Delete “${nameOf(doomed)}”?`}
@@ -191,9 +206,16 @@ function Said({ server, at }: { server: AppView | null; at: number }) {
 }
 
 /** The thing itself. A page runs on an address of its own: it cannot use the tool. */
-function Looked({ id, view, kind }: { id: string; view: View; kind: Page["kind"] | undefined }): ReactNode {
+function Looked({ id, view, page, onPick }: { id: string; view: View; page: Page | undefined; onPick: (path: string) => void }): ReactNode {
+  if (page?.board) {
+    return (
+      <Suspense>
+        <BoardView board={page.board} open={view.path === page.path ? null : view.path} asked={view.asked} onOpen={onPick} />
+      </Suspense>
+    );
+  }
   if (view.url === "") return <TextPage id={id} path={view.path} version={view.version} />;
-  if (kind === "picture") {
+  if (page?.kind === "picture") {
     return (
       <div className="preview__picture">
         <img src={`${view.url}?v=${encodeURIComponent(view.version)}`} alt={view.path} />
@@ -206,7 +228,7 @@ function Looked({ id, view, kind }: { id: string; view: View; kind: Page["kind"]
       className="preview__frame"
       title="Page made by the agent"
       src={view.url}
-      sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads"
+      sandbox={SANDBOX.used}
     />
   );
 }
