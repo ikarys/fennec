@@ -1,5 +1,5 @@
 import { HEADER, key, refuse } from "./key";
-import type { Factory } from "./factory-types";
+import type { Factory, Listing } from "./factory-types";
 import type { Detail } from "./step-types";
 import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Search, Tree } from "./types";
 
@@ -126,6 +126,9 @@ export const getFactory = (look: Look): Promise<Factory> => ask(`factory?${new U
 /** Does something in the factory. Gives the id of what was added, "" for nothing. */
 export const manage = async (what: string, body: object = {}): Promise<string> =>
   (await ask<{ id?: string }>(`factory/${what}`, body)).id ?? "";
+
+/** What a text would add if it was split in tasks. Writes nothing. */
+export const splitTasks = (text: string): Promise<Listing> => ask("factory/tasks/split", { text });
 
 /** Who a session can hand its work to. */
 export const getLaunch = (): Promise<Launch> => ask("factory/launch");

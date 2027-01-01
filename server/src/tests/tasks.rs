@@ -153,6 +153,35 @@ fn what_is_done_is_put_out_of_sight_and_stays() {
 }
 
 #[test]
+fn a_list_is_shown_then_written_as_one_task_for_each_item() {
+    let place = Place::new();
+    let text = "# Cart\n- [ ] fix the total\n  with the tax\n- [x] old\n- [ ] empty it";
+    let shown = post(&place, "tasks/split", &json!({ "text": text }));
+    let titles = json!(["fix the total", "empty it"]);
+    assert_eq!(
+        (&shown["act"], &shown["titles"]),
+        (&"Add 2 tasks".into(), &titles)
+    );
+    assert!(board(&place).is_empty(), "to look at it writes nothing");
+    let each = |project: Value, text: &str| {
+        let list = json!({ "project": project, "text": text });
+        place.post("/api/factory/tasks/each", &list).status
+    };
+    assert_eq!(
+        (each("/etc".into(), text), each("".into(), "no list")),
+        (400, 409)
+    );
+    assert!(board(&place).is_empty());
+    assert_eq!(each(json!(place.project()), text), 200);
+    let sheet = place.get("/api/factory?task=t1").body["task"].clone();
+    assert_eq!(
+        (&sheet["title"], &sheet["note"]),
+        (&"fix the total".into(), &"with the tax\n\nCart".into())
+    );
+    assert_eq!(board(&place)[0].1.len(), 2);
+}
+
+#[test]
 fn what_cannot_be_written_or_given_leaves_nothing() {
     let place = Place::new();
     let team = hire(&place);

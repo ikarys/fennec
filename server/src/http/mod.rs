@@ -88,6 +88,8 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/flows/{id}/remove", post(factory::erase))
         .route("/tasks", post(factory::write))
         .route("/tasks/clear", post(factory::clear))
+        .route("/tasks/split", post(factory::split))
+        .route("/tasks/each", post(factory::write_each))
         .route("/tasks/{id}", post(factory::rewrite))
         .route("/tasks/{id}/give", post(factory::give))
         .route("/tasks/{id}/drop", post(factory::drop_on))

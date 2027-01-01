@@ -23,13 +23,25 @@ export interface DockProps {
   folded: boolean;
   /** A screen was picked. The sessions, picked again, fold or unfold their bar. */
   onPick: (screen: Screen) => void;
+  /** Writes a note, over any screen. */
+  onNote: () => void;
 }
 
 /** The bar on the left: what belongs to all of Fennec. What belongs to a session is in that session. */
-export function Dock({ screen: shown, waiting, folded, onPick }: DockProps) {
+export function Dock({ screen: shown, waiting, folded, onPick, onNote }: DockProps) {
   return (
     <nav className="dock" aria-label="Fennec">
       <img className="dock__emblem" src={emblem} alt="" />
+      <button
+        type="button"
+        title="Quick note (Q, or Alt+Q while writing)"
+        aria-label="Quick note"
+        aria-keyshortcuts="q Alt+q"
+        data-hot="q"
+        onClick={onNote}
+      >
+        <Icon name="note" />
+      </button>
       {SCREENS.map(({ screen, icon, name }) => {
         const count = waiting[screen] ?? 0;
         const turns = screen === "sessions" && screen === shown;

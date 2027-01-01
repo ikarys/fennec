@@ -26,5 +26,5 @@ function keysAt(focus: Element | null): string {
   if (focus?.matches('input[type="radio"]')) return "Enter submits · ↑ ↓ choose";
   if (focus?.matches("input, textarea, select")) return "Esc back to the keys";
   if (focus?.matches(".tree__project > .tree__head > .tree__fold")) return "Enter folds · Alt+↑ Alt+↓ move the project";
-  return "J K move · I write · / commands · N new · B sessions · L R P F T W parts of the session";
+  return "J K move · I write · / commands · N new · Q quick note · B sessions · L R P F T W parts of the session";
 }

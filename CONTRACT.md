@@ -109,6 +109,8 @@ of the factory. The shapes are in `web/src/api/factory-types.ts`.
 | `POST …/flows/ID {"do", …}` | One change, below. Returns the `{"id"}` of the step it added |
 | `POST …/flows/ID/remove {}` | Removes a workflow. The works that follow it go on |
 | `POST /api/factory/tasks {"project", "text", "to"?}` | Writes a task for a folder, "" for none: the first line is its title, the rest its note. With `to`, gives it right away; when that is refused, nothing is written. Returns `{"id", "work"}`, `work` being the conversation it started, "" for none |
+| `POST …/tasks/split {"text"}` | What a text would add as a list, one task for each item: what the button says (`act`, "" when it is not a list), the `titles`, and what is `left` out. Writes nothing |
+| `POST …/tasks/each {"project", "text"}` | Writes a task for each item of a list, for nobody yet, or none when one is refused. Ticked items are left out. 100 at most |
 | `POST …/tasks/clear {"project"?}` | Puts what is done until now out of sight on the board, in the project with this key, "" for all. Nothing is removed: a task keeps its page, and a work the one of its agent |
 | `POST …/tasks/ID {"title"?, "note"?, "project"?}` | Changes a task. What is absent stays. Its project is refused while somebody is on it |
 | `POST …/tasks/ID/give {"to"}` | Gives it to an agent, a workflow, or `session`: a new session starts with its words. Returns `{"id", "work"}`. Refused while its work is under way or waits for the user, and once it is done |

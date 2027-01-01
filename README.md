@@ -330,6 +330,9 @@ A session can follow a workflow too: [how](#a-workflow-in-a-session).
 
 - **A task** is what is to be done: a title, a note, a project. Keep it for later, or give it to an agent, a workflow or
   a session with you. Where it stands is read from what it started, and accepting all the files of its work ticks it.
+- **A quick note** (`q` on any screen, `Alt Q` while you write) is a task for nobody yet, in the project you are in.
+  Closing the window keeps what you typed. Paste a Markdown list, and it also offers one task for each item: what is
+  under an item goes with it, and what is ticked is left out.
 - The tasks are a list by project, or columns: to do, under way, for you, done. "Clean" puts what is done out of sight,
   in the project you look at or in all of them: nothing is removed. Add a column with who takes what you drop there: an
   agent, several (the first one free takes it), or a workflow.
@@ -365,6 +368,7 @@ When you are not writing. A key that changes something only selects its button: 
 | `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
 | `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
 | `n` | New request, in the folder of the open session |
+| `q` | Quick note: a task for later, in the project of the open session. `Alt Q` while you write |
 | `r` `p` `f` `t` `w` `l` | Parts of the session: what stands now, preview, files, tasks, workflow, log |
 | `g` `a` `c` `s` `h` | Go or Start, Accept, Commit, Stop, hand over |
 | `1` `2` `3` | A ready answer |

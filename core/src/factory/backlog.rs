@@ -5,12 +5,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::conversation::Refused;
+use crate::factory::listed::Listed;
 use crate::text::shorten;
 
 /// The most characters a title keeps.
 const TITLE_WIDTH: usize = 160;
 /// The most columns the user can add.
 const COLUMNS: usize = 12;
+
+/// The most tasks one list can add: a whole file pasted by mistake does not fill the board.
+const AT_ONCE: usize = 100;
 
 /// There is no such task any more.
 const GONE: Refused = Refused("this task is no longer there");
@@ -116,7 +120,7 @@ impl Backlog {
         }
         // Trimmed: its first line is never empty.
         let (first, rest) = trimmed.split_once('\n').unwrap_or((trimmed, ""));
-        let title = shorten(first, TITLE_WIDTH);
+        let title = title(first);
         // What does not fit in the title is not lost.
         let cut = first.trim().chars().count() > TITLE_WIDTH;
         let note = if cut { trimmed } else { rest.trim() }.to_owned();
@@ -132,6 +136,23 @@ impl Backlog {
             done: 0.0,
         });
         Ok(id)
+    }
+
+    /// Adds a task for each item of a list, or none of them.
+    pub fn add_each(&mut self, text: &str, project: &str, now: f64) -> Result<(), Refused> {
+        let texts = Listed::read(text).texts;
+        if texts.is_empty() {
+            return Err(Refused("There is nothing to do in this list"));
+        }
+        if texts.len() > AT_ONCE {
+            return Err(Refused(
+                "This list is too long: add 100 tasks at most at once",
+            ));
+        }
+        for text in texts {
+            self.add(&text, project, now)?;
+        }
+        Ok(())
     }
 
     /// Changes a task.
@@ -242,6 +263,11 @@ impl Backlog {
     }
 }
 
+/// The title of a task written with these words: their first line.
+pub fn title(text: &str) -> String {
+    shorten(text.lines().next().unwrap_or(""), TITLE_WIDTH)
+}
+
 /// The takers of a column, each once. A column without any would take nothing.
 fn each_once(mut takers: Vec<String>) -> Result<Vec<String>, Refused> {
     let mut seen = BTreeSet::new();
@@ -320,6 +346,24 @@ mod tests {
             backlog.add("  \n ", "", 1.0),
             Err(Refused("Write the task first"))
         );
+    }
+
+    #[test]
+    fn add_each_writes_the_items_or_nothing() {
+        let mut backlog = Backlog::default();
+        let list = "- One\n  why\n- [x] Old\n- Two";
+        backlog.add_each(list, "/p/shop", 1.0).unwrap();
+        let of = |todo: &Todo| [&todo.title, &todo.note, &todo.project].map(Clone::clone);
+        let all: Vec<_> = backlog.todos.iter().map(of).collect();
+        assert_eq!(all, [["One", "why", "/p/shop"], ["Two", "", "/p/shop"]]);
+        assert!(backlog.add_each("- [x] Old", "", 1.0).is_err());
+        assert!(
+            backlog
+                .add_each(&"- a\n".repeat(AT_ONCE + 1), "", 1.0)
+                .is_err()
+        );
+        assert_eq!(backlog.todos.len(), 2);
+        backlog.add_each(&"- a\n".repeat(AT_ONCE), "", 1.0).unwrap();
     }
 
     #[test]

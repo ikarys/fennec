@@ -302,6 +302,16 @@ export interface Give {
   projects: Project[];
 }
 
+/** What a text would add if it was split in tasks. */
+export interface Listing {
+  /** What splitting it does, "" when it is not a list. */
+  act: string;
+  /** The title of each task. */
+  titles: string[];
+  /** What is left out, "" for nothing. */
+  left: string;
+}
+
 /** Everything the screen of the factory shows. */
 export interface Factory {
   halted: boolean;

@@ -6,6 +6,7 @@ import type { ComposerState, Item } from "../api/types";
 import type { Keep } from "../care/SessionActs";
 import { Composer } from "../composer/Composer";
 import { FactoryScreen } from "../factory/FactoryScreen";
+import { QuickNote } from "../factory/QuickNote";
 import { ItemPage } from "../item/ItemPage";
 import type { ItemPageProps } from "../item/ItemPage";
 import { Hint } from "../keys/Hint";
@@ -70,6 +71,7 @@ export function App() {
   const folds = useFolds();
   const [linked, link] = useFlag("linkedPictures");
   const [picking, setPicking] = useState(false);
+  const [noting, setNoting] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
   /** Who will put the files of a new request in its folder. */
   const filing = useFiling(place.folder, id === null);
@@ -257,7 +259,7 @@ export function App() {
   return (
     <>
       <div className="app">
-        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} />
+        <Dock screen={screen} waiting={{ sessions: tree?.you, factory: tree?.works }} folded={folded} onPick={show} onNote={() => setNoting(true)} />
         {screen === "usage" && <UsageScreen />}
         {screen === "settings" && (
           <SettingsScreen
@@ -290,6 +292,8 @@ export function App() {
           foot={model}
         />
       </div>
+      {/* Always there: what was typed is found again. */}
+      <QuickNote shown={noting} here={item === null ? place : item.project} onClose={() => setNoting(false)} />
       {picking && (
         <NewRequestDialog
           initial={localStorage.getItem(LAST_FOLDER) ?? ""}
