@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 
 use crate::engine::Ask;
+use crate::engine::agent::session::From;
 
 /// Where the program is, inside.
 pub const PROGRAM: &str = "/opt/claude/claude";
@@ -39,22 +40,6 @@ const PASSING: [&str; 9] = [
 ];
 /// What it can do besides running commands. A tool that is not named here is not there.
 const TOOLS: &str = "Edit,Read,Write,NotebookEdit,WebFetch,WebSearch,Task";
-
-/// Where a turn starts from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum From {
-    /// Nothing: a new session.
-    Nothing,
-    /// The end of a session.
-    Session(String),
-    /// A message of a session, in a new one: the user went back.
-    Message {
-        /// The session.
-        session: String,
-        /// The last message of it that still holds.
-        message: String,
-    },
-}
 
 /// The folders that are empty at each turn.
 pub fn emptied() -> Vec<String> {
@@ -157,12 +142,12 @@ pub fn turn(ask: &Ask<'_>, from: &From) -> Vec<String> {
     match from {
         From::Nothing => {}
         From::Session(session) => add(&["--resume", session]),
-        From::Message { session, message } => add(&[
+        From::Point { session, at } => add(&[
             "--resume",
             session,
             "--fork-session",
             "--resume-session-at",
-            message,
+            at,
         ]),
     }
     words

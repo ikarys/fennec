@@ -10,13 +10,16 @@ use fennec_engine::session::tokens;
 
 use crate::config::Config;
 use crate::engine::agent::Agent;
-use crate::engine::claude::session::{self, Kept};
+use crate::engine::agent::session::{Kept, Way};
 use crate::engine::claude::{self, Claude};
 use crate::engine::model::Runner;
 use crate::engine::own::Own;
 use crate::engine::{Ask, Checked, Engine, Hear, Reply};
 use crate::profile::timing;
 use crate::stop::Stop;
+
+/// How the ones that are programs of their own keep their sessions.
+pub static WAYS: [&Way; 1] = [&claude::session::WAY];
 
 /// All of them.
 #[derive(Debug)]
@@ -72,29 +75,32 @@ impl Engine for Engines {
 
     /// A conversation can have been with several: what it cost is all of it, what it holds is what its session does.
     fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage> {
-        let own = session.and_then(session::own);
-        let theirs = tokens::total(Kept::beside(memory).folder(), own);
-        let ours = tokens::total(memory, session);
-        let (Some(ours), Some(theirs)) = (ours, theirs) else {
-            return ours.or(theirs);
+        let own = session.and_then(|session| theirs(memory, session));
+        let all = WAYS.iter().filter_map(|way| way.beside(memory).spent(None));
+        let all = tokens::total(memory, session).into_iter().chain(all);
+        let sum = |sum: Usage, one: Usage| Usage {
+            input: sum.input + one.input,
+            output: sum.output + one.output,
+            ..sum
         };
+        let usage = all.reduce(sum)?;
+        let held = own.and_then(|(kept, id)| kept.spent(Some(id)));
         Some(Usage {
-            input: ours.input + theirs.input,
-            output: ours.output + theirs.output,
-            context: own.map_or(ours.context, |_| theirs.context),
+            context: held.map_or(usage.context, |held| held.context),
+            ..usage
         })
     }
 
     fn makeup(&self, memory: &Path, session: &str, length: Option<u64>) -> Option<Vec<Part>> {
-        match session::own(session) {
-            Some(id) => Kept::beside(memory).makeup(id, length),
+        match theirs(memory, session) {
+            Some((kept, id)) => kept.makeup(id, length),
             None => self.own.makeup(memory, session, length),
         }
     }
 
     fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64> {
-        match session.and_then(session::own) {
-            Some(id) => Kept::beside(memory).length(id),
+        match session.and_then(|session| theirs(memory, session)) {
+            Some((kept, id)) => kept.length(id),
             None => self.own.session_length(memory, session),
         }
     }
@@ -104,12 +110,18 @@ impl Engine for Engines {
     }
 
     fn look_again(&self, agent: &str) {
-        if agent == claude::ID {
+        if agent == claude::WHO.id {
             self.claude.look_again();
         }
     }
 
     fn door(&self, agent: &str, comes_in: bool) -> Option<String> {
-        (agent == claude::ID).then(|| self.claude.door(comes_in))?
+        (agent == claude::WHO.id).then(|| self.claude.door(comes_in))?
     }
+}
+
+/// Where a session is kept when it is one of another program, and its name there.
+fn theirs<'a>(memory: &Path, session: &'a str) -> Option<(Kept, &'a str)> {
+    WAYS.iter()
+        .find_map(|way| Some((way.beside(memory), way.own(session)?)))
 }

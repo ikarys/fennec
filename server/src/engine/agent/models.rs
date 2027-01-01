@@ -1,4 +1,4 @@
-//! The models of Claude Code. Fennec has no list of its own: the program says which ones the user's plan has.
+//! The models of an agent. Fennec has no list of its own: the program says which ones the user's plan has.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -8,23 +8,21 @@ use std::time::{Duration, Instant};
 
 use fennec_core::mind::{Efforts, Known};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
-use crate::engine::claude::session::blocks;
-use crate::engine::claude::{ID, NAME};
-use crate::engine::model::{Model, Runner};
+use crate::engine::agent::Who;
+use crate::engine::model::Model;
 use crate::kept::Kept;
 use crate::models::listed::Served;
 use crate::store::lock;
 
 /// How long it is left alone when it told no model.
 const LEFT_ALONE: Duration = Duration::from_secs(60);
-/// The choice of the program itself: each of the others says more.
-const DEFAULT: &str = "default";
 
 /// Its models, with what was learned of each.
 #[derive(Debug)]
 pub struct Models {
+    /// Whose they are.
+    who: &'static Who,
     /// What it said last.
     seen: Kept<Seen>,
     /// When it last told nothing.
@@ -45,31 +43,37 @@ struct Seen {
 
 /// One model.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct One {
+pub struct One {
     /// What the program takes for it.
-    id: String,
+    pub id: String,
     /// What it calls it.
-    label: String,
+    pub label: String,
     /// How long it can think.
-    levels: Vec<String>,
+    pub levels: Vec<String>,
+    /// How long it thinks when nothing is asked, "" when it does not say.
+    #[serde(default)]
+    pub usual: String,
 }
 
 impl Models {
     /// Opens what was kept.
-    pub fn open(path: PathBuf) -> io::Result<Self> {
+    pub fn open(path: PathBuf, who: &'static Who) -> io::Result<Self> {
         Ok(Self {
+            who,
             seen: Kept::open(path)?,
             silent: Mutex::default(),
         })
     }
 
     /// The ones there are, for a program that can work. `ask` asks it, which takes a second: once by version and by login.
-    pub fn now(&self, program: &Path, ask: impl FnOnce() -> Option<Value>) -> Vec<Served> {
+    pub fn now(&self, program: &Path, ask: impl FnOnce() -> Option<Vec<One>>) -> Vec<Served> {
         // Held while it is asked: several pages would start it as many times.
         let mut silent = lock(&self.silent);
         let alone = silent.is_some_and(|since| since.elapsed() < LEFT_ALONE);
         if self.seen.read().program != program && !alone {
-            let models = ask().map(|answer| read(&answer)).unwrap_or_default();
+            let mut models = ask().unwrap_or_default();
+            // Each name goes among the arguments of the program later.
+            models.retain(|one| !one.id.is_empty() && !one.id.starts_with('-'));
             *silent = models.is_empty().then(Instant::now);
             if !models.is_empty() {
                 // One that is not written is asked again at the next start.
@@ -114,19 +118,19 @@ impl Models {
                 id: one.id.clone(),
                 away: true,
                 sees: Some(true),
-                runner: Runner::Claude,
+                runner: self.who.runner,
                 ..Model::default()
             },
             known: Known {
-                id: format!("{ID}/{}", one.id),
+                id: format!("{}/{}", self.who.id, one.id),
                 label: one.label,
                 efforts: Efforts {
                     levels: one.levels,
-                    usual: String::new(),
+                    usual: one.usual,
                 },
                 up: can_work,
                 hidden: !can_work,
-                from: NAME.into(),
+                from: self.who.name.into(),
                 away: true,
                 locked: !can_work,
             },
@@ -135,19 +139,4 @@ impl Models {
         });
         served.collect()
     }
-}
-
-/// Reads the models in what the program answers to a greeting. Each name goes among its arguments later.
-fn read(answer: &Value) -> Vec<One> {
-    let fits = |id: &&str| !id.is_empty() && !id.starts_with('-') && *id != DEFAULT;
-    let one = |line: &Value| {
-        let id = line["value"].as_str().filter(fits)?;
-        let levels = blocks(&line["supportedEffortLevels"]).filter_map(Value::as_str);
-        Some(One {
-            id: id.into(),
-            label: line["displayName"].as_str().unwrap_or(id).into(),
-            levels: levels.map(Into::into).collect(),
-        })
-    };
-    blocks(&answer["models"]).filter_map(one).collect()
 }

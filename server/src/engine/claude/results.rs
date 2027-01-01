@@ -4,10 +4,11 @@ use fennec_core::changes::compare;
 use fennec_core::mcp;
 use fennec_core::step::{Detail, Form, Gave, Shot};
 use fennec_engine::tools::args::Args;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
+use crate::engine::agent::session::{blocks, words};
+use crate::engine::agent::steps::title;
 use crate::engine::claude::command::LENDER;
-use crate::engine::claude::session::{blocks, words};
 use crate::engine::sandbox::WORK;
 
 /// What a command that failed starts its result with, before its exit code.
@@ -54,13 +55,7 @@ impl Used {
         let given: Map<String, Value> = block["input"].as_object().cloned().unwrap_or_default();
         let tool = tool(block["name"].as_str()?).to_owned();
         let args = Args::from(given);
-        let title = if mcp::parts(&tool).is_some() && !args.all().is_empty() {
-            // What another program is given says nothing by itself: it is told whole.
-            json!(args.all()).to_string()
-        } else {
-            let brief = args.maybe_text("description").filter(|_| tool == "agent");
-            brief.unwrap_or_else(|| args.subject()).to_owned()
-        };
+        let title = title(&tool, &args);
         Some(Self {
             id: block["id"].as_str()?.to_owned(),
             tool,

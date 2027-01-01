@@ -2,23 +2,21 @@
 //!
 //! Its format is its own and moves with its versions: what is not known is skipped, and nothing is taken for granted.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::path::Path;
-use std::time::Instant;
 
 use fennec_core::mcp::Lent;
 use fennec_core::step::{COMPACT, Detail, Form, Gave};
-use fennec_core::text::shorten;
 use fennec_engine::model::{Piece, Tokens};
 use fennec_engine::protocol::Report;
 use fennec_engine::session::tokens::{self, Around};
 use fennec_engine::turn::speech::Speech;
-use fennec_engine::turn::{STEP_WIDTH, millis};
 use serde_json::{Value, json};
 
+use crate::engine::agent::session::{blocks, is_name, words};
+use crate::engine::agent::steps::{Outcome, Steps};
 use crate::engine::claude::lender::{self, Exited};
 use crate::engine::claude::results::{self, Used};
-use crate::engine::claude::session::{blocks, is_name, words};
 use crate::engine::process::Ended;
 use crate::engine::{Hear, Reply};
 
@@ -48,12 +46,10 @@ pub struct Heard<'a> {
     holds: u64,
     /// How many it wrote in the message that ends.
     wrote: u64,
-    /// The tools it asked for, which are not shown yet: one at a time is.
-    queued: VecDeque<Used>,
-    /// The one that is shown, since when.
-    shown: Option<(Used, Instant)>,
-    /// What came of the ones that are not over for the page.
-    results: HashMap<String, (Gave, Detail)>,
+    /// What it does, for the page.
+    steps: Steps,
+    /// The tools it asked for that gave nothing yet, by the name of their result.
+    asked: HashMap<String, Used>,
     /// A lent command that ended.
     exited: Exited,
     /// The last message of a helper that was counted.
@@ -62,8 +58,8 @@ pub struct Heard<'a> {
     runs: String,
     /// How many tokens that one holds.
     window: Option<u64>,
-    /// It sums up the conversation, since when.
-    sums_up: Option<Instant>,
+    /// It sums up the conversation.
+    sums_up: bool,
     /// It did sum it up.
     summed_up: bool,
     /// Messages it was given and did not read yet.
@@ -89,14 +85,13 @@ impl<'a> Heard<'a> {
             opens: false,
             holds,
             wrote: 0,
-            queued: VecDeque::new(),
-            shown: None,
-            results: HashMap::new(),
+            steps: Steps::default(),
+            asked: HashMap::new(),
             exited: None,
             helper: String::new(),
             runs: String::new(),
             window: None,
-            sums_up: None,
+            sums_up: false,
             summed_up: false,
             unread: 1,
             shut: false,
@@ -136,7 +131,11 @@ impl<'a> Heard<'a> {
                 self.shut |= event["error"] == "authentication_failed";
                 let used =
                     blocks(&event["message"]["content"]).filter(|one| one["type"] == "tool_use");
-                self.queued.extend(used.filter_map(Used::read));
+                for used in used.filter_map(Used::read) {
+                    let line = format!("{} {}", used.tool, used.title);
+                    self.steps.start(&used.id, line);
+                    self.asked.insert(used.id.clone(), used);
+                }
             }
             Some("user") => self.returned(&event, hear, say),
             Some("result") => self.ended(&event, hear),
@@ -181,9 +180,10 @@ impl<'a> Heard<'a> {
                 self.close_summary(None, hear);
                 hear(Report::Waiting { tokens: self.holds });
             }
-            (Some("status"), Some("compacting")) if self.shown.is_none() => {
-                self.step(COMPACT, hear);
-                self.sums_up = Some(Instant::now());
+            (Some("status"), Some("compacting")) if self.steps.shown().is_none() => {
+                self.sums_up = true;
+                self.steps.start(COMPACT, COMPACT.into());
+                self.advance(hear);
             }
             (Some("compact_boundary"), _) => {
                 self.summed_up = true;
@@ -258,22 +258,18 @@ impl<'a> Heard<'a> {
         let mut some = false;
         for result in results {
             let id = result["tool_use_id"].as_str().unwrap_or_default();
-            let mut known = self
-                .queued
-                .iter()
-                .chain(self.shown.iter().map(|(used, _)| used));
-            let Some(used) = known.find(|used| used.id == id) else {
+            let Some(used) = self.asked.remove(id) else {
                 continue;
             };
             let (mut gave, detail) = used.outcome(result, &event["tool_use_result"]);
             if let Some((_, code)) = self.exited.take_if(|(of, _)| of == id) {
                 gave = Gave::Exit { code: Some(code) };
             }
-            self.results.insert(id.into(), (gave, detail));
+            self.steps.end(id, shown_for(gave, detail));
             some = true;
         }
         self.advance(hear);
-        if some && self.shown.is_none() {
+        if some && self.steps.shown().is_none() {
             let said = hear(Report::Between);
             if let Some(text) = said.as_ref().and_then(Value::as_str) {
                 self.unread += 1;
@@ -284,48 +280,18 @@ impl<'a> Heard<'a> {
 
     /// Shows the tools one after the other, as their results are there.
     fn advance(&mut self, hear: &mut Hear) {
-        loop {
-            if self.shown.is_none() {
-                let Some(used) = self.queued.pop_front() else {
-                    return;
-                };
-                self.step(&format!("{} {}", used.tool, used.title), hear);
-                self.shown = Some((used, Instant::now()));
-            }
-            let over = self
-                .shown
-                .as_ref()
-                .and_then(|(used, _)| self.results.remove(&used.id));
-            let Some((gave, detail)) = over else {
-                return;
-            };
-            if let Some((_, since)) = self.shown.take() {
-                hear(Report::Done {
-                    ms: millis(since),
-                    gave,
-                    detail,
-                });
-            }
+        if self.steps.advance(hear) {
+            self.spoke = false;
         }
-    }
-
-    /// Something starts.
-    fn step(&mut self, what: &str, hear: &mut Hear) {
-        self.spoke = false;
-        hear(Report::Step {
-            text: shorten(what, STEP_WIDTH),
-        });
     }
 
     /// The summing up is over, with this summary.
     fn close_summary(&mut self, summary: Option<&str>, hear: &mut Hear) {
-        if let Some(since) = self.sums_up.take() {
+        if std::mem::take(&mut self.sums_up) {
             let told = summary.unwrap_or("Not summed up: the conversation stays as it is.");
-            hear(Report::Done {
-                ms: millis(since),
-                gave: Gave::Nothing,
-                detail: Detail::new(Form::Plain, told),
-            });
+            let detail = Detail::new(Form::Plain, told);
+            self.steps.end(COMPACT, shown_for(Gave::Nothing, detail));
+            self.advance(hear);
         }
     }
 
@@ -363,6 +329,15 @@ impl<'a> Heard<'a> {
                 .unwrap_or_else(|| Err(ended.why())),
             session,
         }
+    }
+}
+
+/// What a step came to. The program does not say how long it took: it is the time it was shown.
+fn shown_for(gave: Gave, detail: Detail) -> Outcome {
+    Outcome {
+        ms: None,
+        gave,
+        detail,
     }
 }
 

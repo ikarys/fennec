@@ -2,9 +2,11 @@
 
 use std::cell::RefCell;
 use std::os::unix::fs::PermissionsExt;
+use std::thread;
 
 use fennec_core::mcp::Lent;
 use fennec_core::step::{Form, Gave};
+use fennec_core::view::models::Standing;
 use fennec_engine::protocol::Report;
 use tempfile::TempDir;
 
@@ -78,7 +80,7 @@ impl Place {
             },
             dir,
         };
-        fs::write(place.at("data/agents/claude").join(LOGIN), "the decoy").unwrap();
+        fs::write(place.at("data/agents/claude").join(WHO.login), "the decoy").unwrap();
         place.does(does);
         place
     }
@@ -187,7 +189,7 @@ fn tool() -> (Value, Value) {
 }
 
 fn name() -> String {
-    session::told(SESSION)
+    WAY.told(SESSION)
 }
 
 /// The steps, each with what it came to. Nothing starts before the one before is over.
@@ -616,15 +618,15 @@ fn its_models_are_the_ones_it_tells_once_it_can_work() {
         (Standing::Ready, 1),
         "it is not asked at each look"
     );
-    place.engines.look_again(ID);
+    place.engines.look_again(WHO.id);
     one();
     assert_eq!(count(), 2);
     // A chosen model stays known when it cannot answer: another one would take its place without a word.
-    fs::remove_file(place.at("data/agents/claude").join(LOGIN)).unwrap();
+    fs::remove_file(place.at("data/agents/claude").join(WHO.login)).unwrap();
     assert_eq!(one(), (Standing::LoggedOut, opus(true)));
     fs::remove_file(place.at("bin/claude")).unwrap();
     assert_eq!(one(), (Standing::Missing, opus(true)));
-    assert_eq!(place.engines.door(ID, true), None);
+    assert_eq!(place.engines.door(WHO.id, true), None);
 }
 
 #[test]
@@ -650,12 +652,12 @@ fn what_a_session_is_made_of_is_read_in_its_log() {
 #[test]
 fn the_user_logs_in_by_the_program_itself() {
     let place = Place::new("");
-    let door = place.engines.door(ID, true).unwrap();
+    let door = place.engines.door(WHO.id, true).unwrap();
     assert!(door.contains("/bin/claude' auth login") && door.contains("CLAUDE_CONFIG_DIR='"));
     assert!(
         place
             .engines
-            .door(ID, false)
+            .door(WHO.id, false)
             .unwrap()
             .contains("auth logout")
     );

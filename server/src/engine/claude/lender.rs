@@ -2,10 +2,10 @@
 //! to listen anywhere.
 
 use fennec_core::mcp::Lent;
-use fennec_engine::protocol::{Report, Returned};
 use serde_json::{Value, json};
 
 use crate::engine::Hear;
+use crate::engine::agent::lend;
 
 /// A lent command that ended, and with which code: what the program says of it does not tell.
 pub type Exited = Option<(String, i32)>;
@@ -37,24 +37,10 @@ fn described(lent: &[Lent]) -> Value {
         .collect()
 }
 
-/// Has a lent tool used. One that was not lent is not: the model can ask for anything.
+/// Has a lent tool used.
 fn call(params: &Value, lent: &[Lent], hear: &mut Hear, exited: &mut Exited) -> Value {
     let tool = params["name"].as_str().unwrap_or_default();
-    let returned = if lent.iter().any(|one| one.name == tool) {
-        let args = params["arguments"].as_object().cloned();
-        hear(Report::Call {
-            tool: tool.into(),
-            args: args.unwrap_or_default(),
-        })
-        .and_then(|given| serde_json::from_value::<Returned>(given).ok())
-    } else {
-        None
-    };
-    let returned = returned.unwrap_or_else(|| Returned {
-        text: format!("{tool} gave no answer."),
-        failed: true,
-        ..Returned::default()
-    });
+    let returned = lend::used(tool, &params["arguments"], lent, hear);
     *exited = returned.exit.and_then(|code| {
         let used = params["_meta"]["claudecode/toolUseId"].as_str()?;
         Some((used.to_owned(), code))
