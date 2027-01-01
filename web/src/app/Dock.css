@@ -34,7 +34,7 @@
   background: var(--hover);
 }
 
-.dock button:has(+ hr) {
+.dock button:last-child {
   margin-top: auto;
 }
 
