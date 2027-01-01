@@ -5,6 +5,9 @@ use std::path::PathBuf;
 /// Where model servers of this machine usually are: llama.cpp and llama-swap, vLLM, Ollama, LM Studio.
 const USUAL: &str = "http://127.0.0.1:8080/v1 http://127.0.0.1:8000/v1 http://127.0.0.1:11434/v1 http://127.0.0.1:1234/v1";
 
+/// The port when nobody gives one.
+pub const PORT: &str = "4780";
+
 /// Where Fennec keeps its data, listens, and finds what it drives.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -34,7 +37,7 @@ impl Config {
             |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.into());
         let path =
             |name: &str, default: PathBuf| std::env::var_os(name).map_or(default, PathBuf::from);
-        let port = text("FENNEC_PORT", "4780");
+        let port = text("FENNEC_PORT", PORT);
         let context = std::env::var("FENNEC_CONTEXT").ok();
         let context = context.filter(|given| !given.is_empty()).map(|given| {
             let tokens = given.parse().ok().filter(|tokens| *tokens > 0);
