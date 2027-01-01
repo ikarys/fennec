@@ -1,4 +1,4 @@
-//! `fennec service`, with a `systemctl` that only writes what it is asked.
+//! `fennec service` and the service part of `install.sh`, with a `systemctl` that only writes what it is asked.
 //!
 //! The Fennec of who runs these tests is never reached: the program only finds the false `systemctl`, and the folders
 //! and the bus of the session are replaced by ones that do not exist.
@@ -61,6 +61,18 @@ impl User {
     fn service(&self, word: &str) -> Output {
         let mut command = self.command(FENNEC, FAKE);
         command.args(["service", word]).output().unwrap()
+    }
+
+    /// `install.sh`, with this binary, in this folder of the user.
+    fn script(&self, binary: &str, folder: &str, service: &str) -> Output {
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../install.sh");
+        let mut command = self.command("/bin/sh", &format!("{FAKE}:/usr/bin:/bin"));
+        command
+            .arg(script)
+            .env("FENNEC_LOCAL_BINARY", binary)
+            .env("FENNEC_INSTALL_DIR", folder)
+            .env("FENNEC_SERVICE", service);
+        command.output().unwrap()
     }
 
     /// What systemd was asked, without the question of whether it is there.
@@ -243,4 +255,58 @@ fn status_tells_stopped_from_not_installed() {
     let status = user.service("status");
     assert!(complained(&status).contains("systemd refuses show"));
     assert_eq!(status.status.code(), Some(1));
+}
+
+#[test]
+fn the_script_has_the_binary_install_its_service() {
+    let user = User::new();
+    let done = user.script(FENNEC, "my 100% $apps", "");
+    assert!(done.status.success(), "{}", complained(&done));
+    assert_eq!(user.calls(), INSTALLED);
+    let unit = fs::read_to_string(user.unit()).unwrap();
+    assert!(unit.contains("/my 100%% $apps/fennec\" serve\n"), "{unit}");
+    assert!(unit.contains(&format!("\"PATH={FAKE}:/usr/bin:/bin\"")));
+}
+
+#[test]
+fn the_script_restarts_a_service_that_runs_unless_told_to_keep_it() {
+    for (service, active, calls) in [
+        (
+            "",
+            true,
+            &["is-active --quiet fennec", "restart fennec"][..],
+        ),
+        ("", false, &["is-active --quiet fennec"]),
+        ("keep", true, &[]),
+        ("none", true, &[]),
+    ] {
+        let user = User::with_unit("mine");
+        if active {
+            fs::write(user.at("active"), "").unwrap();
+        }
+        assert!(user.script(FENNEC, "bin", service).status.success());
+        assert_eq!(user.calls(), calls, "{service} {active}");
+        assert_eq!(fs::read_to_string(user.unit()).unwrap(), "mine");
+    }
+}
+
+#[test]
+fn the_script_only_warns_without_a_session() {
+    let user = User::new();
+    user.refuses("show-environment");
+    let done = user.script(FENNEC, "bin", "");
+    assert!(done.status.success() && user.at("bin/fennec").exists());
+    assert!(complained(&done).contains("warning: no systemd user session"));
+    assert!(!user.unit().exists());
+}
+
+#[test]
+fn the_script_says_when_the_version_has_no_such_command() {
+    let user = User::new();
+    let old = user.at("old");
+    fs::write(&old, "#!/bin/sh\necho usage >&2\nexit 1\n").unwrap();
+    let refused = user.script(old.to_str().unwrap(), "bin", "");
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(complained(&refused).contains("start it by hand (fennec serve)"));
+    assert!(user.at("bin/fennec").exists() && !user.unit().exists());
 }
