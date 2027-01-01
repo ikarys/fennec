@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Query, State};
+use axum::http::StatusCode;
 use fennec_core::mind::MindChange;
 use fennec_core::view::mind::MindView;
 use serde::Deserialize;
@@ -31,9 +32,31 @@ pub async fn folders(
     State(app): State<Arc<Fennec>>,
     Query(at): Query<At>,
 ) -> Result<Json<Folders>> {
-    blocking(app, move |app| folders::list(&app.config.home, &at.path))
-        .await
-        .map(Json)
+    blocking(app, move |app| {
+        folders::list(&app.config.places()?, &at.path)
+    })
+    .await
+    .map(Json)
+}
+
+/// A folder to make.
+#[derive(Debug, Deserialize)]
+pub struct Making {
+    /// The folder it goes in, "" for the home.
+    inside: String,
+    /// Its name.
+    name: String,
+}
+
+/// Makes a folder, and lists it.
+pub async fn make_folder(
+    State(app): State<Arc<Fennec>>,
+    Body(Making { inside, name }): Body<Making>,
+) -> Result<(StatusCode, Json<Folders>)> {
+    let made = blocking(app, move |app| {
+        folders::create(&app.config.places()?, &inside, &name)
+    });
+    Ok((StatusCode::CREATED, Json(made.await?)))
 }
 
 /// Which session is looked at.

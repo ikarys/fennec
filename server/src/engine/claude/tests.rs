@@ -62,6 +62,7 @@ impl Place {
             data: at("data"),
             port: 0,
             home: at("home"),
+            disks: |_| Vec::new(),
             servers: Vec::new(),
             usual: Vec::new(),
             image_model: String::new(),

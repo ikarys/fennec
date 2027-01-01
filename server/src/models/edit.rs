@@ -292,6 +292,7 @@ mod tests {
             data: PathBuf::new(),
             port: 0,
             home: PathBuf::new(),
+            disks: |_| Vec::new(),
             servers: Vec::new(),
             usual: vec![USUAL.into()],
             image_model: String::new(),

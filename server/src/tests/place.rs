@@ -278,6 +278,7 @@ impl Place {
             data: dir.path().join("data"),
             port,
             home,
+            disks: |home| vec![home.with_file_name("c")],
             servers: Vec::new(),
             usual: vec![models],
             image_model: String::new(),
