@@ -27,6 +27,8 @@ pub enum Runner {
     Own,
     /// Claude Code, which has its own models.
     Claude,
+    /// Codex, which has its own too.
+    Codex,
 }
 
 /// The model the engine asks for.

@@ -12,6 +12,7 @@ use crate::config::Config;
 use crate::engine::agent::Agent;
 use crate::engine::agent::session::{Kept, Way};
 use crate::engine::claude::{self, Claude};
+use crate::engine::codex::{self, Codex};
 use crate::engine::model::Runner;
 use crate::engine::own::Own;
 use crate::engine::{Ask, Checked, Engine, Hear, Reply};
@@ -19,7 +20,7 @@ use crate::profile::timing;
 use crate::stop::Stop;
 
 /// How the ones that are programs of their own keep their sessions.
-pub static WAYS: [&Way; 1] = [&claude::session::WAY];
+pub static WAYS: [&Way; 2] = [&claude::session::WAY, &codex::session::WAY];
 
 /// All of them.
 #[derive(Debug)]
@@ -28,6 +29,8 @@ pub struct Engines {
     own: Own,
     /// Claude Code.
     claude: Claude,
+    /// Codex.
+    codex: Codex,
 }
 
 impl Engines {
@@ -36,6 +39,7 @@ impl Engines {
         Ok(Self {
             own: Own::new(config)?,
             claude: Claude::new(config)?,
+            codex: Codex::new(config)?,
         })
     }
 }
@@ -46,6 +50,7 @@ impl Engine for Engines {
         let turn = match ask.model.runner {
             Runner::Own => self.own.turn(ask, hear, stop),
             Runner::Claude => self.claude.turn(ask, hear, stop),
+            Runner::Codex => self.codex.turn(ask, hear, stop),
         };
         turn.unwrap_or_else(|error| Reply {
             text: Err(error.to_string()),
@@ -106,17 +111,25 @@ impl Engine for Engines {
     }
 
     fn agents(&self) -> Vec<Agent> {
-        vec![self.claude.agent()]
+        vec![self.claude.agent(), self.codex.agent()]
     }
 
     fn look_again(&self, agent: &str) {
         if agent == claude::WHO.id {
             self.claude.look_again();
+        } else if agent == codex::WHO.id {
+            self.codex.look_again();
         }
     }
 
     fn door(&self, agent: &str, comes_in: bool) -> Option<String> {
-        (agent == claude::WHO.id).then(|| self.claude.door(comes_in))?
+        if agent == claude::WHO.id {
+            self.claude.door(comes_in)
+        } else if agent == codex::WHO.id {
+            self.codex.door(comes_in)
+        } else {
+            None
+        }
     }
 }
 

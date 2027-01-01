@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod claude;
+pub mod codex;
 mod commands;
 pub mod engines;
 pub mod model;
