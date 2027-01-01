@@ -23,6 +23,8 @@ pub struct ModelsView {
     pub start: MindView,
     /// A model picked in a session leaves what new sessions start with as it is.
     pub apart: bool,
+    /// What makes a task ready for an agent.
+    pub refine: MindView,
     /// The servers, in the order they are asked, with their models.
     pub servers: Vec<ServerLine>,
     /// The agents that are programs of their own, with their models.

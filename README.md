@@ -299,7 +299,8 @@ computer), the size of everything, the font of the text and the font of the code
 The rest is kept by Fennec, in its data folder:
 
 - **Models** (`models.json`): the agents to log in to, the providers to ask, with their keys, which models the menus offer, the name of each and
-  how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with.
+  how many tokens it holds, the ones added by hand, the one that makes pictures, what new sessions start
+  with, and what refines a task.
   What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
   others cost in every request.
@@ -333,8 +334,8 @@ A session can follow a workflow too: [how](#a-workflow-in-a-session).
 - **A quick note** (`q` on any screen, `Alt Q` while you write) is a task for nobody yet, in the project you are in.
   Closing the window keeps what you typed. Paste a Markdown list, and it also offers one task for each item: what is
   under an item goes with it, and what is ticked is left out.
-- **Refine**, on the page of a task, makes it ready for an agent, without starting it. The model of new sessions reads a
-  copy of the project, and proposes a title and a note: what is wanted, where to look, when it is finished, what not to
+- **Refine**, on the page of a task, makes it ready for an agent, without starting it. The model of new sessions, or the
+  one you pick for that in Settings > Agents, reads a copy of the project, and proposes a title and a note: what is wanted, where to look, when it is finished, what not to
   touch. It asks you what only you can settle, and says so when the task is done already or is several in one. Nothing
   is replaced until you press "Use it".
 - The tasks are a list by project, or columns: to do, under way, for you, done. "Clean" puts what is done out of sight,

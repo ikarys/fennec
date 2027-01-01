@@ -71,7 +71,7 @@ export function RefineRow({ onRefine, onKeep }: RefineRowProps) {
           <Button
             key="refine"
             kind="plain"
-            title="The model of new sessions reads the project and writes what an agent needs: where to look, when it is finished. The task does not start, and you choose what you keep"
+            title="A model reads the project and writes what an agent needs: where to look, when it is finished. The task does not start, and you choose what you keep. Settings, under Agents, says which model"
             onPress={() => void refine()}
           >
             <Icon name="wand" />

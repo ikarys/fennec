@@ -31,6 +31,37 @@ impl MindView {
         Self::of(mind, known, true)
     }
 
+    /// The menus of who makes a task ready: every model in one list, after the one of new sessions, which brings its own
+    /// effort.
+    pub fn of_refine(mind: &Mind, known: &[Known]) -> Self {
+        let chosen = known.iter().find(|one| one.id == mind.model);
+        let mut models = vec![Pick::new(
+            "",
+            "The one of new sessions",
+            mind.model.is_empty(),
+        )];
+        let offered = known
+            .iter()
+            .filter(|one| !one.hidden || chosen == Some(one));
+        models.extend(offered.map(|one| {
+            let name = match one.worker() {
+                "" => one.title(),
+                worker => format!("{} · {worker}", one.title()),
+            };
+            Pick::new(&one.id, name, chosen == Some(one))
+        }));
+        if chosen.is_none() && !mind.model.is_empty() {
+            let gone = format!("{} (not there now)", mind.model);
+            models.push(Pick::new(&mind.model, gone, true));
+        }
+        Self {
+            models,
+            efforts: chosen.map_or_else(Vec::new, |model| efforts(mind, model, true)),
+            note: chosen.map_or_else(String::new, note),
+            ..Self::default()
+        }
+    }
+
     /// All of them. `open`: no choice is a choice, with a line of its own.
     fn of(mind: &Mind, known: &[Known], open: bool) -> Self {
         let model = mind.of(known);
@@ -162,6 +193,27 @@ mod tests {
         let view = MindView::of_agent(&mind("qwen", "xhigh"), &two());
         assert_eq!(told(&view.models), " glimmer [qwen]");
         assert_eq!(told(&view.efforts), " off low high [xhigh]");
+    }
+
+    #[test]
+    fn a_task_is_made_ready_by_the_model_of_new_sessions_or_by_any_other() {
+        let mut known = two();
+        known.push(Known {
+            id: "h/small".into(),
+            label: "Small".into(),
+            from: "Helper".into(),
+            agent: true,
+            ..Known::default()
+        });
+        let view = MindView::of_refine(&Mind::default(), &known);
+        assert_eq!(told(&view.models), "[] glimmer qwen h/small");
+        assert_eq!(view.models[3].label, "Small · Helper");
+        assert!(view.efforts.is_empty() && view.agents.is_empty());
+        let view = MindView::of_refine(&mind("qwen", "low"), &known);
+        assert_eq!(told(&view.models), " glimmer [qwen] h/small");
+        assert_eq!(told(&view.efforts), " off [low] high xhigh");
+        let view = MindView::of_refine(&mind("gone", ""), &known);
+        assert_eq!(told(&view.models), " glimmer qwen h/small [gone]");
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import type { Brain, Pick } from "./types";
+import type { Brain, MindChange, Pick } from "./types";
 
 /** The settings of the models. */
 export interface ModelSettings {
@@ -6,6 +6,8 @@ export interface ModelSettings {
   start: Brain;
   /** A model picked in a session leaves what new sessions start with as it is. */
   apart: boolean;
+  /** What makes a task ready for an agent. */
+  refine: Brain;
   servers: ModelServer[];
   /** The agents that are programs of their own. */
   agents: ModelAgent[];
@@ -74,7 +76,8 @@ export type ModelEdit =
   | { do: "offer"; url: string; id: string; on: boolean }
   | { do: "pictures"; id: string }
   | { do: "context"; tokens: number | null }
-  | { do: "apart"; apart: boolean };
+  | { do: "apart"; apart: boolean }
+  | ({ do: "refine" } & MindChange);
 
 /** The skills of one place. */
 export interface SkillGroup {

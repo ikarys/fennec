@@ -1,5 +1,6 @@
 //! What the user changes about the models.
 
+use fennec_core::mind::MindChange;
 use fennec_core::view::models::name_of;
 use serde::Deserialize;
 
@@ -99,6 +100,8 @@ pub enum Edit {
         /// It is.
         apart: bool,
     },
+    /// Says what makes a task ready for an agent.
+    Refine(MindChange),
 }
 
 /// What opens a server.
@@ -139,8 +142,8 @@ impl Edit {
                 allowed(chosen::held(config, &url))?;
                 chosen.mine(config).retain(|one| one.url != url);
             }
-            // The settings are the same: it is the list that is read again.
-            Self::Look { .. } => {}
+            // The shelf does both: a list that is read again, and a choice among the models there are.
+            Self::Look { .. } | Self::Refine(_) => {}
             Self::AddModel {
                 url,
                 id,

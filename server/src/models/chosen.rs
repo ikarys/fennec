@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use fennec_core::mind::Mind;
 use fennec_core::view::models::fixed;
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +24,8 @@ pub struct Chosen {
     pub hidden: BTreeSet<String>,
     /// A model picked in a session leaves what new sessions start with as it is.
     pub apart: bool,
+    /// What makes a task ready for an agent. Without a model, what new sessions start with.
+    pub refine: Mind,
 }
 
 /// What counts, from the user and from the environment.

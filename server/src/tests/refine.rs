@@ -9,7 +9,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::tests::factory::post;
+use crate::tests::models::Swap;
 use crate::tests::place::Place;
+use crate::tests::settings::{all, set};
 
 /// Writes a task. Gives its id.
 fn write(place: &Place) -> String {
@@ -115,6 +117,63 @@ fn what_cannot_be_refined_says_why() {
     );
     assert_eq!(refine(&task).status, 409);
     assert_eq!(place.prompts().len(), 2, "no model is asked for nothing");
+}
+
+#[test]
+fn the_user_picks_what_refines_a_task_apart_from_new_sessions() {
+    const MODELS: &str = "/api/settings/models";
+    let server = Swap::new("qwen");
+    let place = Place::with_models(&server.url);
+    let task = write(&place);
+    let path = format!("/api/factory/tasks/{task}/refine");
+    let refine = || {
+        place.says(r#"{"title": "Fix"}"#);
+        assert_eq!(place.post(&path, &json!({})).status, 200);
+        place.minds().pop().unwrap()
+    };
+    place.post("/api/mind", &json!({ "model": "qwen", "effort": "low" }));
+    assert_eq!(refine(), ("qwen".into(), "low".into()), "as new sessions");
+    let pick = |change: Value| {
+        let mut edit = json!({ "do": "refine" });
+        edit.as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().clone());
+        edit
+    };
+    let view = set(&place, MODELS, &pick(json!({ "model": "glimmer" })));
+    assert_eq!(all(&view["refine"]["models"]), ["", "glimmer", "qwen"]);
+    // Only a model that was loaded tells its efforts.
+    assert_eq!(refine(), ("glimmer".into(), String::new()));
+    set(&place, MODELS, &pick(json!({ "effort": "medium" })));
+    assert_eq!(refine(), ("glimmer".into(), "medium".into()));
+    assert_eq!(
+        place.get("/api/mind").body["told"],
+        view["start"]["told"],
+        "new sessions keep theirs"
+    );
+    assert_eq!(
+        place
+            .post(MODELS, &pick(json!({ "model": "invented" })))
+            .status,
+        409
+    );
+    set(&place, MODELS, &pick(json!({ "model": "" })));
+    assert_eq!(refine().1, "low");
+    // One that is gone is never replaced in silence.
+    let tiny = |what: &str| json!({ "do": what, "url": server.url, "id": "tiny", "label": "", "tokens": null });
+    set(&place, MODELS, &tiny("add_model"));
+    set(&place, MODELS, &pick(json!({ "model": "tiny" })));
+    set(&place, MODELS, &tiny("drop_model"));
+    let refused = place.post(&path, &json!({}));
+    assert_eq!(refused.status, 502);
+    assert!(
+        refused.body["error"]
+            .as_str()
+            .unwrap()
+            .contains("tiny is not there now"),
+        "{}",
+        refused.body
+    );
 }
 
 #[test]
