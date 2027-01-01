@@ -1,0 +1,27 @@
+.note {
+  display: grid;
+  gap: 10px;
+}
+
+/* What splitting would add, before it is added. */
+.note__list {
+  max-height: 180px;
+  overflow: auto;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.note__list ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.note__bar {
+  padding-left: 0;
+}
+
+.note__acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

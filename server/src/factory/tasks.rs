@@ -34,6 +34,14 @@ pub fn add(app: &Arc<Fennec>, project: &str, text: &str, to: &str) -> Result<(St
     }
 }
 
+/// Writes a task for each item of a list, for nobody yet.
+pub fn add_each(app: &Fennec, project: &str, text: &str) -> Result<()> {
+    let project = place(app, project)?;
+    change(app, |backlog| {
+        Ok(backlog.add_each(text, &project, now())?)
+    })
+}
+
 /// Gives a task to an agent, to a workflow or to a session. Gives the id of the conversation it starts.
 pub fn give(app: &Arc<Fennec>, id: &str, to: &str) -> Result<String> {
     let _one = lock(&GIVING);

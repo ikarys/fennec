@@ -7,6 +7,7 @@ use axum::extract::{Path, Query, State};
 use fennec_core::factory::agent::Change;
 use fennec_core::factory::backlog::Rewrite;
 use fennec_core::factory::team::{Edit, Team};
+use fennec_core::view::factory::listing::Listing;
 use fennec_core::view::factory::{Factory, Look};
 use fennec_core::view::launch::Launch;
 use serde::Deserialize;
@@ -47,6 +48,22 @@ pub struct Written {
     /// Who does it, as in `Given`. "" for nobody yet.
     #[serde(default)]
     to: String,
+}
+
+/// A text that may be a list of tasks.
+#[derive(Debug, Deserialize)]
+pub struct Pasted {
+    /// The text.
+    text: String,
+}
+
+/// A list of tasks.
+#[derive(Debug, Deserialize)]
+pub struct List {
+    /// The folder of all of them, "" for none.
+    project: String,
+    /// The list: a task for each item.
+    text: String,
 }
 
 /// Who a task is given to.
@@ -233,6 +250,19 @@ pub async fn write(State(app): App, Body(task): Body<Written>) -> Result<Json<Va
         Ok(json!({ "id": id, "work": work }))
     });
     written.await.map(Json)
+}
+
+/// What a text would add if it was split. Writes nothing.
+pub async fn split(Body(pasted): Body<Pasted>) -> Json<Listing> {
+    Json(Listing::of(&pasted.text))
+}
+
+/// Writes a task for each item of a list.
+pub async fn write_each(State(app): App, Body(list): Body<List>) -> Result<Json<Value>> {
+    act(app, move |app| {
+        tasks::add_each(app, &list.project, &list.text)
+    })
+    .await
 }
 
 /// Changes a task.

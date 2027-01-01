@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
 import { listen } from "../api/events";
-import { brain, build, makeBranch, makeEntry, makeItem, makeTree } from "../testing-items";
+import { brain, build, makeBranch, makeEntry, makeFactory, makeItem, makeTree } from "../testing-items";
 import { App } from "./App";
 
 vi.mock("../api/client");
@@ -377,4 +377,17 @@ test("a block of commands runs in the terminal, which opens beside and stays unt
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open a terminal" })));
   fireEvent.click(screen.getByRole("button", { name: "Hide the terminal" }));
   expect(screen.queryByRole("complementary", { name: "Terminal" })).toBeNull();
+});
+
+test("Q writes a note for the project of the open session, and Alt+Q while writing", async () => {
+  vi.mocked(api.getFactory).mockResolvedValue(makeFactory());
+  window.location.hash = "c_1";
+  await start();
+  await act(async () => void fireEvent.keyDown(document.body, { key: "q" }));
+  const project = screen.getByRole<HTMLSelectElement>("combobox", { name: "Project" });
+  expect(project.value).toBe(makeItem().project.folder);
+  await act(async () => void fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true })));
+  expect(screen.queryByRole("textbox", { name: "Note" })).toBeNull();
+  await act(async () => void fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "q", altKey: true }));
+  expect(screen.getByRole("textbox", { name: "Note" })).toBeTruthy();
 });

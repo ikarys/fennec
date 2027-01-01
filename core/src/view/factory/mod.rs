@@ -2,6 +2,7 @@
 
 mod board;
 pub mod kanban;
+pub mod listing;
 mod row;
 mod sheet;
 
