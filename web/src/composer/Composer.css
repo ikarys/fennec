@@ -55,5 +55,8 @@
 }
 
 .composer__leave {
+  display: flex;
+  gap: 4px;
+  align-items: center;
   color: var(--soft);
 }
