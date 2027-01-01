@@ -15,7 +15,7 @@ use serde::Serialize;
 use crate::error::{ApiError, Result};
 use crate::events::Events;
 use crate::stop::Stop;
-use crate::workspace::copies::Copies;
+use crate::workspace::copies::{Copies, THROWAWAY};
 use crate::workspace::tree;
 
 /// Largest folder that is copied, without what stays there.
@@ -103,6 +103,8 @@ impl Store {
                 } else {
                     tree::erase(&entry.path())
                 };
+            } else if entry.file_name().to_string_lossy().starts_with(THROWAWAY) {
+                let _ = tree::erase(&entry.path());
             }
             // An unreadable state is left alone on disk: hiding it beats losing it.
             let read = fs::read(&path)

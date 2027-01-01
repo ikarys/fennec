@@ -1,7 +1,7 @@
 /** What the server sends about the factory. The rules behind each field live in `fennec-core`, never here. */
 
 import type { Work } from "./step-types";
-import type { Brain, Pick, Project, Sign, StepMark, Tone } from "./types";
+import type { Brain, Pick, Project, Question, Sign, StepMark, Tone } from "./types";
 
 /** Someone who takes part: an agent, or the user. */
 export interface Face {
@@ -310,6 +310,25 @@ export interface Listing {
   titles: string[];
   /** What is left out, "" for nothing. */
   left: string;
+}
+
+/** A task made ready for an agent: what would take the place of its words. */
+export interface Refined {
+  title: string;
+  note: string;
+  /** What only the user can settle. */
+  questions: Question[];
+  /** What to know before giving it, "" for nothing. */
+  remark: string;
+}
+
+/** What changes in a task. What is absent stays. */
+export interface TaskChange {
+  title?: string;
+  note?: string;
+  project?: string;
+  /** What the user settled: it ends the note. */
+  settled?: { q: string; answer: string }[];
 }
 
 /** Everything the screen of the factory shows. */

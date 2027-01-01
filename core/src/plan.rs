@@ -403,7 +403,7 @@ pub fn read_path(raw: &Map<String, Value>, key: &str) -> String {
 
 /// A path as the user's folder knows it: the agent often writes it from the root of its own. "" for one that leads out of
 /// the folder: a model wrote it, and the page opens it.
-fn in_folder(path: &str) -> String {
+pub fn in_folder(path: &str) -> String {
     let path = path.trim();
     let path = path.strip_prefix("/work/").unwrap_or(path);
     let out = path.starts_with('/') || path.split(['/', '\\']).any(|part| part == "..");

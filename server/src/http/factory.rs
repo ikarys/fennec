@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::error::{ApiError, Result};
-use crate::factory::{clock, tasks, works};
+use crate::factory::{clock, refine, tasks, works};
 use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
@@ -71,6 +71,14 @@ pub struct List {
 pub struct Given {
     /// An agent, a workflow, or `session`.
     to: String,
+}
+
+/// How a task is to be made ready.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Wish {
+    /// What the user wants of it, "" for nothing in particular.
+    wish: String,
 }
 
 /// Where a task is dropped.
@@ -285,6 +293,18 @@ pub async fn give(
         Ok(json!({ "id": id, "work": work }))
     });
     given.await.map(Json)
+}
+
+/// Has a task made ready for an agent. Changes nothing: the user keeps what it gives, or not. A page that leaves stops it.
+pub async fn refine(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(wish): Body<Wish>,
+) -> Result<Json<Value>> {
+    let gone = refine::Gone::default();
+    let stop = gone.stop();
+    let refined = blocking(app, move |app| refine::ask(app, &id, &wish.wish, &stop)).await?;
+    Ok(Json(json!(refined)))
 }
 
 /// Drops a task on a column of the board.

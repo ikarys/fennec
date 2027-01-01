@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Line, Pile } from "../api/factory-types";
 import { listen } from "../api/events";
@@ -247,4 +247,56 @@ test("the page of a task: title, note, project, give", async () => {
   fireEvent.change(screen.getByRole("combobox", { name: "Who does it" }), { target: { value: "a1" } });
   await press("Give");
   expect(api.manage).toHaveBeenLastCalledWith("tasks/t1/give", { to: "a1" });
+});
+
+describe("a task made ready for an agent", () => {
+  const format = { tag: "Format", q: "Which format?", why: "", picture: "", options: [{ label: "CSV", why: "" }, { label: "JSON", why: "" }] };
+  const refined = { title: "Fix the cart", note: "Its total is wrong.", questions: [format, { ...format, q: "Since when?", options: [] }], remark: "Half of it is done." };
+  const open = async () => {
+    vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ task: makeTask("t1", { title: "fix teh cart" }) }));
+    await start("factory/task/t1");
+  };
+  const proposal = () => screen.queryByRole("region", { name: "Proposed task" });
+
+  test("is only proposed, until the user keeps it with their answers", async () => {
+    vi.mocked(api.refineTask).mockResolvedValue(refined);
+    await open();
+    fireEvent.change(screen.getByRole("textbox", { name: "What matters in it" }), { target: { value: "shorter" } });
+    await press("Refine");
+    expect(api.refineTask).toHaveBeenLastCalledWith("t1", "shorter", expect.any(AbortSignal));
+    expect(proposal()?.textContent).toContain("Half of it is done.");
+    expect(api.manage).not.toHaveBeenCalled();
+    await press("Discard");
+    expect(proposal()).toBeNull();
+    expect(api.manage).not.toHaveBeenCalled();
+    await press("Refine");
+    fireEvent.click(screen.getByRole("radio", { name: /JSON/ }));
+    await press("Use it");
+    const settled = [{ q: "Which format?", answer: "JSON" }, { q: "Since when?", answer: "" }];
+    expect(api.manage).toHaveBeenLastCalledWith("tasks/t1", { title: "Fix the cart", note: "Its total is wrong.", settled });
+    expect(proposal()).toBeNull();
+  });
+
+  test("takes what was just typed, and says why it failed", async () => {
+    vi.mocked(api.refineTask).mockRejectedValue(new Error("No model answers now"));
+    await open();
+    const title = screen.getByRole("textbox", { name: "Title" });
+    fireEvent.change(title, { target: { value: "fix the card" } });
+    fireEvent.blur(title);
+    await press("Refine");
+    expect(api.manage).toHaveBeenLastCalledWith("tasks/t1", { title: "fix the card" });
+    expect(vi.mocked(api.manage).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.refineTask).mock.invocationCallOrder[0] ?? 0);
+    expect(screen.getByRole("alert").textContent).toBe("No model answers now");
+  });
+
+  test("stops when the user asks, without an error", async () => {
+    vi.mocked(api.refineTask).mockImplementation(
+      (_id, _wish, signal) => new Promise((_, fail) => signal.addEventListener("abort", () => fail(new Error("aborted")))),
+    );
+    await open();
+    await press("Refine");
+    await press("Stop");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Refine" })).toBeTruthy();
+  });
 });

@@ -1,23 +1,26 @@
 import { useState } from "react";
-import type { Give, Line, TaskSheet } from "../api/factory-types";
+import type { Give, Line, Refined, TaskChange, TaskSheet } from "../api/factory-types";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Icon } from "../ui/Icon";
 import { GiveOptions } from "./GiveLine";
 import { LineState } from "./LineParts";
+import { RefineRow } from "./RefineRow";
 import "./TaskPage.css";
 
 /** Props for {@link TaskPage}. */
 export interface TaskPageProps {
   task: TaskSheet;
   give: Give;
-  onChange: (change: { title?: string; note?: string; project?: string }) => Promise<unknown>;
+  onChange: (change: TaskChange) => Promise<unknown>;
+  /** Has it made ready for an agent, as the user wishes. Changes nothing. */
+  onRefine: (wish: string, signal: AbortSignal) => Promise<Refined>;
   onGive: (to: string) => Promise<unknown>;
   onOpen: (line: Line) => void;
 }
 
 /** The page of a task: its words, where it belongs, where it stands, and who takes it. */
-export function TaskPage({ task, give, onChange, onGive, onOpen }: TaskPageProps) {
+export function TaskPage({ task, give, onChange, onRefine, onGive, onOpen }: TaskPageProps) {
   const [picked, setPicked] = useState("");
   // It is already for nobody.
   const takers = give.to.filter((one) => one.kind !== "later");
@@ -65,6 +68,7 @@ export function TaskPage({ task, give, onChange, onGive, onOpen }: TaskPageProps
           </Button>
         )}
       </div>
+      {task.movable && !task.done && <RefineRow onRefine={onRefine} onKeep={onChange} />}
       {task.movable && !task.done && (
         <div className="sheet__row">
           <b>Give to</b>

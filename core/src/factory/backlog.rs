@@ -77,6 +77,18 @@ pub struct Rewrite {
     pub note: Option<String>,
     /// The new project, `None` to keep it.
     pub project: Option<String>,
+    /// What the user settled, written at the end of the note.
+    pub settled: Vec<Settled>,
+}
+
+/// A question about a task, and what the user answers.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Settled {
+    /// The question.
+    pub q: String,
+    /// The answer, "" when there is none: it is then left out.
+    pub answer: String,
 }
 
 impl Todo {
@@ -167,6 +179,16 @@ impl Backlog {
         }
         if let Some(note) = rewrite.note {
             todo.note = note.trim().to_owned();
+        }
+        let answered = |one: &&Settled| !one.answer.trim().is_empty();
+        let settled = rewrite.settled.iter().filter(answered);
+        let lines: Vec<String> = settled
+            .map(|one| format!("- {} {}", one.q.trim(), one.answer.trim()))
+            .collect();
+        if !lines.is_empty() {
+            todo.note = format!("{}\n\n{}", todo.note, lines.join("\n"))
+                .trim()
+                .to_owned();
         }
         if let Some(project) = rewrite.project {
             todo.project = project;
@@ -428,6 +450,7 @@ mod tests {
                     title: Some("  Fix   the   bug  ".into()),
                     note: Some("  Do it now  ".into()),
                     project: Some("/p/shop".into()),
+                    ..Rewrite::default()
                 },
             )
             .unwrap();
@@ -462,6 +485,24 @@ mod tests {
             )
             .unwrap();
         assert!(backlog.todo(&id).unwrap().title.chars().count() <= TITLE_WIDTH);
+    }
+
+    #[test]
+    fn what_the_user_settles_ends_the_note() {
+        let mut backlog = Backlog::default();
+        let id = backlog.add("Export", "", 1.0).unwrap();
+        let settle = |q: &str, answer: &str| Settled {
+            q: q.into(),
+            answer: answer.into(),
+        };
+        let rewrite = Rewrite {
+            note: Some("As a file.".into()),
+            settled: vec![settle("Which format?", " CSV "), settle("Where?", " ")],
+            ..Rewrite::default()
+        };
+        backlog.change(&id, rewrite).unwrap();
+        let note = &backlog.todo(&id).unwrap().note;
+        assert_eq!(note, "As a file.\n\n- Which format? CSV");
     }
 
     #[test]

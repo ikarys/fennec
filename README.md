@@ -333,6 +333,10 @@ A session can follow a workflow too: [how](#a-workflow-in-a-session).
 - **A quick note** (`q` on any screen, `Alt Q` while you write) is a task for nobody yet, in the project you are in.
   Closing the window keeps what you typed. Paste a Markdown list, and it also offers one task for each item: what is
   under an item goes with it, and what is ticked is left out.
+- **Refine**, on the page of a task, makes it ready for an agent, without starting it. The model of new sessions reads a
+  copy of the project, and proposes a title and a note: what is wanted, where to look, when it is finished, what not to
+  touch. It asks you what only you can settle, and says so when the task is done already or is several in one. Nothing
+  is replaced until you press "Use it".
 - The tasks are a list by project, or columns: to do, under way, for you, done. "Clean" puts what is done out of sight,
   in the project you look at or in all of them: nothing is removed. Add a column with who takes what you drop there: an
   agent, several (the first one free takes it), or a workflow.

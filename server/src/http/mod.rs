@@ -92,6 +92,7 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/tasks/each", post(factory::write_each))
         .route("/tasks/{id}", post(factory::rewrite))
         .route("/tasks/{id}/give", post(factory::give))
+        .route("/tasks/{id}/refine", post(factory::refine))
         .route("/tasks/{id}/drop", post(factory::drop_on))
         .route("/tasks/{id}/done", post(factory::tick))
         .route("/tasks/{id}/remove", post(factory::forget))
