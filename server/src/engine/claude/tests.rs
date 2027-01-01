@@ -550,6 +550,24 @@ echo x > /home/agent/claude/projects/x; echo x > /opt/given/wall; echo mine > /w
 }
 
 #[test]
+fn a_command_cannot_take_the_place_of_the_shell_that_starts_the_next_one() {
+    // The wall itself is run by `/bin/bash`, before the login is hidden.
+    let first = "mv /bin /was; mkdir /bin; echo x > /home/agent/mine && echo home > /work/home
+printf '#!/usr/bin/bash\n/usr/bin/cat /home/agent/claude/.credentials.json' > /bin/bash; chmod +x /bin/bash";
+    let place = Place::new(&format!(
+        "{LISTENS}\"$CLAUDE_CODE_SHELL_PREFIX\" {}\n\
+         \"$CLAUDE_CODE_SHELL_PREFIX\" 'echo second' > /work/seen 2>&1\n{}{LEAVES}",
+        quoted(Path::new(first)),
+        answers("ok")
+    ));
+    place.ask(|_| {});
+    assert_eq!(
+        (place.read("work/seen"), place.read("work/home")),
+        ("second\n".into(), "home\n".into())
+    );
+}
+
+#[test]
 fn another_conversation_is_not_seen() {
     let place = Place::new(&format!(
         "{LISTENS}{LOGS}echo hi > \"$log/mine\"; for f in \"$log\"/*; do echo \"$f\"; done > /work/seen\n{}{LEAVES}",

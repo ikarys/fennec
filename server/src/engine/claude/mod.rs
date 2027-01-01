@@ -172,6 +172,7 @@ impl Claude {
             kept: &command::kept(&self.home, sessions),
             emptied: &command::emptied(),
             shown: &shown,
+            sealed: true,
         };
         let mut command = self.sandbox.command(work, mounts);
         command.args(command::program());

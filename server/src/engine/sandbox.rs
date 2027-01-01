@@ -45,6 +45,9 @@ pub struct Mounts<'a> {
     pub emptied: &'a [String],
     /// What it only reads.
     pub shown: &'a [(PathBuf, String)],
+    /// Nothing can take the place of the folders of the system, `/bin` for one: a program in there holds a login, and
+    /// what the agent puts there would run on its side of the wall.
+    pub sealed: bool,
 }
 
 impl Sandbox {
@@ -99,7 +102,7 @@ impl Sandbox {
         let mut command = Command::new("bwrap");
         command.args(["--unshare-pid", "--unshare-ipc"]);
         system(&mut command);
-        command.args(["--dir", HOME]);
+        command.args(["--tmpfs", HOME]);
         if let Ok(names) = std::fs::canonicalize("/etc/resolv.conf") {
             command.arg("--ro-bind-try").arg(&names).arg(&names);
         }
@@ -115,6 +118,10 @@ impl Sandbox {
         }
         for (here, inside) in mounts.shown {
             command.arg("--ro-bind").arg(here).arg(inside);
+        }
+        if mounts.sealed {
+            // The root alone: what is mounted under it stays as it is.
+            command.args(["--remount-ro", "/"]);
         }
         command
             .args([
