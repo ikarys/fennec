@@ -25,6 +25,17 @@ The script checks the latest release, puts it in `~/.local/bin` and starts it as
 how to read the address to open. That address ends with a key that each browser needs once: without it, what the agent
 runs could use the page in your place. The key stays the same, in `key` of the data folder.
 
+The service is driven with `fennec service` and one of these words:
+
+| Word | Does |
+|---|---|
+| `status` | Says whether it is installed, whether it runs, and where. Its exit code is 0 when it runs, 3 when it is stopped, 4 when it is not installed |
+| `start`, `stop`, `restart` | What they say |
+| `install` | Writes the service for this binary, with the `PATH` of your shell, and starts it, now and at each login. A service that exists is left as it is |
+| `uninstall` | Stops it and removes its file, never your data nor the program. A file that you changed is left in place, and it says so |
+
+It needs systemd with a user session. Without one, run `fennec serve`.
+
 **Coming from version 0.11 or before?** This is another program, written from scratch, on another port: 4780. It does
 not read the sessions and settings of the first one, which stay in `~/.local/share/fennec`. Its last state is on the
 branch [`legacy`](https://github.com/ikarys/fennec/tree/legacy), and `FENNEC_VERSION=v0.11.0` before `sh` installs it
