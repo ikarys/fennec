@@ -9,7 +9,7 @@ vi.mock("../api/client");
 
 const here = { id: "c_0a", folder: "" };
 const state: ComposerState = {
-  placeholder: "Say what you want", next: "", next_files: [], leave: "", waiting: [], can_stop: false, can_hand_over: true, wants_words: false, unfinished: "",
+  placeholder: "Say what you want", next: "", next_files: [], leave: "", can_hurry: false, waiting: [], can_stop: false, can_hand_over: true, wants_words: false, unfinished: "",
 };
 /** A file as the agent was handed it. */
 const handed = (name: string): Handed => ({ path: `.fennec/${name}`, name, kind: name.endsWith(".png") ? "picture" : "file" });
@@ -18,7 +18,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onSend = vi.fn<(text: string, files: string[]) => Promise<boolean>>().mockResolvedValue(sent);
   const onMove = vi.fn<(step: 1 | -1) => void>();
   const onUnsay = vi.fn<(at: number) => Promise<boolean>>().mockResolvedValue(true);
-  const onHurry = vi.fn<(at: number) => Promise<unknown>>().mockResolvedValue(undefined);
+  const onHurry = vi.fn<(at?: number) => Promise<unknown>>().mockResolvedValue(undefined);
   const onGoOn = vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
   const onHandOver = vi.fn<(text: string, files: string[], flow: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onNew = vi.fn<() => void>();
@@ -406,4 +406,10 @@ test("a file that starts a session takes what was typed before it there", async 
   expect(localStorage.getItem("draft c_0a")).toBeNull();
   localStorage.removeItem("draft c_new");
   localStorage.removeItem("files c_new");
+});
+
+test("the notes left to a work can be sent at once, when they can", async () => {
+  const { onHurry } = setup({ leave: "Noted.", can_hurry: true });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send now" })));
+  expect(onHurry.mock.calls).toEqual([[]]);
 });

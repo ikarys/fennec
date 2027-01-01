@@ -421,6 +421,8 @@ export interface ComposerState {
   next: string;
   next_files: Handed[];
   leave: string;
+  /** The step of a work can be stopped for the notes left to it. */
+  can_hurry: boolean;
   /** What was said while it works, and not read yet. */
   waiting: Waiting[];
   can_stop: boolean;

@@ -51,8 +51,8 @@ export interface ComposerProps {
   onStop: () => Promise<unknown>;
   /** Takes back a message that waits, named by its time; resolves to whether it was still time. */
   onUnsay: (at: number) => Promise<boolean>;
-  /** Stops what runs to send a message that waits, named by its time. */
-  onHurry: (at: number) => Promise<unknown>;
+  /** Stops what runs for a message that waits, named by its time, or for the notes left to a work when none is named. */
+  onHurry: (at?: number) => Promise<unknown>;
   /** Hands the work over, with what is written, to a workflow or to the agent alone (""); resolves to whether it went. */
   onHandOver: (text: string, files: string[], flow: string) => Promise<boolean>;
   /** Lets a team that was stopped go on. */
@@ -159,6 +159,11 @@ export function Composer(props: ComposerProps) {
       {state.leave !== "" && (
         <p className="composer__leave" aria-live="polite">
           {state.leave}
+          {state.can_hurry && (
+            <Button kind="icon" title="Send now" onPress={() => onHurry()}>
+              <Icon name="send" />
+            </Button>
+          )}
         </p>
       )}
       {!closed && brain !== null && brain.note !== "" && (

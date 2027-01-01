@@ -18,6 +18,8 @@ pub struct Composer<'a> {
     pub next_files: Vec<Handed>,
     /// What happens if the user leaves now, "" when it depends on them.
     pub leave: &'static str,
+    /// The step of a work can be stopped for the notes left to it.
+    pub can_hurry: bool,
     /// What was said while it works, and not read yet.
     pub waiting: Vec<Wait<'a>>,
     /// Something can be stopped.
@@ -81,6 +83,7 @@ impl<'a> Composer<'a> {
         let leave = match (c.phase, c.unread_notes().is_empty()) {
             (Phase::Queued | Phase::Working, true) => "You can leave, this page will call you.",
             (Phase::Queued, _) => "Noted. It will read it when it starts.",
+            (Phase::Working, _) if c.rush => "It stops its step to read you, then goes on.",
             // Its last words or a check may run: then there is no step left to read it after.
             (Phase::Working, _) if more => {
                 "Noted. It will read it after this step, or with the next task."
@@ -104,6 +107,7 @@ impl<'a> Composer<'a> {
             next: next.into(),
             next_files,
             leave,
+            can_hurry: c.can_hurry_notes(),
             waiting: waiting
                 .map(|Waiting { text, at, now, .. }| {
                     let (text, files) = handed::split(text);
@@ -192,6 +196,16 @@ mod tests {
                 .leave
                 .ends_with("the next task.")
         );
+        let left = |c: &mut Conversation| {
+            noted(c);
+            c.busy = true;
+        };
+        assert!(composer(Phase::Working, left).can_hurry);
+        let rushed = composer(Phase::Working, |c| {
+            left(c);
+            c.hurry_notes().unwrap();
+        });
+        assert!(!rushed.can_hurry && rushed.leave.starts_with("It stops its step"));
         let read = |c: &mut Conversation| {
             noted(c);
             c.read_notes();
@@ -262,7 +276,7 @@ mod tests {
         }
         let framing = composer(Phase::Framing, answers);
         assert_eq!(framing.waiting[0].when, "read once the plan is written");
-        assert!(!framing.waiting[0].can_hurry);
+        assert!(framing.waiting[0].can_hurry && !framing.can_hurry);
         assert!(composer(Phase::Chat, answers).waiting[0].can_hurry);
         let hurried = composer(Phase::Chat, |c| {
             answers(c);

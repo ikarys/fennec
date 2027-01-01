@@ -209,11 +209,29 @@ fn what_is_said_while_a_plan_is_written_corrects_it() {
         c["composer"]["waiting"][0]["when"],
         "read once the plan is written"
     );
-    let at = json!({ "at": c["composer"]["waiting"][0]["at"] });
-    let hurry = place.post(&format!("/api/conversations/{id}/hurry"), &at);
-    assert_eq!(hurry.status, 409, "a plan is not stopped for a correction");
     go.send(()).unwrap();
     let c = place.until(&id, |c| c["sheet"]["frame"]["goal"] == "blue");
     assert_eq!(c["phase"], "ready");
     assert!(place.prompts()[1].starts_with("in blue"));
+}
+
+#[test]
+fn a_plan_is_written_again_at_once_with_a_message_in_a_hurry() {
+    let place = Place::new();
+    let id = place.conversation("");
+    place.does(|_, stop| {
+        stop.wait(Duration::from_secs(20));
+        Err("cut".into())
+    });
+    place.says(json!({ "goal": "blue", "proof": "p" }).to_string());
+    place.hand_over(&id);
+    let c = say(&place, &id, "in blue");
+    let wait = &c["composer"]["waiting"][0];
+    assert_eq!(wait["can_hurry"], true);
+    place.act(&id, "hurry", &json!({ "at": wait["at"] }));
+    let c = place.until(&id, |c| c["phase"] == "ready");
+    assert_eq!(c["sheet"]["frame"]["goal"], "blue");
+    assert!(log(&c).contains(&"in blue") && !log(&c).contains(&"Stopped."));
+    let prompts = place.prompts();
+    assert!(prompts.len() == 2 && prompts[1].contains("while you wrote the plan: in blue"));
 }
