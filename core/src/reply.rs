@@ -4,6 +4,8 @@ use std::ops::Range;
 
 use serde_json::{Map, Value};
 
+use crate::memory::Offered;
+
 /// What a model answers instead of starting big work: it wants to be asked for a plan.
 pub const HANDOFF: &str = "[[HANDOFF]]";
 
@@ -11,6 +13,11 @@ pub const HANDOFF: &str = "[[HANDOFF]]";
 const NEXT: &str = "[[NEXT:";
 /// Longest next message worth offering: it has to be read at a glance.
 const NEXT_WIDTH: usize = 140;
+
+/// What opens a fact a model proposes to keep for the next sessions.
+const KEEP: &str = "[[KEEP";
+/// The most facts taken from one answer.
+const MOST_KEPT: usize = 12;
 
 /// What opens an object, the way models write it.
 const JSON: &str = "```json";
@@ -62,10 +69,28 @@ pub fn next_step(text: &str) -> (String, String) {
     (format!("{}{rest}", &text[..start]).trim().to_owned(), next)
 }
 
+/// Tells an answer from the facts it proposes to keep for the next sessions.
+pub fn to_keep(text: &str) -> (String, Vec<Offered>) {
+    let (mut said, mut rest, mut offers) = (String::new(), text, Vec::new());
+    while let Some(start) = rest.find(KEEP) {
+        let after = &rest[start + KEEP.len()..];
+        // It sometimes forgets to close it: the line then ends it.
+        let line = after.find('\n').unwrap_or(after.len());
+        let end = after[..line].find("]]");
+        offers.extend(Offered::read(&after[..end.unwrap_or(line)]));
+        said += &rest[..start];
+        rest = &after[end.map_or(line, |end| end + "]]".len())..];
+    }
+    said += rest;
+    offers.dedup();
+    offers.truncate(MOST_KEPT);
+    (said.trim().to_owned(), offers)
+}
+
 /// The part of an answer still being written that is for the user. It stops before what is written for Fennec, even when
 /// only its beginning has come.
 pub fn showable(text: &str) -> &str {
-    let marks = [HANDOFF, NEXT]
+    let marks = [HANDOFF, NEXT, KEEP]
         .into_iter()
         .filter_map(|mark| text.find(mark));
     let end = marks.chain(for_us(text)).min().unwrap_or(text.len());
@@ -76,7 +101,10 @@ pub fn showable(text: &str) -> &str {
             .into_iter()
             .find(|size| text.ends_with(&mark[..*size]))
     };
-    let held = [HANDOFF, NEXT, JSON].into_iter().filter_map(begun).max();
+    let held = [HANDOFF, NEXT, KEEP, JSON]
+        .into_iter()
+        .filter_map(begun)
+        .max();
     text[..text.len() - held.unwrap_or_default()].trim()
 }
 
@@ -191,6 +219,24 @@ fn items<'a>(map: &'a Map<String, Value>, key: &str) -> &'a [Value] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_facts_to_keep_leave_the_answer() {
+        let said = "Done.\n\n[[KEEP images (Klein): no oil painting]]\n[[KEEP me: short answers\n[[NEXT: go on]]";
+        let (text, offers) = to_keep(said);
+        assert_eq!(next_step(&text), ("Done.".into(), "go on".into()));
+        let told: Vec<_> = offers.iter().map(|one| (&*one.place, &*one.text)).collect();
+        assert_eq!(
+            told,
+            [("images", "no oil painting"), ("me", "short answers")]
+        );
+        assert_eq!(to_keep("a [[KEEP nothing]] b"), ("a  b".into(), Vec::new()));
+        let many = "[[KEEP me: x]] [[KEEP me: y]]".repeat(20);
+        assert_eq!(to_keep(&many).1.len(), MOST_KEPT);
+        for begun in ["Done. [[KE", "Done. [[KEEP me: sho"] {
+            assert_eq!(showable(begun), "Done.");
+        }
+    }
 
     #[test]
     fn the_last_block_wins_over_the_braces_around_it() {

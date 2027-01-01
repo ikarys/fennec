@@ -9,6 +9,7 @@ use crate::changes::Change;
 use crate::command::{self, Piece, Words};
 use crate::factory::job::Job;
 use crate::handed;
+use crate::memory::Offered;
 use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, Task, TaskStatus};
 use crate::prepared::Prepared;
@@ -109,6 +110,9 @@ pub struct Message {
     /// Files went in the folder without a question, because the user chose so for this session.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unasked: bool,
+    /// What the agent proposes to keep for the next sessions.
+    #[serde(default, rename = "_keeps", skip_serializing_if = "Vec::is_empty")]
+    pub keeps: Vec<Offered>,
 }
 
 impl Message {
@@ -126,6 +130,7 @@ impl Message {
             midway: false,
             summed: false,
             unasked: false,
+            keeps: Vec::new(),
         }
     }
 
@@ -287,6 +292,10 @@ pub struct Conversation {
     /// Only this much of the session still holds, in bytes: the user went back. The next turn starts a new one from it.
     #[serde(rename = "_session_length", skip_serializing_if = "Option::is_none")]
     pub session_length: Option<u64>,
+    /// What its agent is told of the memory of the user, as it was at the first turn: what a model server read already
+    /// stays word for word.
+    #[serde(rename = "_remembers", skip_serializing_if = "Option::is_none")]
+    pub remembers: Option<String>,
     /// The number of its next step.
     #[serde(rename = "_next_step")]
     pub next_step: u64,
@@ -401,6 +410,32 @@ impl Conversation {
     /// Adds a message to the log.
     pub fn say(&mut self, role: Role, text: impl Into<String>, now: f64) {
         self.messages.push(Message::new(role, text, now));
+    }
+
+    /// A fact the agent proposed to keep, in what it said at this time, and that still waits for the user.
+    pub fn offer(&mut self, said_at: f64, text: &str) -> Result<&mut Offered, Refused> {
+        let offers = self
+            .messages
+            .iter_mut()
+            .filter(|message| message.at.total_cmp(&said_at).is_eq())
+            .flat_map(|message| &mut message.keeps);
+        let mut waiting = offers.filter(|offer| !offer.kept);
+        waiting
+            .find(|offer| offer.text == text)
+            .ok_or(Refused("this is no longer proposed"))
+    }
+
+    /// The user does not want it kept.
+    pub fn decline(&mut self, said_at: f64, text: &str) -> Result<(), Refused> {
+        self.offer(said_at, text)?;
+        for message in &mut self.messages {
+            if message.at.total_cmp(&said_at).is_eq() {
+                message
+                    .keeps
+                    .retain(|offer| offer.kept || offer.text != text);
+            }
+        }
+        Ok(())
     }
 
     /// Says what went wrong, in words made to be read.
@@ -919,6 +954,22 @@ mod tests {
             options: vec![Choice::default()],
             ..Task::default()
         }
+    }
+
+    #[test]
+    fn what_is_proposed_is_kept_or_declined_once() {
+        let mut c = conversation(Phase::Chat);
+        c.say(Role::Agent, "Noted", 2.0);
+        let offer = |text: &str| Offered {
+            text: text.into(),
+            ..Offered::default()
+        };
+        c.messages[0].keeps = vec![offer("one"), offer("two")];
+        assert!(c.offer(1.0, "one").is_err() && c.offer(2.0, "three").is_err());
+        c.offer(2.0, "one").unwrap().kept = true;
+        assert!(c.offer(2.0, "one").is_err() && c.decline(2.0, "one").is_err());
+        c.decline(2.0, "two").unwrap();
+        assert_eq!(c.messages[0].keeps.len(), 1);
     }
 
     #[test]

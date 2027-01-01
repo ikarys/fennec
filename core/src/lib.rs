@@ -14,6 +14,7 @@ pub mod library;
 pub mod live;
 pub mod machine;
 pub mod mcp;
+pub mod memory;
 pub mod mind;
 pub mod past;
 pub mod plan;
