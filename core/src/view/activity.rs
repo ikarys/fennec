@@ -130,6 +130,13 @@ impl<'a> Doing<'a> {
             }
             "glob" | "grep" => Self::on(Kind::Search, "Looking for", "Looked for", what.to_owned())
                 .brief("Searching the files"),
+            "agent" => Self::on(
+                Kind::Ask,
+                "A helper works on",
+                "A helper worked on",
+                what.to_owned(),
+            )
+            .brief("A helper works on a part"),
             "draw" => Self::whole(Kind::Draw, "Making a picture", "Made a picture"),
             THINK => Self::whole(Kind::Think, "Thinking", "Thought"),
             COMPACT => Self::whole(
@@ -262,6 +269,7 @@ mod tests {
             ("web_fetch http://x", "Reading a web page"),
             ("think", "Thinking"),
             ("compact", "Summing up the conversation"),
+            ("agent Check it", "A helper works on a part"),
             ("draw a fox", "Making a picture"),
             ("Preparing the frame", "Preparing the frame"),
         ] {

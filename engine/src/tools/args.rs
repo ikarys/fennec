@@ -6,7 +6,10 @@ use serde_json::{Map, Value};
 const SUBJECTS: [&str; 6] = ["command", "path", "pattern", "query", "url", "prompt"];
 /// Other names models give to an argument.
 const ALIASES: [(&str, &[&str]); 5] = [
-    ("path", &["file_path", "filePath", "file", "filename"]),
+    (
+        "path",
+        &["file_path", "filePath", "file", "filename", "notebook_path"],
+    ),
     ("old", &["old_string", "oldString", "old_text"]),
     ("new", &["new_string", "newString", "new_text"]),
     ("all", &["replace_all", "replaceAll"]),

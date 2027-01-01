@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
 use crate::config::Config;
+use crate::engine::agent::Agent;
 use crate::engine::sandbox::View;
 use crate::engine::{Ask, Checked, Engine, Hear, Reply, process};
 use crate::factory::waking;
@@ -65,6 +66,10 @@ pub struct Script {
     lent: Mutex<Vec<Vec<String>>>,
     /// How many tokens its sessions hold, 15 until it is said.
     context: Mutex<Option<u64>>,
+    /// The agents that are programs of their own.
+    agents: Mutex<Vec<Agent>>,
+    /// The ones that were asked again what they offer.
+    looked: Mutex<Vec<String>>,
 }
 
 impl Engine for Script {
@@ -161,6 +166,19 @@ impl Engine for Script {
         // As long as the turns it went through, for a script that is asked by one conversation.
         Some(session.map_or(0, |_| lock(&self.sessions).len() as u64))
     }
+
+    fn agents(&self) -> Vec<Agent> {
+        lock(&self.agents).clone()
+    }
+
+    fn look_again(&self, agent: &str) {
+        lock(&self.looked).push(agent.into());
+    }
+
+    fn door(&self, agent: &str, comes_in: bool) -> Option<String> {
+        let known = self.agents().iter().any(|one| one.id == agent);
+        known.then(|| format!("echo {agent} $(({} + 40)); false", 1 + u8::from(comes_in)))
+    }
 }
 
 /// Ends the app it shows once dropped, as Fennec does when it leaves: it would outlive the tests.
@@ -251,6 +269,7 @@ impl Place {
             usual: vec![models],
             image_model: String::new(),
             context: Some(1),
+            path: Vec::new(),
         };
         let app = Fennec::open(config, Arc::clone(&script) as Arc<dyn Engine>).unwrap();
         app.start();
@@ -312,6 +331,16 @@ impl Place {
     /// Its sessions hold this many tokens from now on.
     pub fn holds(&self, tokens: u64) {
         *lock(&self.script.context) = Some(tokens);
+    }
+
+    /// There is an agent that is a program of its own, in the place of the one there was.
+    pub fn has_agent(&self, agent: Agent) {
+        *lock(&self.script.agents) = vec![agent];
+    }
+
+    /// The agents that were asked again what they offer.
+    pub fn looked(&self) -> Vec<String> {
+        lock(&self.script.looked).clone()
     }
 
     /// The model answers, or not.

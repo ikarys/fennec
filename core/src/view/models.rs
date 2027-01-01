@@ -25,6 +25,8 @@ pub struct ModelsView {
     pub apart: bool,
     /// The servers, in the order they are asked, with their models.
     pub servers: Vec<ServerLine>,
+    /// The agents that are programs of their own, with their models.
+    pub agents: Vec<AgentLine>,
     /// Addresses to propose for one more.
     pub public: Vec<Pick>,
     /// The one that makes pictures.
@@ -135,6 +137,61 @@ impl ServerLine {
     }
 }
 
+/// Whether an agent that is a program of its own can work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    /// It is not installed.
+    Missing,
+    /// It waits for the user to log in.
+    LoggedOut,
+    /// It can.
+    Ready,
+}
+
+/// An agent that is a program of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AgentLine {
+    /// What it is known by.
+    pub id: String,
+    /// What the user calls it.
+    pub name: String,
+    /// How it is, in words.
+    pub standing: String,
+    /// What there is to do about its login: "in", "out", or "" for nothing.
+    pub login: &'static str,
+    /// Its models, once it can work.
+    pub models: Vec<ModelLine>,
+}
+
+impl AgentLine {
+    /// Says how it is.
+    pub fn new(id: &str, name: &str, standing: Standing, models: Vec<ModelLine>) -> Self {
+        let (words, login) = match standing {
+            Standing::Missing => ("Not installed on this machine".into(), ""),
+            Standing::LoggedOut => ("Installed, waits for you to log in".into(), "in"),
+            Standing::Ready if models.is_empty() => {
+                ("Logged in, but it tells no model".into(), "out")
+            }
+            Standing::Ready => (
+                format!("Logged in, {}", plural(models.len(), "model")),
+                "out",
+            ),
+        };
+        Self {
+            id: id.into(),
+            name: name.into(),
+            standing: words,
+            login,
+            // What it had before stays known to Fennec, but there is nothing to set about it.
+            models: if standing == Standing::Ready {
+                models
+            } else {
+                Vec::new()
+            },
+        }
+    }
+}
+
 /// A model that can be talked to.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct ModelLine {
@@ -224,6 +281,19 @@ mod tests {
         assert_eq!(line(&[], false, Some(Trouble::Shut)), "It asks for a key");
         assert!(line(&[], true, Some(Trouble::Shut)).contains("refuses the key"));
         assert!(line(&[true], true, Some(Trouble::NoList)).contains("by hand"));
+    }
+
+    #[test]
+    fn an_agent_says_what_it_waits_for() {
+        let line = |standing, models| AgentLine::new("a", "A", standing, models);
+        let one = || vec![ModelLine::default()];
+        let said = |line: AgentLine| (line.standing, line.login, line.models.len());
+        let logged = "Logged in, 1 model".to_owned();
+        assert_eq!(said(line(Standing::Ready, one())), (logged, "out", 1));
+        assert_eq!(line(Standing::Ready, Vec::new()).login, "out");
+        let waits = line(Standing::LoggedOut, one());
+        assert_eq!((waits.login, waits.models.len()), ("in", 0));
+        assert_eq!(line(Standing::Missing, one()).login, "");
     }
 
     #[test]

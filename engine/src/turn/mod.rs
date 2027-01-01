@@ -52,7 +52,7 @@ const MARGIN: u64 = 1_000;
 /// What the result of a call starts with when nothing was done.
 const REFUSED: &str = "Error: ";
 /// Longest line said about a tool.
-const STEP_WIDTH: usize = 160;
+pub const STEP_WIDTH: usize = 160;
 
 /// Why a turn has no answer.
 #[derive(Debug, thiserror::Error)]
@@ -320,6 +320,6 @@ fn refused(why: &str) -> Output {
 }
 
 /// Milliseconds since a moment.
-fn millis(since: Instant) -> u64 {
+pub fn millis(since: Instant) -> u64 {
     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }

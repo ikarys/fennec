@@ -19,6 +19,16 @@ pub const CONTEXT: u64 = 200_000;
 /// Longest wait for a model to be loaded.
 const LOADING: Duration = Duration::from_secs(1800);
 
+/// What runs the turns of a model.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Runner {
+    /// Our engine, which asks a server for it.
+    #[default]
+    Own,
+    /// Claude Code, which has its own models.
+    Claude,
+}
+
 /// The model the engine asks for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Model {
@@ -36,6 +46,8 @@ pub struct Model {
     pub holds: Option<u64>,
     /// It can look at pictures. `None` when its list does not tell.
     pub sees: Option<bool>,
+    /// What runs its turns.
+    pub runner: Runner,
 }
 
 /// How many tokens a model holds, as its line in the list of its server says. `None` when it does not.
@@ -114,6 +126,9 @@ impl Model {
 
     /// Whether the server answers. One that only lets the owner of a key in does, when it says no: waiting changes nothing.
     pub fn reachable(&self) -> bool {
+        if self.runner != Runner::Own {
+            return true;
+        }
         match listed::list(self.caller(), &self.url) {
             Ok(_) => true,
             Err(Trouble::Silent) => false,
@@ -130,6 +145,14 @@ impl Model {
                 reachable: true,
                 ..Status::default()
             };
+            if self.runner != Runner::Own {
+                // It sums its conversations up by itself: our own limit is not its.
+                return Status {
+                    context: self.holds,
+                    tight: self.holds.map(fennec_engine::turn::tight),
+                    ..status
+                };
+            }
             return status.holding(self.holds);
         }
         let answer = self.list();

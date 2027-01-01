@@ -32,6 +32,8 @@ pub const DRAW_RULES: &str = include_str!("../prompts/draw_rules.md");
 pub const LOCAL_MODEL: &str = include_str!("../prompts/local_model.md");
 /// The same, when it is opened by a key or on the Internet.
 pub const LENT_MODEL: &str = include_str!("../prompts/lent_model.md");
+/// What is said of the model of an agent that is a program of its own.
+pub const OUTSIDE_AGENT: &str = include_str!("../prompts/outside_agent.md");
 /// More rules, when a browser is there to look at pages.
 pub const LOOK_RULES: &str = include_str!("../prompts/look_rules.md");
 /// The user's own instructions for a project, after the rules.

@@ -43,7 +43,7 @@ impl Count {
 }
 
 /// The parts of what the model reads, without the empty ones.
-fn parts(entries: &[Entry], around: Around) -> Vec<Part> {
+pub fn parts(entries: &[Entry], around: Around) -> Vec<Part> {
     let mut all: BTreeMap<Kind, Count> = BTreeMap::new();
     let mut tools: BTreeMap<&str, Count> = BTreeMap::new();
     let mut names: HashMap<&str, &str> = HashMap::new();

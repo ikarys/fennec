@@ -72,10 +72,20 @@ fn efforts(mind: &Mind, model: &Known, open: bool) -> Vec<Pick> {
     picks
 }
 
+/// Why a model cannot answer when only the user can change it.
+pub fn locked(model: &Known) -> String {
+    format!(
+        "{} cannot work now: log in to it again in Settings, under Models.",
+        model.from
+    )
+}
+
 /// What is waited for before a model answers.
 fn note(model: &Known) -> String {
     if model.up {
         String::new()
+    } else if model.locked {
+        locked(model)
     } else {
         format!("{} is not loaded: it loads first.", model.label)
     }
@@ -112,6 +122,10 @@ mod tests {
         assert_eq!(told(&view.models), "[glimmer] qwen");
         assert_eq!(told(&view.efforts), "low [medium] high xhigh");
         assert_eq!(view.note, "Glimmer is not loaded: it loads first.");
+        let mut agents = two();
+        (agents[0].locked, agents[0].from) = (true, "Helper".into());
+        let view = MindView::of_session(&mind("glimmer", ""), &agents);
+        assert!(view.note.starts_with("Helper cannot work now"));
     }
 
     #[test]

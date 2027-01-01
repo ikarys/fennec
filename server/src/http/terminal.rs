@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::broadcast::error::RecvError;
 
-use crate::error::Result;
+use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
@@ -80,6 +80,24 @@ pub async fn show(
     socket: WebSocketUpgrade,
 ) -> Result<Response> {
     let terminal = blocking(app, move |app| app.machine.terminals.open(app, &id)).await?;
+    Ok(socket.on_upgrade(|socket| link(terminal, socket)))
+}
+
+/// Shows the terminal where the user logs in to an agent, or out of it.
+pub async fn door(
+    State(app): State<Arc<Fennec>>,
+    Path((agent, way)): Path<(String, String)>,
+    socket: WebSocketUpgrade,
+) -> Result<Response> {
+    let comes_in = match way.as_str() {
+        "in" => true,
+        "out" => false,
+        _ => return Err(ApiError::missing("there is no such way")),
+    };
+    let terminal = blocking(app, move |app| {
+        app.machine.terminals.door(app, &agent, comes_in)
+    })
+    .await?;
     Ok(socket.on_upgrade(|socket| link(terminal, socket)))
 }
 

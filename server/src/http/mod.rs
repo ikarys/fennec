@@ -132,6 +132,10 @@ fn router(app: Arc<Fennec>) -> Router {
             "/api/settings/mcp",
             get(settings::servers).post(settings::edit_mcp),
         )
+        .route(
+            "/api/settings/agents/{agent}/{way}/terminal",
+            get(terminal::door),
+        )
         .route("/api/settings/mcp/connect", post(settings::connect_mcp))
         .route("/api/settings/mcp/finish", post(settings::finish_mcp))
         .route(

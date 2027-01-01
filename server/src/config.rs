@@ -20,6 +20,8 @@ pub struct Config {
     pub usual: Vec<String>,
     /// The model that makes pictures, when its server does not say so. "" to let the user say.
     pub image_model: String,
+    /// Folders where the agents that are programs of the user are looked for. Empty for none.
+    pub path: Vec<PathBuf>,
     /// How many tokens a model holds, when its server does not say.
     pub context: Option<u64>,
 }
@@ -48,6 +50,12 @@ impl Config {
             usual: addresses(USUAL),
             image_model: text("FENNEC_IMAGE_MODEL", ""),
             context: context.transpose()?,
+            path: std::env::var_os("PATH")
+                .iter()
+                .flat_map(std::env::split_paths)
+                // Where their installers put them, which a service does not have in its `PATH`.
+                .chain([home.join(".local/bin")])
+                .collect(),
             home,
         })
     }

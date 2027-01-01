@@ -4,12 +4,14 @@ use std::fs;
 use std::net::TcpStream;
 use std::time::Duration;
 
+use fennec_core::view::models::Standing;
 use fennec_engine::protocol::Report;
 use serde_json::{Value, json};
 use tungstenite::client::IntoClientRequest;
 use tungstenite::{Message, WebSocket};
 
 use super::place::Place;
+use super::settings::helper;
 use crate::engine::Hear;
 
 /// Asks for a command, as the agent does. Gives what it reads.
@@ -230,8 +232,13 @@ type Page = WebSocket<TcpStream>;
 /// Opens the terminal of a session, with the key or without. Else gives the status of the refusal.
 fn open(place: &Place, id: &str, known: bool) -> Result<Page, u16> {
     let key = if known { place.key() } else { "none" };
+    open_at(place, &format!("conversations/{id}"), key)
+}
+
+/// Opens a terminal with this key. Else gives the status of the refusal.
+fn open_at(place: &Place, of: &str, key: &str) -> Result<Page, u16> {
     let port = place.port;
-    let url = format!("ws://127.0.0.1:{port}/api/conversations/{id}/terminal?key={key}");
+    let url = format!("ws://127.0.0.1:{port}/api/{of}/terminal?key={key}");
     let request = url.into_client_request().unwrap();
     let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     // A test that waits for what never shows fails.
@@ -296,4 +303,25 @@ fn a_terminal_is_for_the_page_alone() {
     assert_eq!(open(&place, "c_none", true).unwrap_err(), 404);
     let hides = json!({ "text": "ls\u{1b}[201~" });
     assert_eq!(place.post(&path, &hides).status, 400);
+}
+
+#[test]
+fn the_user_logs_in_to_an_agent_in_a_terminal_that_says_what_went_wrong_before_it_closes() {
+    let place = Place::new();
+    assert_eq!(
+        open_at(&place, "settings/agents/helper/in", place.key()).unwrap_err(),
+        404
+    );
+    place.has_agent(helper(Standing::LoggedOut));
+    for (path, key, status) in [
+        ("settings/agents/helper/in", "none", 401),
+        ("settings/agents/helper/up", place.key(), 404),
+        ("settings/agents/other/in", place.key(), 404),
+    ] {
+        assert_eq!(open_at(&place, path, key).unwrap_err(), status, "{path}");
+    }
+    let mut page = open_at(&place, "settings/agents/helper/in", place.key()).unwrap();
+    assert!(shows(&mut page, "Press a key").contains("helper 42"));
+    page.send(Message::binary(&b"x"[..])).unwrap();
+    while !matches!(page.read(), Ok(Message::Close(_)) | Err(_)) {}
 }

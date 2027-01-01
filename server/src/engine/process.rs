@@ -27,6 +27,17 @@ pub struct Ended {
     pub errors: String,
 }
 
+impl Ended {
+    /// Why it gave no answer.
+    pub fn why(&self) -> String {
+        match (self.code, self.errors.trim()) {
+            (None, _) => "stopped or timed out".into(),
+            (_, "") => "the engine stopped without an answer".into(),
+            (_, errors) => errors.into(),
+        }
+    }
+}
+
 /// Runs a program that has nothing to read. `on_line` hears each line it prints, with its line break.
 ///
 /// The caller waits here to the end: a sandbox dies with the thread that started it.

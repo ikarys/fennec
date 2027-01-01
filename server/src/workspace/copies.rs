@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use fennec_core::changes::Change;
 
+use crate::engine::claude::session::Kept;
 use crate::review::diff;
 use crate::workspace::details::Details;
 use crate::workspace::tally::Tally;
@@ -142,7 +143,9 @@ impl Copies {
         for part in fennec_engine::KEPT {
             tree::copy_entry(&other.engine().join(part), &self.engine().join(part))?;
         }
-        Ok(())
+        // What another engine keeps, beside the folder of ours.
+        let theirs = |copies: &Self| Kept::beside(&copies.engine()).folder().to_owned();
+        tree::copy_entry(&theirs(other), &theirs(self))
     }
 
     /// Drops every change of the agent. The repository of the copy stays.

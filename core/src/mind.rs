@@ -41,6 +41,8 @@ pub struct Known {
     pub from: String,
     /// Its server is on the Internet: what is said to it leaves the user's network.
     pub away: bool,
+    /// It cannot answer until the user logs in to what gives it.
+    pub locked: bool,
 }
 
 impl Known {

@@ -77,7 +77,7 @@ pub enum Edit {
     },
     /// Offers a model, or not.
     Offer {
-        /// The address of its server.
+        /// The address of its server, or the id of its agent.
         url: String,
         /// Its id.
         id: String,
@@ -247,7 +247,13 @@ fn own(label: &str, tokens: Option<u64>, added: bool) -> Result<Own> {
 
 /// Offers a model, or not.
 fn offer(chosen: &mut Chosen, url: &str, id: &str, on: bool, config: &Config) -> Result<()> {
-    let (names, there) = match &mut chosen.server(url, config)?.shown {
+    let listed = if url.is_empty() {
+        // The model of an agent, which has no address.
+        &mut None
+    } else {
+        &mut chosen.server(url, config)?.shown
+    };
+    let (names, there) = match listed {
         Some(shown) => (shown, on),
         None => (&mut chosen.hidden, !on),
     };
@@ -287,6 +293,7 @@ mod tests {
             usual: vec![USUAL.into()],
             image_model: String::new(),
             context: None,
+            path: Vec::new(),
         }
     }
 

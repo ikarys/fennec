@@ -84,6 +84,11 @@ impl Sandbox {
         self.mounts.push((here.into(), inside.into()));
     }
 
+    /// Where programs are looked for, inside.
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+
     /// Whether `look` works inside.
     pub fn has_browser(&self) -> bool {
         self.has_browser
