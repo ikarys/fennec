@@ -167,6 +167,6 @@ test("what an answer proposes to keep is under it, even when it says nothing els
   const keeps = [{ place: "me", label: "you", text: "Short answers", kept: false }];
   const message: Message = { role: "agent", text: "", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 7, failed: false, summed: false, note: "", offers: [], keeps };
   render(<Said message={message} goBack={{ replay: async () => true, fork: async () => undefined, askFirst: async () => undefined, keepFact }} keeping={keeping} />);
-  await press("Keep it");
+  await press("Keep");
   expect(keepFact).toHaveBeenCalledWith(7, "Short answers", { place: "me", text: "Short answers" });
 });

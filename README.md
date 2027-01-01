@@ -217,7 +217,7 @@ A session starts with what you kept from the others, so that you do not say it a
 - **a project**: told in the sessions of its repository, or of its folder;
 - **a subject** you name, such as "images": one line in every session, and the agent reads the rest when it is the subject.
 
-When you settle something that lasts, the agent proposes it in one line under its answer: keep it, correct it first, or
+When you settle something that lasts, the agent asks under its answer whether to remember it: keep it, correct it first, or
 not. Nothing is kept without that click, and to ignore it keeps nothing. `/remember the fact` writes one yourself, for
 this project, or `/remember images: the fact` for a subject that exists. It counts from the next session on: the one that runs keeps
 what it was told at its start.

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { SubmitEvent } from "react";
 import type { Keep } from "../api/types";
 import { Acts } from "../ui/Acts";
+import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import "../ui/Field.css";
 import "./Keeps.css";
@@ -9,37 +10,54 @@ import "./Keeps.css";
 /** Keeps a proposed fact in the words of the user, or drops it when there are none. Resolves to whether it was done. */
 export type KeepFact = (offer: string, keep: Pick<Keep, "place" | "text"> | null) => Promise<boolean>;
 
-/** What the agent proposes to keep for the next sessions, one line each. To leave it there keeps nothing. */
+/** What the agent proposes to keep for the next sessions. It asks until the user answers, then it is one quiet line. To leave it there keeps nothing. */
 export function Keeps({ keeps, onKeep }: { keeps: Keep[]; onKeep: KeepFact }) {
+  const kept = keeps.filter((keep) => keep.kept);
+  const asked = keeps.filter((keep) => !keep.kept);
   return (
-    <ul className="keeps" aria-label="To keep for the next sessions">
-      {keeps.map((keep) => (
-        <Line key={`${keep.place} ${keep.text}`} keep={keep} onKeep={onKeep} />
+    <>
+      {kept.map(({ place, label, text }) => (
+        <p key={`${place} ${text}`} className="kept">
+          <Icon name="check" />
+          Kept for {label}: {text}
+        </p>
       ))}
-    </ul>
+      {asked.length > 0 && (
+        <section className="keeps" aria-label="To keep for the next sessions">
+          <h3>
+            <Icon name="pin" />
+            Remember this in your next sessions?
+          </h3>
+          <ul>
+            {asked.map((keep) => (
+              <Line key={`${keep.place} ${keep.text}`} keep={keep} onKeep={onKeep} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 
-/** One fact. */
+/** One fact that waits for the user. */
 function Line({ keep, onKeep }: { keep: Keep; onKeep: KeepFact }) {
-  const { place, label, text, kept } = keep;
+  const { place, label, text } = keep;
   const [editing, setEditing] = useState(false);
   if (editing) return <Correct keep={keep} onKeep={onKeep} onClose={() => setEditing(false)} />;
   return (
-    <li className={kept ? "keeps__kept" : undefined}>
-      <Icon name={kept ? "check" : "pin"} />
+    <li>
       <p>
-        {kept ? "Kept" : "Keep"} for <b>{label}</b>: {text}
+        {text} <small>for {label}</small>
       </p>
-      {!kept && (
-        <Acts
-          acts={[
-            { icon: "check", label: "Keep it", onPress: () => void onKeep(text, { place, text }) },
-            { icon: "edit", label: "Correct it first", onPress: () => setEditing(true) },
-            { icon: "close", label: "Do not keep it", onPress: () => void onKeep(text, null) },
-          ]}
-        />
-      )}
+      <Button kind="primary" onPress={() => onKeep(text, { place, text })}>
+        Keep
+      </Button>
+      <Acts
+        acts={[
+          { icon: "edit", label: "Correct it first", onPress: () => setEditing(true) },
+          { icon: "close", label: "Do not keep it", onPress: () => void onKeep(text, null) },
+        ]}
+      />
     </li>
   );
 }
@@ -70,8 +88,8 @@ function Correct({ keep: { place, text }, onKeep, onClose }: { keep: Keep; onKee
           <option value="project">The sessions of this folder</option>
         </datalist>
         <input className="field" name="text" aria-label="What to keep" defaultValue={text} required autoFocus autoComplete="off" />
-        <button type="submit" className="act" title="Keep it" aria-label="Keep it">
-          <Icon name="check" />
+        <button type="submit" className="button button--primary">
+          Keep
         </button>
         <Acts acts={[{ icon: "close", label: "Cancel", onPress: onClose }]} />
       </form>

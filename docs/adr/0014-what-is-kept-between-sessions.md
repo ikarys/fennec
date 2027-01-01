@@ -27,7 +27,7 @@ Option 3.
   sessions; a subject the user names, of which one line is told, and which the agent reads when it is the subject.
 - **Small by its limits**: a fact is one sentence of 200 characters, with 10 facts on the user, 20 on any other sheet, and 20
   subjects. The settings say what it costs. Nothing is forgotten on its own: a full sheet is for the user to sort.
-- **Proposed under the answer.** The agent ends an answer with a mark, which the page shows as one line: keep, correct, or
+- **Proposed under the answer.** The agent ends an answer with a mark, which the page shows as a question: keep, correct, or
   not. To ignore it keeps nothing, and nothing interrupts. `/remember` and the settings write a fact without the model.
 - **Frozen for a session.** What is told is settled at the first turn. What is kept meanwhile counts for the next ones: to
   change the start of a prompt has all of it read again. The sheets of the subjects are files, read when they are needed,
