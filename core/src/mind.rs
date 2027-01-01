@@ -37,8 +37,10 @@ pub struct Known {
     pub up: bool,
     /// The user does not want it offered. A session that has it keeps it.
     pub hidden: bool,
-    /// What the user calls its server, "" when they gave it no name.
+    /// What the user calls its server, "" when they gave it no name. The name of the agent, when one brings it.
     pub from: String,
+    /// It comes with an agent that is a program of its own, and only that agent can use it.
+    pub agent: bool,
     /// Its server is on the Internet: what is said to it leaves the user's network.
     pub away: bool,
     /// It cannot answer until the user logs in to what gives it.
@@ -46,9 +48,14 @@ pub struct Known {
 }
 
 impl Known {
-    /// Its name, and where it comes from when that has one too.
+    /// Who works with it: the name of an agent that is a program of its own, "" for Fennec.
+    pub fn worker(&self) -> &str {
+        if self.agent { &self.from } else { "" }
+    }
+
+    /// Its name, and the one of its server when that has one too. Its agent is told apart: it is picked first.
     pub fn title(&self) -> String {
-        if self.from.is_empty() {
+        if self.from.is_empty() || self.agent {
             self.label.clone()
         } else {
             format!("{} · {}", self.label, self.from)
@@ -203,7 +210,12 @@ pub(crate) mod tests {
         let mut one = two().remove(0);
         assert_eq!(one.title(), "Glimmer");
         one.from = "OpenRouter".into();
-        assert_eq!(one.title(), "Glimmer · OpenRouter");
+        assert_eq!(
+            (one.title().as_str(), one.worker()),
+            ("Glimmer · OpenRouter", "")
+        );
+        (one.from, one.agent) = ("Helper".into(), true);
+        assert_eq!((one.title().as_str(), one.worker()), ("Glimmer", "Helper"));
     }
 
     #[test]

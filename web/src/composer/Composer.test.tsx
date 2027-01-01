@@ -186,7 +186,7 @@ test("the line offers what can be done now", () => {
 test("the model and its effort are chosen beside the words, and what that stops is said", () => {
   const pick = (value: string, on: boolean) => ({ value, label: value.toUpperCase(), on, off_limits: false });
   const note = "Glimmer is not loaded: it loads first.";
-  const { onMind } = setup({}, true, { models: [pick("glimmer", true), pick("qwen", false)], efforts: [pick("low", false), pick("high", true)], note });
+  const { onMind } = setup({}, true, { agents: [], models: [pick("glimmer", true), pick("qwen", false)], efforts: [pick("low", false), pick("high", true)], note });
   const menu = (name: RegExp) => screen.getByRole<HTMLSelectElement>("combobox", { name });
   expect([menu(/Model/).value, menu(/Effort/).value]).toEqual(["glimmer", "high"]);
   expect(screen.getByText(note)).toBeTruthy();
@@ -196,7 +196,7 @@ test("the model and its effort are chosen beside the words, and what that stops 
 });
 
 test("a model without efforts has one menu", () => {
-  setup({}, true, { models: [{ value: "m", label: "M", on: true, off_limits: false }], efforts: [], note: "" });
+  setup({}, true, { agents: [], models: [{ value: "m", label: "M", on: true, off_limits: false }], efforts: [], note: "" });
   expect(screen.getAllByRole("combobox")).toHaveLength(1);
 });
 

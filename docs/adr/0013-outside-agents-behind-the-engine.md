@@ -25,8 +25,9 @@ login of the user?
 
 Option 3. An agent is one more `Engine`: what is above it does not know which one runs.
 
-- **Chosen like a model.** Its models are in the same menus, with its name. They are never taken without being chosen, and
-  no other model answers in their place. The program says which models it has: Fennec keeps no list of them.
+- **Chosen before the model.** A menu names the agents, and the one of the models only holds those of the agent picked. In
+  the settings they have a page apart from the model servers. None is taken without being chosen, and no other model
+  answers in its place. The program says which models it has: Fennec keeps no list of them.
 - **The login is made by the program**, in a terminal of the page, in a folder of Fennec apart from the one of the user's
   own sessions. Fennec looks at whether the file is there, and never reads, copies nor sends it.
 - **Two walls.** The program needs its login, and runs in the same sandbox as what the model asks for. So each command of

@@ -95,10 +95,10 @@ until then.
 ### Claude Code and Codex
 
 A session can also be given to Claude Code or to Codex, with the plan you already have. Install the program yourself
-(under WSL, in Linux: the one of Windows is not used), then press "Log in" in Settings > Models: its own login runs there,
-in a terminal. That login is apart from the one you use elsewhere, and Fennec never reads it. Its models are then in the
-menus, with its name, and like the ones of the Internet they are never taken without you: what you ask and the files it
-reads go to Anthropic or to OpenAI.
+(under WSL, in Linux: the one of Windows is not used), then press "Log in" in Settings > Agents: its own login runs there,
+in a terminal. That login is apart from the one you use elsewhere, and Fennec never reads it. The line then starts with a
+menu of the agents, Fennec first, and the next one holds the models of the agent you pick. None is ever taken without you:
+what you ask and the files it reads go to Anthropic or to OpenAI.
 
 It works as Fennec's own engine does: on the copy, in the sandbox, with the same review, commit and way back. You can go
 from one of its models to a local one and back in the same session. What changes:
@@ -110,8 +110,6 @@ from one of its models to a local one and back in the same session. What changes
 - Codex only takes tools when its session starts. When you lend it a new one, it starts again from what was said.
 
 Tested with Claude Code 2.1.354 and Codex 0.180.0.
-
-Tested with version 2.1.354.
 
 ## The flow
 
@@ -239,7 +237,7 @@ them. An agent of the factory has its own, on its page.
 
 - The models are the ones of your [model servers](#the-model-servers). Without a choice, the one that is loaded answers,
   else the first.
-- The ones of [Claude Code and Codex](#claude-code-and-codex) carry its name. When you are logged out of it, the session says so at once.
+- [Claude Code and Codex](#claude-code-and-codex) have their own, shown once you pick the agent. When you are logged out of it, the session says so at once.
 - A model that is not loaded is loaded when its turn comes, not when you pick it. The page says so, when its server tells.
 - When the server of the model you chose stops, Fennec waits for it: no other model answers in its place.
 - The efforts are the ones its server tells, else the ones the model really tells apart, known once it has been loaded a

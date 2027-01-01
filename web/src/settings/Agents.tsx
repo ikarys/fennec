@@ -21,7 +21,7 @@ export function Agents({ agents, onEdit }: AgentsProps) {
   return (
     <>
       <h2>
-        Agents <small>They work on the copy, as Fennec does. You log in to them yourself: Fennec never reads that login.</small>
+        With your own plan <small>They work on the copy, as Fennec does. You log in yourself: Fennec never reads that login.</small>
       </h2>
       <Ticks>
         {agents.map((agent) => (

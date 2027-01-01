@@ -22,7 +22,7 @@ use crate::engine::{Hear, Reply};
 
 /// What a turn without a login answers.
 pub const SHUT: &str =
-    "Claude Code is not logged in, or its login ended: log in from Settings > Models.";
+    "Claude Code is not logged in, or its login ended: log in from Settings > Agents.";
 /// Under which session the tokens of its helpers are counted: they are spent, but the conversation does not hold them.
 const HELPERS: &str = "helpers";
 

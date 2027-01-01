@@ -83,6 +83,7 @@ pub fn helper(standing: Standing) -> Agent {
         up,
         hidden: !up,
         from: "Helper".into(),
+        agent: true,
         away: true,
         locked: !up,
     };
@@ -107,7 +108,7 @@ pub fn helper(standing: Standing) -> Agent {
 }
 
 #[test]
-fn an_agent_has_its_own_line_and_its_models_are_in_the_menus() {
+fn an_agent_has_its_own_line_and_is_picked_before_its_models() {
     let place = Place::new();
     place.has_agent(helper(Standing::Ready));
     let view = place.get(MODELS).body;
@@ -124,6 +125,10 @@ fn an_agent_has_its_own_line_and_its_models_are_in_the_menus() {
     assert!(!menu().contains(&"helper/big".into()));
     set(&place, MODELS, &offer(true));
     assert!(menu().contains(&"helper/big".into()));
+    let models = || place.show(&id)["brain"]["models"].clone();
+    assert!(!all(&models()).contains(&"helper/big"));
+    place.act(&id, "settings", &json!({ "model": "helper/big" }));
+    assert_eq!(all(&models()), ["helper/big"]);
     set(&place, MODELS, &json!({ "do": "look", "url": "helper" }));
     assert_eq!(place.looked(), ["helper"]);
 }
@@ -150,7 +155,7 @@ fn a_session_keeps_the_agent_it_chose_when_the_user_is_logged_out_of_it() {
 
 /// The models a session can choose.
 fn all_of(place: &Place, id: &str) -> Vec<String> {
-    let picks = &place.show(id)["brain"]["models"];
+    let picks = &place.show(id)["brain"]["agents"];
     all(picks).into_iter().map(Into::into).collect()
 }
 

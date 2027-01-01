@@ -1,15 +1,10 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/settings";
-import type { ModelAgent, ModelServer, ModelSettings, ServedModel } from "../api/settings-types";
+import type { ModelServer, ModelSettings, ServedModel } from "../api/settings-types";
 import { ModelsSection } from "./ModelsSection";
 
-const { showTerminal } = vi.hoisted(() => ({
-  showTerminal: vi.fn<(box: HTMLElement, address: string, onEnd: () => void) => object>(() => ({ focus: () => undefined, leave: () => undefined })),
-}));
-
 vi.mock("../api/settings");
-vi.mock("../terminal/screen", () => ({ showTerminal }));
 
 const model = (id: string, over: Partial<ServedModel> = {}): ServedModel => ({
   id,
@@ -34,10 +29,8 @@ const server = (url: string, over: Partial<ModelServer> = {}): ModelServer => ({
   ...over,
 });
 
-const agent = (over: Partial<ModelAgent> = {}): ModelAgent => ({ id: "claude-code", name: "Claude Code", standing: "Ready", login: "out", models: [], ...over });
-
 const settings = (over: Partial<ModelSettings> = {}): ModelSettings => ({
-  start: { models: [{ value: "glimmer", label: "Glimmer", on: true, off_limits: false }], efforts: [], note: "" },
+  start: { agents: [], models: [], efforts: [], note: "" },
   apart: false,
   agents: [],
   servers: [server("http://a/v1", { models: [model("glimmer", { label: "Glimmer", holds: 4096 })] }), server("http://b/v1", { name: "Box", has_key: true })],
@@ -147,29 +140,4 @@ test("a number of tokens is sent, and an empty one counts on the server", async 
     await vi.waitFor(() => expect(api.editModels).toHaveBeenLastCalledWith({ do: "context", tokens }));
     vi.mocked(api.editModels).mockResolvedValue(settings({ context: 9 }));
   }
-});
-
-test("the user logs in to an agent in a terminal, and it is looked at once that is over", async () => {
-  await show({ agents: [agent({ standing: "Not logged in", login: "in" })] });
-  expect(screen.getByText("Not logged in")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Log out of Claude Code" })).toBeNull();
-  press("Log in");
-  await vi.waitFor(() => expect(showTerminal).toHaveBeenCalled());
-  expect(showTerminal.mock.lastCall?.[1]).toContain("/api/settings/agents/claude-code/in/terminal");
-  act(() => showTerminal.mock.lastCall?.[2]());
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(sent()).toEqual({ do: "look", url: "claude-code" });
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-});
-
-test("the models of an agent leave the menus, and the user logs out of it", async () => {
-  const agents = [agent({ models: [model("claude-code/opus", { label: "Opus" })] })];
-  await show({ agents });
-  vi.mocked(api.editModels).mockResolvedValue(settings({ agents }));
-  expect(screen.queryByRole("button", { name: "Log in" })).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Offer Opus in the menus" }));
-  expect(sent()).toEqual({ do: "offer", url: "claude-code", id: "claude-code/opus", on: false });
-  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-  press("Log out of Claude Code");
-  await vi.waitFor(() => expect(showTerminal.mock.lastCall?.[1]).toContain("/claude-code/out/terminal"));
 });

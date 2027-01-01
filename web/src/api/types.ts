@@ -445,8 +445,10 @@ export interface Pick {
   off_limits: boolean;
 }
 
-/** Who can answer: the models, and how long the chosen one thinks. */
+/** Who can answer: the agents, the models of the chosen one, and how long its model thinks. */
 export interface Brain {
+  /** Each one by the model it starts with. Empty when there is only Fennec. */
+  agents: Pick[];
   models: Pick[];
   /** Empty when it has no such setting. */
   efforts: Pick[];

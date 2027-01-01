@@ -131,6 +131,7 @@ impl Models {
                 up: can_work,
                 hidden: !can_work,
                 from: self.who.name.into(),
+                agent: true,
                 away: true,
                 locked: !can_work,
             },

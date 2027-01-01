@@ -26,7 +26,7 @@ use crate::engine::process::Ended;
 use crate::engine::{Hear, Reply};
 
 /// What a turn without a login answers.
-pub const SHUT: &str = "Codex is not logged in, or its login ended: log in from Settings > Models.";
+pub const SHUT: &str = "Codex is not logged in, or its login ended: log in from Settings > Agents.";
 /// What a turn answers when Codex did not take the walls it was given: its commands could read the login.
 pub const OPEN: &str = "Codex did not keep to the sandbox Fennec gave it, so nothing was asked of \
                         it. This version may not be supported yet.";
