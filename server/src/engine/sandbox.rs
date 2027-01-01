@@ -36,14 +36,14 @@ pub struct Sandbox {
     _look: Option<TempDir>,
 }
 
-/// What an engine has for a turn, besides the folder of the work.
-#[derive(Debug, Clone, Copy)]
+/// What an engine has for a turn, besides the folder of the work: where it is here, where it goes there.
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Mounts<'a> {
-    /// Its memory. What runs inside writes there as it likes, links included: nothing outside may write there.
-    pub memory: &'a Path,
-    /// What it is given: a folder made for this turn, filled before anything runs.
-    pub given: &'a Path,
-    /// More to read for this turn: where it is here, where it goes there.
+    /// What it writes in. What runs inside does as it likes there, links included: nothing outside may write there.
+    pub kept: &'a [(PathBuf, String)],
+    /// Folders inside that start empty and go with the turn.
+    pub emptied: &'a [String],
+    /// What it only reads.
     pub shown: &'a [(PathBuf, String)],
 }
 
@@ -90,7 +90,7 @@ impl Sandbox {
     }
 
     /// A command that will run inside, in `/work`. Add the program and its arguments to it.
-    pub fn command(&self, work: &Path, mounts: Option<Mounts<'_>>) -> Command {
+    pub fn command(&self, work: &Path, mounts: Mounts<'_>) -> Command {
         let mut command = Command::new("bwrap");
         command.args(["--unshare-pid", "--unshare-ipc"]);
         system(&mut command);
@@ -102,17 +102,14 @@ impl Sandbox {
             command.arg("--ro-bind").arg(here).arg(inside);
         }
         command.arg("--bind").arg(work).arg(WORK).arg("--clearenv");
-        if let Some(Mounts {
-            memory,
-            given,
-            shown,
-        }) = mounts
-        {
-            command.arg("--bind").arg(memory).arg(MEMORY);
-            command.arg("--bind").arg(given).arg(GIVEN);
-            for (here, inside) in shown {
-                command.arg("--ro-bind").arg(here).arg(inside);
-            }
+        for (here, inside) in mounts.kept {
+            command.arg("--bind").arg(here).arg(inside);
+        }
+        for inside in mounts.emptied {
+            command.arg("--tmpfs").arg(inside);
+        }
+        for (here, inside) in mounts.shown {
+            command.arg("--ro-bind").arg(here).arg(inside);
         }
         command
             .args([
@@ -275,7 +272,7 @@ mod tests {
         let (home, work) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let mut command = Sandbox::new(home.path())
             .unwrap()
-            .command(work.path(), None);
+            .command(work.path(), Mounts::default());
         command.args(["bash", "-c", "sleep 60 & echo done"]);
         let (started, mut said) = (Instant::now(), String::new());
         let long = Duration::from_secs(30);
@@ -297,7 +294,7 @@ mod tests {
         }
         std::fs::write(home.path().join(".cargo/credentials"), "x").unwrap();
         let sandbox = Sandbox::new(home.path()).unwrap();
-        let command = sandbox.command(Path::new("/w"), None);
+        let command = sandbox.command(Path::new("/w"), Mounts::default());
         let shown: Vec<_> = command
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())

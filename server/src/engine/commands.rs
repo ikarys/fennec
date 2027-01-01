@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use fennec_core::text::tail;
 
-use crate::engine::sandbox::{Sandbox, View};
+use crate::engine::sandbox::{Mounts, Sandbox, View};
 use crate::engine::{Checked, process};
 use crate::profile::timing;
 use crate::stop::Stop;
@@ -25,7 +25,7 @@ pub fn check(
     let _span = timing::span("proof command");
     let view = View::open(work, true)?;
     let mut printed = String::new();
-    let mut sandboxed = sandbox.command(view.path(), None);
+    let mut sandboxed = sandbox.command(view.path(), Mounts::default());
     sandboxed.args(["bash", "-c", command]);
     let ended = process::run(
         &mut sandboxed,
@@ -59,7 +59,7 @@ pub fn serve(
     stop: &Stop,
 ) -> io::Result<()> {
     let view = View::open(work, true)?;
-    let mut command = sandbox.command(view.path(), None);
+    let mut command = sandbox.command(view.path(), Mounts::default());
     command.args([
         "env",
         &format!("PORT={port}"),

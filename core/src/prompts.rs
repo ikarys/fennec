@@ -26,6 +26,8 @@ pub const PAST: &str = include_str!("../prompts/past.md");
 pub const MIDWAY: &str = include_str!("../prompts/midway.md");
 /// The engine's standing rules.
 pub const RULES: &str = include_str!("../prompts/rules.md");
+/// Among them, how pictures are made, for an engine that has a tool for it.
+pub const DRAW_RULES: &str = include_str!("../prompts/draw_rules.md");
 /// Among them, what to know of the model when it runs at the user's.
 pub const LOCAL_MODEL: &str = include_str!("../prompts/local_model.md");
 /// The same, when it is opened by a key or on the Internet.
@@ -123,6 +125,7 @@ mod tests {
             "verdict",
             "path",
             "guide",
+            "draw",
         ];
         let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
         for prompt in [
@@ -136,6 +139,7 @@ mod tests {
             COMMIT,
             PAST,
             RULES,
+            DRAW_RULES,
             LOOK_RULES,
             GUIDE,
             LOCAL_MODEL,

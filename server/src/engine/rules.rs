@@ -32,7 +32,13 @@ pub fn standing(
             ("props", &model.props_url()),
         ],
     );
-    let mut rules = prompts::fill(prompts::RULES, &[("served", &served)]);
+    let mut rules = prompts::fill(
+        prompts::RULES,
+        &[
+            ("draw", prompts::DRAW_RULES.trim_end()),
+            ("served", &served),
+        ],
+    );
     if sandbox.has_browser() {
         rules += prompts::LOOK_RULES;
     }

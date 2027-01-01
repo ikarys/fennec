@@ -3,7 +3,7 @@
 mod compaction;
 mod nudge;
 mod repeats;
-mod speech;
+pub mod speech;
 #[cfg(test)]
 mod tests;
 
@@ -214,9 +214,12 @@ impl Turn<'_> {
             let started = Instant::now();
             let asked = if work == Work::Model {
                 (self.report)(Report::Waiting { tokens: given });
-                let mut speech = Speech::new(self.report);
-                let asked = self.model.answer(&prompt, &mut |piece| speech.hear(piece));
-                speech.end(asked.as_ref().map_or(0, |answer| answer.tokens.written));
+                let mut speech = Speech::default();
+                let asked = self
+                    .model
+                    .answer(&prompt, &mut |piece| speech.hear(piece, self.report));
+                let written = asked.as_ref().map_or(0, |answer| answer.tokens.written);
+                speech.end(written, self.report);
                 asked
             } else {
                 self.model.answer(&prompt, &mut |_| ())

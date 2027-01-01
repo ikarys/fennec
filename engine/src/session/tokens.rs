@@ -52,7 +52,7 @@ struct Exchange {
 }
 
 /// Counts an exchange.
-pub(super) fn add(memory: &Path, session: &str, tokens: Tokens, around: Around) -> io::Result<()> {
+pub fn add(memory: &Path, session: &str, tokens: Tokens, around: Around) -> io::Result<()> {
     write(
         memory,
         &Exchange {
@@ -65,7 +65,7 @@ pub(super) fn add(memory: &Path, session: &str, tokens: Tokens, around: Around) 
 }
 
 /// Tells that a session now holds about this many tokens.
-pub(super) fn shrink(memory: &Path, session: &str, around: Around, context: u64) -> io::Result<()> {
+pub fn shrink(memory: &Path, session: &str, around: Around, context: u64) -> io::Result<()> {
     write(
         memory,
         &Exchange {
@@ -125,7 +125,7 @@ fn exchanges(kept: &str) -> impl Iterator<Item = Exchange> {
 
 /// Reads a file of the memory from outside the sandbox. What runs inside could have put anything in its place: a link to a file of
 /// the user, a device without an end, a pipe that nobody fills.
-pub(super) fn read(path: &Path) -> io::Result<String> {
+pub fn read(path: &Path) -> io::Result<String> {
     let careful = OFlags::NOFOLLOW | OFlags::NONBLOCK;
     let file = OpenOptions::new()
         .read(true)

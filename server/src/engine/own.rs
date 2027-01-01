@@ -55,11 +55,14 @@ impl Own {
         let view = View::open(ask.work, ask.throwaway)?;
         let mut command = self.sandbox.command(
             view.path(),
-            Some(Mounts {
-                memory: ask.memory,
-                given: given.path(),
+            Mounts {
+                kept: &[
+                    (ask.memory.into(), MEMORY.into()),
+                    (given.path().into(), GIVEN.into()),
+                ],
                 shown: &shown,
-            }),
+                ..Mounts::default()
+            },
         );
         command.args([PROGRAM, COMMAND, &format!("{GIVEN}/{REQUEST}")]);
         let mut heard = Heard {
