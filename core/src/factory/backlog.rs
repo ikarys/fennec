@@ -214,6 +214,12 @@ impl Backlog {
         Ok(())
     }
 
+    /// Whether what was given to this conversation is still to be ticked.
+    pub fn is_open(&self, work: &str) -> bool {
+        let mut given = self.todos.iter().filter(|todo| todo.link == work);
+        !work.is_empty() && given.any(|todo| !todo.is_done())
+    }
+
     /// Ticks what was given to this conversation.
     pub fn finished(&mut self, work: &str, now: f64) {
         if work.is_empty() {
@@ -423,7 +429,9 @@ mod tests {
         backlog.link(&second, "c2").unwrap();
         backlog.finished("", 2.0);
         assert!(!backlog.todo(&first).unwrap().is_done());
+        assert!(backlog.is_open("c1") && !backlog.is_open("") && !backlog.is_open("c9"));
         backlog.finished("c1", 3.0);
+        assert!(!backlog.is_open("c1"));
         assert_eq!(backlog.todo(&first).unwrap().done, 3.0);
         assert!(!backlog.todo(&second).unwrap().is_done());
     }

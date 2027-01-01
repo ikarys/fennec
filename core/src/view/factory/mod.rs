@@ -156,6 +156,11 @@ pub enum Kind {
     Flow,
 }
 
+/// Why a work that was just given does not start yet, in words. "" when it starts.
+pub fn delay(team: &Team, all: &[Conversation], id: &str) -> String {
+    Floor::of(team, all).delay(id)
+}
+
 /// How many works of the factory wait for the user.
 pub fn calls(backlog: &Backlog, all: &[Conversation]) -> usize {
     let works = all.iter().filter(|c| c.is_work());

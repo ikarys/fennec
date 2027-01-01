@@ -399,6 +399,8 @@ export interface TreeNode {
   /** Where the user stands with a file: `null` when they never opened it. */
   seen: "read" | "changed" | null;
   files: number;
+  /** It starts folded. */
+  folded: boolean;
   children: TreeNode[];
 }
 
@@ -420,6 +422,8 @@ export interface Approval {
   /** One line is enough to ask. */
   brief: boolean;
   later: boolean;
+  /** Why they cannot all go there before the user's own changes are brought in, "" when they can. */
+  behind: string;
   unproved: boolean;
   analysis: string;
   message: string;
@@ -604,6 +608,8 @@ export interface Item {
   group: string;
   /** The groups of its project. */
   groups: string[];
+  /** It is the work of a task that is still to be ticked. */
+  has_task: boolean;
   /** The session it is under, "" for none. */
   above: string;
   /** The sessions it can be under. */

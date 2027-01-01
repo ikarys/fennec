@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::prepare::{self, Beside};
-use crate::flow::{self, chat, framing, mission, rewind};
+use crate::flow::{self, catch_up, chat, framing, mission, rewind};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::context;
@@ -52,6 +52,14 @@ use crate::workspace::handed;
 /// The program, as handlers get it.
 type App = State<Arc<Fennec>>;
 
+/// What the user says of a work whose changes they drop.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Dropped {
+    /// Nothing more is to do: its task is done.
+    done: bool,
+}
+
 /// A conversation, with its place in the tree and what it made.
 #[derive(Serialize)]
 struct Shown<'a> {
@@ -60,6 +68,8 @@ struct Shown<'a> {
     item: Item<'a>,
     /// The team that will do its plan, when it follows a workflow.
     crew: Option<Crew<'a>>,
+    /// It is the work of a task that is still to be ticked.
+    has_task: bool,
     /// The group it is in, "" for none.
     group: &'a str,
     /// The groups of its project.
@@ -546,9 +556,21 @@ pub async fn accept(
 pub async fn discard(
     State(app): App,
     Path(id): Path<String>,
+    Body(dropped): Body<Dropped>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        accept::discard(app, id, dropped.done)
+    })
+    .await
+}
+
+/// Brings in what the user changed in their folder while files wait.
+pub async fn refresh(
+    State(app): App,
+    Path(id): Path<String>,
     Body(_): Body<Value>,
 ) -> Result<Json<Value>> {
-    act(app, id, |app, id| accept::discard(app, id)).await
+    act(app, id, catch_up::begin).await
 }
 
 /// Deletes a file of the preview.
@@ -681,6 +703,7 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
     // A workflow removed meanwhile: "Go" says so.
     let flow = team.flow(&c.flow).ok().zip(planned);
     let shown = Shown {
+        has_task: c.is_work() && app.tasks.read().is_open(id),
         crew: flow.map(|(flow, frame)| Crew::of(flow, &team.agents, &frame.tasks)),
         item: Item::of(&c, accept::place(app, &c), pages.pages.len()),
         group: library.group_of(id),

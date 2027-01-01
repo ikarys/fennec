@@ -28,6 +28,8 @@ pub struct Taken {
     pub model: Model,
     /// The effort to ask, "" for its usual one.
     pub effort: String,
+    /// What signs its work, as `tool:model`.
+    pub author: String,
 }
 
 /// Waits for the model of a conversation. `Err` when there is none: stopped meanwhile, or it cannot be loaded.
@@ -49,6 +51,15 @@ pub fn take(app: &Fennec, id: &str) -> Result<std::result::Result<Taken, String>
         })?;
     }
     Ok(taken)
+}
+
+/// The name of who works with a model, then the one of the model on its server.
+fn author(one: &Served) -> String {
+    let tool = match one.known.worker() {
+        "" => "Fennec",
+        worker => worker,
+    };
+    format!("{tool}:{}", one.model.id)
 }
 
 /// A conversation that waits for its model.
@@ -93,6 +104,7 @@ impl Wait<'_> {
                         let one = now.filter(|now| now.model.is(&one.model)).unwrap_or(one);
                         return Ok(Ok(Taken {
                             effort: mind.effort_for(&one.known.efforts).into(),
+                            author: author(&one),
                             model: one.model,
                         }));
                     }

@@ -1,6 +1,6 @@
 //! The card that asks for the user's approval: the files as a tree, and the commit it would make.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -15,7 +15,16 @@ pub struct Place {
     pub folder: String,
     /// Its repository, when it is in one.
     pub git: Option<Git>,
+    /// The files that wait and that it ignores: they go in the folder, never in a commit.
+    #[serde(skip)]
+    pub ignored: BTreeSet<String>,
+    /// How many of the files that wait the user changed meanwhile.
+    #[serde(skip)]
+    pub behind: usize,
 }
+
+/// What the files that git ignores stand under, apart from the ones to read.
+const IGNORED: &str = "Ignored by git";
 
 /// The repository accepted files can be committed in.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -43,6 +52,8 @@ pub struct Approval<'a> {
     pub brief: bool,
     /// The files are only shown: a plan or a work comes first, or there is no folder to put them in.
     pub later: bool,
+    /// Why the files cannot all go there before the user's own changes are brought in, "" when they can.
+    pub behind: String,
     /// The work is not proved.
     pub unproved: bool,
     /// What the files hold together, "" when nobody wrote it.
@@ -70,6 +81,8 @@ pub struct Node<'a> {
     pub seen: Option<Seen>,
     /// How many files it holds, itself included.
     pub files: usize,
+    /// It starts folded: there is hardly a reason to read what it holds.
+    pub folded: bool,
     /// What a folder holds.
     pub children: Vec<Node<'a>>,
 }
@@ -77,12 +90,15 @@ pub struct Node<'a> {
 impl<'a> Approval<'a> {
     /// The card of a conversation, when files wait.
     pub fn of(c: &'a Conversation, place: Place) -> Option<Self> {
-        // What a team made is looked at first. One the user stopped gives what it has.
-        let looked_at = c.phase == Phase::Chat || !c.unread_result();
-        let decides = c.phase.reviewable() && c.undecided() && looked_at;
+        let decides = c.decides_files();
         (!c.pending.is_empty()).then(|| Self {
+            behind: if decides {
+                behind(place.behind)
+            } else {
+                String::new()
+            },
+            tree: tree(&c.pending, &place.ignored, &|change| c.seen(change)),
             place,
-            tree: tree(&c.pending, &|change| c.seen(change)),
             count: c.pending.len(),
             open: !c.busy && decides,
             asks: decides && (!c.busy || c.activity == Proposal::WRITING),
@@ -99,16 +115,30 @@ impl<'a> Approval<'a> {
     }
 }
 
+/// What the card says of files that the user changed too.
+fn behind(count: usize) -> String {
+    match count {
+        0 => String::new(),
+        1 => "You changed one of these files meanwhile.".into(),
+        _ => format!("You changed {count} of these files meanwhile."),
+    }
+}
+
 /// Tells where the user stands with a file.
 type Reads<'r> = &'r dyn Fn(&Change) -> Option<Seen>;
 
-/// The changes as a tree.
-fn tree<'a>(changes: &'a [Change], seen: Reads<'_>) -> Vec<Node<'a>> {
-    let all: Vec<(&str, &Change)> = changes
-        .iter()
-        .map(|change| (change.path.as_str(), change))
-        .collect();
-    level(&all, seen)
+/// The changes as a tree, what git ignores apart at its end.
+fn tree<'a>(changes: &'a [Change], ignored: &BTreeSet<String>, seen: Reads<'_>) -> Vec<Node<'a>> {
+    let all = changes.iter().map(|change| (change.path.as_str(), change));
+    let (apart, read): (Vec<_>, Vec<_>) = all.partition(|(path, _)| ignored.contains(*path));
+    let mut nodes = level(&read, seen);
+    if !apart.is_empty() {
+        nodes.push(Node {
+            folded: true,
+            ..holding(IGNORED, "", level(&apart, seen))
+        });
+    }
+    nodes
 }
 
 /// One level of the tree: `entries` go with what is left of their path.
@@ -145,6 +175,7 @@ fn file<'a>(name: &str, change: &'a Change, seen: Option<Seen>) -> Node<'a> {
         removed: *removed,
         seen,
         files: 1,
+        folded: false,
         children: Vec::new(),
     }
 }
@@ -163,6 +194,11 @@ fn folder<'a>(name: &str, inside: &[(&'a str, &'a Change)], seen: Reads<'_>) -> 
     let path = inside.first().map_or("", |(rest, change)| {
         change.path[..change.path.len() - rest.len()].trim_end_matches('/')
     });
+    holding(name, path, children)
+}
+
+/// What holds these nodes.
+fn holding<'a>(name: &str, path: &'a str, children: Vec<Node<'a>>) -> Node<'a> {
     let sum = |part: fn(&Node<'_>) -> usize| children.iter().map(part).sum();
     let (added, removed, files) = (sum(|n| n.added), sum(|n| n.removed), sum(|n| n.files));
     Node {
@@ -173,6 +209,7 @@ fn folder<'a>(name: &str, inside: &[(&'a str, &'a Change)], seen: Reads<'_>) -> 
         removed,
         seen: None,
         files,
+        folded: false,
         children,
     }
 }
@@ -219,7 +256,7 @@ mod tests {
         .map(change)
         .into();
         assert_eq!(
-            drawn(&tree(&changes, &|_| None), 0),
+            drawn(&tree(&changes, &BTreeSet::new(), &|_| None), 0),
             [
                 "a/b [a/b] 3 +6",
                 " c [a/b/c] 2 +4",
@@ -231,6 +268,29 @@ mod tests {
                 "z.md [z.md] 1 +2"
             ]
         );
+    }
+
+    #[test]
+    fn what_git_ignores_stands_apart_folded_at_the_end() {
+        let changes: Vec<Change> = ["src/a.rs", "out/b.o", "out/deep/c.o", "z.log"]
+            .map(change)
+            .into();
+        let ignored = ["out/b.o", "out/deep/c.o", "z.log"].map(String::from);
+        let nodes = tree(&changes, &ignored.into(), &|_| None);
+        assert_eq!(
+            drawn(&nodes, 0),
+            [
+                "src [src] 1 +2",
+                " a.rs [src/a.rs] 1 +2",
+                "Ignored by git [] 3 +6",
+                " out [out] 2 +4",
+                "  deep [out/deep] 1 +2",
+                "   c.o [out/deep/c.o] 1 +2",
+                "  b.o [out/b.o] 1 +2",
+                " z.log [z.log] 1 +2",
+            ]
+        );
+        assert!(nodes[1].folded && !nodes[0].folded && !nodes[1].children[0].folded);
     }
 
     #[test]
@@ -256,6 +316,13 @@ mod tests {
         c.read("a", 0);
         let card = Approval::of(&c, Place::default()).unwrap();
         assert_eq!(card.tree[0].seen, Some(Seen::Read));
+        assert_eq!(card.behind, "");
+        let late = |behind| Place {
+            behind,
+            ..Place::default()
+        };
+        let said = |c: &Conversation, count| Approval::of(c, late(count)).unwrap().behind;
+        assert!(said(&c, 1).contains("one of these") && said(&c, 2).contains("2 of these"));
         c.busy = true;
         let card = Approval::of(&c, Place::default()).unwrap();
         assert!(!card.open && !card.asks && !card.brief);

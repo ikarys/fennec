@@ -80,7 +80,7 @@ function FolderItem({
   disabled = false,
   renderFile,
 }: TreeItemProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!node.folded);
   const total = leaves(node).length;
   const selected = selectedCount(node, out);
   const all = total > 0 && selected === total;

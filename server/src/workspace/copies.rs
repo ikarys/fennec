@@ -30,7 +30,7 @@ pub struct Weight {
 #[derive(Debug, Clone)]
 pub struct Copies {
     /// Where everything of this conversation is.
-    root: PathBuf,
+    pub(super) root: PathBuf,
 }
 
 impl Copies {

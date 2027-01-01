@@ -9,10 +9,12 @@ use fennec_core::plan::{self, Frame, Question};
 use fennec_core::prepared::Prepared;
 use fennec_core::waiting::Late;
 use fennec_core::{prompts, reply};
+use serde_json::{Map, Value};
 
 use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::flow::framing::{self, Brief};
+use crate::flow::judge::{self, Piece};
 use crate::flow::prepare::prepare;
 use crate::flow::turn::{self, On};
 use crate::flow::{rewind, spawn};
@@ -109,7 +111,12 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
         (host, aside.unwrap_or_default())
     })?;
     // Its agent was away while a team worked.
-    let told = format!("{aside}{}{text}", c.debrief());
+    let mut told = format!("{aside}{}{text}", c.debrief());
+    // What changes a work that was proved has to prove it again: the files are compared with what they were.
+    let proved = c.stands_proved().then(|| copies.pending());
+    if proved.is_some() {
+        told = format!("{told}\n\n{}", prompts::RESULT_NOTE);
+    }
     // While a plan waits, the turn runs on a copy: nothing can be built before the approval.
     let turn = if planned {
         turn::ask(
@@ -124,7 +131,9 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     };
     let (pending, stop) = (copies.pending(), app.store.stop(id)?);
     let after = rewind::mark(app, &app.store.get(id)?, &pending);
+    let changed = proved.is_some_and(|proved| proved != pending);
     let (mut brief, mut session, mut late, mut answered) = (None, None, None, false);
+    let mut recheck = false;
     app.lives.end(id);
     app.store.update(id, |c| {
         c.rest();
@@ -133,10 +142,16 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
             _ if stop.is_set() => {
                 c.say(Role::System, "Stopped.", now());
                 c.attach(turn.did.steps, turn.did.took);
+                if changed {
+                    c.leave_unproved();
+                }
             }
             Err(error) => {
                 c.fail(&format!("Engine error: {error}"), now());
                 c.attach(turn.did.steps, turn.did.took);
+                if changed {
+                    c.leave_unproved();
+                }
             }
             Ok(said) => {
                 c.debriefed();
@@ -158,9 +173,17 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                 }
                 c.asked = read.asked;
                 c.next = read.next;
+                if let Some(result) = &read.result {
+                    c.retell(result);
+                }
                 // A work of the factory has its own steps: more to do goes to its team, not to a plan.
                 brief = read.plan.filter(|_| !c.take_more(text, now()));
                 session = read.session;
+                // Back in line, or with another plan, it is proved at its end.
+                recheck = changed && brief.is_none() && c.stands_proved();
+                if recheck {
+                    return c.begin_recheck();
+                }
                 // A plan is written first: they may correct it.
                 late = brief.is_none().then(|| c.hear_late(now())).flatten();
                 answered = brief.is_none() && late.is_none();
@@ -169,6 +192,9 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     })?;
     if let Some(session) = session {
         prepare(app, id, session)?;
+    }
+    if recheck {
+        check_again(app, id)?;
     }
     if let Some(late) = late {
         go_on(app, id, late);
@@ -192,6 +218,42 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     )
 }
 
+/// Checks the proof of a finished work whose files just changed, then goes on as after an answer.
+pub fn check_again(app: &Arc<Fennec>, id: &str) -> Result<()> {
+    let (late, over) = prove_again(app, id)?;
+    if let Some(late) = late {
+        go_on(app, id, late);
+    }
+    if over {
+        filing::by_itself(app, id)?;
+    }
+    Ok(())
+}
+
+/// Checks the proof of a finished work whose files just changed. Gives what was said meanwhile, and whether all is over.
+fn prove_again(app: &Fennec, id: &str) -> Result<(Option<Late>, bool)> {
+    let (c, stop) = (app.store.get(id)?, app.store.stop(id)?);
+    let piece = Piece::whole(&c);
+    let summary = c.report.map(|report| report.summary).unwrap_or_default();
+    let (passed, evidence) = judge::prove(app, id, &piece, &summary)?;
+    let removed = if passed {
+        judge::losses(app, id, &piece.title)?
+    } else {
+        Some(Vec::new())
+    };
+    app.store.update(id, |c| {
+        if stop.is_set() {
+            c.rest();
+            c.say(Role::System, "Stopped.", now());
+            return (None, false);
+        }
+        c.end_recheck(passed, evidence, removed, now());
+        let late = c.hear_late(now());
+        let over = late.is_none() && c.at_rest().is_ok();
+        (late, over)
+    })
+}
+
 /// What the agent's words hold.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Reading {
@@ -205,6 +267,8 @@ struct Reading {
     session: Option<Prepared>,
     /// What it expects the user to say next.
     next: String,
+    /// How the finished work it changed is now.
+    result: Option<Map<String, Value>>,
 }
 
 /// Tells an answer in `c` from questions, a request for a plan, a plan given at once, and another session.
@@ -234,6 +298,24 @@ fn read(said: &str, c: &Conversation) -> Reading {
             ..Reading::default()
         };
     }
+    if !wants_plan && c.report.is_some() && is_result(&written) {
+        let told = [
+            reply::text(&written, "summary"),
+            reply::text(&written, "question"),
+        ];
+        let around = reply::around(&said);
+        let offered = reply::offered(&reply::text(&written, "next"));
+        return Reading {
+            said: if around.is_empty() {
+                told.join("\n\n").trim().to_owned()
+            } else {
+                around
+            },
+            next: if next.is_empty() { offered } else { next },
+            result: Some(written),
+            ..Reading::default()
+        };
+    }
     // A plan asks its own questions.
     if wants_plan || frame.questions.is_empty() {
         return Reading {
@@ -250,7 +332,15 @@ fn read(said: &str, c: &Conversation) -> Reading {
         session,
         // The answers to its questions come first.
         next: String::new(),
+        result: None,
     }
+}
+
+/// Whether an object is how a work ends, as an agent is taught to write it: it is for Fennec, not for the user.
+fn is_result(written: &Map<String, Value>) -> bool {
+    let status = reply::text(written, "status");
+    ["done", "blocked", "refused"].contains(&status.as_str())
+        && !reply::text(written, "summary").is_empty()
 }
 
 /// What is said, without the pictures the card already shows.
@@ -267,6 +357,7 @@ fn without_pictures(said: &str, asked: &[Question]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fennec_core::report::Report;
 
     #[test]
     fn an_answer_questions_a_request_and_a_plan_are_told_apart() {
@@ -298,5 +389,32 @@ mod tests {
         let given = read(r#"{"goal": "g", "proof": "p"}"#, &Conversation::default());
         assert_eq!(given.said, "");
         assert_eq!(given.plan.unwrap().given.unwrap().goal, "g");
+    }
+
+    #[test]
+    fn the_end_of_a_work_is_read_and_never_shown() {
+        let finished = Conversation {
+            report: Some(Report::default()),
+            ..Conversation::default()
+        };
+        let object =
+            r#"{"status": "done", "summary": "It is red.", "question": "", "next": "add blue"}"#;
+        let bare = read(object, &finished);
+        assert_eq!(
+            (bare.said.as_str(), bare.next.as_str()),
+            ("It is red.", "add blue")
+        );
+        assert_eq!(reply::text(&bare.result.unwrap(), "status"), "done");
+        let told = read(&format!("Red now.\n```json\n{object}\n```"), &finished);
+        assert_eq!(told.said, "Red now.");
+        // Something else the user asked to see stays as it is.
+        for shown in [
+            r#"{"status": "ok", "summary": "x"}"#,
+            r#"{"status": "done"}"#,
+        ] {
+            let read = read(shown, &finished);
+            assert!(read.said == shown && read.result.is_none());
+        }
+        assert_eq!(read(object, &Conversation::default()).said, object);
     }
 }

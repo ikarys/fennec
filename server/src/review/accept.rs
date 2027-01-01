@@ -1,5 +1,6 @@
 //! Puts the files the user accepts in their folder, and commits them when asked. Nothing of theirs is ever lost.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -18,12 +19,16 @@ use crate::preview::pages;
 use crate::review::git::{self, Repository};
 use crate::stop::Stop;
 use crate::store::now;
+use crate::workspace::catch_up::{is_behind, is_torn};
 use crate::workspace::copies::Copies;
 use crate::workspace::folders;
 use crate::workspace::tree::{copy_entry, exists, remove, same};
 
 /// A session without a folder keeps its files.
 const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
+
+/// Where git reads what it ignores.
+const RULES: &str = ".gitignore";
 
 /// What the user decided.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -80,8 +85,25 @@ pub fn place(app: &Fennec, c: &Conversation) -> Place {
         .map_or_else(|| app.store.copies(&c.id).work(), PathBuf::from);
     Place {
         folder: folders::shown(&folder, &app.config.home),
+        ignored: repo
+            .as_ref()
+            .map(|repo| ignored(repo, &app.store.copies(&c.id), &c.pending))
+            .unwrap_or_default(),
+        behind: c.source.as_deref().map_or(0, |source| {
+            let (source, copies) = (Path::new(source), app.store.copies(&c.id));
+            let behind = |change: &&Change| is_behind(source, &copies, &change.path);
+            c.pending.iter().filter(behind).count()
+        }),
         git: repo.map(|repo| repo.state()),
     }
+}
+
+/// The files that wait and that git would leave out of a commit, with the rules that wait too.
+pub(super) fn ignored(repo: &Repository, copies: &Copies, pending: &[Change]) -> BTreeSet<String> {
+    let paths: Vec<String> = pending.iter().map(|change| change.path.clone()).collect();
+    let rules = paths.iter().any(|path| path == RULES);
+    let rules = rules.then(|| copies.work().join(RULES));
+    repo.would_ignore(&paths, rules.filter(|rules| rules.is_file()).as_deref())
 }
 
 /// Accepts files. With a commit, either it is made or nothing moves.
@@ -104,6 +126,16 @@ fn put_in_place(
     let copies = app.store.copies(id);
     let wanted = select(&c.pending, decision.paths.as_deref())?;
     let paths: Vec<String> = wanted.iter().map(|change| change.path.clone()).collect();
+    let torn = wanted.iter().copied();
+    let torn: Vec<&Change> = torn
+        .filter(|change| is_torn(&copies.work().join(&change.path)))
+        .collect();
+    if !torn.is_empty() {
+        return Err(ApiError::busy(format!(
+            "{} still holds your version and the one of the agent, between marks. Nothing moved: ask it to put them together, or leave it out.",
+            names(&torn).join(", ")
+        )));
+    }
     let commit = match &decision.commit {
         Some(commit) => Some((ready(folder, commit, &paths)?, commit)),
         None => None,
@@ -212,8 +244,9 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
     after::committed(app, &c, false)
 }
 
-/// Drops every change that waits.
-pub fn discard(app: &Fennec, id: &str) -> Result<()> {
+/// Drops every change that waits. `done` when the user says that nothing more is to do: the task of the work is ticked,
+/// else it is to do again.
+pub fn discard(app: &Fennec, id: &str, done: bool) -> Result<()> {
     let _hold = app.store.hold(id, "Dropping its changes")?;
     let copies = app.store.copies(id);
     app.apps.stop(id);
@@ -222,7 +255,12 @@ pub fn discard(app: &Fennec, id: &str) -> Result<()> {
     app.store.update(id, |c| {
         c.discarded(now());
         c.set_pending(pending);
-    })
+    })?;
+    // A session never ticks its own.
+    if done && app.store.get(id)?.is_work() {
+        tasks::accepted(app, id)?;
+    }
+    Ok(())
 }
 
 /// Deletes a file of the preview from the agent's copy. One the user has too becomes a change that waits for their word.

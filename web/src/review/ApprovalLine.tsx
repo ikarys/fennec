@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { plural } from "../ui/text";
 import { AlwaysButton } from "./AlwaysButton";
+import { Behind } from "./Behind";
 import { selected } from "./selection";
 import type { Selection } from "./selection";
 import "./ApprovalLine.css";
@@ -18,12 +19,14 @@ export interface ApprovalLineProps {
   onAlways?: () => Promise<unknown>;
   /** Asks to drop every change. */
   onDiscard: () => void;
+  /** Brings in what the user changed in their folder. */
+  onRefresh: () => Promise<unknown>;
   /** Goes to the files, and to the commit. */
   onSee: () => void;
 }
 
 /** The files that wait, in one line: a talk goes on around it. */
-export function ApprovalLine({ approval: { place, tree, count }, out, onAccept, onAlways, onDiscard, onSee }: ApprovalLineProps) {
+export function ApprovalLine({ approval: { place, tree, count, behind }, out, onAccept, onAlways, onDiscard, onRefresh, onSee }: ApprovalLineProps) {
   const paths = selected(tree, out);
   const commits = place.git !== null && place.git.refusal === "";
   return (
@@ -32,6 +35,7 @@ export function ApprovalLine({ approval: { place, tree, count }, out, onAccept, 
       <p title={place.folder}>
         <b>{paths.length === count ? plural(count, "changed file") : `${paths.length} of ${plural(count, "changed file")}`}</b> for {place.folder}
       </p>
+      {behind !== "" && <Behind said={behind} disabled={false} onRefresh={onRefresh} />}
       <Button kind="quiet" onPress={onSee}>
         <Icon name="files" />
         {commits ? "Review & commit" : "See"}

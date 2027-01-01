@@ -354,3 +354,79 @@ fn a_stop_wins_over_a_note_in_a_hurry() {
     let c = place.rest(&id);
     assert_eq!((&c["phase"], place.prompts().len()), (&json!("chat"), 2));
 }
+
+/// A finished work that made `a.txt` say "two", proved by a command.
+fn finished(place: &Place) -> String {
+    let id = place.conversation("~/project");
+    approve(place, &id, plan("grep -q two a.txt", &json!([])), |place| {
+        place.writes("a.txt", "two\n", done("changed"));
+        place.says(r#"{"removed": []}"#);
+    });
+    place.until(&id, |c| c["phase"] == "done");
+    id
+}
+
+#[test]
+fn a_correction_of_a_finished_work_is_proved_again_and_told_in_its_report() {
+    let place = Place::new();
+    let id = finished(&place);
+    let object = r#"{"status": "done", "summary": "two, then three", "unchecked": ["a screen"]}"#;
+    place.writes("a.txt", "two\nthree\n", object);
+    place.says(r#"{"removed": ["the first line"]}"#);
+    let c = place.talk(&id, "add three");
+    assert!(place.prompts()[3].starts_with("add three\n\n(From the tool"));
+    assert_eq!(
+        log(&c)[log(&c).len() - 2..],
+        [
+            "two, then three",
+            "Checked again after this correction: the proof holds."
+        ]
+    );
+    assert_eq!(c["phase"], "done");
+    assert_eq!(report(&c)["done"], json!(["two, then three"]));
+    assert_eq!(report(&c)["removed"], json!(["the first line"]));
+    assert_eq!(report(&c)["proof"][0]["trust"], "verified");
+    // A question changes no file: there is nothing to check.
+    place.says("Because you asked.");
+    let c = place.talk(&id, "why?");
+    assert_eq!(log(&c).last(), Some(&"Because you asked."));
+    assert_eq!(place.prompts().len(), 6);
+}
+
+#[test]
+fn a_correction_that_breaks_the_proof_is_not_called_proved() {
+    let place = Place::new();
+    let id = finished(&place);
+    place.writes("a.txt", "four\n", done("four"));
+    let c = place.talk(&id, "say four");
+    assert_eq!(
+        (&c["phase"], &c["busy"]),
+        (&json!("off_track"), &json!(false))
+    );
+    assert_eq!(report(&c)["went_wrong"], true);
+    assert_eq!(report(&c)["proof"][0]["trust"], "failed");
+    // What they say next sends it back to work, to be proved.
+    place.writes("a.txt", "two\n", done("two again"));
+    place.says(r#"{"removed": []}"#);
+    place.act(&id, "messages", &json!({ "text": "put two back" }));
+    let c = place.until(&id, |c| c["phase"] == "done");
+    assert_eq!(report(&c)["proof"][0]["trust"], "verified");
+}
+
+#[test]
+fn a_correction_cut_by_an_error_leaves_nothing_proved() {
+    let place = Place::new();
+    let id = finished(&place);
+    place.does(|work, _| {
+        fs::write(work.join("a.txt"), "half\n").unwrap();
+        Err("the engine broke".into())
+    });
+    let c = place.talk(&id, "say half");
+    assert_eq!(c["phase"], "off_track");
+    assert!(
+        report(&c)["evidence"]
+            .as_str()
+            .unwrap()
+            .contains("not checked again")
+    );
+}

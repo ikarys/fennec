@@ -10,6 +10,7 @@ use fennec_core::{prompts, reply};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::{judge, spawn};
+use crate::review::accept;
 use crate::review::git::Repository;
 use crate::store::now;
 
@@ -80,9 +81,13 @@ fn write(
         .map(|frame| frame.goal.clone())
         .filter(|goal| !goal.is_empty());
     let asked = asked.unwrap_or_else(|| judge::last_said(c, SAID_KEPT).join("\n"));
-    let files: Vec<String> = c
-        .pending
-        .iter()
+    // They will not be in the commit: nothing to read there, and they would take the place of what is.
+    let ignored = accept::ignored(repo, &copies, &c.pending);
+    let kept = || {
+        let pending = c.pending.iter();
+        pending.filter(|change| !ignored.contains(&change.path))
+    };
+    let files: Vec<String> = kept()
         .map(|change| {
             let kind = match change.kind {
                 ChangeKind::Added => "added",
@@ -95,10 +100,16 @@ fn write(
     let diff = judge::cut_diff(
         &copies.base(),
         &copies.work(),
-        c.pending.iter().map(|change| change.path.as_str()),
+        kept().map(|change| change.path.as_str()),
     );
+    let authors: Vec<&str> = c.authors.iter().map(String::as_str).collect();
+    let authors = match authors.as_slice() {
+        [] => "(not known)".into(),
+        authors => authors.join(", "),
+    };
     let values = [
         ("asked", asked.as_str()),
+        ("authors", &authors),
         (
             "done",
             if done.is_empty() {

@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::conversation::Conversation;
+use crate::conversation::{Conversation, Phase};
 use crate::factory::backlog::{Backlog, Todo};
 use crate::factory::team::Team;
+use crate::text::plural;
 use crate::view::entry::{NO_FOLDER, Project};
 use crate::view::factory::row::{
     Act, OVER, Place, Row, ended, planned, queued, row, running, waiting,
@@ -152,6 +153,39 @@ impl<'a> Floor<'a> {
             all,
             line,
             held: sessions_fill(team, all),
+        }
+    }
+
+    /// Why a work that was just given does not start yet, and what goes before it. "" when it starts.
+    pub fn delay(&self, id: &str) -> String {
+        let Some(c) = self.line.iter().find(|c| c.id == id) else {
+            return String::new();
+        };
+        let held = self.team.holds(c);
+        if !held.is_empty() {
+            return held;
+        }
+        if self.held {
+            return "Your sessions go first".into();
+        }
+        let now = self.all.iter().filter(|c| c.phase == Phase::Working);
+        // One that is held lets the others pass.
+        let line = self.line.iter().copied();
+        let first = line
+            .take_while(|c| c.id != id)
+            .filter(|c| self.team.holds(c).is_empty());
+        let ahead: Vec<&Conversation> = now.chain(first).collect();
+        if ahead.len() < self.team.at_once() {
+            return String::new();
+        }
+        match ahead.as_slice() {
+            [one] => format!("In line, after \"{}\"", one.title),
+            [.., last] => format!(
+                "In line, {} before it, the last one \"{}\"",
+                plural(ahead.len(), "work"),
+                last.title
+            ),
+            [] => String::new(),
         }
     }
 
@@ -395,7 +429,7 @@ fn quiet(c: &Conversation, sign: Sign, label: &str) -> Row {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::{Ending, Phase, Role};
+    use crate::conversation::{Ending, Role};
     use crate::factory::job::Job;
 
     /// A ready team.
@@ -403,6 +437,34 @@ mod tests {
         let mut team = Team::default();
         team.start_up(0.0).unwrap();
         team
+    }
+
+    #[test]
+    fn a_work_given_while_others_run_says_what_goes_before_it() {
+        let mut team = team();
+        let work = |id: &str, phase, queued_at| {
+            let mut c = enlist(id, alone_job(&team, 0));
+            (c.title, c.phase, c.queued_at) = (format!("Title {id}"), phase, queued_at);
+            c
+        };
+        let all = [
+            work("a", Phase::Working, 1.0),
+            work("c", Phase::Queued, 3.0),
+            work("b", Phase::Queued, 2.0),
+        ];
+        let delay = |team: &Team, id: &str| Floor::of(team, &all).delay(id);
+        team.allow(1).unwrap();
+        assert_eq!(delay(&team, "a"), "", "it runs");
+        assert_eq!(delay(&team, "b"), "In line, after \"Title a\"");
+        assert_eq!(
+            delay(&team, "c"),
+            "In line, 2 works before it, the last one \"Title b\""
+        );
+        team.allow(2).unwrap();
+        assert_eq!(delay(&team, "b"), "", "there is a place for it");
+        assert!(delay(&team, "c").starts_with("In line, 2 works"));
+        team.halted = true;
+        assert_eq!(delay(&team, "b"), "The factory is paused");
     }
 
     /// Writes a task in a backlog.

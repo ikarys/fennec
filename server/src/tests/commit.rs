@@ -133,6 +133,16 @@ fn an_ignored_file_is_put_in_place_and_left_out_of_the_commit() {
     let place = Place::new();
     fs::write(place.project().join(".gitignore"), "b.txt\n").unwrap();
     let id = changed(&place);
+    let tree = &place.show(&id)["approval"]["tree"];
+    assert_eq!(
+        (&tree[1]["name"], &tree[1]["folded"]),
+        (&json!("Ignored by git"), &json!(true))
+    );
+    place.says(r#"{"analysis": "One file.", "message": "feat: a"}"#);
+    place.act(&id, "proposal", &json!({}));
+    place.rest(&id);
+    let asked = place.prompts().pop().unwrap();
+    assert!(asked.contains("modified a.txt") && !asked.contains("b.txt"));
     let answer = commit(&place, &id, &Value::Null);
     assert_eq!(answer.body["left_out"], json!(["b.txt"]));
     assert!(last_commit(&place).ends_with("\na.txt\n") && place.project().join("b.txt").exists());
@@ -155,6 +165,8 @@ fn a_message_is_written_on_demand_and_dropped_when_the_files_change() {
             && asked.contains("feat: first")
             && asked.contains("+two")
     );
+    let wrote = asked.lines().find(|line| line.starts_with("Written by"));
+    assert_eq!(wrote, Some("Written by, as tool:model: Fennec:script"));
     place.writes("b.txt", "other", "ok");
     assert_eq!(place.talk(&id, "again")["approval"]["message"], "");
 }

@@ -11,6 +11,7 @@ use crate::fennec::Fennec;
 use crate::review::accept::{self, Decision};
 use crate::review::git::Repository;
 use crate::store::now;
+use crate::workspace::catch_up::is_torn;
 use crate::workspace::folders;
 
 /// What the user chose for a session. `None` when there is nothing to choose: it has no folder, or the factory has it.
@@ -81,10 +82,11 @@ fn ready(app: &Fennec, c: &Conversation) -> Vec<String> {
         return Vec::new();
     }
     let copies = app.store.copies(&c.id);
-    let free = c
-        .pending
-        .iter()
-        .filter(|change| !waits_anyway(change) && !accept::conflicts(source, &copies, change));
+    let free = c.pending.iter().filter(|change| {
+        !waits_anyway(change)
+            && !accept::conflicts(source, &copies, change)
+            && !is_torn(&copies.work().join(&change.path))
+    });
     free.map(|change| change.path.clone()).collect()
 }
 

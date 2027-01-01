@@ -28,7 +28,8 @@ Option 3. A task has a title, a note, a project, a link and a date when it is do
 - It goes to an agent, to a workflow or to a session of the user.
 - Accepting all the files of its work ticks it: that was already the decision of the user. In a session files are accepted
   several times along the way, so only the user ticks its task.
-- A conversation that is gone, dropped or stopped with nothing to decide puts its task back to do.
+- A conversation that is gone, dropped or stopped with nothing to decide puts its task back to do. When the user drops
+  the changes because they did the rest themselves, they say so, and the task is ticked.
 
 The board is a list by project, or columns. The place of a card in the columns is read the same way: to do, under way, for
 you, done. The user can add columns, each with who takes what is dropped there: an agent, several, or a workflow. Such a

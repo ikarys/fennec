@@ -199,6 +199,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),
     };
     let shown = on != On::Apart;
+    let writes = prompt.is_some() && !ask.throwaway;
     if shown {
         // Nothing depends on what stays of steps that are gone.
         let _ = copies.details().tidy(&c.shown_steps());
@@ -235,6 +236,9 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         Live::default()
     };
     app.store.update(id, |c| {
+        if writes {
+            c.at_hand.insert(taken.author);
+        }
         if shown {
             c.next_step = live.next_step;
             if reply.session.is_some() && c.session != reply.session {

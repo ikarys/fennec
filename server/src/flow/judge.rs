@@ -76,19 +76,24 @@ pub fn verify(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(b
     if let Some(reader) = reader(&c, piece) {
         return Ok((true, format!("Read by {reader}")));
     }
+    if piece.check.is_empty()
+        && let Some(reader) = c.read_by(piece.task.as_deref().unwrap_or_default())
+    {
+        // It reads the same thing, with the same eyes, and sends it back when it is wrong.
+        return Ok((true, format!("Read by {reader}")));
+    }
+    prove(app, id, piece, summary)
+}
+
+/// The same, whoever did it and whoever was to read it: nothing is taken for granted.
+pub fn prove(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(bool, String)> {
+    let (c, copies) = (app.store.get(id)?, app.store.copies(id));
     let Piece {
         title,
         proof,
         check,
         ..
     } = piece;
-    let copies = app.store.copies(id);
-    if check.is_empty()
-        && let Some(reader) = c.read_by(piece.task.as_deref().unwrap_or_default())
-    {
-        // It reads the same thing, with the same eyes, and sends it back when it is wrong.
-        return Ok((true, format!("Read by {reader}")));
-    }
     if !check.is_empty() {
         let checked = app
             .engine

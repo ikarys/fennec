@@ -316,3 +316,48 @@ fn a_column_only_takes_what_it_can() {
     assert_eq!(drop_on(&place, &task, &mine).0, 409);
     assert_eq!(column(&place, "todo").0, ["To do"]);
 }
+
+#[test]
+fn what_is_set_aside_is_done_only_when_the_user_says_so() {
+    let place = Place::new();
+    let team = hire(&place);
+    let task = write(&place, "say two");
+    for (body, shelf, label) in [
+        (json!({}), "project", "To do"),
+        (json!({ "done": true }), "Done", "Done"),
+    ] {
+        place.writes("a.txt", "two\n", done("says two"));
+        place.says(OK);
+        let work = give(&place, &task, &team[2]);
+        assert_eq!(place.rest(&work)["has_task"], true);
+        place.act(&work, "discard", &body);
+        let board = board(&place);
+        let lines = &board.iter().find(|(name, _)| name == shelf).unwrap().1;
+        assert_eq!(lines[0], label, "{board:?}");
+    }
+}
+
+#[test]
+fn a_task_given_while_another_runs_says_that_it_waits() {
+    let place = Place::new();
+    let team = hire(&place);
+    post(&place, "at-once", &json!({ "works": 1 }));
+    let (first, second) = (write(&place, "First"), write(&place, "Second"));
+    let (go, goes) = std::sync::mpsc::channel::<()>();
+    place.does(move |_, _| {
+        goes.recv().unwrap();
+        Ok(done("one"))
+    });
+    place.says(OK);
+    let to = json!({ "to": team[2] });
+    let given = post(&place, &format!("tasks/{first}/give"), &to);
+    assert_eq!(given["waits"], "");
+    let work = given["work"].as_str().unwrap();
+    place.until(work, |c| c["phase"] == "working");
+    place.says(done("two"));
+    place.says(OK);
+    let given = post(&place, &format!("tasks/{second}/give"), &to);
+    assert_eq!(given["waits"], "In line, after \"First\"");
+    go.send(()).unwrap();
+    assert_eq!(place.rest(given["work"].as_str().unwrap())["phase"], "done");
+}

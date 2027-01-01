@@ -2,6 +2,7 @@
 
 mod at_once;
 mod care;
+mod catch_up;
 mod chat;
 mod commands;
 mod commit;

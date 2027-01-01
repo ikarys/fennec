@@ -142,6 +142,8 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
    lit, and files go in place after each answer, without a commit. You can also choose it before the first message, beside
    Go, or with "Always, in this session" where the question is asked. Still asked: a file you changed meanwhile, what other agents
    obey (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/`, `.codex/`), and the commit at the end of a planned work.
+   When you changed a file that waits, **Bring up to date** puts your changes under those of the agent: lines that
+   disagree go to the agent, and a proved work is proved again. Your folder does not change meanwhile.
    A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
    all its changes, or those since your last request, are one choice away.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.

@@ -246,7 +246,10 @@ pub fn compare(base: &Path, work: &Path) -> Vec<Change> {
 }
 
 /// What changed between two lists of files.
-fn differences(base: &BTreeMap<String, PathBuf>, work: &BTreeMap<String, PathBuf>) -> Vec<Change> {
+pub fn differences(
+    base: &BTreeMap<String, PathBuf>,
+    work: &BTreeMap<String, PathBuf>,
+) -> Vec<Change> {
     let paths: BTreeSet<&String> = base.keys().chain(work.keys()).collect();
     let kind = |path: &String| match (base.get(path), work.get(path)) {
         (None, _) => Some(ChangeKind::Added),
@@ -259,12 +262,17 @@ fn differences(base: &BTreeMap<String, PathBuf>, work: &BTreeMap<String, PathBuf
         .collect()
 }
 
+/// The files of the user's folder that go in the copies, by relative path.
+pub fn taken(source: &Path) -> BTreeMap<String, PathBuf> {
+    let mut fresh = files(source);
+    fresh.retain(|path, at| !path.split('/').any(skipped) && !stays(at));
+    fresh
+}
+
 /// Brings what changed in the user's folder into every copy; the first copy tells what it was. A file that became large
 /// leaves the copies.
 pub fn follow(source: &Path, copies: &[&Path]) -> io::Result<()> {
-    let mut fresh = files(source);
-    fresh.retain(|path, at| !path.split('/').any(skipped) && !stays(at));
-    bring(&fresh, copies)
+    bring(&taken(source), copies)
 }
 
 /// Makes every copy hold these files and no other; the first copy tells what they held.
