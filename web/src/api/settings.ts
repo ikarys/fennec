@@ -39,6 +39,9 @@ export const cleanSessions = (what: "archive" | "remove", ids: string[]): Promis
 /** What deleting these sessions frees and loses. */
 export const getToll = (ids: string[]): Promise<Toll> => ask("settings/sessions/toll", { ids });
 
+/** Has a new session look for what to keep in these ones. Gives the new one. */
+export const learnFrom = async (ids: string[]): Promise<string> => (await ask<{ id: string }>("settings/memory/learn", { ids })).id;
+
 /** What is kept from one session to the next. */
 export const getMemory = (): Promise<MemoryView> => ask("settings/memory");
 

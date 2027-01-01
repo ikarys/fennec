@@ -128,6 +128,7 @@ fn router(app: Arc<Fennec>) -> Router {
             "/api/settings/memory",
             get(settings::memory).post(settings::edit_memory),
         )
+        .route("/api/settings/memory/learn", post(settings::learn))
         .route(
             "/api/settings/sessions",
             get(settings::sessions).post(settings::clean),

@@ -48,6 +48,9 @@ pub const SKILLS: &str = include_str!("../prompts/skills.md");
 /// What the user kept from earlier sessions, after the rules.
 pub const MEMORY: &str = include_str!("../prompts/memory.md");
 
+/// Looks for what to keep in earlier sessions.
+pub const LEARN: &str = include_str!("../prompts/learn.md");
+
 /// Fills the `<<name>>` marks of a prompt. What is filled in is never read again for marks.
 pub fn fill(prompt: &str, values: &[(&str, &str)]) -> String {
     let (mut out, mut rest) = (String::with_capacity(prompt.len()), prompt);
@@ -133,6 +136,7 @@ mod tests {
             "draw",
             "known",
             "places",
+            "sessions",
         ];
         let values: Vec<_> = names.iter().map(|name| (*name, "")).collect();
         for prompt in [
@@ -152,6 +156,7 @@ mod tests {
             LOCAL_MODEL,
             LENT_MODEL,
             MEMORY,
+            LEARN,
         ] {
             let filled = fill(prompt, &values);
             assert!(

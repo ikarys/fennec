@@ -4,8 +4,10 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use fennec_core::conversation::{Conversation, Role};
+use fennec_core::learn;
 use fennec_core::memory::{Fact, ME, Memory, PROJECT, ROOT};
 use fennec_core::view::memory::{MemoryView, label};
 use serde::Deserialize;
@@ -14,6 +16,8 @@ use tempfile::TempDir;
 use crate::engine::Remembers;
 use crate::error::Result;
 use crate::fennec::Fennec;
+use crate::flow::chat;
+use crate::library;
 use crate::store::now;
 use crate::workspace::folders;
 
@@ -172,6 +176,22 @@ pub fn edit(app: &Fennec, edit: Edit) -> Result<()> {
         }
         Ok(())
     })
+}
+
+/// Starts a session that looks for what to keep in these ones, and gives which one it is. It proposes, as any other: the
+/// user keeps what they want.
+pub fn learn(app: &Arc<Fennec>, ids: &[String]) -> Result<String> {
+    let sessions: Vec<_> = ids
+        .iter()
+        .map(|id| app.store.get(id))
+        .collect::<Result<_>>()?;
+    let words = learn::ask(&sessions)?;
+    // What they say of their project goes on its sheet when they are all in it.
+    let source = sessions[0].source.as_deref();
+    let source = source.filter(|one| sessions.iter().all(|c| c.source.as_deref() == Some(*one)));
+    let c = library::start(app, source.unwrap_or_default(), "", "")?;
+    chat::take(app, &c.id, words, |_| Ok(()))?;
+    Ok(c.id)
 }
 
 /// All that is kept, for the settings.

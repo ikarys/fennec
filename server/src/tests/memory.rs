@@ -183,3 +183,33 @@ fn the_settings_change_what_is_kept() {
     let gone = place.post(MEMORY, &json!({ "do": "forget", "id": 0 }));
     assert_eq!(gone.status, 409);
 }
+
+#[test]
+fn earlier_sessions_are_read_by_a_new_one_which_only_proposes() {
+    let place = Place::new();
+    let told = |text: &str| {
+        let id = place.conversation("~/project");
+        place.says("Fine.");
+        place.talk(&id, text);
+        id
+    };
+    let ids = [told("Never a new crate"), told("Tabs, always")];
+    place.says("Two things.\n[[KEEP project: No new crate]]\n[[KEEP project: Tabs]]");
+    let learn = format!("{MEMORY}/learn");
+    let started = place.post(&learn, &json!({ "ids": ids }));
+    let c = place.rest(started.body["id"].as_str().unwrap());
+    assert_eq!(c["project"]["label"], "project");
+    let request = &c["messages"][0];
+    assert_eq!(
+        request["text"],
+        "Find what to keep from “Never a new crate”, “Tabs, always”"
+    );
+    let read = place.prompts().pop().unwrap();
+    assert!(read.contains("User: Never a new crate") && read.contains("User: Tabs, always"));
+    assert_eq!(c["messages"][1]["keeps"].as_array().unwrap().len(), 2);
+    assert_eq!(sheets(&place), []);
+
+    let none: [&str; 0] = [];
+    assert_eq!(place.post(&learn, &json!({ "ids": none })).status, 409);
+    assert_eq!(place.post(&learn, &json!({ "ids": ["c_zz"] })).status, 404);
+}

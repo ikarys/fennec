@@ -29,7 +29,7 @@ export function MemorySection({ onOpen }: { onOpen: (id: string) => void }) {
           {error}
         </p>
       )}
-      {value.sheets.length === 0 && <p>Nothing is kept yet. Write a fact above, type /remember in a session, or keep what an agent proposes under its answer.</p>}
+      {value.sheets.length === 0 && <p>Nothing is kept yet. Write a fact above, type /remember in a session, or tick old ones in Sessions to find what to keep from them.</p>}
       {value.sheets.map((sheet) => (
         <Sheet key={sheet.name} sheet={sheet} names={names} onChange={edit} onOpen={onOpen} />
       ))}

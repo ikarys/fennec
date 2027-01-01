@@ -94,6 +94,15 @@ pub async fn edit_memory(
     changed.await.map(Json)
 }
 
+/// Looks for what to keep in the sessions that are picked. Gives the session that does it.
+pub async fn learn(
+    State(app): State<Arc<Fennec>>,
+    Body(picked): Body<Picked>,
+) -> Result<Json<Value>> {
+    let started = blocking(app, move |app| memory::learn(app, &picked.ids));
+    Ok(Json(json!({ "id": started.await? })))
+}
+
 /// The MCP servers, and what the agent can do with them.
 pub async fn servers(State(app): State<Arc<Fennec>>) -> Result<Json<McpView>> {
     let read = blocking(app, |app| Ok(app.mcp.view()));

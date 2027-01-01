@@ -10,6 +10,7 @@ pub mod conversation;
 pub mod factory;
 pub mod filing;
 pub mod handed;
+pub mod learn;
 pub mod library;
 pub mod live;
 pub mod machine;

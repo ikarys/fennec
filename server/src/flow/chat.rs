@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use fennec_core::command::Words;
 use fennec_core::conversation::{Conversation, Heard, Role};
 use fennec_core::plan::{self, Frame, Question};
 use fennec_core::prepared::Prepared;
@@ -31,12 +32,22 @@ pub fn hear_after(
     text: &str,
     ready: impl FnOnce(&mut Conversation) -> Result<()>,
 ) -> Result<()> {
-    let stop = app.store.stop(id)?;
     let source = app.store.get(id)?.source;
     if let Some(fact) = commands::to_remember(&app.config.home, source.as_deref(), text) {
         return memory::remember(app, id, fact);
     }
     let words = commands::words(&app.config.home, source.as_deref(), text)?;
+    take(app, id, words, ready)
+}
+
+/// Takes words whose prompt is ready.
+pub fn take(
+    app: &Arc<Fennec>,
+    id: &str,
+    words: Words,
+    ready: impl FnOnce(&mut Conversation) -> Result<()>,
+) -> Result<()> {
+    let stop = app.store.stop(id)?;
     let received = words.received();
     let heard = app.store.change(id, |c| {
         ready(c)?;
