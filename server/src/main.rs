@@ -18,6 +18,7 @@ mod library;
 mod live;
 mod machine;
 mod mcp;
+mod memory;
 mod models;
 mod preview;
 mod profile;

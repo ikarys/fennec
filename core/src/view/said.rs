@@ -6,6 +6,7 @@ use crate::command::{self, Piece};
 use crate::conversation::{Conversation, Message, Role};
 use crate::handed::{self, Handed};
 use crate::text::plural;
+use crate::view::memory::Keep;
 use crate::view::steps::{self, Work};
 
 /// One message.
@@ -35,6 +36,8 @@ pub struct Said<'a> {
     pub summed: bool,
     /// What to know of it, "" for nothing.
     pub note: &'static str,
+    /// What the agent proposes to keep for the next sessions.
+    pub keeps: Vec<Keep<'a>>,
     /// What can be done with it.
     pub offers: Vec<Offer>,
 }
@@ -96,6 +99,7 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
                 } else {
                     ""
                 },
+                keeps: message.keeps.iter().map(Keep::of).collect(),
                 offers,
             }
         })

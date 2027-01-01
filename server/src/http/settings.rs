@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::{Query, State};
 use fennec_core::view::mcp::McpView;
+use fennec_core::view::memory::MemoryView;
 use fennec_core::view::models::ModelsView;
 use fennec_core::view::skills::SkillGroup;
 use fennec_core::view::storage::{Storage, Toll};
@@ -18,6 +19,7 @@ use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::mcp;
+use crate::memory;
 use crate::models::edit::Edit;
 use crate::storage::{self, Sweep};
 use crate::workspace::{folders, skills};
@@ -72,6 +74,24 @@ pub async fn toll(
 ) -> Result<Json<Toll>> {
     let read = blocking(app, move |app| Ok(storage::toll(app, &picked.ids)));
     read.await.map(Json)
+}
+
+/// What the user keeps from one session to the next.
+pub async fn memory(State(app): State<Arc<Fennec>>) -> Result<Json<MemoryView>> {
+    let read = blocking(app, |app| Ok(memory::view(app)));
+    read.await.map(Json)
+}
+
+/// Changes something of it.
+pub async fn edit_memory(
+    State(app): State<Arc<Fennec>>,
+    Body(edit): Body<memory::Edit>,
+) -> Result<Json<MemoryView>> {
+    let changed = blocking(app, move |app| {
+        memory::edit(app, edit)?;
+        Ok(memory::view(app))
+    });
+    changed.await.map(Json)
 }
 
 /// The MCP servers, and what the agent can do with them.

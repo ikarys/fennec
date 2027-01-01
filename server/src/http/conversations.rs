@@ -35,6 +35,7 @@ use crate::http::context;
 use crate::http::machine::At;
 use crate::library::{self, Head};
 use crate::machine::{self, explorer};
+use crate::memory;
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::review::accept::{self, Accepted, Decision};
@@ -312,6 +313,15 @@ pub async fn say(
         chat::hear(app, id, &named(app, id, &said.text, &said.files)?)
     })
     .await
+}
+
+/// Keeps a fact the agent proposed for the next sessions, or drops it.
+pub async fn keep(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(decision): Body<memory::Decision>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| memory::decide(app, id, &decision)).await
 }
 
 /// Takes back a message the agent has not read.

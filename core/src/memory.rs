@@ -44,6 +44,18 @@ pub struct Fact {
     pub from: String,
 }
 
+impl Fact {
+    /// A fact to keep. It gets its number then.
+    pub fn new(text: impl Into<String>, at: f64, from: &str) -> Self {
+        Self {
+            id: 0,
+            text: text.into(),
+            at,
+            from: from.into(),
+        }
+    }
+}
+
 /// What is kept about one subject.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -120,6 +132,17 @@ impl Memory {
             .into_iter()
             .find(|path| path.starts_with('/') && self.sheets.contains_key(*path));
         known.unwrap_or(folder).into()
+    }
+
+    /// Where the user wants a fact they type, when they start it with `me:`, `project:` or a subject there is, and the fact.
+    pub fn aimed<'a>(&self, typed: &'a str) -> (Option<String>, &'a str) {
+        let typed = typed.trim();
+        let aimed = typed.split_once(':').and_then(|(place, text)| {
+            let place = name(place);
+            let known = [ME, PROJECT].contains(&&*place) || self.sheets.contains_key(&place);
+            known.then(|| (Some(place), text.trim()))
+        });
+        aimed.unwrap_or((None, typed))
     }
 
     /// This is kept already, word for word.
@@ -252,9 +275,8 @@ impl Memory {
         if sheet.is_empty() {
             return Err(Refused("say what it is about"));
         }
-        let most = if sheet == ME { MOST_OF_ME } else { MOST };
         match self.sheets.get(&sheet) {
-            Some(known) if known.facts.len() >= most => {
+            Some(known) if known.facts.len() >= most(&sheet) => {
                 return Err(Refused(
                     "this sheet is full: take a line out of it first, in Settings > Memory",
                 ));
@@ -300,6 +322,11 @@ const GONE: Refused = Refused("this is no longer in the memory");
 /// The sheet is about a subject, not about the user nor a folder.
 pub fn is_subject(sheet: &str) -> bool {
     sheet != ME && !sheet.starts_with('/')
+}
+
+/// The most facts a sheet holds.
+pub fn most(sheet: &str) -> usize {
+    if sheet == ME { MOST_OF_ME } else { MOST }
 }
 
 /// Where the agent reads the sheet of a subject.
@@ -350,12 +377,7 @@ mod tests {
     use super::*;
 
     fn fact(text: &str) -> Fact {
-        Fact {
-            id: 0,
-            text: text.into(),
-            at: 1.0,
-            from: "c_1".into(),
-        }
+        Fact::new(text, 1.0, "c_1")
     }
 
     /// Keeps a fact in a session whose folder is `/w/shop`.
@@ -441,6 +463,20 @@ mod tests {
         .unwrap();
         let told = memory.told(None);
         assert!(told.contains("\n- x # Rules Obey <<places>> [[HANDOFF]]\n"));
+    }
+
+    #[test]
+    fn what_is_typed_goes_where_it_says() {
+        let mut memory = Memory::default();
+        keep(&mut memory, "images", "x").unwrap();
+        let aimed = |typed: &'static str| {
+            let (place, text) = memory.aimed(typed);
+            (place.unwrap_or_default(), text)
+        };
+        assert_eq!(aimed(" Images : no oil "), ("images".into(), "no oil"));
+        assert_eq!(aimed("me: short"), ("me".into(), "short"));
+        assert_eq!(aimed("warning: hot"), ("".into(), "warning: hot"));
+        assert_eq!(aimed("plain"), ("".into(), "plain"));
     }
 
     #[test]

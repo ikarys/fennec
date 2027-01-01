@@ -134,6 +134,7 @@ impl Place {
             large: &[],
             guide: None,
             skills: &[],
+            remembers: None,
             lent: &[],
             throwaway: false,
             shell: true,

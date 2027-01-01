@@ -4,8 +4,10 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, State};
+use fennec_core::context::set_apart;
 use fennec_core::conversation::Conversation;
 use fennec_core::view::context::{Gauge, Makeup};
+use fennec_engine::session::history::estimated;
 use serde_json::Value;
 
 use crate::error::{ApiError, Result};
@@ -29,7 +31,10 @@ pub async fn show(State(app): State<Arc<Fennec>>, Path(id): Path<String>) -> Res
         let session = c.session.as_deref().filter(|_| c.usage.is_some());
         let session = session.ok_or_else(|| ApiError::missing("Nothing was said yet"))?;
         let memory = app.store.copies(&id).engine();
-        let parts = app.engine.makeup(&memory, session, c.session_length);
+        let mut parts = app.engine.makeup(&memory, session, c.session_length);
+        if let (Some(parts), Some(told)) = (&mut parts, &c.remembers) {
+            set_apart(parts, estimated(told) as u64);
+        }
         let room = app.models.status(c.thinks_with()).room();
         Ok(Makeup::of(&c, parts.unwrap_or_default(), room))
     });

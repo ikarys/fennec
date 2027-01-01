@@ -49,6 +49,7 @@ fn router(app: Arc<Fennec>) -> Router {
             "/files",
             post(handed::take).layer(DefaultBodyLimit::max(handed::LARGEST)),
         )
+        .route("/keep", post(conversations::keep))
         .route("/unsay", post(conversations::unsay))
         .route("/hurry", post(conversations::hurry))
         .route("/replay", post(conversations::replay))
@@ -123,6 +124,10 @@ fn router(app: Arc<Fennec>) -> Router {
             get(settings::skills).post(settings::tell),
         )
         .route("/api/settings/skill", get(settings::skill))
+        .route(
+            "/api/settings/memory",
+            get(settings::memory).post(settings::edit_memory),
+        )
         .route(
             "/api/settings/sessions",
             get(settings::sessions).post(settings::clean),

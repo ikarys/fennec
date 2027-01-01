@@ -19,6 +19,7 @@ use crate::fennec::Fennec;
 use crate::live;
 use crate::machine;
 use crate::mcp::failed;
+use crate::memory::{self, Remembered};
 use crate::models::take::take;
 use crate::store::now;
 use crate::workspace::copies::Copies;
@@ -108,7 +109,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         Err(why) => return Ok(Turn::refused(why)),
     };
     let (copies, stop) = (app.store.copies(id), app.store.stop(id)?);
-    let (work, memory) = (copies.work(), copies.engine());
+    let (work, engine) = (copies.work(), copies.engine());
     let c = app.store.get(id)?;
     // An agent of the factory has the rights the user gave it. A reader asked apart is nobody of the team.
     let job = c.job.as_ref().filter(|_| on != On::Apart);
@@ -149,6 +150,8 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
             None
         }
     };
+    // A reader judges what it is shown, and an agent of the factory has its own instructions.
+    let recalled = talks.then(|| memory::recall(app, &c)).transpose()?;
     let model = app.models.relay.lend(taken.model)?;
     let painter = app.models.drawing();
     let painter = painter.map(|one| app.models.relay.lend(one)).transpose()?;
@@ -159,13 +162,14 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         context: app.models.context(&model),
         painter: painter.as_deref(),
         work: &work,
-        memory: &memory,
+        memory: &engine,
         session,
         session_length: c.session_length.filter(|_| on != On::Apart),
         past: past.as_deref(),
         large: &large,
         guide: guide.as_ref().map(|guide| guide.text.as_str()),
         skills: &skills,
+        remembers: recalled.as_ref().map(Remembered::given),
         lent: &lent,
         throwaway: on != On::Work || may.is_some_and(|may| !may.write),
         shell: may.is_none_or(|may| may.run),
@@ -181,7 +185,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         // Missing one line about what it does is no reason to stop it.
         let _ = app.store.update(id, |c| {
             c.activity = step.into();
-            count(app, &memory, c);
+            count(app, &engine, c);
         });
     };
     let reply = {
@@ -214,7 +218,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
                 (c.session, c.session_length) = (reply.session, None);
             }
         }
-        count(app, &memory, c);
+        count(app, &engine, c);
     })?;
     Ok(Turn {
         model_left: reply.text.is_err() && !model.reachable(),
