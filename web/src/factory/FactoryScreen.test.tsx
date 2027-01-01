@@ -54,7 +54,7 @@ test("the works are in their lots, and each action goes to its work", async () =
   await press("Set aside: nothing more to do: Title of c_1");
   await press("Stop: Title of c_2");
   expect(vi.mocked(api.act).mock.calls).toEqual([
-    ["c_1", "discard"],
+    ["c_1", "discard", { done: true }],
     ["c_2", "stop"],
   ]);
   await press("Do it first: Title of c_3");

@@ -1,9 +1,10 @@
 //! The user's own repository: what a commit there would hold, and making it. Never anything else, never a push.
 
 use std::collections::BTreeSet;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::thread;
 use std::time::Duration;
 
 use fennec_core::view::approval::Git;
@@ -100,6 +101,46 @@ impl Repository {
             .filter(|(state, _)| *state == "!!")
             .map(|(_, path)| path)
             .collect()
+    }
+
+    /// Which of these files git would ignore, there or not. `rules` are the ones of a `.gitignore` that is still to be put
+    /// at the root, read on top of those of the user: only their patterns count, nothing in them runs.
+    pub fn would_ignore(&self, paths: &[String], rules: Option<&Path>) -> BTreeSet<String> {
+        let mut found = self.matched(&[], paths);
+        if let Some(rules) = rules.filter(|_| self.prefix.is_empty()) {
+            let rules = format!("core.excludesFile={}", rules.display());
+            found.extend(self.matched(&["-c", &rules], paths));
+        }
+        found
+    }
+
+    /// The files that match what git ignores, with these settings. None when git cannot tell.
+    fn matched(&self, settings: &[&str], paths: &[String]) -> BTreeSet<String> {
+        // It refuses to be told that paths are literal: from here, none of them looks like anything else.
+        let listed: String = paths.iter().map(|path| format!("./{path}\0")).collect();
+        let Ok((input, mut words)) = io::pipe() else {
+            return BTreeSet::new();
+        };
+        // Apart: a long list does not fit in the pipe before git reads it. Git that left reads no more.
+        thread::spawn(move || words.write_all(listed.as_bytes()));
+        let mut command = self.command(&[settings, &["check-ignore", "--stdin", "-z"]].concat());
+        command.env_remove("GIT_LITERAL_PATHSPECS");
+        let mut printed = String::new();
+        let mut hear = |line: String| printed.push_str(&line);
+        let ended = process::run_with(
+            &mut command,
+            input.into(),
+            &mut hear,
+            &Stop::default(),
+            QUICK,
+        );
+        if ended.is_err() {
+            return BTreeSet::new();
+        }
+        let found = printed
+            .split('\0')
+            .filter_map(|path| path.strip_prefix("./"));
+        found.map(Into::into).collect()
     }
 
     /// The state and the path, seen from the folder, of each file git speaks of.
@@ -230,7 +271,20 @@ impl Repository {
         }
     }
 
-    /// Runs git in the folder: it never asks anything, and takes paths as they are written.
+    /// Git in the folder: it never asks anything, and takes paths as they are written.
+    fn command(&self, options: &[&str]) -> Command {
+        let mut command = Command::new("git");
+        command.arg("-C").arg(&self.folder).args(options);
+        command.envs([
+            ("GIT_TERMINAL_PROMPT", "0"),
+            ("GIT_EDITOR", "true"),
+            ("LC_ALL", "C.UTF-8"),
+            ("GIT_LITERAL_PATHSPECS", "1"),
+        ]);
+        command
+    }
+
+    /// Runs git on some files.
     fn run(
         &self,
         options: &[&str],
@@ -238,14 +292,7 @@ impl Repository {
         stop: &Stop,
         time: Duration,
     ) -> io::Result<(Ended, String)> {
-        let mut command = Command::new("git");
-        command.arg("-C").arg(&self.folder).args(options);
-        command.envs([
-            ("GIT_TERMINAL_PROMPT", "0"),
-            ("GIT_EDITOR", "true"),
-            ("LC_ALL", "C.UTF-8"),
-        ]);
-        command.env("GIT_LITERAL_PATHSPECS", "1");
+        let mut command = self.command(options);
         if !paths.is_empty() {
             command.arg("--").args(paths);
         }
@@ -363,6 +410,30 @@ pub mod tests {
         assert!(
             repo.log().starts_with("feat: two\n\n- why\n---") && repo.log().contains("feat: first")
         );
+    }
+
+    #[test]
+    fn what_git_would_ignore_is_told_before_it_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        repository(dir.path());
+        fs::write(dir.path().join(".gitignore"), "*.log\n").unwrap();
+        let repo = Repository::of(dir.path()).unwrap();
+        let files = paths(&["a.txt", "é \"b\".log", "out/c.o", ":(top)\nline.log"]);
+        let told =
+            |rules| -> Vec<String> { repo.would_ignore(&files, rules).into_iter().collect() };
+        assert_eq!(told(None), [":(top)\nline.log", "é \"b\".log"]);
+        // The agent wrote more rules, which wait with the rest.
+        let rules = dir.path().join("waiting");
+        fs::write(&rules, "/out/\n").unwrap();
+        assert_eq!(
+            told(Some(&rules)),
+            [":(top)\nline.log", "out/c.o", "é \"b\".log"]
+        );
+        assert!(repo.would_ignore(&[], None).is_empty());
+        let many: Vec<String> = (0..20_000)
+            .map(|n| format!("deep/folder/{n}.log"))
+            .collect();
+        assert_eq!(repo.would_ignore(&many, None).len(), many.len());
     }
 
     #[test]

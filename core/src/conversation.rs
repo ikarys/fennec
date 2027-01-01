@@ -258,6 +258,9 @@ pub struct Conversation {
     /// It is busy with a summary the user asked for, whatever its activity says: its model may have to be loaded first.
     #[serde(rename = "_summing", skip_serializing_if = "std::ops::Not::not")]
     pub summing: bool,
+    /// It was finished, its files changed, and its proof is being checked again.
+    #[serde(rename = "_rechecking", skip_serializing_if = "std::ops::Not::not")]
+    pub rechecking: bool,
     /// The log, oldest first.
     pub messages: Vec<Message>,
     /// The plan.
@@ -268,6 +271,12 @@ pub struct Conversation {
     pub report: Option<Report>,
     /// Files changed in the copy, not accepted yet.
     pub pending: Vec<Change>,
+    /// Who wrote these files, as `tool:model`: a commit that names its author must not guess it.
+    #[serde(rename = "_authors", skip_serializing_if = "BTreeSet::is_empty")]
+    pub authors: BTreeSet<String>,
+    /// Who had the files in hand since they were last looked at: they sign only what they changed.
+    #[serde(skip)]
+    pub at_hand: BTreeSet<String>,
     /// Tokens, absent until the engine answered once.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage: Option<Usage>,
@@ -507,6 +516,9 @@ impl Conversation {
     pub fn rest(&mut self) {
         self.busy = false;
         self.summing = false;
+        if self.rechecking {
+            self.leave_unproved();
+        }
         self.answering = None;
         self.activity.clear();
     }
@@ -816,7 +828,7 @@ impl Conversation {
     /// Puts it back on its feet after a restart. True when something changed.
     pub fn recover(&mut self, now: f64) -> bool {
         let (was_busy, phase) = (self.busy, self.phase);
-        let summed_up = self.summing;
+        let (summed_up, rechecked) = (self.summing, self.rechecking);
         if was_busy {
             self.rest();
         }
@@ -827,10 +839,15 @@ impl Conversation {
             }
             Phase::Working => {
                 self.frame.iter_mut().for_each(Frame::release);
-                self.enqueue(now);
+                // It keeps its place: what was asked after it does not go first.
+                self.phase = Phase::Queued;
             }
             Phase::Queued => {}
             _ if summed_up => self.fail("Not summed up: interrupted by a restart.", now),
+            _ if rechecked => self.fail(
+                "Its proof was not checked again: interrupted by a restart.",
+                now,
+            ),
             _ if was_busy => {
                 self.fail(
                     "The answer was interrupted by a restart. Say it again.",
@@ -844,17 +861,29 @@ impl Conversation {
 
     /// New list of files that wait. A proposal written for other changes no longer holds.
     pub fn set_pending(&mut self, pending: Vec<Change>) {
+        let at_hand = std::mem::take(&mut self.at_hand);
         if self.pending != pending {
             self.proposal = None;
+            self.authors.extend(at_hand);
         }
         self.readings
             .retain(|path, _| pending.iter().any(|change| change.path == *path));
+        if pending.is_empty() {
+            self.authors.clear();
+        }
         self.pending = pending;
     }
 
     /// Files wait for the user's word. Without a folder to put them in there is nothing to decide: they stay where they are.
     pub fn undecided(&self) -> bool {
         self.source.is_some() && !self.pending.is_empty()
+    }
+
+    /// The user can say what becomes of the files that wait. What a team made is looked at first; one the user stopped
+    /// gives what it has.
+    pub fn decides_files(&self) -> bool {
+        let looked_at = self.phase == Phase::Chat || !self.unread_result();
+        self.phase.reviewable() && self.undecided() && looked_at
     }
 
     /// Everything was accepted: back to talking, the result staying in the log.
@@ -1320,7 +1349,10 @@ mod tests {
             task("t1", TaskStatus::Doing),
             task("t2", TaskStatus::Todo),
         ]);
+        work.queued_at = 1.0;
         assert!(work.recover(2.0) && work.phase == Phase::Queued && work.messages.is_empty());
+        // It was there first: it does not go behind those that came after it.
+        assert_eq!(work.queued_at, 1.0);
         assert_eq!(work.frame.unwrap().tasks[0].status, TaskStatus::Todo);
         assert!(
             !conversation(Phase::Done).recover(2.0) && !conversation(Phase::Queued).recover(2.0)
@@ -1335,8 +1367,15 @@ mod tests {
         c.proposal = Some(Proposal::default());
         c.set_pending(vec![change("a")]);
         assert!(c.proposal.is_some());
+        c.at_hand.insert("Fennec:talker".into());
+        c.set_pending(vec![change("a")]);
+        assert!(c.authors.is_empty(), "who only talked wrote nothing");
+        c.at_hand.insert("Fennec:glimmer".into());
         c.set_pending(vec![change("b")]);
-        assert!(c.proposal.is_none());
+        assert!(c.proposal.is_none() && c.authors.contains("Fennec:glimmer"));
+        assert_eq!(c.authors.len(), 1);
+        c.set_pending(Vec::new());
+        assert!(c.authors.is_empty(), "the next changes have their own");
     }
 
     #[test]

@@ -4,6 +4,10 @@
 pub const FRAME: &str = include_str!("../prompts/frame.md");
 /// Added to a message sent while a plan waits for the user's approval.
 pub const PLAN_NOTE: &str = include_str!("../prompts/plan_note.md");
+/// Added to a message sent while a finished work waits for the user.
+pub const RESULT_NOTE: &str = include_str!("../prompts/result_note.md");
+/// Asks for one version of the lines that the user and the agent both changed.
+pub const TOGETHER: &str = include_str!("../prompts/together.md");
 /// Hands one task over.
 pub const TASK: &str = include_str!("../prompts/task.md");
 /// Tells an agent of the factory who it is, before the task it is handed.
@@ -119,6 +123,7 @@ mod tests {
             "unchecked",
             "diff",
             "asked",
+            "authors",
             "log",
             "cut",
             "url",
@@ -149,6 +154,8 @@ mod tests {
         for prompt in [
             FRAME,
             PLAN_NOTE,
+            RESULT_NOTE,
+            TOGETHER,
             TASK,
             MEMBER,
             HOST,

@@ -18,7 +18,7 @@ export const ROW_ACTS: Record<RowAct, { icon: IconName; label: string; danger?: 
 /** What the actions of a work ask to the server. The ones of a task have their own words. */
 const ASKED: Partial<Record<RowAct, (id: string) => Promise<unknown>>> = {
   stop: (id) => api.act(id, "stop"),
-  aside: (id) => api.act(id, "discard"),
+  aside: (id) => api.act(id, "discard", { done: true }),
   first: (id) => api.manage(`works/${id}/first`),
   remove: (id) => api.manage(`works/${id}/remove`),
   run: (id) => api.manage(`agents/${id}/run`),

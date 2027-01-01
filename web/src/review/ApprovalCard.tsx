@@ -5,6 +5,7 @@ import { Card, CardPart } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { AlwaysButton } from "./AlwaysButton";
+import { Behind } from "./Behind";
 import { Diff } from "./Diff";
 import { FileTree } from "./FileTree";
 import { selected } from "./selection";
@@ -24,6 +25,8 @@ export interface ApprovalCardProps {
   onAlways?: () => Promise<unknown>;
   /** Asks to drop every change. */
   onDiscard: () => void;
+  /** Brings in what the user changed in their folder. */
+  onRefresh: () => Promise<unknown>;
   /** Has the commit message written. */
   onPropose: () => Promise<unknown>;
   onAutoCommit: (on: boolean) => Promise<unknown>;
@@ -33,8 +36,8 @@ export interface ApprovalCardProps {
 
 /** The files that wait: read them, choose them, then commit them or only put them in place. */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const { id, approval, version, draft, onAccept, onAlways, onDiscard, onPropose, onAutoCommit, onFiles } = props;
-  const { place, tree, count, open, later, unproved, analysis } = approval;
+  const { id, approval, version, draft, onAccept, onAlways, onDiscard, onRefresh, onPropose, onAutoCommit, onFiles } = props;
+  const { place, tree, count, open, later, behind, unproved, analysis } = approval;
   const { out, setOut, done, setDone, setMessage } = draft;
 
   const paths = selected(tree, out);
@@ -111,6 +114,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
           {done.said}
         </p>
       )}
+      {behind !== "" && <Behind said={behind} disabled={!open} onRefresh={onRefresh} />}
       {analysis !== "" && (
         <CardPart title="Analysis">
           <p className="approval__analysis">

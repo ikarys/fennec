@@ -39,3 +39,15 @@
   gap: 8px;
   margin-top: 14px;
 }
+
+.dialog__choice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.dialog__choice input {
+  margin: 0;
+}

@@ -177,7 +177,7 @@ pub fn clear(app: &Fennec, project: &str) -> Result<()> {
     })
 }
 
-/// Ticks the task of a work of the factory: the user has all its files.
+/// Ticks the task of a work of the factory: the user has all its files, or says that nothing more is to do.
 pub fn accepted(app: &Fennec, work: &str) -> Result<()> {
     change(app, |backlog| {
         backlog.finished(work, now());

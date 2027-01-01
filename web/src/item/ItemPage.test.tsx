@@ -87,8 +87,8 @@ test("questions come first, and are answered together", async () => {
 
 const approval: Approval = {
   place: { folder: "~/shop", git: { branch: "main", refusal: "" } },
-  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, files: 1, children: [] }],
-  count: 1, open: true, asks: true, brief: false, later: false, unproved: false, analysis: "", message: "feat: a", auto_commit: false,
+  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, files: 1, folded: false, children: [] }],
+  count: 1, open: true, asks: true, brief: false, later: false, behind: "", unproved: false, analysis: "", message: "feat: a", auto_commit: false,
 };
 const result = { kind: "report", progress, board: null, report, started: 1, ended: 2 } as const;
 const decided: Partial<Item> = {
@@ -116,6 +116,11 @@ test("in a talk one line asks, until it is decided", async () => {
   expect(screen.queryByText("Files for your folder")).toBeNull();
   await press(/Put in my folder/);
   expect(page.accept).toHaveBeenCalledWith({ paths: ["a.py"] });
+  expect(screen.queryByRole("button", { name: /Bring up to date/ })).toBeNull();
+  page.change({ approval: { ...brief, behind: "You changed one of these files meanwhile." } });
+  await press(/Bring up to date/);
+  expect(page.act).toHaveBeenCalledWith("refresh");
+  page.change({ approval: brief });
   await press(/^See$/);
   expect(screen.getByText("Files for your folder")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Files that wait" })).toBeNull();

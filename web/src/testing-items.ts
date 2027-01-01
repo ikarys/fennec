@@ -52,6 +52,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   project: { key: "/home/me/shop", folder: "/home/me/shop", label: "shop", mark: { sign: "parrot", hue: "pink" } },
   group: "",
   groups: [],
+  has_task: false,
   above: "",
   heads: [],
   guide: null,

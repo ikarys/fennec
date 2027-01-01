@@ -149,7 +149,7 @@ fn a_first_message_goes_to_a_team_and_the_session_goes_on_after_it() {
     let prompts = place.prompts();
     let last = prompts.last().unwrap();
     assert!(
-        last.contains("wrote more") && last.ends_with("is it in two?"),
+        last.contains("wrote more") && last.contains("follows.)\nis it in two?\n\n(From the tool"),
         "{last}"
     );
     assert_eq!(
@@ -160,7 +160,9 @@ fn a_first_message_goes_to_a_team_and_the_session_goes_on_after_it() {
     assert_eq!(place.sessions().len(), engine.len() + 1);
     place.says("Sure.");
     place.talk(&id, "thanks");
-    assert_eq!(place.prompts().last().unwrap(), "thanks", "it is told once");
+    let prompts = place.prompts();
+    let last = prompts.last().unwrap();
+    assert!(last.starts_with("thanks\n\n"), "it is told once: {last}");
 
     place.act(&id, "verdict", &json!({ "good": true }));
     assert_eq!(

@@ -12,6 +12,7 @@ const fileA: TreeNode = {
   removed: 0,
   seen: null,
   files: 1,
+  folded: false,
   children: [],
 };
 
@@ -23,6 +24,7 @@ const fileB: TreeNode = {
   removed: 1,
   seen: null,
   files: 1,
+  folded: false,
   children: [],
 };
 
@@ -34,6 +36,7 @@ const fileC: TreeNode = {
   removed: 2,
   seen: null,
   files: 1,
+  folded: false,
   children: [],
 };
 
@@ -45,6 +48,7 @@ const folder: TreeNode = {
   removed: 3,
   seen: null,
   files: 3,
+  folded: false,
   children: [fileA, fileB, fileC],
 };
 
@@ -163,4 +167,11 @@ test("disabled disables checkboxes but opening still works", () => {
 test("a file that changed since it was read says so", () => {
   render(<FileTree nodes={[{ ...fileA, seen: "read" }, { ...fileB, seen: "changed" }, fileC]} out={new Set()} onChange={() => undefined} renderFile={() => null} />);
   expect(screen.getAllByText("New changes")).toHaveLength(1);
+});
+
+test("a folder can start folded, and opens", () => {
+  render(<FileTree nodes={[{ ...folder, name: "Ignored by git", path: "", folded: true }]} out={new Set()} onChange={() => undefined} renderFile={() => null} />);
+  expect(screen.queryByText("a.ts")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Toggle Ignored by git"));
+  expect(screen.getByText("a.ts")).toBeTruthy();
 });

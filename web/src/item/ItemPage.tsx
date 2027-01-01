@@ -112,6 +112,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
       onAccept={accept}
       onAlways={always}
       onDiscard={() => setDiscarding(true)}
+      onRefresh={() => act("refresh")}
       onPropose={() => act("proposal")}
       onAutoCommit={(on) => act("settings", { auto_commit: on })}
       onFiles={part === "files" ? undefined : () => go("files")}
@@ -262,7 +263,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
           </p>
         )}
         {approval?.asks && approval.brief && part === front && (
-          <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onAlways={always} onDiscard={() => setDiscarding(true)} onSee={() => go("files")} />
+          <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onAlways={always} onDiscard={() => setDiscarding(true)} onRefresh={() => act("refresh")} onSee={() => go("files")} />
         )}
         {live?.asks && (
           <ErrandCard
@@ -274,7 +275,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
           />
         )}
         {item.beside !== null && <Beside session={item.beside} onStart={begin} />}
-        {discarding && <DiscardDialog onDiscard={() => act("discard")} onClose={() => setDiscarding(false)} />}
+        {discarding && <DiscardDialog task={item.has_task} onDiscard={(done) => act("discard", { done })} onClose={() => setDiscarding(false)} />}
       </FilesContext>
     </SessionContext>
   );

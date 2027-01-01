@@ -8,7 +8,7 @@ use fennec_core::factory::agent::Change;
 use fennec_core::factory::backlog::Rewrite;
 use fennec_core::factory::team::{Edit, Team};
 use fennec_core::view::factory::listing::Listing;
-use fennec_core::view::factory::{Factory, Look};
+use fennec_core::view::factory::{Factory, Look, delay};
 use fennec_core::view::launch::Launch;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -271,9 +271,15 @@ pub async fn erase(
 pub async fn write(State(app): App, Body(task): Body<Written>) -> Result<Json<Value>> {
     let written = blocking(app, move |app| {
         let (id, work) = tasks::add(app, &task.project, &task.text, &task.to)?;
-        Ok(json!({ "id": id, "work": work }))
+        Ok(given(app, &id, &work))
     });
     written.await.map(Json)
+}
+
+/// A task and the work it started, "" for none, with what makes that one wait.
+fn given(app: &Fennec, id: &str, work: &str) -> Value {
+    let waits = delay(&app.factory.read(), &app.store.all(), work);
+    json!({ "id": id, "work": work, "waits": waits })
 }
 
 /// What a text would add if it was split. Writes nothing.
@@ -302,13 +308,13 @@ pub async fn rewrite(
 pub async fn give(
     State(app): App,
     Path(id): Path<String>,
-    Body(given): Body<Given>,
+    Body(taker): Body<Given>,
 ) -> Result<Json<Value>> {
-    let given = blocking(app, move |app| {
-        let work = tasks::give(app, &id, &given.to)?;
-        Ok(json!({ "id": id, "work": work }))
+    let answer = blocking(app, move |app| {
+        let work = tasks::give(app, &id, &taker.to)?;
+        Ok(given(app, &id, &work))
     });
-    given.await.map(Json)
+    answer.await.map(Json)
 }
 
 /// Has a task made ready for an agent. Changes nothing: the user keeps what it gives, or not. A page that leaves stops it.
@@ -329,11 +335,11 @@ pub async fn drop_on(
     Path(id): Path<String>,
     Body(dropped): Body<Dropped>,
 ) -> Result<Json<Value>> {
-    let given = blocking(app, move |app| {
+    let answer = blocking(app, move |app| {
         let work = tasks::drop_on(app, &id, &dropped.column)?;
-        Ok(json!({ "id": id, "work": work }))
+        Ok(given(app, &id, &work))
     });
-    given.await.map(Json)
+    answer.await.map(Json)
 }
 
 /// Adds a column to the board.

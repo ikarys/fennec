@@ -17,6 +17,7 @@ const file = (path: string): TreeNode => ({
   removed: 0,
   seen: null,
   files: 1,
+  folded: false,
   children: [],
 });
 const approval: Approval = {
@@ -27,6 +28,7 @@ const approval: Approval = {
   asks: true,
   brief: false,
   later: false,
+  behind: "",
   unproved: false,
   analysis: "The discount and its tests.",
   message: "feat(cart): add a discount",
@@ -35,6 +37,7 @@ const approval: Approval = {
 const done: Accepted = { applied: ["a.py"], conflicts: [], commit: "abc", commit_error: "", said: "Committed on main." };
 const onAccept = vi.fn<(decision: Decision) => Promise<Accepted | undefined>>();
 const onDiscard = vi.fn<() => void>();
+const onRefresh = vi.fn<() => Promise<void>>();
 const onAutoCommit = vi.fn<(on: boolean) => Promise<void>>();
 /** The card with what the page keeps for it. */
 function Kept(props: Omit<ApprovalCardProps, "draft">) {
@@ -47,6 +50,7 @@ const card = (changes: Partial<Approval> = {}) => (
     version={1}
     onAccept={onAccept}
     onDiscard={onDiscard}
+    onRefresh={onRefresh}
     onPropose={async () => undefined}
     onAutoCommit={onAutoCommit}
   />
@@ -66,12 +70,24 @@ test("commits without asking are offered only when the backend offers them", () 
   expect(screen.queryByRole("checkbox", { name: "Auto-approve commits" })).toBeNull();
 });
 
+test("files the user changed meanwhile can be brought up to date", async () => {
+  onRefresh.mockResolvedValue();
+  const { rerender } = render(card());
+  expect(screen.queryByRole("button", { name: /Bring up to date/ })).toBeNull();
+  rerender(card({ behind: "You changed 2 of these files meanwhile." }));
+  expect(screen.getByRole("status").textContent).toContain("You changed 2 of these files");
+  await act(async () => fireEvent.click(button(/Bring up to date/)));
+  expect(onRefresh).toHaveBeenCalledOnce();
+  rerender(card({ behind: "You changed 2 of these files meanwhile.", open: false }));
+  expect(button(/Bring up to date/).disabled).toBe(true);
+});
+
 test("the next files can be told to go by themselves, when these ones could", async () => {
   const onAlways = vi.fn<() => Promise<void>>().mockResolvedValue();
   const { rerender } = render(card());
   expect(screen.queryByRole("button", { name: /Always/ })).toBeNull();
   rerender(
-    <Kept id="c_0a" approval={approval} version={1} onAccept={onAccept} onAlways={onAlways} onDiscard={onDiscard} onPropose={async () => undefined} onAutoCommit={onAutoCommit} />,
+    <Kept id="c_0a" approval={approval} version={1} onAccept={onAccept} onAlways={onAlways} onDiscard={onDiscard} onRefresh={onRefresh} onPropose={async () => undefined} onAutoCommit={onAutoCommit} />,
   );
   await act(async () => fireEvent.click(button(/Always, in this session/)));
   expect(onAlways).toHaveBeenCalled();
