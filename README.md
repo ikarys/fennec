@@ -140,6 +140,22 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
 The `AGENTS.md` at the root of a folder is given to the agent with each message, in your version, 32 KB at most: the
 title line says so. What the agent writes in it counts once you accept it.
 
+### Who you talk to
+
+The portrait in the line, before the model, says who answers. Press it to pick another one: it stays until you change, and
+signs its answers.
+
+| | What it does |
+|---|---|
+| **Build** | What you ask. It is there when a session starts |
+| **Plan** | Thinks the work through with you, says what is missing or risky, compares the ways to do it. Ends on the usual plan: Go gives the work to Build |
+| **Ask** | Answers a question on the project and shows what proves it. For a bug: the cause, and the fix in words |
+| **Your team** | The agents of the [factory](#the-factory) that have a mission, with the rights and the model on their page. **New agent** makes one: to talk to it, a mission is enough |
+
+Plan and Ask change no file, whatever the model does: they work on a copy that is dropped after the answer, and only the
+pictures they show you are kept. To have something changed, go back to Build: it knows all that was said. What you say
+after a change of agent waits for the one you picked. They work the same with Claude Code and Codex.
+
 ### A workflow in a session
 
 For what is made of parts: the chapters of a story, the pictures of a series, the tasks of a feature. A team does each
