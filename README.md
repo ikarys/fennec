@@ -206,7 +206,24 @@ it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it 
 whole. A skill written for another tool may name tools the agent does not have: it does the same with its own, and
 says what it could not do. A hundred skills at most are told.
 
-"Make it a command", on any of your requests, writes such a file. Fennec has two of its own: `/model` and `/new`.
+"Make it a command", on any of your requests, writes such a file. Fennec has a few of its own, such as `/model`, `/new` and
+`/remember`.
+
+### What it remembers
+
+A session starts with what you kept from the others, so that you do not say it again:
+
+- **you**: told in every session, such as "short answers, in French";
+- **a project**: told in the sessions of its repository, or of its folder;
+- **a subject** you name, such as "images": one line in every session, and the agent reads the rest when it is the subject.
+
+When you settle something that lasts, the agent proposes it in one line under its answer: keep it, correct it first, or
+not. Nothing is kept without that click, and to ignore it keeps nothing. `/remember the fact` writes one yourself, for
+this project, or `/remember images: the fact` for a subject that exists. It counts from the next session on: the one that runs keeps
+what it was told at its start.
+
+To start from what you have said already, tick old sessions in **Settings > Sessions**: "Find what to keep" opens a
+session that reads them and proposes.
 
 Ask for another session at any time ("open another session for X"): it is prepared under this one, or beside it if you say
 so, with what this one knows. Read it, change it, start it or remove it. Nothing runs before you start it.
@@ -270,9 +287,11 @@ The rest is kept by Fennec, in its data folder:
   What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
   others cost in every request.
+- **Memory** (`memory.json`): all that is kept between sessions, what it costs, and the session each fact comes from. Change,
+  move or forget anything there.
 - **Sessions**: how many there are, how many are archived and what each one takes on the disk, with what
-  takes the room in the large ones: earlier versions of the files, or copies of the folder. Tick several to archive
-  them or delete them for good. A session under way cannot be ticked.
+  takes the room in the large ones: earlier versions of the files, or copies of the folder. Tick several to find what
+  to keep from them, archive them or delete them for good. A session under way cannot be ticked.
 - **MCP** (`mcp.json`): programs that lend their tools to the agent, at an address or started by a command. The ones
   of Claude Code are imported in one click. Tools that say they only read are ticked, the others wait for you. Fennec
   calls them itself, outside of the sandbox: the agent sees neither the address nor the token, but what a ticked tool
