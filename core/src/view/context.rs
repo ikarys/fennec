@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::context::{Kind, Part, Piece, Room};
-use crate::conversation::Conversation;
+use crate::conversation::{Conversation, Usage};
 use crate::text::{kilo, plural};
 
 /// Most pieces of a part told by their name. The smaller ones are counted together.
@@ -18,7 +18,7 @@ pub struct Gauge {
     pub level: Option<Level>,
     /// It is being summed up.
     pub sums_up: bool,
-    /// Tokens read and written since the start.
+    /// Tokens read and written since the start, with the share that was not read again when that is known.
     pub cost: String,
 }
 
@@ -83,7 +83,12 @@ impl Gauge {
                 is_tight: used >= room.tight,
             }),
             sums_up: c.sums_up(),
-            cost: format!("{} in · {} out", kilo(usage.input), kilo(usage.output)),
+            cost: format!(
+                "{} in{} · {} out",
+                kilo(usage.input),
+                reused(usage),
+                kilo(usage.output)
+            ),
         })
     }
 }
@@ -203,6 +208,15 @@ fn times(count: usize) -> String {
     }
 }
 
+/// The share of what was read that the server still had. A server that never says it looks like one that reuses nothing:
+/// nothing is claimed then.
+fn reused(usage: Usage) -> String {
+    match usage.reused {
+        0 => String::new(),
+        reused => format!(", {} reused", share(reused, usage.told)),
+    }
+}
+
 /// Hundredths, never more than there are.
 fn percent(part: u64, whole: u64) -> u64 {
     part * 100 / whole.max(1)
@@ -219,7 +233,7 @@ fn share(part: u64, whole: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::{Role, Usage};
+    use crate::conversation::Role;
     use crate::step::COMPACT;
 
     const ROOM: Room = Room {
@@ -234,6 +248,7 @@ mod tests {
                 input: 11_000_000,
                 output: 52_000,
                 context,
+                ..Usage::default()
             }),
             ..Conversation::default()
         };
@@ -266,6 +281,15 @@ mod tests {
         let full = Gauge::of(&holding(230_000), Some(ROOM)).unwrap();
         let level = full.level.unwrap();
         assert_eq!((level.used, level.is_tight), (100, true));
+    }
+
+    #[test]
+    fn the_line_says_what_was_not_read_again_when_it_is_known() {
+        let mut c = holding(8_000);
+        let usage = c.usage.as_mut().unwrap();
+        (usage.told, usage.reused) = (2_000_000, 1_840_000);
+        let gauge = Gauge::of(&c, Some(ROOM)).unwrap();
+        assert_eq!(gauge.cost, "11.0M in, 92% reused · 52k out");
     }
 
     #[test]

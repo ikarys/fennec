@@ -1,5 +1,6 @@
 //! The MCP servers: one at an address, one that is a program, and what an agent gets from them.
 
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 
@@ -180,8 +181,55 @@ fn who_judges_a_work_is_lent_nothing() {
     place.act(&id, "start", &json!({}));
     place.until(&id, |c| c["phase"] == "done");
     let lent: Vec<usize> = place.lent().iter().map(Vec::len).collect();
-    // To plan, it can also ask for commands on the machine.
-    assert_eq!(lent, [2, 1, 0]);
+    // The one who works is told of the same tools from the plan on.
+    assert_eq!(lent, [2, 2, 0]);
+}
+
+#[test]
+fn the_tools_stay_the_same_and_what_acts_waits_for_the_plan() {
+    let (server, place) = (Box::new("s3same"), Place::new());
+    add(&place, &server, "s3same");
+    let edit = json!({ "do": "tick", "name": "box", "tool": "drop", "on": true });
+    set(&place, &edit);
+    /// Uses every tool, and keeps what each one gave.
+    fn uses_all(place: &Place, gave: &Arc<Mutex<Vec<Value>>>, end: String) {
+        let gave = Arc::clone(gave);
+        place.tells(move |_, hear, _| {
+            for tool in ["box__look", "box__drop", "run_on_machine"] {
+                // A command that hides something: it is refused before anybody is asked.
+                let args = json!({ "what": "cat", "command": "ls\u{1b}[8m", "why": "to see" });
+                let (tool, args) = (tool.into(), args.as_object().unwrap().clone());
+                gave.lock()
+                    .unwrap()
+                    .push(hear(Report::Call { tool, args }).unwrap());
+            }
+            Ok(end)
+        });
+    }
+    let gave = Arc::default();
+    let id = place.conversation("");
+    uses_all(&place, &gave, "hello".into());
+    place.talk(&id, "a talk");
+    place.says(plan("", &json!([])));
+    place.act(&id, "handoff", &json!({}));
+    place.until(&id, |c| c["phase"] == "ready");
+    uses_all(&place, &gave, "it waits".into());
+    place.talk(&id, "while the plan waits");
+    uses_all(&place, &gave, done("did it"));
+    place.says(r#"{"ok": true, "why": "seen"}"#);
+    place.act(&id, "start", &json!({}));
+    place.until(&id, |c| c["phase"] == "done");
+
+    let lent = place.lent();
+    assert_eq!(lent[0], ["box__look", "box__drop", "run_on_machine"]);
+    assert!(lent[..4].iter().all(|tools| *tools == lent[0]), "{lent:?}");
+    let gave = gave.lock().unwrap();
+    let text = |at: usize| gave[at]["text"].as_str().unwrap();
+    assert_eq!([text(0), text(3), text(6)], ["a cat"; 3]);
+    assert_eq!([text(1), text(7)], ["stuck"; 2]);
+    assert!(text(2).contains("control characters"), "{}", text(2));
+    assert!(text(4).contains("not approved") && text(5).contains("not approved"));
+    assert!(text(8).contains("nobody is there"), "{}", text(8));
 }
 
 #[test]

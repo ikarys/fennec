@@ -18,6 +18,7 @@ use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::live;
 use crate::machine;
+use crate::mcp::failed;
 use crate::models::take::take;
 use crate::store::now;
 use crate::workspace::copies::Copies;
@@ -26,6 +27,13 @@ use crate::workspace::tree;
 
 /// Longest turn.
 const LONGEST: Duration = Duration::from_secs(1800);
+
+/// What the agent reads when it wants to act on the world before its plan is approved.
+const PLAN_WAITS: &str =
+    "Not now: the user has not approved the plan yet. Nothing was done. Go on without it.";
+/// What it reads when it asks for a command on the machine of a user who left it to its work.
+const NOBODY_THERE: &str = "Not now: you work alone and nobody is there to allow it. Nothing was done. Do without it, or \
+                            say in your result what is left for the user to run.";
 
 /// Where a turn happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,19 +123,32 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     let source = c.source.as_deref().map(Path::new);
     let large = source.map(tree::large).unwrap_or_default();
     let skills = skills_told(app, &copies);
-    // A reader is asked about the work, nothing else. What acts on the world does so for good, whatever happens to the copy.
-    let acts = on == On::Work && may.is_none_or(|may| may.write && may.run);
+    // The tools are at the start of what the model reads: in a session they stay the same at each turn, else its server
+    // reads everything again. What cannot be used now is refused when it is asked for.
+    // A reader is asked about the work, nothing else.
+    let trusted = may.is_none_or(|may| may.write && may.run);
     let loans = if on == On::Apart {
         Vec::new()
     } else {
-        app.mcp.lend(acts)
+        app.mcp.lend(trusted)
     };
     let mut lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
-    // The user is there in a talk. A work goes on without them, and nobody would answer it.
-    let asks = on == On::Work && job.is_none() && !c.phase.under_way();
-    if asks {
+    let talks = on != On::Apart && job.is_none();
+    if talks {
         lent.push(errand::lent());
     }
+    // What acts on the world does so for good, whatever happens to the copy: not while a plan waits.
+    let not_now = |tool: &str| {
+        let acts = loans.iter().any(|loan| loan.acts && loan.lent.name == tool);
+        let errand = talks && tool == errand::TOOL;
+        if on == On::Copy && (acts || errand) {
+            Some(PLAN_WAITS)
+        } else if errand && c.phase.under_way() {
+            Some(NOBODY_THERE)
+        } else {
+            None
+        }
+    };
     let model = app.models.relay.lend(taken.model)?;
     let painter = app.models.drawing();
     let painter = painter.map(|one| app.models.relay.lend(one)).transpose()?;
@@ -167,13 +188,14 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         let _use = app.idle.hold();
         live::follow(app, id, &mut on_step, |hear| {
             let mut hear = |report| match report {
-                Report::Call { tool, args } if asks && tool == errand::TOOL => {
+                Report::Call { tool, args } => Some(json!(if let Some(why) = not_now(&tool) {
+                    failed(why.into())
+                } else if talks && tool == errand::TOOL {
                     let mut printed = |text| drop(hear(Report::Printed { text }));
-                    Some(json!(machine::call(app, id, &args, &stop, &mut printed)))
-                }
-                Report::Call { tool, args } => {
-                    Some(json!(app.mcp.call(&loans, &tool, args, &stop)))
-                }
+                    machine::call(app, id, &args, &stop, &mut printed)
+                } else {
+                    app.mcp.call(&loans, &tool, args, &stop)
+                })),
                 report => hear(report),
             };
             app.engine.ask(&ask, &mut hear, &stop)

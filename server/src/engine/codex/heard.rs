@@ -366,7 +366,7 @@ impl<'a> Heard<'a> {
         let last = &usage["last"];
         let (tokens, hidden) = spent(last);
         self.asked.holds = last["totalTokens"].as_u64().unwrap_or(tokens.total());
-        if tokens == Tokens::default() {
+        if tokens.total() == 0 {
             // A count that is not written only makes the page wrong about its room.
             let _ = tokens::shrink(self.ledger, &thread, Around::default(), self.asked.holds);
         } else {
@@ -505,6 +505,7 @@ fn spent(usage: &Value) -> (Tokens, u64) {
     let tokens = Tokens {
         read: count("inputTokens"),
         written: count("outputTokens"),
+        reused: Some(count("cachedInputTokens")),
     };
     (tokens, count("reasoningOutputTokens"))
 }

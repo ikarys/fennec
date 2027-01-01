@@ -126,6 +126,8 @@ pub struct Loan {
     pub server: String,
     /// What this server calls it.
     pub tool: String,
+    /// It may change something, as far as its server says.
+    pub acts: bool,
 }
 
 impl Server {
@@ -169,6 +171,7 @@ impl Server {
                 },
                 server: self.name.clone(),
                 tool: tool.name.clone(),
+                acts: !tool.reads,
             };
             (tool, loan)
         })

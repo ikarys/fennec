@@ -149,6 +149,7 @@ impl Engine for Script {
             input: 10,
             output: 5,
             context: lock(&self.context).unwrap_or(15),
+            ..Usage::default()
         })
     }
 

@@ -103,6 +103,10 @@ pub fn total(memory: &Path, session: Option<&str>) -> Option<Usage> {
     {
         usage.input += tokens.read;
         usage.output += tokens.written;
+        if let Some(reused) = tokens.reused {
+            usage.told += tokens.read;
+            usage.reused += reused.min(tokens.read);
+        }
         if session.is_none_or(|session| session == owner) {
             usage.context = context.unwrap_or(tokens.total());
         }
@@ -148,13 +152,18 @@ mod tests {
         let memory = tempfile::tempdir().unwrap();
         assert_eq!(total(memory.path(), None), None);
         for (session, read, written) in [("a", 10, 1), ("a", 20, 2), ("b", 5, 5)] {
-            let tokens = Tokens { read, written };
+            let tokens = Tokens {
+                read,
+                written,
+                ..Tokens::default()
+            };
             add(memory.path(), session, tokens, Around::default()).unwrap();
         }
         let usage = |context| Usage {
             input: 35,
             output: 8,
             context,
+            ..Usage::default()
         };
         assert_eq!(total(memory.path(), Some("a")), Some(usage(22)));
         assert_eq!(total(memory.path(), None), Some(usage(10)));
@@ -167,6 +176,7 @@ mod tests {
         let tokens = Tokens {
             read: 90,
             written: 10,
+            ..Tokens::default()
         };
         add(memory.path(), "a", tokens, around).unwrap();
         shrink(memory.path(), "a", around, 12).unwrap();
@@ -174,6 +184,22 @@ mod tests {
         assert_eq!((usage.input, usage.output, usage.context), (90, 10, 12));
         assert_eq!(super::around(memory.path(), "a"), around);
         assert_eq!(super::around(memory.path(), "b"), Around::default());
+    }
+
+    #[test]
+    fn what_was_reused_is_measured_against_what_tells_it() {
+        let memory = tempfile::tempdir().unwrap();
+        // The last one claims more than it read.
+        for (read, reused) in [(100, None), (50, Some(0)), (60, Some(45)), (10, Some(99))] {
+            let tokens = Tokens {
+                read,
+                reused,
+                ..Tokens::default()
+            };
+            add(memory.path(), "a", tokens, Around::default()).unwrap();
+        }
+        let usage = total(memory.path(), None).unwrap();
+        assert_eq!((usage.input, usage.told, usage.reused), (220, 120, 55));
     }
 
     #[test]
