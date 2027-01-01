@@ -46,7 +46,8 @@ impl Copies {
         }
         let Some(source) = source else { return Ok(()) };
         tree::take_folder(source, &self.work(), true)?;
-        tree::take_folder(source, &self.base(), false)
+        // From the first copy: the folder of the user can be on a slow disk, and change meanwhile.
+        tree::copy_folder(&self.work(), &self.base(), false)
     }
 
     /// What all of it takes on the disk.
