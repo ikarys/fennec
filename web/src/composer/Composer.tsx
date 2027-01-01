@@ -57,8 +57,11 @@ export interface ComposerProps {
   onHandOver: (text: string, files: string[], flow: string) => Promise<boolean>;
   /** Lets a team that was stopped go on. */
   onGoOn: () => Promise<unknown>;
-  /** Hands a file to the agent; resolves to the place it went and what it is there, `null` when it did not go. */
-  onGive: (file: File) => Promise<{ place: string; file: Handed } | null>;
+  /**
+   * Hands a file to the agent, `into` the place where the one before it went; resolves to the place it went and what it is
+   * there, `null` when it did not go. With `left`, the user is no longer there.
+   */
+  onGive: (file: File, into?: string) => Promise<{ place: string; file: Handed; left: boolean } | null>;
   /** Starts another session. */
   onNew: () => void;
   /** How full the model is, `null` when there is nothing to say of it. */
@@ -114,11 +117,13 @@ export function Composer(props: ComposerProps) {
   /** Hands over the files picked, pasted or dropped: they show above the words. Resolves once all went. */
   const take = async (picked: File[]): Promise<void> => {
     setTaking(true);
+    let into: string | undefined;
     for (const file of picked) {
-      const given = await onGive(file);
+      const given = await onGive(file, into);
       if (given === null) break;
-      // A session that this file started takes what was typed before it.
-      if (given.place !== place) moveKept(place, given.place);
+      into = given.place;
+      // A session that this file started takes what was typed before it, unless the user went on typing for another one.
+      if (given.place !== place && !given.left) moveKept(place, given.place);
       change((now) => ({ files: [...now.files, given.file] }), given.place);
     }
     setTaking(false);

@@ -189,7 +189,7 @@ export function App() {
         onHurry={(at) => act("hurry", { at })}
         onHandOver={(text, files, flow) => fennec.say({ text, files, flow }, fresh)}
         onGoOn={() => act("start")}
-        onGive={(file) => fennec.give(file, fresh)}
+        onGive={(file, into) => fennec.give(file, fresh, into)}
         onNew={startHere}
         context={of?.context ?? null}
         onCompact={() => act("compact")}
