@@ -15,7 +15,7 @@ export interface TerminalPaneProps {
 /** The terminal of the user, beside the session. Hiding it ends nothing. */
 export function TerminalPane({ session, asked, onClose }: TerminalPaneProps) {
   return (
-    <aside className="terminal" aria-label="Terminal" onKeyDown={(event) => event.stopPropagation()}>
+    <aside className="terminal-pane" aria-label="Terminal" onKeyDown={(event) => event.stopPropagation()}>
       <header>
         <Icon name="terminal" />
         <h3>Terminal</h3>

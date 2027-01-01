@@ -1,4 +1,5 @@
-.terminal {
+/* Not `terminal`: xterm gives that name to what it draws. */
+.terminal-pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -6,7 +7,7 @@
   border-left: 1px solid var(--line);
 }
 
-.terminal header {
+.terminal-pane header {
   display: flex;
   flex: none;
   align-items: center;
@@ -15,12 +16,12 @@
   border-bottom: 1px solid var(--line);
 }
 
-.terminal h3 {
+.terminal-pane h3 {
   font-size: 13.5px;
   font-weight: 600;
 }
 
-.terminal header p {
+.terminal-pane header p {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -32,7 +33,7 @@
 
 /* Not enough room beside: over the session. */
 @media (max-width: 1000px) {
-  .terminal {
+  .terminal-pane {
     position: fixed;
     z-index: 5;
     inset: 0;
