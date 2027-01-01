@@ -334,6 +334,8 @@ export interface TaskChange {
 /** Everything the screen of the factory shows. */
 export interface Factory {
   halted: boolean;
+  /** How many works can be under way at once. */
+  at_once: Pick[];
   status: string;
   you: number;
   /** Nobody is there yet: a ready team can be hired. */

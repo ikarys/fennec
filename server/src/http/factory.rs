@@ -31,6 +31,13 @@ pub struct Switch {
     on: bool,
 }
 
+/// How much goes on at the same time.
+#[derive(Debug, Deserialize)]
+pub struct AtOnce {
+    /// Works under way at once.
+    works: usize,
+}
+
 /// A workflow that is ready.
 #[derive(Debug, Deserialize)]
 pub struct Wanted {
@@ -124,6 +131,15 @@ pub async fn show(State(app): App, Query(look): Query<Look>) -> Result<Json<Valu
 pub async fn halt(State(app): App, Body(halt): Body<Switch>) -> Result<Json<Value>> {
     team(app, move |team| {
         team.halted = halt.on;
+        Ok(String::new())
+    })
+    .await
+}
+
+/// Changes how many works can be under way at once. Those that are go on.
+pub async fn at_once(State(app): App, Body(wanted): Body<AtOnce>) -> Result<Json<Value>> {
+    team(app, move |team| {
+        team.allow(wanted.works)?;
         Ok(String::new())
     })
     .await

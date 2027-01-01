@@ -60,6 +60,12 @@ impl Repository {
         Some(found)
     }
 
+    /// The folder that holds all of it.
+    pub fn root(&self) -> Option<PathBuf> {
+        let root = self.ask(&["rev-parse", "--show-toplevel"])?;
+        Some(root.trim_end_matches('\n').into())
+    }
+
     /// Its branch, and why it takes no commit now.
     pub fn state(&self) -> Git {
         let branch = self

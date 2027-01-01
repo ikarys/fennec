@@ -84,6 +84,9 @@ export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, o
             ]}
           />
         </span>
+        <span className="give">
+          <Choice label="Works at once" picks={factory.at_once} onPick={(works) => run(() => api.manage("at-once", { works: Number(works) }))} />
+        </span>
         {!factory.blank && (
           <Button
             kind={factory.halted ? "primary" : "plain"}

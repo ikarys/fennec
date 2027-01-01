@@ -75,6 +75,7 @@ fn router(app: Arc<Fennec>) -> Router {
     let factory = Router::new()
         .route("/", get(factory::show))
         .route("/halt", post(factory::halt))
+        .route("/at-once", post(factory::at_once))
         .route("/start-up", post(factory::start_up))
         .route("/launch", get(factory::launch))
         .route("/ready", post(factory::add_ready))

@@ -11,6 +11,8 @@ use crate::text::shorten;
 const DOES_WIDTH: usize = 90;
 /// Longest name of a part.
 const PART_WIDTH: usize = 40;
+/// Most works under way at once.
+pub const MOST_AT_ONCE: usize = 8;
 /// Longest text of what to settle.
 const SETTLE_WIDTH: usize = 300;
 
@@ -42,6 +44,8 @@ pub struct Team {
     pub flows: Vec<Workflow>,
     /// No work starts.
     pub halted: bool,
+    /// How many works the user wants under way at once, theirs and the ones of the factory. 0 until they chose.
+    at_once: usize,
     /// How many agents and workflows were ever made: an id is never used twice.
     made: usize,
 }
@@ -308,6 +312,20 @@ impl Team {
         Ok(added)
     }
 
+    /// How many works can be under way at once: one until the user chose, as most machines have one model.
+    pub fn at_once(&self) -> usize {
+        self.at_once.clamp(1, MOST_AT_ONCE)
+    }
+
+    /// Changes how many works can be under way at once.
+    pub fn allow(&mut self, works: usize) -> Result<(), Refused> {
+        if !(1..=MOST_AT_ONCE).contains(&works) {
+            return Err(Refused("Choose from 1 to 8 works at a time"));
+        }
+        self.at_once = works;
+        Ok(())
+    }
+
     /// Why a work in line cannot start, "" when it can. An agent who left does not hold what it was given.
     pub fn holds(&self, work: &Conversation) -> String {
         let turn = work.job.as_ref().map(|job| job.turn(work.frame.as_ref()));
@@ -402,6 +420,20 @@ mod tests {
     fn edit(team: &mut Team, edit: Edit) -> String {
         let id = team.flows[1].id.clone();
         team.edit(&id, edit).unwrap()
+    }
+
+    #[test]
+    fn one_work_at_a_time_until_the_user_says_more() {
+        let mut team = Team::default();
+        assert_eq!(team.at_once(), 1);
+        for refused in [0, MOST_AT_ONCE + 1] {
+            assert!(team.allow(refused).is_err());
+        }
+        team.allow(MOST_AT_ONCE).unwrap();
+        assert_eq!(team.at_once(), MOST_AT_ONCE);
+        // A file changed by hand does not start a crowd.
+        let read = |text: &str| serde_json::from_str::<Team>(text).unwrap().at_once();
+        assert_eq!((read(r#"{"at_once": 500}"#), read("{}")), (MOST_AT_ONCE, 1));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! The API as a page uses it, with a script in place of the engine.
 
+mod at_once;
 mod care;
 mod chat;
 mod commands;

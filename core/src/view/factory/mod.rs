@@ -13,7 +13,7 @@ use serde::Serialize;
 use crate::conversation::Conversation;
 use crate::factory::agent::Agent;
 use crate::factory::backlog::{Backlog, Todo};
-use crate::factory::team::{Team, Workflow};
+use crate::factory::team::{MOST_AT_ONCE, Team, Workflow};
 use crate::library::Library;
 use crate::mind::Known;
 use crate::text::plural;
@@ -25,6 +25,7 @@ use crate::view::factory::kanban::Kanban;
 use crate::view::factory::row::{Lot, Place, lots};
 use crate::view::factory::sheet::{AgentSheet, FlowSheet};
 use crate::view::job::holder;
+use crate::view::pick::Pick;
 use crate::view::standing::Tone;
 use crate::view::tree::projects;
 
@@ -55,6 +56,8 @@ pub struct Look {
 pub struct Factory<'a> {
     /// No work starts.
     pub halted: bool,
+    /// How many works can be under way at once.
+    pub at_once: Vec<Pick>,
     /// What the factory does now, in a few words.
     pub status: String,
     /// Works and tasks that wait for the user, in the whole factory.
@@ -189,7 +192,7 @@ impl<'a> Factory<'a> {
             .iter()
             .filter(|one| flow.is_none() && agent.is_none_or(|agent| agent.id == one.id));
         let lots = if agent.is_some() || flow.is_some() {
-            lots(&shown, planned, team, calendar, sessions_work(all))
+            lots(&shown, planned, team, calendar, sessions_fill(team, all))
         } else {
             Vec::new()
         };
@@ -213,6 +216,12 @@ impl<'a> Factory<'a> {
             .collect();
         Self {
             halted: team.halted,
+            at_once: (1..=MOST_AT_ONCE)
+                .map(|works| {
+                    let on = works == team.at_once();
+                    Pick::new(works.to_string(), format!("{works} at a time"), on)
+                })
+                .collect(),
             status: status(team, &works),
             you,
             blank: team.agents.is_empty() && team.flows.is_empty(),
@@ -233,20 +242,36 @@ impl<'a> Factory<'a> {
     }
 }
 
-/// A session of the user works, or is in line: the factory waits.
-fn sessions_work(all: &[Conversation]) -> bool {
-    all.iter().any(|c| !c.is_work() && c.phase.under_way())
+/// The sessions of the user that work, or are in line, take every place: the factory waits.
+fn sessions_fill(team: &Team, all: &[Conversation]) -> bool {
+    let sessions = all.iter().filter(|c| !c.is_work() && c.phase.under_way());
+    sessions.count() >= team.at_once()
+}
+
+/// Who works now, in a few words. `None` for nobody.
+fn doing(works: &[&Conversation]) -> Option<String> {
+    let mut names: Vec<String> = Vec::new();
+    for c in works.iter().filter(|c| Place::of(c) == Place::Now) {
+        let name = holder(c).name;
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    match names.as_slice() {
+        [] => None,
+        [one] => Some(format!("{one} works")),
+        [one, other] => Some(format!("{one} and {other} work")),
+        more => Some(format!("{} agents work", more.len())),
+    }
 }
 
 /// What the factory does now.
 fn status(team: &Team, works: &[&Conversation]) -> String {
     let at = |place| works.iter().filter(|c| Place::of(c) == place).count();
-    let now = works.iter().find(|c| Place::of(c) == Place::Now);
-    let doing = now.map(|c| format!("{} works", holder(c).name));
     let line = at(Place::Next);
     let line = (line > 0).then(|| format!("{line} in line"));
     let halted = team.halted.then(|| "Paused".to_owned());
-    let parts: Vec<String> = [halted, doing, line].into_iter().flatten().collect();
+    let parts: Vec<String> = [halted, doing(works), line].into_iter().flatten().collect();
     if parts.is_empty() {
         "The team is at rest".into()
     } else {
@@ -435,7 +460,7 @@ fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::{Ending, Role};
+    use crate::conversation::{Ending, Phase, Role};
     use crate::factory::job::Job;
 
     /// A ready team, and works at each moment: finished with files, asked, running, in line.
@@ -530,6 +555,38 @@ mod tests {
             ("At rest", "02:00", "1 for you", "1 in line")
         );
         assert_eq!(view.flows[1].label, "2 steps");
+    }
+
+    #[test]
+    fn several_work_at_once_when_the_user_says_so() {
+        let (mut team, mut all) = scene();
+        let backlog = Backlog::default();
+        let mut session = Conversation::new("s".into(), None, 0.0);
+        session.phase = Phase::Working;
+        all.push(session);
+        let line = |team: &Team, all: &[Conversation]| {
+            let view = view(team, &backlog, all, &Look::default());
+            (view.status, view.board[0].lines[2].row.label.clone())
+        };
+        let (status, waits) = line(&team, &all);
+        assert_eq!(status, "Sam works, 2 in line");
+        assert_eq!(waits, "Your sessions go first");
+        // There is room beside the session: the factory no longer waits for it.
+        team.allow(3).unwrap();
+        all[3].begin_work(11.0);
+        let (status, waits) = line(&team, &all);
+        assert_eq!(status, "Sam and Ada work, 1 in line");
+        assert_eq!(waits, "Ada works");
+        all[4].begin_work(12.0);
+        let three = view(&team, &backlog, &all, &Look::default());
+        assert_eq!(three.status, "3 agents work");
+        let on: Vec<&str> = three
+            .at_once
+            .iter()
+            .filter(|one| one.on)
+            .map(|one| &*one.label)
+            .collect();
+        assert_eq!((three.at_once.len(), on), (8, vec!["3 at a time"]));
     }
 
     #[test]

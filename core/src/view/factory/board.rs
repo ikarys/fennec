@@ -12,7 +12,7 @@ use crate::view::entry::{NO_FOLDER, Project};
 use crate::view::factory::row::{
     Act, OVER, Place, Row, ended, planned, queued, row, running, waiting,
 };
-use crate::view::factory::{Calendar, sessions_work};
+use crate::view::factory::{Calendar, sessions_fill};
 use crate::view::standing::{Bucket, Sign, Standing, Tone};
 
 /// A group of lines: a project, what agents do on their own, or what is done.
@@ -137,7 +137,7 @@ pub(super) struct Floor<'a> {
     all: &'a [Conversation],
     /// The works in line, the first to start first.
     line: Vec<&'a Conversation>,
-    /// The sessions of the user go first.
+    /// The sessions of the user take every place.
     held: bool,
 }
 
@@ -151,7 +151,7 @@ impl<'a> Floor<'a> {
             team,
             all,
             line,
-            held: sessions_work(all),
+            held: sessions_fill(team, all),
         }
     }
 

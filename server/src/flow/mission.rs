@@ -16,6 +16,7 @@ use crate::fennec::Fennec;
 use crate::flow::judge::{self, Piece};
 use crate::flow::prepare::prepare;
 use crate::flow::turn::{self, On};
+use crate::flow::worker;
 use crate::review::{accept, filing, proposal};
 use crate::store::now;
 
@@ -124,10 +125,10 @@ fn heeds(app: &Fennec, id: &str) -> Result<bool> {
     })
 }
 
-/// A work of the factory leaves its place between two steps: to a session of the user, or while who comes next rests.
+/// A work of the factory leaves its place between two steps: to a session of the user that has none, or while who comes
+/// next rests.
 fn gives_way(app: &Fennec, c: &Conversation) -> bool {
-    let first = || app.store.next_in_line(|c| !c.is_work()).is_some();
-    c.is_work() && (first() || !app.factory.read().holds(c).is_empty())
+    c.is_work() && (worker::is_awaited(app) || !app.factory.read().holds(c).is_empty())
 }
 
 /// Writes the result of a task in the plan.

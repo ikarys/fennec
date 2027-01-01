@@ -12,6 +12,7 @@ use fennec_core::memory::Memory;
 use crate::config::Config;
 use crate::engine::Engine;
 use crate::flow::wake::Idle;
+use crate::flow::worker::Places;
 use crate::http;
 use crate::kept::Kept;
 use crate::key::Key;
@@ -21,6 +22,7 @@ use crate::mcp::Hub;
 use crate::models::shelf::Shelf;
 use crate::preview::app::Apps;
 use crate::profile::sampler::Sampler;
+use crate::review::turns::Turns;
 use crate::store::Store;
 
 /// The running program.
@@ -51,6 +53,10 @@ pub struct Fennec {
     pub mcp: Hub,
     /// What does the work.
     pub engine: Arc<dyn Engine>,
+    /// The works under way.
+    pub places: Places,
+    /// Who puts files in the folders of the user.
+    pub turns: Turns,
     /// The app being shown.
     pub apps: Apps,
     /// What the agents do now.
@@ -80,6 +86,8 @@ impl Fennec {
             mcp: Hub::open(&config)?,
             config,
             engine,
+            places: Places::default(),
+            turns: Turns::default(),
             apps: Apps::default(),
             lives: Lives::default(),
             machine: Machine::default(),
