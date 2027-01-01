@@ -48,6 +48,8 @@ pub struct Model {
     pub holds: Option<u64>,
     /// It can look at pictures. `None` when its list does not tell.
     pub sees: Option<bool>,
+    /// Its server is llama-swap, which starts the one of each model and only passes the addresses of OpenAI on.
+    pub swapped: bool,
     /// What runs its turns.
     pub runner: Runner,
 }
@@ -247,10 +249,15 @@ impl Model {
         format!("{}/apply-template", self.root())
     }
 
-    /// The address of the server itself.
-    fn root(&self) -> &str {
+    /// The address of the server itself. Behind llama-swap, asking there loads the model: only for one that is.
+    fn root(&self) -> String {
         let base = self.url.trim_end_matches('/');
-        base.strip_suffix("/v1").unwrap_or(base)
+        let base = base.strip_suffix("/v1").unwrap_or(base);
+        if self.swapped {
+            format!("{base}/upstream/{}", self.id)
+        } else {
+            base.to_owned()
+        }
     }
 }
 
@@ -755,6 +762,20 @@ mod tests {
             };
             assert_eq!(model.props_url(), "http://127.0.0.1:8000/props");
         }
+    }
+
+    /// Behind llama-swap, the server of the model has an address of its own.
+    #[test]
+    fn the_server_of_a_swapped_model_is_behind_another() {
+        let model = Model {
+            url: "http://127.0.0.1:9292/v1".to_owned(),
+            id: "glimmer".to_owned(),
+            swapped: true,
+            ..Model::default()
+        };
+        let behind = "http://127.0.0.1:9292/upstream/glimmer";
+        assert_eq!(model.props_url(), format!("{behind}/props"));
+        assert_eq!(model.template_url(), format!("{behind}/apply-template"));
     }
 
     /// `props_url` works without `/v1`.

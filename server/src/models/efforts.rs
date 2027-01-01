@@ -76,7 +76,7 @@ pub fn read(model: &Model) -> Option<Efforts> {
 }
 
 /// Keeps the levels that change the prompt. `plain` is the prompt without any effort, `wrong` the one with an effort
-/// that does not exist: `None` when it is refused.
+/// that does not exist: `None` when it is refused. An "off" that says the same as "low" does not stop it from thinking.
 fn sort(
     plain: Option<&str>,
     wrong: Option<&str>,
@@ -88,6 +88,9 @@ fn sort(
         let Some(given) = prompt(level).filter(|given| Some(given.as_str()) != ignored) else {
             continue;
         };
+        if level == OFF && prompt("low").as_ref() == Some(&given) {
+            continue;
+        }
         if Some(given.as_str()) == plain {
             efforts.usual = level.into();
         }
@@ -147,6 +150,9 @@ mod tests {
         let glimmer = sort(Some("xhigh"), None, prompt);
         assert_eq!(glimmer.levels, ["low", "medium", "high", "xhigh"]);
         assert_eq!(glimmer.usual, "xhigh");
+        // "off" is its shortest effort under another name.
+        let prompt = |level: &str| Some(if level == "off" { "low" } else { level }.to_owned());
+        assert_eq!(sort(Some("xhigh"), None, prompt), glimmer);
         let deaf = sort(Some("hi"), Some("hi"), |_| Some("hi".into()));
         assert_eq!(deaf, Efforts::default());
         // A server without that address.

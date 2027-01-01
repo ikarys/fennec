@@ -49,7 +49,7 @@ impl Swap {
         let router = Router::new()
             .route("/v1/models", get(models))
             .route("/v1/chat/completions", post(answer))
-            .route("/apply-template", post(template))
+            .route("/upstream/{model}/apply-template", post(template))
             .with_state(Arc::clone(&now));
         let url = start(&runtime, router);
         Self {
@@ -116,6 +116,7 @@ async fn models(State(now): Shared) -> Result<Json<Value>, StatusCode> {
         };
         json!({
             "id": id, "name": name, "status": { "value": state },
+            "meta": { "llamaswap": { "type": "model" } },
             "architecture": { "input_modalities": ["text"], "output_modalities": [gives] },
         })
     };
