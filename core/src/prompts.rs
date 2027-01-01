@@ -55,6 +55,9 @@ pub const MEMORY: &str = include_str!("../prompts/memory.md");
 /// Looks for what to keep in earlier sessions.
 pub const LEARN: &str = include_str!("../prompts/learn.md");
 
+/// Has a task of the user made ready for the agent who will do it, and nothing else.
+pub const REFINE: &str = include_str!("../prompts/refine.md");
+
 /// Fills the `<<name>>` marks of a prompt. What is filled in is never read again for marks.
 pub fn fill(prompt: &str, values: &[(&str, &str)]) -> String {
     let (mut out, mut rest) = (String::with_capacity(prompt.len()), prompt);

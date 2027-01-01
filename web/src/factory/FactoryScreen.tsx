@@ -188,6 +188,11 @@ export function FactoryScreen({ shown, at, tree, work, foot }: FactoryScreenProp
                         task={task}
                         give={factory.give}
                         onChange={(change) => run(() => api.manage(own, change))}
+                        onRefine={async (wish, signal) => {
+                          // A field that was just left is kept first: its words are the ones to reword.
+                          await run(async () => undefined);
+                          return api.refineTask(task.id, wish, signal);
+                        }}
                         onGive={(to) => run(() => api.manage(`${own}/give`, { to }))}
                         onOpen={openLine}
                       />

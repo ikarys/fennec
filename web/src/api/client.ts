@@ -1,11 +1,11 @@
 import { HEADER, key, refuse } from "./key";
-import type { Factory, Listing } from "./factory-types";
+import type { Factory, Listing, Refined } from "./factory-types";
 import type { Detail } from "./step-types";
 import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Item, Launch, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Search, Tree } from "./types";
 
 /** Asks the server. A refusal throws its own words, made to be shown. */
-export async function ask<T>(path: string, body?: unknown): Promise<T> {
-  return send(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function ask<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  return send(path, body === undefined ? { signal } : { signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
 /** Sends a request with the key of the page. */
@@ -129,6 +129,10 @@ export const manage = async (what: string, body: object = {}): Promise<string> =
 
 /** What a text would add if it was split in tasks. Writes nothing. */
 export const splitTasks = (text: string): Promise<Listing> => ask("factory/tasks/split", { text });
+
+/** Makes a task ready for an agent, as the user wishes. Changes nothing, and stops with `signal`. */
+export const refineTask = (id: string, wish: string, signal: AbortSignal): Promise<Refined> =>
+  ask(`factory/tasks/${id}/refine`, { wish }, signal);
 
 /** Who a session can hand its work to. */
 export const getLaunch = (): Promise<Launch> => ask("factory/launch");

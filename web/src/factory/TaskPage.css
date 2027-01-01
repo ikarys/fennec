@@ -44,3 +44,48 @@
 .sheet__row > .todo__state {
   flex: none;
 }
+
+.sheet__wish {
+  flex: 1;
+  border-color: var(--line);
+}
+
+/* What a model proposes: beside the words of the user, until they keep it. */
+.sheet__refined {
+  display: grid;
+  gap: 8px;
+  margin: 2px 0 12px;
+  padding: 10px 12px;
+  color: var(--soft);
+  font-size: 14.5px;
+  border-left: 2px solid var(--you);
+  background: var(--bg);
+}
+
+.sheet__refined > strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.sheet__refined > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sheet__remark {
+  display: flex;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.sheet__remark > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--you);
+}
+
+.sheet__acts {
+  display: flex;
+  gap: 8px;
+}

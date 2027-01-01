@@ -2,6 +2,7 @@
 
 pub mod after;
 pub mod clock;
+pub mod refine;
 pub mod tasks;
 pub mod waking;
 pub mod works;
