@@ -34,8 +34,15 @@
   background: var(--hover);
 }
 
-.dock button:last-child {
+.dock button:has(+ hr) {
   margin-top: auto;
+}
+
+.dock hr {
+  width: 22px;
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 
 .dock em {

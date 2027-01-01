@@ -67,6 +67,10 @@
     color: #f3dfe9;
   }
 
+  .dock hr {
+    border-top-color: rgb(255 255 255 / 0.35);
+  }
+
   .dock button:not([aria-current]):hover {
     color: #fff;
     background: rgb(255 255 255 / 0.16);
