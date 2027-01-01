@@ -67,11 +67,13 @@ struct Waiting {
     hears: Sender<Word>,
 }
 
-/// Runs what the agent asks for, once the user allowed it. `printed` hears the end of what it prints.
+/// Runs what the agent asks for, once the user allowed it. One that is `bound` to read is never left to the fence, which
+/// lets the folder be changed. `printed` hears the end of what it prints.
 pub fn call(
     app: &Fennec,
     id: &str,
     args: &Map<String, Value>,
+    bound: bool,
     stop: &Stop,
     printed: &mut dyn FnMut(String),
 ) -> Returned {
@@ -89,7 +91,7 @@ pub fn call(
         why: text("why").trim().into(),
         by_hand: is_by_hand(&command),
         repeats: repeats(app, &c, &command),
-        fences: !c.fenced && !is_by_hand(&command),
+        fences: !bound && !c.fenced && !is_by_hand(&command),
         command,
     };
     let command = errand.command.clone();
@@ -97,7 +99,7 @@ pub fn call(
     let refresh = || drop(app.store.copies(id).refresh(c.source.as_deref()));
     let known = errand.repeats && c.allowed.contains(&command);
     let beyond = args.get("beyond").and_then(Value::as_bool) == Some(true);
-    if c.fenced && !known && !beyond && !errand.by_hand {
+    if c.fenced && !bound && !known && !beyond && !errand.by_hand {
         match behind_fence(app, &c, &command, stop, printed) {
             Ok(gave) => {
                 refresh();

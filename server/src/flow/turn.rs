@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use fennec_core::conversation::{Conversation, Phase};
-use fennec_core::factory::agent::Rights;
+use fennec_core::factory::agent::{Agent, Rights};
 use fennec_core::live::Live;
 use fennec_core::machine as errand;
 use fennec_core::mcp::Lent;
@@ -36,15 +36,28 @@ const PLAN_WAITS: &str =
 const NOBODY_THERE: &str = "Not now: you work alone and nobody is there to allow it. Nothing was done. Do without it, or \
                             say in your result what is left for the user to run.";
 
+/// What an agent that only reads is told when it wants to act on the world.
+const NOT_YOURS: &str = "Not yours to do: you only read here. Nothing was done. Say in your answer what you would do, and \
+                         the user decides.";
+
 /// Where a turn happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum On {
     /// In the conversation, on the agent's copy.
     Work,
-    /// In the conversation, on a copy dropped afterwards: nothing can be built.
-    Copy,
+    /// In the conversation, by an agent the user picked, with its rights.
+    As(Rights),
+    /// In the conversation, on a copy dropped afterwards: nothing can be built. With the rights of who answers.
+    Copy(Rights),
     /// Outside the conversation, on a copy dropped afterwards: a reader who did not do the work.
     Apart,
+}
+
+impl On {
+    /// Where a turn of the conversation happens: with the rights of who the user picked, `None` for its own agent.
+    pub fn by(host: Option<&Agent>) -> Self {
+        host.map_or(Self::Work, |host| Self::As(host.may))
+    }
 }
 
 /// What a turn gave.
@@ -135,6 +148,13 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     };
     let mut lent: Vec<Lent> = loans.iter().map(|loan| loan.lent.clone()).collect();
     let talks = on != On::Apart && job.is_none();
+    // Who the user picked keeps the same tools, for the same reason, a shell excepted.
+    let hosted = match on {
+        On::As(may) | On::Copy(may) => Some(may),
+        On::Work | On::Apart => None,
+    };
+    let bound = hosted.is_some_and(|may| !(may.write && may.run));
+    let may = may.or(hosted);
     if talks {
         lent.push(errand::lent());
     }
@@ -142,8 +162,10 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     let not_now = |tool: &str| {
         let acts = loans.iter().any(|loan| loan.acts && loan.lent.name == tool);
         let errand = talks && tool == errand::TOOL;
-        if on == On::Copy && (acts || errand) {
+        if matches!(on, On::Copy(_)) && (acts || errand) {
             Some(PLAN_WAITS)
+        } else if bound && acts {
+            Some(NOT_YOURS)
         } else if errand && c.phase.under_way() {
             Some(NOBODY_THERE)
         } else {
@@ -171,7 +193,8 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
         skills: &skills,
         remembers: recalled.as_ref().map(Remembered::given),
         lent: &lent,
-        throwaway: on != On::Work || may.is_some_and(|may| !may.write),
+        throwaway: matches!(on, On::Copy(_) | On::Apart) || may.is_some_and(|may| !may.write),
+        keeps_pictures: hosted.is_some(),
         shell: may.is_none_or(|may| may.run),
         timeout: time_left(&c).unwrap_or(LONGEST).min(LONGEST),
     };
@@ -196,7 +219,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
                     failed(why.into())
                 } else if talks && tool == errand::TOOL {
                     let mut printed = |text| drop(hear(Report::Printed { text }));
-                    machine::call(app, id, &args, &stop, &mut printed)
+                    machine::call(app, id, &args, bound, &stop, &mut printed)
                 } else {
                     app.mcp.call(&loans, &tool, args, &stop)
                 })),

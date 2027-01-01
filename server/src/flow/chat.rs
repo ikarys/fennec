@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use fennec_core::command::Words;
 use fennec_core::conversation::{Conversation, Heard, Role};
+use fennec_core::factory::agent::Rights;
 use fennec_core::plan::{self, Frame, Question};
 use fennec_core::prepared::Prepared;
 use fennec_core::waiting::Late;
@@ -96,24 +97,30 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     let c = app.store.get(id)?;
     copies.refresh(c.source.as_deref())?;
     let before = rewind::mark(app, &c, &c.pending);
-    app.store.update(id, |c| {
-        if let Some(request) = c.messages.last_mut() {
+    let team = app.factory.read();
+    let (host, aside) = app.store.update(id, |c| {
+        // Kept for the whole turn: the user may pick someone else meanwhile, for the next one.
+        let host = c.introduce(&team);
+        let request = c.messages.last_mut();
+        let aside = request.map(|request| {
             request.mark = before;
-        }
+            request.aside.clone()
+        });
+        (host, aside.unwrap_or_default())
     })?;
     // Its agent was away while a team worked.
-    let told = format!("{}{text}", c.debrief());
+    let told = format!("{aside}{}{text}", c.debrief());
     // While a plan waits, the turn runs on a copy: nothing can be built before the approval.
     let turn = if planned {
         turn::ask(
             app,
             id,
             &format!("{told}\n\n{}", prompts::PLAN_NOTE),
-            On::Copy,
+            On::Copy(host.as_ref().map_or(Rights::ALL, |host| host.may)),
             false,
         )?
     } else {
-        turn::ask(app, id, &told, On::Work, false)?
+        turn::ask(app, id, &told, On::by(host.as_ref()), false)?
     };
     let (pending, stop) = (copies.pending(), app.store.stop(id)?);
     let after = rewind::mark(app, &app.store.get(id)?, &pending);
@@ -142,10 +149,12 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
                 if !read.said.is_empty() || !turn.did.steps.is_empty() || !keeps.is_empty() {
                     c.say(Role::Agent, read.said, now());
                     c.attach(turn.did.steps, turn.did.took);
+                    c.sign(host.as_ref());
                     if let Some(answer) = c.messages.last_mut() {
                         answer.mark = after;
                         answer.keeps = keeps;
                     }
+                    c.tell_dropped(host.as_ref(), now());
                 }
                 c.asked = read.asked;
                 c.next = read.next;

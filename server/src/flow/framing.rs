@@ -185,9 +185,10 @@ fn write(app: &Fennec, id: &str, extra: &str) -> Result<Written> {
     let today = jiff::Zoned::now().strftime("%A %d %B %Y").to_string();
     let (mut extra, mut reason) = (extra.to_owned(), String::new());
     let mut did = Did::default();
+    let on = On::by(app.store.get(id)?.host.as_ref());
     for _ in 0..ATTEMPTS {
         let prompt = prompts::fill(prompts::FRAME, &[("today", &today), ("extra", &extra)]);
-        let turn = turn::ask(app, id, &prompt, On::Work, true)?;
+        let turn = turn::ask(app, id, &prompt, on, true)?;
         did.add(turn.did);
         let said = match turn.text {
             Ok(said) => said,

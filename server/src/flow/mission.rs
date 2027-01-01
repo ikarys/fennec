@@ -239,7 +239,10 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<Strin
         (c.clone(), notes)
     })?;
     let step = piece.task.as_deref().unwrap_or_default();
-    let member = c.job.as_ref().map(|job| job.brief(step, &whose(&c, piece)));
+    let member = c.job.as_ref().map_or_else(
+        || c.back_to_itself().to_owned(),
+        |job| job.brief(step, &whose(&c, piece)),
+    );
     let tasks: Vec<Task> = c.around(step).into_iter().cloned().collect();
     let frame = c.frame.unwrap_or_default();
     let brief = if frame.brief.is_empty() {
@@ -267,7 +270,7 @@ fn hand_over(app: &Fennec, id: &str, piece: &Piece, retry: &str) -> Result<Strin
         .map(|task| json!([task.id, task.title, task.status]))
         .collect();
     let values = [
-        ("member", member.as_deref().unwrap_or_default()),
+        ("member", member.as_str()),
         ("goal", frame.goal.as_str()),
         ("brief", &brief),
         ("limits", &limits),

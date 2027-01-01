@@ -28,7 +28,7 @@ use crate::engine::claude::command::{GIVEN, PROGRAM};
 use crate::engine::claude::heard::Heard;
 use crate::engine::claude::session::WAY;
 use crate::engine::model::Runner;
-use crate::engine::sandbox::{Mounts, Sandbox, View};
+use crate::engine::sandbox::{Mounts, Sandbox};
 use crate::engine::{Ask, Hear, Reply, rules};
 use crate::stop::Stop;
 
@@ -176,7 +176,7 @@ impl Claude {
         let rules = rules::standing(ask, &self.sandbox);
         let given = self.given(&rules)?;
         let shown = ask.shown();
-        let view = View::open(ask.work, ask.throwaway)?;
+        let view = ask.view()?;
         let (sessions, given) = (kept.logs(), given.path());
         let mut command = self.command(view.path(), &sessions, given, &program, &shown);
         command.args(command::turn(ask, &from));

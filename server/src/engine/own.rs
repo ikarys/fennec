@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::config::Config;
 use crate::engine::model;
 use crate::engine::process::{self, Ended};
-use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, View, WORK};
+use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, WORK};
 use crate::engine::{Ask, Checked, Hear, Reply, commands, rules};
 use crate::models::efforts;
 use crate::profile::timing;
@@ -48,7 +48,7 @@ impl Own {
         let request = request(ask, rules);
         let given = tempfile::tempdir()?;
         std::fs::write(given.path().join(REQUEST), serde_json::to_vec(&request)?)?;
-        let view = View::open(ask.work, ask.throwaway)?;
+        let view = ask.view()?;
         let mut command = self.sandbox.command(
             view.path(),
             Mounts {
@@ -301,6 +301,7 @@ mod tests {
             remembers: None,
             lent: &[],
             throwaway: false,
+            keeps_pictures: false,
             shell: false,
             timeout: Duration::ZERO,
         };
@@ -350,6 +351,7 @@ mod tests {
             remembers: None,
             lent: &[],
             throwaway: false,
+            keeps_pictures: false,
             shell: true,
             timeout: Duration::from_secs(20),
         };

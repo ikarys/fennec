@@ -39,7 +39,7 @@ fn create(app: &Fennec, from: &Conversation, prepared: Prepared) -> Result<Strin
         return Err(ApiError::missing("the folder is no longer there"));
     }
     let fill = |c: &mut Conversation| {
-        c.mind.clone_from(&from.mind);
+        c.mind.clone_from(from.own_mind());
         c.prepare(prepared);
     };
     let id = app.store.make(source, fill)?.id;

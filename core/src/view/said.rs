@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::command::{self, Piece};
 use crate::conversation::{Conversation, Message, Role};
 use crate::handed::{self, Handed};
+use crate::host::By;
 use crate::text::plural;
 use crate::view::memory::Keep;
 use crate::view::steps::{self, Work};
@@ -14,6 +15,8 @@ use crate::view::steps::{self, Work};
 pub struct Said<'a> {
     /// Who speaks.
     pub role: Role,
+    /// Who answered, `None` for the session's own agent.
+    pub by: Option<&'a By>,
     /// What is said, in Markdown for the agent.
     pub text: &'a str,
     /// The files the user handed with it.
@@ -84,6 +87,7 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
             let (time, speed) = steps::took(message.took.as_ref());
             Said {
                 role: message.role,
+                by: message.by.as_ref(),
                 text,
                 files,
                 command: call(message),

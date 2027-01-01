@@ -7,8 +7,10 @@ use serde_json::{Map, Value};
 
 use crate::changes::Change;
 use crate::command::{self, Piece, Words};
+use crate::factory::agent::Agent;
 use crate::factory::job::Job;
 use crate::handed;
+use crate::host::By;
 use crate::memory::Offered;
 use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, Task, TaskStatus};
@@ -86,6 +88,12 @@ pub struct Message {
     /// What the model got in its place, when the user called a command. Empty when it got the same.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prompt: Vec<Piece>,
+    /// What the model was told before these words, of who it is: the user sees it elsewhere.
+    #[serde(default, rename = "_aside", skip_serializing_if = "String::is_empty")]
+    pub aside: String,
+    /// Who answered, `None` for the session's own agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<By>,
     /// What the agent did before it answered, or before it was stopped.
     #[serde(default)]
     pub steps: Vec<Step>,
@@ -122,6 +130,8 @@ impl Message {
             role,
             text: text.into(),
             prompt: Vec::new(),
+            aside: String::new(),
+            by: None,
             steps: Vec::new(),
             took: None,
             at,
@@ -275,6 +285,15 @@ pub struct Conversation {
     pub fenced: bool,
     /// The model the user chose for it, and its effort. An agent of the factory has its own.
     pub mind: Mind,
+    /// Who the user talks to, as it was last read in their team. `None` for its own agent.
+    #[serde(rename = "_host", skip_serializing_if = "Option::is_none")]
+    pub host: Option<Agent>,
+    /// What it thinks with once an agent that has its own model leaves.
+    #[serde(rename = "_before_host", skip_serializing_if = "Option::is_none")]
+    pub before_host: Option<Mind>,
+    /// Who the turn that runs was given to, by its id. A restart stops all turns.
+    #[serde(skip)]
+    pub answering: Option<String>,
     /// What the user will probably say next, in the agent's opinion. Until they speak.
     pub next: String,
     /// What it starts from, when another session prepared it and the user has not started it.
@@ -484,6 +503,7 @@ impl Conversation {
     pub fn rest(&mut self) {
         self.busy = false;
         self.summing = false;
+        self.answering = None;
         self.activity.clear();
     }
 
@@ -506,7 +526,8 @@ impl Conversation {
                 self.notes.push(received);
                 Ok(Heard::Noted)
             }
-            Phase::Blocked | Phase::OffTrack => {
+            Phase::Blocked | Phase::OffTrack if !self.host_answers() => {
+                self.host_leaves();
                 self.messages.push(Message::heard(words, now));
                 if !self.decide(&received, now) {
                     self.resume(&received, now);
@@ -673,6 +694,7 @@ impl Conversation {
             return Err(Refused("frame is not ready"));
         }
         self.waiting.clear();
+        self.host_leaves();
         self.enqueue(now);
         Ok(())
     }
