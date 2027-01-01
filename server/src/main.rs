@@ -29,6 +29,7 @@ mod storage;
 mod store;
 #[cfg(test)]
 mod tests;
+mod totals;
 mod workspace;
 
 use std::error::Error;

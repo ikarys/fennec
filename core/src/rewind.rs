@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::conversation::{Conversation, Message, Phase, Refused, Role};
+use crate::spent::Counted;
 
 /// The files the agent had changed at one moment, and where they are kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +78,11 @@ impl Conversation {
         // In front: the list of sessions cuts long titles.
         fork.title = format!("Fork: {}", self.title);
         (fork.usage, fork.auto_commit, fork.auto_file) = (None, false, false);
+        // What was said before it is in the total of the project already.
+        fork.counted = Some(Counted {
+            until: fork.said_until(),
+            ..Counted::default()
+        });
         fork.allowed.clear();
         fork.fenced = false;
         // Its files are another copy, which nobody read.
@@ -160,6 +166,7 @@ mod tests {
     fn a_fork_from_a_request_offers_it_again() {
         let c = talked();
         let (fork, _) = c.fork(3).unwrap();
+        assert_eq!(fork.spent_since(0).0.user, 0, "counted where it was said");
         assert_eq!(texts(&fork), ["one", "1", "Accepted"]);
         assert_eq!(
             (fork.next.as_str(), fork.title.as_str()),

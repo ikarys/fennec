@@ -30,4 +30,5 @@ mod rewind;
 mod servers;
 mod settings;
 mod tasks;
+mod totals;
 mod waiting;

@@ -58,7 +58,10 @@ impl Leaving {
             } else {
                 ""
             },
-            loss: format!("It goes with {count}{hidden}. {}", loss(sessions)),
+            loss: format!(
+                "It goes with {count}{hidden}, and with its totals of time and tokens. {}",
+                loss(sessions)
+            ),
         }
     }
 }
@@ -115,7 +118,8 @@ mod tests {
             Leaving {
                 held: "",
                 loss:
-                    "It goes with 2 sessions, 1 of them archived. All that was said in them goes. \
+                    "It goes with 2 sessions, 1 of them archived, and with its totals of time and tokens. \
+                       All that was said in them goes. \
                        It cannot be brought back. Your folder is not touched."
                         .into(),
             }

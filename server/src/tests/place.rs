@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use fennec_core::context::{Kind, Part};
 use fennec_core::conversation::{Conversation, Role, Usage};
 use fennec_core::factory::team::Team;
+use fennec_core::spent::Spent;
 use fennec_core::step::{Detail, Form, Gave};
 use fennec_engine::protocol::Report;
 use serde_json::{Value, json};
@@ -71,6 +72,8 @@ pub struct Script {
     lent: Mutex<Vec<Vec<String>>>,
     /// How many tokens its sessions hold, 15 until it is said.
     context: Mutex<Option<u64>>,
+    /// The tokens it read and wrote in a conversation, 10 and 5 until it is said.
+    spent: Mutex<Option<(u64, u64)>>,
     /// The agents that are programs of their own.
     agents: Mutex<Vec<Agent>>,
     /// The ones that were asked again what they offer.
@@ -157,9 +160,10 @@ impl Engine for Script {
     }
 
     fn usage(&self, _: &Path, session: Option<&str>) -> Option<Usage> {
+        let (input, output) = lock(&self.spent).unwrap_or((10, 5));
         session.map(|_| Usage {
-            input: 10,
-            output: 5,
+            input,
+            output,
             context: lock(&self.context).unwrap_or(15),
             ..Usage::default()
         })
@@ -345,6 +349,24 @@ impl Place {
     /// Its sessions hold this many tokens from now on.
     pub fn holds(&self, tokens: u64) {
         *lock(&self.script.context) = Some(tokens);
+    }
+
+    /// It read and wrote this many tokens since the start of a conversation, from now on.
+    pub fn spends(&self, input: u64, output: u64) {
+        *lock(&self.script.spent) = Some((input, output));
+    }
+
+    /// What is kept for the project of the test.
+    pub fn total(&self) -> Spent {
+        self.app
+            .totals
+            .read()
+            .of(&self.project().display().to_string())
+    }
+
+    /// Changes a conversation, whatever the interface allows.
+    pub fn alter(&self, id: &str, change: impl FnOnce(&mut Conversation)) {
+        self.app.store.update(id, change).unwrap();
     }
 
     /// There is an agent that is a program of its own, in the place of the one there was.

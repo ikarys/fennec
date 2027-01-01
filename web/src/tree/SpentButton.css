@@ -1,0 +1,119 @@
+/* Pink: no state of a session has that colour. */
+.spent,
+.spent__open {
+  --own: light-dark(#ad2f75, #ee94c4);
+}
+
+.spent__open,
+.tree__project .tree__head .spent__open:is(:hover:enabled, [aria-expanded="true"]) {
+  color: var(--own);
+}
+
+.tree__project .tree__head .spent__open:is(:hover:enabled, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--own) 22%, transparent);
+}
+
+.spent {
+  width: 250px;
+  font-weight: 400;
+}
+
+.spent section {
+  padding: 7px 12px 9px;
+}
+
+.spent h4 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0;
+  color: var(--soft);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.spent h4 .icon {
+  color: var(--own);
+}
+
+.spent b {
+  margin-left: auto;
+  color: var(--own);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.spent__bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: 6px 0 5px;
+}
+
+.spent__bar i {
+  flex-basis: 0;
+  min-width: 3px;
+  background: var(--kind);
+  border-radius: 1px;
+}
+
+.spent [data-kind="sessions"] {
+  --kind: var(--talk);
+}
+
+.spent [data-kind="factory"] {
+  --kind: light-dark(#6a45c9, #b9a5ff);
+}
+
+.spent [data-kind="you"] {
+  --kind: var(--you);
+}
+
+.spent [data-kind="read"] {
+  --kind: light-dark(#0b7285, #5cc8d6);
+}
+
+.spent [data-kind="written"] {
+  --kind: var(--ok);
+}
+
+.spent dl,
+.spent dd {
+  margin: 0;
+}
+
+.spent dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+}
+
+.spent dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+}
+
+.spent dt::before {
+  width: 8px;
+  height: 8px;
+  background: var(--kind);
+  border-radius: 1px;
+  content: "";
+}
+
+.spent :is(b, dd) {
+  font-variant-numeric: tabular-nums;
+}
+
+.spent p {
+  line-height: 1.4;
+  max-width: none;
+  margin: 0;
+  padding: 7px 12px 4px;
+  color: var(--faint);
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}

@@ -150,6 +150,16 @@ test("a project is removed once its loss was read, and not while one of its sess
   expect(does.onRemove).toHaveBeenCalledExactlyOnceWith("/home/me/shop");
 });
 
+test("a project shows what it took, once asked", () => {
+  const time = { name: "Time", icon: "clock" as const, total: "33 min", parts: [{ kind: "you" as const, name: "You", amount: "22 min", width: 67 }] };
+  const shop = { ...makeBranch("shop", [makeEntry("c_1")]), spent: { counts: [time], foot: "All of it." } };
+  show(makeTree([shop, makeBranch("zoo", [makeEntry("c_2")])]));
+  expect(screen.queryByText("33 min")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Time and tokens of zoo" })).toBeNull();
+  fireEvent.click(line("Time and tokens of shop"));
+  for (const words of ["33 min", "22 min", "All of it."]) expect(screen.getByText(words)).toBeTruthy();
+});
+
 test("a line shows the words that were found, and opens its session there", () => {
   const found = { at: 12.5, before: "…une recette de ", word: "Crêpes", after: " au sucre" };
   show(makeTree([makeBranch("shop", [makeEntry("c_1", { found })])]));

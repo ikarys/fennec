@@ -29,6 +29,7 @@ pub mod report;
 pub mod rewind;
 pub mod servers;
 pub mod skill;
+pub mod spent;
 pub mod step;
 pub mod summing;
 pub mod text;

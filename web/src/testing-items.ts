@@ -165,6 +165,7 @@ export const makeBranch = (label: string, sessions: (Entry | Stem)[], group = ""
   pinned: false,
   leaving: { held: "", loss: "It goes with its sessions." },
   holds: holds(sessions.length + inside.length),
+  spent: { counts: [], foot: "" },
   groups: group === "" ? [] : [{ name: group, holds: holds(inside.length), sessions: inside.map((entry) => makeStem(entry)) }],
   sessions: sessions.map((one) => ("under" in one ? one : makeStem(one))),
 });

@@ -22,6 +22,7 @@ use crate::mcp::failed;
 use crate::memory::{self, Remembered};
 use crate::models::take::take;
 use crate::store::now;
+use crate::totals;
 use crate::workspace::copies::Copies;
 use crate::workspace::skills::{self, Found};
 use crate::workspace::tree;
@@ -246,6 +247,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
             }
         }
         count(app, &engine, c);
+        totals::count(app, c, asked);
     })?;
     Ok(Turn {
         model_left: reply.text.is_err() && !model.reachable(),

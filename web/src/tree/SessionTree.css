@@ -83,7 +83,7 @@
 
 /* Hidden until the line is used. A finger cannot hover: there they stay. */
 @media (hover: hover) {
-  .tree__head:not(:hover, :focus-within) .act:not([aria-pressed="true"]) {
+  .tree__head:not(:hover, :focus-within) .act:not([aria-pressed="true"], [aria-expanded="true"]) {
     display: none;
   }
 }

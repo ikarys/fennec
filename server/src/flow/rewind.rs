@@ -63,8 +63,18 @@ pub fn fork(app: &Fennec, id: &str, said_at: f64) -> Result<String> {
             ..fork
         };
     })?;
-    let pending = app.store.copies(&made.id).pending();
-    app.store.update(&made.id, |c| c.set_pending(pending))?;
+    let copies = app.store.copies(&made.id);
+    let (pending, usage) = (
+        copies.pending(),
+        app.engine.usage(&copies.engine(), made.session.as_deref()),
+    );
+    app.store.update(&made.id, |c| {
+        c.set_pending(pending);
+        // Some engines copy their counts with their sessions: these tokens were spent before it.
+        if let (Some(usage), Some(counted)) = (usage, &mut c.counted) {
+            (counted.input, counted.output) = (usage.input, usage.output);
+        }
+    })?;
     library::follow(app, &made.id, &c, true)?;
     Ok(made.id)
 }
