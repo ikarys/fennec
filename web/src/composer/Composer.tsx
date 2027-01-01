@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from "react";
 import type { Here } from "../api/client";
 import type { Brain, ComposerState, Gauge, Handed, Host, MindChange, Pick, Waiting } from "../api/types";
+import { stay } from "../app/useAddress";
 import { CommandList, optionOf } from "../commands/CommandList";
 import { Expects } from "../commands/Expects";
 import { useCommands } from "../commands/useCommands";
@@ -77,7 +78,8 @@ export function Composer(props: ComposerProps) {
   const { place, here, state, brain, host, onHost, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
-  const [sending, setSending] = useState(false);
+  /** Whether the user is still where they sent the last words, while these go: a second Enter would send them twice. */
+  const sending = useRef<(() => boolean) | null>(null);
   /** Files are on their way: a message sent now would leave without them. */
   const [taking, setTaking] = useState(false);
   /** What was pressed to leave: who does the work is picked beside it. */
@@ -89,11 +91,13 @@ export function Composer(props: ComposerProps) {
 
   const give = async (to: ComposerProps["onSend"]): Promise<void> => {
     const said = text.trim();
-    if (sending || taking) return;
-    setSending(true);
+    if (taking || sending.current?.()) return;
+    // Making a session takes seconds: a new request asked for meanwhile does not wait for it.
+    const still = stay();
+    sending.current = still;
     const paths = files.map((file) => file.path);
     const sent = await to(said, paths);
-    setSending(false);
+    if (sending.current === still) sending.current = null;
     // What was typed or added meanwhile stays.
     if (sent) change((now) => ({ text: now.text.trim() === said ? "" : now.text, files: now.files.filter((file) => !paths.includes(file.path)) }));
   };

@@ -295,6 +295,26 @@ test.each(["words", "a file"])("a session that %s started elsewhere does not tak
   localStorage.clear();
 });
 
+test("a new request goes while the session asked for before is still being made, and a second Enter sends nothing twice", async () => {
+  let arrive: (made: Item) => void = () => undefined;
+  vi.mocked(api.createItem).mockReset().mockReturnValueOnce(new Promise((done) => (arrive = done)));
+  vi.mocked(api.act).mockImplementation(async (id) => makeItem({ id }));
+  await start();
+  const line = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(line, { target: { value: "Elsewhere" } });
+  for (const _ of [1, 2]) await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  expect(api.createItem).toHaveBeenCalledTimes(1);
+  await pressPlus();
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  await sayInShop();
+  expect(api.createItem).toHaveBeenLastCalledWith({ folder: "/home/me/shop", group: "" }, "For the shop");
+  expect(window.location.hash).toBe("#c_9");
+  await act(async () => arrive(makeItem({ id: "c_8" })));
+  expect(api.act).toHaveBeenCalledWith("c_8", "messages", { text: "Elsewhere", files: [] });
+  expect(window.location.hash).toBe("#c_9");
+  localStorage.clear();
+});
+
 test("what waits for the user does not open over a request they already asked for", async () => {
   let arrive: (tree: Tree) => void = () => undefined;
   vi.mocked(api.getTree).mockResolvedValueOnce(shop).mockReturnValueOnce(new Promise((done) => (arrive = done)));
