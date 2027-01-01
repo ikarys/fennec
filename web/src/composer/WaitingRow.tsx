@@ -25,7 +25,7 @@ export function WaitingRow({ message: { text, files, when, can_hurry }, filesUrl
       <p title={text}>{text}</p>
       <small>{when}</small>
       {can_hurry && (
-        <Button kind="icon" title="Stop what it does and send this now" onPress={onHurry}>
+        <Button kind="icon" title="Send now" onPress={onHurry}>
           <Icon name="send" />
         </Button>
       )}

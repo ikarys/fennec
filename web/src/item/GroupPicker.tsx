@@ -37,7 +37,7 @@ export function GroupPicker({ group, groups, above, heads, onPick, onUnder, onNe
     <select
       className="group-picker"
       aria-label="Group"
-      title="Move it to a group, or under another session"
+      title="Move"
       value={above === "" ? group : under(above)}
       onChange={({ target }) => pick(target.value)}
     >

@@ -53,7 +53,7 @@ export function QuoteButton({ within }: QuoteButtonProps) {
   return (
     // The selection must outlive the press.
     <div className="quote" style={{ top: at.top, left: at.left }} onMouseDown={(event) => event.preventDefault()}>
-      <Button kind="plain" title="Put this passage in the line, to answer it" onPress={reply}>
+      <Button kind="plain" title="Quote" onPress={reply}>
         <Icon name="back" />
         Reply
       </Button>
