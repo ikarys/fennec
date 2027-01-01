@@ -74,9 +74,9 @@ test("a new request starts with who was picked, and the next one with the agent 
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: from })));
     await act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name })));
   };
-  expect(screen.getByRole("combobox", { name: "Model" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Answers with Qwen4" })).toBeTruthy();
   await pick(/talk to Build/, /Vera/);
-  expect(screen.queryByRole("combobox", { name: "Model" }), "she brings hers").toBeNull();
+  expect(screen.queryByRole("button", { name: /^Answers with/ }), "she brings hers").toBeNull();
   await pick(/talk to Vera/, /Plan/);
   const line = screen.getByRole("textbox", { name: "Message" });
   fireEvent.change(line, { target: { value: "A card" } });
@@ -319,8 +319,11 @@ test("what is being typed is still there after a look at the figures, and no key
 test("the model is chosen before the first words, then for the open session", async () => {
   vi.mocked(api.think).mockResolvedValue({ ...brain, note: "Glimmer is not loaded: it loads first." });
   await start();
-  const pick = (value: string) => act(async () => void fireEvent.change(screen.getByRole("combobox", { name: "Model" }), { target: { value } }));
-  await pick("glimmer");
+  const pick = async (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /^Answers with/ }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+  };
+  await pick("Glimmer");
   expect(api.think).toHaveBeenCalledWith({ model: "glimmer" });
   expect(screen.getByText(/loads first/)).toBeTruthy();
   vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", brain }));
@@ -330,7 +333,7 @@ test("the model is chosen before the first words, then for the open session", as
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
   expect(screen.queryByText(/loads first/)).toBeNull();
-  await pick("glimmer");
+  await pick("Glimmer");
   expect(api.act).toHaveBeenCalledWith("c_1", "settings", { model: "glimmer" });
 });
 

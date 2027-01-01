@@ -1,0 +1,50 @@
+/* Quiet: read at a glance, changed once in a while. It gets shorter before the rest of the line does. */
+.mindmenu {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 4px;
+  align-items: center;
+  min-width: 60px;
+  max-width: 260px;
+  height: 26px;
+  padding: 0 6px;
+  color: var(--soft);
+  font-size: 13px;
+  border-radius: 4px;
+}
+
+.mindmenu:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.mindmenu > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mindmenu > .icon {
+  flex: none;
+  width: 13px;
+  rotate: 90deg;
+}
+
+.mindmenu__row {
+  display: flex;
+  gap: 2px;
+  padding: 2px 8px 4px;
+}
+
+.mindmenu__row button {
+  width: auto;
+  height: 26px;
+  padding: 0 8px;
+  color: var(--soft);
+  border-radius: 4px;
+}
+
+.mindmenu__row button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--you-soft);
+}

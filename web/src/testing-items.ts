@@ -20,6 +20,7 @@ export const build: Host = { id: "", name: "Build", about: "does what you ask", 
 
 /** Two models, the second one loaded. */
 export const brain: Brain = {
+  told: "Qwen4",
   agents: [],
   models: [
     { value: "glimmer", label: "Glimmer", on: false, off_limits: false },
@@ -195,6 +196,7 @@ export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
   can_pause: true,
   flows: [],
   brain: {
+    told: "The one already loaded",
     agents: [],
     models: [
       { value: "", label: "The one already loaded", on: true, off_limits: false },

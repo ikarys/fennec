@@ -96,9 +96,9 @@ until then.
 
 A session can also be given to Claude Code or to Codex, with the plan you already have. Install the program yourself
 (under WSL, in Linux: the one of Windows is not used), then press "Log in" in Settings > Agents: its own login runs there,
-in a terminal. That login is apart from the one you use elsewhere, and Fennec never reads it. The line then starts with a
-menu of the agents, Fennec first, and the next one holds the models of the agent you pick. None is ever taken without you:
-what you ask and the files it reads go to Anthropic or to OpenAI.
+in a terminal. That login is apart from the one you use elsewhere, and Fennec never reads it. The button in
+the line that says what answers then offers the agents, Fennec first, then the models and the efforts of the one you pick.
+None is ever taken without you: what you ask and the files it reads go to Anthropic or to OpenAI.
 
 It works as Fennec's own engine does: on the copy, in the sandbox, with the same review, commit and way back. You can go
 from one of its models to a local one and back in the same session. What changes:

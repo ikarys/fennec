@@ -14,7 +14,3 @@
 .host:is(:hover, :focus-visible) {
   background: var(--hover);
 }
-
-.menu button[aria-current] {
-  background: var(--you-soft);
-}

@@ -33,6 +33,11 @@
   outline: 0;
 }
 
+/* The one that is chosen now. */
+.menu button[aria-current] {
+  background: var(--you-soft);
+}
+
 .menu small {
   margin-left: auto;
   padding-left: 14px;

@@ -481,6 +481,8 @@ export interface Pick {
 
 /** Who can answer: the agents, the models of the chosen one, and how long its model thinks. */
 export interface Brain {
+  /** What is chosen, in one line. "" when nothing answers. */
+  told: string;
   /** Each one by the model it starts with. Empty when there is only Fennec. */
   agents: Pick[];
   models: Pick[];

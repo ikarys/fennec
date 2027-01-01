@@ -8,7 +8,7 @@ import { useCommands } from "../commands/useCommands";
 import { ContextLine } from "../context/ContextLine";
 import { HandedFiles } from "../files/HandedFiles";
 import { HostMenu } from "../host/HostMenu";
-import { MindMenus } from "../mind/MindMenus";
+import { MindMenu } from "../mind/MindMenu";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { IconChoice } from "../ui/IconChoice";
@@ -218,7 +218,7 @@ export function Composer(props: ComposerProps) {
           {filing.length > 0 && <FilingMenu picks={filing} onPick={onFiling} />}
           {leave.length > 0 && <IconChoice icon="shield" lit label="Who allows the commands on your machine" picks={leave} onPick={onLeave} />}
           {host !== null && <HostMenu host={host} onPick={onHost} />}
-          {brain !== null && <MindMenus brain={brain} onChange={onMind} />}
+          {brain !== null && brain.told !== "" && <MindMenu brain={brain} onChange={onMind} />}
           <div className="composer__acts">
             {offers && (
               <Button kind="quiet" title="Put this in the line, to change or send" onPress={takeNext}>
