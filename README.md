@@ -330,8 +330,9 @@ A session can follow a workflow too: [how](#a-workflow-in-a-session).
 
 - **A task** is what is to be done: a title, a note, a project. Keep it for later, or give it to an agent, a workflow or
   a session with you. Where it stands is read from what it started, and accepting all the files of its work ticks it.
-- The tasks are a list by project, or columns: to do, under way, for you, done. Add a column with who takes what you
-  drop there: an agent, several (the first one free takes it), or a workflow.
+- The tasks are a list by project, or columns: to do, under way, for you, done. "Clean" puts what is done out of sight,
+  in the project you look at or in all of them: nothing is removed. Add a column with who takes what you drop there: an
+  agent, several (the first one free takes it), or a workflow.
 - **An agent** has a mission, a way to know it is done, and rights: write in a private copy, run commands, commit
   without you. It starts when you give it work, at each commit, every 15 minutes, every night or every Monday.
 - **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to

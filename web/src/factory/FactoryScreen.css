@@ -12,6 +12,10 @@
   color: var(--soft);
 }
 
+.factory__head > .give {
+  flex: 1 0 auto;
+}
+
 .factory__name {
   flex: 0 1 auto;
   min-width: 0;
@@ -44,6 +48,11 @@
   flex: none;
   padding: 10px 16px;
   border-bottom: 1px solid var(--line);
+}
+
+/* As wide as the tasks under it. */
+.factory__new > .composer {
+  max-width: none;
 }
 
 .factory__body {

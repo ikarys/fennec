@@ -38,7 +38,7 @@ test("a task written for nobody leaves the line once given", async () => {
   expect(line.value).toBe("");
 });
 
-test("the button and the line under it say what giving it does", async () => {
+test("the button and the words beside it say what giving it does", async () => {
   await start("factory");
   fireEvent.change(screen.getByRole("combobox", { name: "Who does it" }), { target: { value: "a1" } });
   expect(screen.getByRole("button", { name: "Give to Sam" })).toBeTruthy();
@@ -159,12 +159,21 @@ test("a card dropped on Under way opens the menu", async () => {
   expect(within(screen.getByRole("dialog")).getByRole("button", { name: /Sam/ })).toBeTruthy();
 });
 
+test("what is done is put out of sight, where one looks, without a question", async () => {
+  const done = makePile("done", { name: "Done", cards: [makeCard("t1", { done: true })] });
+  const shop = { value: "/p/shop", label: "shop", on: true, off_limits: false };
+  vi.mocked(api.getFactory).mockResolvedValue(makeFactory({ kanban: { columns: [done, makePile("todo", { name: "To do" })], projects: [shop] } }));
+  await start("factory");
+  await press("Clean");
+  expect(api.manage).toHaveBeenLastCalledWith("tasks/clear", { project: "/p/shop" });
+});
+
 test("adding a column posts its takers", async () => {
   vi.mocked(api.getFactory).mockResolvedValue(
     kanbanWith([makePile("way", { name: "Under way", asks: true, hint: "Drop a task here" })]),
   );
   await start("factory");
-  await press("Add a column");
+  await press("Column");
   const dialog = screen.getByRole("dialog");
   await act(async () => void fireEvent.click(within(dialog).getByRole("checkbox", { name: /Sam/ })));
   await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Add" })));

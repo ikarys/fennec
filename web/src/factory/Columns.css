@@ -18,7 +18,25 @@
   flex-direction: column;
   min-width: 0;
   background: var(--lane);
+  border-top: 2px solid var(--mark, var(--violet));
   border-radius: 4px;
+}
+
+/* A colour for each step, the ones the states have everywhere. */
+.column[data-column="todo"] {
+  --mark: var(--faint);
+}
+
+.column[data-column="way"] {
+  --mark: var(--run);
+}
+
+.column[data-column="you"] {
+  --mark: var(--you);
+}
+
+.column[data-column="done"] {
+  --mark: var(--ok);
 }
 
 .column__head {
@@ -85,21 +103,6 @@
   background: color-mix(in srgb, var(--you) 22%, var(--lane));
 }
 
-.columns__add {
-  flex: 0 0 30px;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  padding-top: 9px;
-  color: var(--soft);
-  border-radius: 4px;
-}
-
-.columns__add:hover {
-  color: var(--ink);
-  background: var(--lane);
-}
-
 .ticket {
   position: relative;
   flex: none;
@@ -147,9 +150,30 @@
   font-weight: 650;
 }
 
+/* What is done steps back: no card, and what can be done with it shows when one goes there. */
+.ticket--done {
+  background: none;
+  border-radius: 0;
+  border-bottom-color: var(--line);
+}
+
+.ticket--done .ticket__open {
+  gap: 1px;
+  padding-block: 4px;
+}
+
 .ticket--done .ticket__title {
   color: var(--soft);
-  text-decoration: line-through;
+}
+
+.ticket--done .ticket__foot {
+  color: var(--faint);
+}
+
+@media (hover: hover) {
+  .ticket--done:not(:hover, :focus-within) .ticket__acts {
+    opacity: 0;
+  }
 }
 
 .ticket__open > .todo__state {

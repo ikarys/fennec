@@ -1,6 +1,6 @@
 //! What the user wants done, written once, and the conversation each task was given to. Where it stands is read from there.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +57,8 @@ pub struct Backlog {
     pub todos: Vec<Todo>,
     /// The columns the user added, in the order they were added.
     pub columns: Vec<Column>,
+    /// Until when what is done was put out of sight, by the key of its project, "" for all of them.
+    cleared: BTreeMap<String, f64>,
     /// How many tasks and columns were ever made: an id is never used twice.
     made: usize,
 }
@@ -188,6 +190,20 @@ impl Backlog {
         Ok(())
     }
 
+    /// Puts what is done out of sight, in a project or in all of them (""). Nothing is removed.
+    pub fn clear(&mut self, project: &str, now: f64) {
+        if project.is_empty() {
+            self.cleared.clear();
+        }
+        self.cleared.insert(project.into(), now);
+    }
+
+    /// Whether what was done at this time, in this project, was put out of sight.
+    pub fn is_cleared(&self, project: &str, at: f64) -> bool {
+        let until = ["", project].map(|key| self.cleared.get(key));
+        until.into_iter().flatten().any(|until| at <= *until)
+    }
+
     /// Adds a column to the board. Gives its id.
     pub fn add_column(&mut self, takers: Vec<String>) -> Result<String, Refused> {
         let takers = each_once(takers)?;
@@ -251,6 +267,19 @@ mod tests {
         );
         assert_eq!((todo.made, todo.done, todo.link.as_str()), (1.0, 0.0, ""));
         assert_eq!(id, "t1");
+    }
+
+    #[test]
+    fn what_is_done_goes_out_of_sight_until_then_and_there() {
+        let mut backlog = Backlog::default();
+        backlog.clear("/p/shop", 5.0);
+        let gone = |backlog: &Backlog| {
+            let of = |(project, at)| backlog.is_cleared(project, at);
+            [("/p/shop", 5.0), ("/p/shop", 6.0), ("/p/other", 1.0)].map(of)
+        };
+        assert_eq!(gone(&backlog), [true, false, false]);
+        backlog.clear("", 6.0);
+        assert_eq!(gone(&backlog), [true, true, true]);
     }
 
     #[test]

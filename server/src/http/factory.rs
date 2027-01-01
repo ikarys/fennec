@@ -63,6 +63,14 @@ pub struct Dropped {
     column: String,
 }
 
+/// Where what is done goes out of sight.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Cleared {
+    /// The key of a project, "" for all of them.
+    project: String,
+}
+
 /// Who takes what is dropped on a column.
 #[derive(Debug, Deserialize)]
 pub struct Takers {
@@ -296,6 +304,11 @@ pub async fn tick(
     Body(done): Body<Switch>,
 ) -> Result<Json<Value>> {
     act(app, move |app| tasks::tick(app, &id, done.on)).await
+}
+
+/// Puts what is done out of sight.
+pub async fn clear(State(app): App, Body(cleared): Body<Cleared>) -> Result<Json<Value>> {
+    act(app, move |app| tasks::clear(app, &cleared.project)).await
 }
 
 /// Removes a task. What it was given to goes on.

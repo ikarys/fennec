@@ -1,8 +1,8 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import type { Card, Pile } from "../api/factory-types";
 import { Icon } from "../ui/Icon";
 import { age } from "../ui/text";
-import { LineActs, LineState } from "./LineParts";
+import { CleanButton, LineActs, LineState } from "./LineParts";
 import type { LineHandlers } from "./LineParts";
 import { Portrait } from "./Portrait";
 import "./Columns.css";
@@ -11,11 +11,13 @@ import "./Columns.css";
 export interface ColumnsProps extends LineHandlers {
   columns: Pile[];
   onDrop: (card: Card, pile: Pile, from: Element) => void;
-  onTakers: (pile: Pile | null, from: Element) => void;
+  onTakers: (pile: Pile, from: Element) => void;
+  /** Puts what is done out of sight. */
+  onClear: () => void;
 }
 
 /** The tasks in columns, where a card may be dropped as the server says. */
-export function Columns({ columns, onDrop, onTakers, onOpen, onAct, onTick }: ColumnsProps) {
+export function Columns({ columns, onDrop, onTakers, onClear, onOpen, onAct, onTick }: ColumnsProps) {
   const [held, setHeld] = useState<Card | null>(null);
   const [over, setOver] = useState<string | null>(null);
   return (
@@ -23,20 +25,8 @@ export function Columns({ columns, onDrop, onTakers, onOpen, onAct, onTick }: Co
       {columns.map((pile) => {
         const takes = held?.to.includes(pile.key) ?? false;
         return (
-        <Fragment key={pile.key}>
-          {pile.asks && (
-            <button
-              type="button"
-              className="columns__add"
-              title="Add a column"
-              aria-label="Add a column"
-              // The button is as high as the columns: the menu opens beside its drawing.
-              onClick={(event) => onTakers(null, event.currentTarget.firstElementChild ?? event.currentTarget)}
-            >
-              <Icon name="plus" />
-            </button>
-          )}
           <section
+            key={pile.key}
             className={`column${pile.calls ? " column--you" : ""}${takes ? " column--open" : ""}${over === pile.key ? " column--over" : ""}`}
             data-column={pile.key}
             aria-label={pile.name}
@@ -78,6 +68,7 @@ export function Columns({ columns, onDrop, onTakers, onOpen, onAct, onTick }: Co
                   <Icon name="edit" />
                 </button>
               )}
+              {pile.key === "done" && pile.cards.length > 0 && <CleanButton onPress={onClear} />}
             </header>
             <ul>
               {pile.cards.length > 0 ? (
@@ -101,7 +92,6 @@ export function Columns({ columns, onDrop, onTakers, onOpen, onAct, onTick }: Co
               )}
             </ul>
           </section>
-        </Fragment>
         );
       })}
     </div>
