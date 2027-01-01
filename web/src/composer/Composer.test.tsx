@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Brain, CommandChoice, CommandMenu, ComposerState, Handed, MindChange } from "../api/types";
 import { Composer } from "./Composer";
+import type { ComposerProps } from "./Composer";
 import { quote } from "./quote";
 
 vi.mock("../api/client");
@@ -23,7 +24,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   const onHandOver = vi.fn<(text: string, files: string[], flow: string) => Promise<boolean>>().mockResolvedValue(sent);
   const onNew = vi.fn<() => void>();
   const onCompact = vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined);
-  const onGive = vi.fn<(file: File) => Promise<{ place: string; file: Handed } | null>>(async (file) => ({ place: "c_0a", file: handed(file.name) }));
+  const onGive = vi.fn<ComposerProps["onGive"]>(async (file) => ({ place: "c_0a", file: handed(file.name), left: false }));
   render(
     <Composer
       place="c_0a"
@@ -359,7 +360,7 @@ test("files picked, pasted or dropped show above the words, and go with them", a
   fireEvent.change(field, { target: { value: "Look at" } });
   const shot = new File(["png"], "shot.png", { type: "image/png" });
   await act(async () => fireEvent.paste(field, { clipboardData: { files: [shot] } }));
-  expect(onGive).toHaveBeenCalledWith(shot);
+  expect(onGive).toHaveBeenCalledWith(shot, undefined);
   await act(async () => fireEvent.drop(field, { dataTransfer: { files: [new File(["a"], "notes.md")], types: ["Files"] } }));
   await act(async () => fireEvent.change(screen.getByLabelText("Files to add"), { target: { files: [new File(["a"], "a.csv"), new File(["b"], "b.csv")] } }));
   expect(field.value).toBe("Look at");
@@ -373,7 +374,7 @@ test("files picked, pasted or dropped show above the words, and go with them", a
 test("a file goes alone, once it arrived", async () => {
   const { field, onGive, onSend } = setup();
   let arrive = (): void => undefined;
-  onGive.mockReturnValue(new Promise((done) => { arrive = () => done({ place: "c_0a", file: handed("shot.png") }); }));
+  onGive.mockReturnValue(new Promise((done) => { arrive = () => done({ place: "c_0a", file: handed("shot.png"), left: false }); }));
   await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["png"], "shot.png")] } }));
   await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
   expect(onSend).not.toHaveBeenCalled();
@@ -396,9 +397,21 @@ test("pasted words are left to the line", async () => {
   expect(onGive).not.toHaveBeenCalled();
 });
 
+test("files handed for a session the user left go there together, and what is typed stays", async () => {
+  const { field, onGive } = setup();
+  onGive.mockResolvedValue({ place: "c_new", file: handed("shot.png"), left: true });
+  fireEvent.change(field, { target: { value: "Look at" } });
+  await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["a"], "a.png"), new File(["b"], "b.png")] } }));
+  expect(onGive.mock.calls.map(([, into]) => into)).toEqual([undefined, "c_new"]);
+  expect([field.value, localStorage.getItem("draft c_new")]).toEqual(["Look at", null]);
+  expect(JSON.parse(localStorage.getItem("files c_new") ?? "")).toHaveLength(2);
+  fireEvent.change(field, { target: { value: "" } });
+  localStorage.removeItem("files c_new");
+});
+
 test("a file that starts a session takes what was typed before it there", async () => {
   const { field, onGive } = setup();
-  onGive.mockResolvedValue({ place: "c_new", file: handed("shot.png") });
+  onGive.mockResolvedValue({ place: "c_new", file: handed("shot.png"), left: false });
   fireEvent.change(field, { target: { value: "Look at" } });
   await act(async () => fireEvent.paste(field, { clipboardData: { files: [new File(["png"], "shot.png")] } }));
   expect(localStorage.getItem("draft c_new")).toBe("Look at");

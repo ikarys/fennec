@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
+import type { Item, Tree } from "../api/types";
 import { listen } from "../api/events";
 import { brain, build, makeBranch, makeEntry, makeFactory, makeItem, makeTree } from "../testing-items";
 import { App } from "./App";
@@ -258,6 +259,49 @@ test("a new request starts in the project and the group it is asked in", async (
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
   expect(api.createItem).toHaveBeenCalledWith({ folder: "/home/me/shop", group: "UI", filing: "session" }, "Hello");
+});
+
+const sayInShop = async () => {
+  const line = screen.getByRole("textbox", { name: "Message" });
+  fireEvent.change(line, { target: { value: "For the shop" } });
+  await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+};
+const pressPlus = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "New session in shop" })));
+
+test.each(["words", "a file"])("a session that %s started elsewhere does not take the place of the one asked for since", async (what) => {
+  let arrive: (made: Item) => void = () => undefined;
+  vi.mocked(api.createItem).mockReset().mockReturnValueOnce(new Promise((done) => (arrive = done)));
+  vi.mocked(api.act).mockImplementation(async (id) => makeItem({ id }));
+  vi.mocked(api.hand).mockResolvedValue({ path: ".fennec/a.csv", name: "a.csv", kind: "file" });
+  await start();
+  const line = screen.getByRole("textbox", { name: "Message" });
+  if (what === "words") {
+    fireEvent.change(line, { target: { value: "Elsewhere" } });
+    await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  } else {
+    await act(async () => fireEvent.change(screen.getByLabelText("Files to add"), { target: { files: [new File(["a"], "a.csv")] } }));
+  }
+  // Its folder is being copied: it can take seconds.
+  await pressPlus();
+  await act(async () => arrive(makeItem({ id: "c_8" })));
+  expect([heading(), window.location.hash]).toEqual(["New request", ""]);
+  // What was asked for it still went to it.
+  if (what === "words") expect(api.act).toHaveBeenCalledWith("c_8", "messages", { text: "Elsewhere", files: [] });
+  else expect(api.hand).toHaveBeenCalledWith("c_8", expect.any(File));
+  vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
+  await sayInShop();
+  expect(api.createItem).toHaveBeenLastCalledWith({ folder: "/home/me/shop", group: "" }, "For the shop");
+  expect(window.location.hash).toBe("#c_9");
+  localStorage.clear();
+});
+
+test("what waits for the user does not open over a request they already asked for", async () => {
+  let arrive: (tree: Tree) => void = () => undefined;
+  vi.mocked(api.getTree).mockResolvedValueOnce(shop).mockReturnValueOnce(new Promise((done) => (arrive = done)));
+  await start();
+  await pressPlus();
+  await act(async () => arrive({ ...shop, you: 1, next: "c_1" }));
+  expect([heading(), window.location.hash]).toEqual(["New request", ""]);
 });
 
 test("the figures take the place of the sessions, and what waits is still said", async () => {
