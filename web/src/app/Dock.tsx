@@ -33,16 +33,6 @@ export function Dock({ screen: shown, waiting, folded, onPick, onNote }: DockPro
   return (
     <nav className="dock" aria-label="Fennec">
       <img className="dock__emblem" src={emblem} alt="" />
-      <button
-        type="button"
-        title="Quick note (Q, or Alt+Q while writing)"
-        aria-label="Quick note"
-        aria-keyshortcuts="q Alt+q"
-        data-hot="q"
-        onClick={onNote}
-      >
-        <Icon name="note" />
-      </button>
       {SCREENS.map(({ screen, icon, name }) => {
         const count = waiting[screen] ?? 0;
         const turns = screen === "sessions" && screen === shown;
@@ -62,6 +52,17 @@ export function Dock({ screen: shown, waiting, folded, onPick, onNote }: DockPro
         </button>
         );
       })}
+      <hr aria-hidden="true" />
+      <button
+        type="button"
+        title="Quick note (Q, or Alt+Q while writing)"
+        aria-label="Quick note"
+        aria-keyshortcuts="q Alt+q"
+        data-hot="q"
+        onClick={onNote}
+      >
+        <Icon name="note" />
+      </button>
     </nav>
   );
 }
