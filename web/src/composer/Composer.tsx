@@ -1,12 +1,13 @@
 import { useId, useRef, useState } from "react";
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from "react";
 import type { Here } from "../api/client";
-import type { Brain, ComposerState, Gauge, Handed, MindChange, Pick, Waiting } from "../api/types";
+import type { Brain, ComposerState, Gauge, Handed, Host, MindChange, Pick, Waiting } from "../api/types";
 import { CommandList, optionOf } from "../commands/CommandList";
 import { Expects } from "../commands/Expects";
 import { useCommands } from "../commands/useCommands";
 import { ContextLine } from "../context/ContextLine";
 import { HandedFiles } from "../files/HandedFiles";
+import { HostMenu } from "../host/HostMenu";
 import { MindMenus } from "../mind/MindMenus";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -28,6 +29,9 @@ export interface ComposerProps {
   state: ComposerState;
   /** Who answers, `null` when that is not chosen here. */
   brain: Brain | null;
+  /** Who the user talks to, `null` when that is not chosen here. */
+  host: Host | null;
+  onHost: (host: Host) => unknown;
   /** Nothing can be said here: only what went wrong shows. What was typed stays. */
   closed: boolean;
   /** Who can put its files in its folder, empty when there is nothing to choose. */
@@ -67,7 +71,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
+  const { place, here, state, brain, host, onHost, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   const [sending, setSending] = useState(false);
@@ -213,6 +217,7 @@ export function Composer(props: ComposerProps) {
           </Button>
           {filing.length > 0 && <FilingMenu picks={filing} onPick={onFiling} />}
           {leave.length > 0 && <IconChoice icon="shield" lit label="Who allows the commands on your machine" picks={leave} onPick={onLeave} />}
+          {host !== null && <HostMenu host={host} onPick={onHost} />}
           {brain !== null && <MindMenus brain={brain} onChange={onMind} />}
           <div className="composer__acts">
             {offers && (

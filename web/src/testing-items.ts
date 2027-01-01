@@ -1,7 +1,7 @@
 import type { AgentSheet, Card, Face, Factory, FlowSheet, Line, Pile, Row, Step, TaskSheet } from "./api/factory-types";
 import type { WorkRow } from "./api/step-types";
 import type { Keep } from "./care/SessionActs";
-import type { Brain, Branch, Care, Entry, Item, Page, Standing, Stem, Tree } from "./api/types";
+import type { Brain, Branch, Care, Entry, Host, Item, Page, Standing, Stem, Tree } from "./api/types";
 
 const standing: Standing = { bucket: "finished", tone: "calm", sign: "done", label: "Finished", badge: "Finished" };
 
@@ -14,6 +14,9 @@ export const keep: Keep = {
   remove: async () => undefined,
   rename: async () => undefined,
 };
+
+/** The agent of a session, as the page shows it. */
+export const build: Host = { id: "", name: "Build", about: "does what you ask", face: "fox", hue: 4, model: "", on: true };
 
 /** Two models, the second one loaded. */
 export const brain: Brain = {
@@ -37,6 +40,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   heads: [],
   guide: null,
   brain: null,
+  host: null,
   filing: [],
   can_always: false,
   leave: [],

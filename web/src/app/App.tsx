@@ -27,6 +27,7 @@ import type { Screen } from "./Dock";
 import { open, openFactory, useFactoryAddress } from "./useAddress";
 import { useFennec } from "./useFennec";
 import { useFiling } from "./useFiling";
+import { useHost } from "./useHost";
 import "./App.css";
 
 /** Read once it is wanted: it weighs as much as the rest of the page. */
@@ -72,7 +73,9 @@ export function App() {
   const [place, setPlace] = useState(NOWHERE);
   /** Who will put the files of a new request in its folder. */
   const filing = useFiling(place.folder, id === null);
-  const fresh = { folder: place.folder, group: place.group, filing: filing.chosen };
+  /** Who will answer it. */
+  const next = useHost(id === null);
+  const fresh = { folder: place.folder, group: place.group, filing: filing.chosen, agent: next.chosen };
   /** The message to open a session at: where the words looked for were found. */
   const [aim, setAim] = useState<{ id: string; at: number } | null>(null);
   /** The session whose terminal is shown, and how many times it was asked for. */
@@ -166,7 +169,10 @@ export function App() {
         place={of?.id ?? "new"}
         here={{ id: of?.id ?? "", folder: of === null ? place.folder : "" }}
         state={of?.composer ?? FRESH}
-        brain={of === null ? fennec.brain : of.brain}
+        // One that brings its model starts with it: the menu would show another.
+        brain={of !== null ? of.brain : next.host?.model ? null : fennec.brain}
+        host={of === null ? next.host : of.host}
+        onHost={(host) => (of === null ? next.choose(host) : act("settings", { agent: host.id }))}
         closed={of?.prepared != null}
         filing={of === null ? filing.picks : of.filing}
         onFiling={async (to) => (of === null ? filing.choose(to) : act("settings", { filing: to }))}

@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.mocked(api.wake).mockResolvedValue(undefined);
   vi.mocked(api.getStatus).mockResolvedValue({ model: "m", served: ["m"], context: 100, tight: 80, reachable: true });
   vi.mocked(api.getBrain).mockResolvedValue(brain);
+  vi.mocked(api.getHosts).mockResolvedValue({ ready: [], team: [] });
   vi.mocked(api.getTree).mockImplementation(async () => makeTree([], { works: 1 }));
   vi.mocked(api.getFactory).mockResolvedValue(makeFactory());
   vi.mocked(api.manage).mockResolvedValue("");

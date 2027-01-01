@@ -93,6 +93,17 @@
   color: var(--soft);
 }
 
+/* Who answered, when it is not the agent of the session. */
+.said__by {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 2px 0 5px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* Under an answer: what can be done with it, then what it took. */
 .said__foot {
   display: flex;

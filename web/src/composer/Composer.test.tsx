@@ -30,6 +30,8 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
       here={here}
       state={{ ...state, ...changes }}
       brain={brain}
+      host={null}
+      onHost={() => undefined}
       onMind={onMind}
       closed={false}
       filing={[]}
@@ -208,6 +210,8 @@ test("what is typed stays in its session, through a reload too", async () => {
       here={here}
       state={state}
       brain={null}
+      host={null}
+      onHost={() => undefined}
       closed={false}
       filing={[]}
       onFiling={async () => undefined}

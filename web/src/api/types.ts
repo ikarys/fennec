@@ -254,6 +254,26 @@ export interface Way {
   about: string;
 }
 
+/** Who one can talk to in a session. */
+export interface Hosts {
+  /** The agent of the session, and those that come with Fennec. */
+  ready: Host[];
+  team: Host[];
+}
+
+/** Someone to talk to. */
+export interface Host {
+  /** "" for the agent of the session. */
+  id: string;
+  name: string;
+  about: string;
+  face: string;
+  hue: number;
+  /** The model it brings, "" for the one of the session. */
+  model: string;
+  on: boolean;
+}
+
 /** One line of proof. */
 export interface Proof {
   trust: "verified" | "judged" | "failed";
@@ -318,6 +338,8 @@ export interface Keep {
 /** One message of the log. */
 export interface Message {
   role: "user" | "agent" | "system";
+  /** Who answered, `null` for the agent of the session. */
+  by: { name: string; face: string; hue: number } | null;
   text: string;
   /** The files the user handed with it. */
   files: Handed[];
@@ -539,6 +561,8 @@ export interface Item {
   guide: { path: string; note: string } | null;
   /** `null` for a work of the factory: each agent has its own. */
   brain: Brain | null;
+  /** Who answers, `null` while it works: that is not chosen then. */
+  host: Host | null;
   /** Who can put its files in its folder. Empty when there is nothing to choose. */
   filing: Pick[];
   /** The files that wait would go at once, were it no longer to ask. */
