@@ -90,7 +90,8 @@ fn efforts(mind: &Mind, model: &Known, open: bool) -> Vec<Pick> {
         .iter()
         .map(|level| Pick::new(level, level, level == asked))
         .collect();
-    if open || asked.is_empty() {
+    // When nobody knows which one is usual, it stays the only way back to it.
+    if open || usual.is_empty() {
         picks.insert(0, Pick::new("", "usual", asked.is_empty()));
     }
     picks
@@ -234,6 +235,8 @@ mod tests {
         known[1].efforts.usual.clear();
         let view = MindView::of_session(&Mind::default(), &known);
         assert_eq!(told(&view.efforts), "[] off low high xhigh");
+        let view = MindView::of_session(&mind("qwen", "low"), &known);
+        assert_eq!(told(&view.efforts), " off [low] high xhigh");
         assert_eq!(
             MindView::of_agent(&Mind::default(), &[]),
             MindView::default()

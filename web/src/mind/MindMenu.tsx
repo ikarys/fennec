@@ -10,11 +10,12 @@ export interface MindMenuProps {
   onChange: (change: MindChange) => Promise<unknown>;
 }
 
-/** What answers, in one button: pressed, it offers the agents, then the models of the chosen one, then its efforts. */
+/** What answers, in one button. Pressed, it offers the providers, the models of the chosen one, and the efforts of that model. */
 export function MindMenu({ brain, onChange }: MindMenuProps) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const { told, agents, models, efforts } = brain;
+  const model = (value: string) => onChange({ model: value });
   return (
     <>
       <button ref={button} type="button" className="mindmenu" aria-haspopup="dialog" aria-label={`Answers with ${told}`} title={`Answers with ${told}`} onClick={() => setOpen(true)}>
@@ -23,41 +24,30 @@ export function MindMenu({ brain, onChange }: MindMenuProps) {
       </button>
       {open && button.current !== null && (
         <Menu label="What answers" from={button.current} start onClose={() => setOpen(false)}>
-          {agents.length > 0 && <Row name="Works with" picks={agents} onPick={(model) => onChange({ model })} />}
-          <h4>Model</h4>
-          {models.map((pick) => (
-            <button
-              key={pick.value}
-              type="button"
-              aria-current={pick.on || undefined}
-              disabled={pick.off_limits}
-              onClick={() => {
-                setOpen(false);
-                void onChange({ model: pick.value });
-              }}
-            >
-              {pick.label}
-            </button>
-          ))}
-          {efforts.length > 0 && <Row name="Effort: how long it thinks" picks={efforts} onPick={(effort) => onChange({ effort })} />}
+          <div className="mindmenu__parts">
+            <Part name="Provider" picks={agents} onPick={model} />
+            <Part name="Model" picks={models} onPick={model} />
+            <Part name="Effort" about="How long it thinks" picks={efforts} onPick={(effort) => onChange({ effort })} />
+          </div>
         </Menu>
       )}
     </>
   );
 }
 
-/** A few short choices side by side. The menu stays: there may be more to choose. */
-function Row({ name, picks, onPick }: { name: string; picks: Pick[]; onPick: (value: string) => Promise<unknown> }) {
+/** One thing to choose. The menu stays: what is picked here changes what the next part offers. */
+function Part({ name, about, picks, onPick }: { name: string; about?: string; picks: Pick[]; onPick: (value: string) => Promise<unknown> }) {
+  if (picks.length === 0) return null;
   return (
-    <>
-      <h4>{name}</h4>
-      <div className="mindmenu__row" role="group" aria-label={name}>
+    <section className="mindmenu__part" role="group" aria-label={name}>
+      <h4 title={about}>{name}</h4>
+      <div>
         {picks.map(({ value, label, on, off_limits: closed }) => (
-          <button key={value} type="button" aria-pressed={on} disabled={closed} onClick={() => void onPick(value)}>
-            {label}
+          <button key={value} type="button" aria-pressed={on} disabled={closed} title={label} onClick={() => void onPick(value)}>
+            <span>{label}</span>
           </button>
         ))}
       </div>
-    </>
+    </section>
   );
 }

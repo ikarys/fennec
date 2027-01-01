@@ -30,21 +30,59 @@
   rotate: 90deg;
 }
 
-.mindmenu__row {
+/* The provider beside its models, the effort under both. */
+.mindmenu__parts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-width: 340px;
+  max-width: min(560px, 94vw);
+}
+
+.mindmenu__part {
+  min-width: 130px;
+}
+
+/* Without a provider to pick, the models have all the width. */
+.mindmenu__part:first-child:not([aria-label="Provider"]) {
+  grid-column: 1 / -1;
+}
+
+.mindmenu__part + .mindmenu__part {
+  border-left: 1px solid var(--line);
+}
+
+.mindmenu__part button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mindmenu__part > div {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.mindmenu__part button[aria-pressed="true"] {
+  background: var(--you-soft);
+}
+
+.mindmenu__part[aria-label="Effort"] {
+  grid-column: 1 / -1;
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  border-left: 0;
+}
+
+.mindmenu__part[aria-label="Effort"] > div {
   display: flex;
   gap: 2px;
-  padding: 2px 8px 4px;
+  padding: 2px 8px 3px;
 }
 
-.mindmenu__row button {
-  width: auto;
+.mindmenu__part[aria-label="Effort"] button {
+  flex: 1;
+  justify-content: center;
   height: 26px;
   padding: 0 8px;
-  color: var(--soft);
   border-radius: 4px;
-}
-
-.mindmenu__row button[aria-pressed="true"] {
-  color: var(--ink);
-  background: var(--you-soft);
 }
