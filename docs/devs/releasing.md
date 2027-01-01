@@ -69,8 +69,13 @@ curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
 `curl`, `tar` and `sha256sum`, and warns when glibc is too old, `bwrap`, `rg` or `git` is missing or the directory
 is not in `PATH`.
 
+The service is written by the binary it installed (`fennec service install`), so the unit has one source:
+`server/src/service/unit.rs`. Every release since v0.2.3 has that command, the ones of the first Fennec included. With an
+older one the script puts the binary in place, then fails and says to start it by hand.
+
 With [mise](https://mise.jdx.dev): `mise use -g github:ikarys/fennec`. Its GitHub backend picks the
-asset from the target in its name, so the release names must keep `<arch>-unknown-linux-gnu`.
+asset from the target in its name, so the release names must keep `<arch>-unknown-linux-gnu`. `fennec service install`
+then runs it as a service, through the `latest` link of mise, which an upgrade keeps.
 
 By hand: download the tarball and its `.sha256` from the release, run
 `sha256sum -c fennec-<label>-<target>.tar.gz.sha256`, extract, run `./fennec --version`.

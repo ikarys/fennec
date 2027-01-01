@@ -3,7 +3,7 @@ import * as api from "../api/client";
 import { listen } from "../api/events";
 import type { Accepted, Brain, Change, Handed, Item, MindChange, ModelStatus, Search, Tree } from "../api/types";
 import { call } from "./call";
-import { isBlank, open, useAddress } from "./useAddress";
+import { isBlank, open, stay, useAddress } from "./useAddress";
 import { useAttempt } from "./useAttempt";
 
 /** The model server can swap models at any time. */
@@ -36,8 +36,11 @@ export interface Fennec {
   accept: (decision: api.Decision) => Promise<Accepted | undefined>;
   /** Says something, in a new conversation when none is open. With a `flow`, hands the work over: "" for its agent alone. */
   say: (words: { text: string; files: string[]; flow?: string }, start: api.Start) => Promise<boolean>;
-  /** Hands a file to the agent, in a new conversation when none is open. Resolves to where it went, `null` when it did not. */
-  give: (file: File, start: api.Start) => Promise<Given | null>;
+  /**
+   * Hands a file to the agent, in a new conversation when none is open, or `into` the one an earlier file made. Resolves to
+   * where it went, `null` when it did not.
+   */
+  give: (file: File, start: api.Start, into?: string) => Promise<Given | null>;
   /** Starts a conversation in a folder. A refusal is thrown: the dialog shows it. */
   create: (folder: string) => Promise<void>;
   /** Goes on another way from a message of the open conversation, in a new one. */
@@ -49,6 +52,8 @@ export interface Given {
   /** The conversation it is in: what is typed about it is for that one. */
   place: string;
   file: Handed;
+  /** The user went elsewhere meanwhile: what they type is no longer for it. */
+  left: boolean;
 }
 
 /** Keeps the page in step with the server. */
@@ -113,9 +118,10 @@ export function useFennec(): Fennec {
   useEffect(() => {
     void api.wake();
     if (!isBlank()) return;
+    const still = stay();
     readTree().then(
       ({ next }) => {
-        if (next !== null && isBlank()) open(next);
+        if (next !== null && still()) open(next);
       },
       () => undefined,
     );
@@ -171,13 +177,22 @@ export function useFennec(): Fennec {
     return next !== undefined;
   };
 
-  /** Goes to a conversation that was just made. */
-  const enter = async (made: Item): Promise<void> => {
+  /** Shows a conversation that was just made, unless the user is no longer where they asked for it: making it takes time. */
+  const show = (made: Item, still: () => boolean): void => {
+    if (!still()) return;
     wanted.current.id = made.id;
     keep(made);
     open(made.id);
+  };
+
+  /** Goes to a conversation that is being made. Resolves to which one it is. */
+  const enter = async (making: Promise<Item>): Promise<string> => {
+    const still = stay();
+    const made = await making;
+    show(made, still);
     // Nothing tells that a conversation was made: the tree is read again.
     await refresh();
+    return made.id;
   };
 
   return {
@@ -197,10 +212,10 @@ export function useFennec(): Fennec {
     online,
     error,
     act,
-    create: async (folder) => enter(await api.createItem({ folder, group: "" })),
+    create: async (folder) => void (await enter(api.createItem({ folder, group: "" }))),
     fork: (at) =>
       attempt(async () => {
-        if (item !== null) await enter(await api.fork(item.id, at));
+        if (item !== null) await enter(api.fork(item.id, at));
       }),
     accept: (decision) =>
       attempt(async () => {
@@ -209,16 +224,12 @@ export function useFennec(): Fennec {
         keep(await api.getItem(item.id));
         return done;
       }),
-    give: async (file, start) => {
+    give: async (file, start, into) => {
       const given = await attempt(async () => {
-        // The one that is wanted, read or not: a second file follows the first into the conversation it made.
-        let place = item?.id ?? wanted.current.id;
-        if (place === null) {
-          const made = await api.createItem(start);
-          place = made.id;
-          await enter(made);
-        }
-        return { place, file: await api.hand(place, file) };
+        // The one that is open, read or not.
+        const place = into ?? item?.id ?? id ?? (await enter(api.createItem(start)));
+        const handed = await api.hand(place, file);
+        return { place, file: handed, left: wanted.current.id !== place };
       });
       return given ?? null;
     },
@@ -231,10 +242,9 @@ export function useFennec(): Fennec {
           keep(await api.act(id, action, words));
           return true;
         }
+        const still = stay();
         const made = await api.createItem(start, words.text);
-        wanted.current.id = made.id;
-        keep(await api.act(made.id, action, words));
-        open(made.id);
+        show(await api.act(made.id, action, words), still);
         return true;
       });
       return sent === true;

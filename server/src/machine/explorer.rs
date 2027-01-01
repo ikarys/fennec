@@ -1,4 +1,5 @@
-//! Shows a file where the user keeps theirs: in the file explorer of Windows under WSL, else in the one of the desktop.
+//! Shows a file or the folder of the project where the user keeps theirs: in the file explorer of Windows under WSL,
+//! else in the one of the desktop.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +9,7 @@ use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::preview::pages;
 
-/// Shows a file of a conversation in its folder.
+/// Shows a file of a conversation in its folder, or the folder of its project when no file is named.
 pub fn show(app: &Fennec, id: &str, path: &str) -> Result<()> {
     let file = place_of(app, id, path)?;
     let (program, arguments) = command(&file, windows(&file).as_deref());
@@ -21,10 +22,7 @@ pub fn show(app: &Fennec, id: &str, path: &str) -> Result<()> {
         .map_err(|_| {
             ApiError::new(
                 500,
-                format!(
-                    "No file explorer opens here: the file is {}",
-                    file.display()
-                ),
+                format!("No file explorer opens here: look in {}", file.display()),
             )
         })?;
     // Its code says nothing: the one of Windows is 1 when all went well.
@@ -32,9 +30,14 @@ pub fn show(app: &Fennec, id: &str, path: &str) -> Result<()> {
     Ok(())
 }
 
-/// Where a file is for the user: in their folder when it is the same there, else in the copy of the agent.
+/// Where a file is for the user: in their folder when it is the same there, else in the copy of the agent. Without a
+/// name, their folder itself.
 pub fn place_of(app: &Fennec, id: &str, path: &str) -> Result<PathBuf> {
     let c = app.store.get(id)?;
+    if path.is_empty() {
+        let folder = c.source.map(PathBuf::from).filter(|folder| folder.is_dir());
+        return folder.ok_or_else(|| ApiError::missing("The folder of this project is not there"));
+    }
     let work = app.store.copies(id).work();
     let made = pages::find(&work, path)?;
     let theirs = c
@@ -59,13 +62,16 @@ fn windows(file: &Path) -> Option<String> {
     (told.status.success() && !address.trim().is_empty()).then(|| address.trim().to_owned())
 }
 
-/// What shows a file. Windows selects it; elsewhere its folder opens.
-fn command(file: &Path, windows: Option<&str>) -> (&'static str, Vec<String>) {
+/// What shows a place. A folder opens. Windows selects a file; elsewhere the folder that holds it opens.
+fn command(place: &Path, windows: Option<&str>) -> (&'static str, Vec<String>) {
+    let is_folder = place.is_dir();
     match windows {
+        Some(address) if is_folder => ("explorer.exe", vec![address.into()]),
         // Two arguments: quotes around both would make it open another folder when there is a space in the address.
         Some(address) => ("explorer.exe", vec!["/select,".into(), address.into()]),
         None => {
-            let folder = file.parent().unwrap_or(file);
+            let holder = place.parent().filter(|_| !is_folder);
+            let folder = holder.unwrap_or(place);
             ("xdg-open", vec![folder.to_string_lossy().into_owned()])
         }
     }
@@ -87,5 +93,16 @@ mod tests {
             command(file, None),
             ("xdg-open", vec!["/home/me/shop".into()])
         );
+    }
+    #[test]
+    fn a_folder_opens_itself() {
+        let folder = tempfile::tempdir().unwrap();
+        let shown = folder.path().to_string_lossy().into_owned();
+        let address = r"\\wsl.localhost\Ubuntu\home\me\my shop";
+        assert_eq!(
+            command(folder.path(), Some(address)),
+            ("explorer.exe", vec![address.into()])
+        );
+        assert_eq!(command(folder.path(), None), ("xdg-open", vec![shown]));
     }
 }

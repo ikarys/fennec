@@ -195,6 +195,13 @@ pub struct Unread {
     at: f64,
 }
 
+/// What cannot wait.
+#[derive(Debug, Deserialize)]
+pub struct Hurried {
+    /// When the message was said. Without it, all the notes left to a work.
+    at: Option<f64>,
+}
+
 /// A message to go back to.
 #[derive(Debug, Deserialize)]
 pub struct Back {
@@ -369,13 +376,13 @@ pub async fn unsay(
     .await
 }
 
-/// Stops what runs to send a message that waits.
+/// Stops what runs to send a message that waits, or the notes left to a work.
 pub async fn hurry(
     State(app): App,
     Path(id): Path<String>,
-    Body(unread): Body<Unread>,
+    Body(hurried): Body<Hurried>,
 ) -> Result<Json<Value>> {
-    act(app, id, move |app, id| flow::hurry(app, id, unread.at)).await
+    act(app, id, move |app, id| flow::hurry(app, id, hurried.at)).await
 }
 
 /// Asks a request again, or something else in its place: what is below it is dropped.

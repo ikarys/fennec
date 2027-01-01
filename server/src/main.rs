@@ -23,6 +23,7 @@ mod models;
 mod preview;
 mod profile;
 mod review;
+mod service;
 mod stop;
 mod storage;
 mod store;
@@ -32,6 +33,7 @@ mod workspace;
 
 use std::error::Error;
 use std::path::Path;
+use std::process::ExitCode;
 use std::sync::Arc;
 
 use tokio::net::TcpListener;
@@ -42,28 +44,29 @@ use crate::engine::Engine;
 use crate::engine::engines::Engines;
 use crate::engine::own;
 use crate::fennec::Fennec;
+use crate::service::Action;
 
 /// What it can be asked for on the command line. The rest is set in the page or in the environment.
-const USAGE: &str = "usage: fennec [serve | --version]";
+const USAGE: &str =
+    "usage: fennec [serve | service start|stop|status|restart|install|uninstall | --version]";
 
 /// Starts Fennec or, in the sandbox, its engine for one turn: `fennec engine <request file>`.
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let words: Vec<_> = args.iter().map(|arg| arg.to_str().unwrap_or("")).collect();
     match words[..] {
-        // `serve` is the word of the services that install.sh wrote for the first Fennec.
-        [] | ["serve"] => serve(),
-        ["--version" | "-V"] => {
-            println!("fennec {}", env!("CARGO_PKG_VERSION"));
-            Ok(())
-        }
-        [own::COMMAND, _] => Ok(fennec_engine::run::main(
+        // `serve` is the word of the services, the ones of the first Fennec too.
+        [] | ["serve"] => serve()?,
+        ["service", word] => return Ok(service::run(Action::named(word).ok_or(USAGE)?)),
+        ["--version" | "-V"] => println!("fennec {}", env!("CARGO_PKG_VERSION")),
+        [own::COMMAND, _] => fennec_engine::run::main(
             Path::new(&args[1]),
             &mut std::io::stdin().lock(),
             &mut std::io::stdout().lock(),
-        )?),
-        _ => Err(USAGE.into()),
+        )?,
+        _ => return Err(USAGE.into()),
     }
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Runs Fennec, until it is asked to leave.

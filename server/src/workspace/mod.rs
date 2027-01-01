@@ -8,6 +8,7 @@ pub mod guide;
 pub mod handed;
 mod history;
 pub mod names;
+pub mod places;
 mod readings;
 pub mod skills;
 pub mod tally;

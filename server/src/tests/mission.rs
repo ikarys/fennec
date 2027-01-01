@@ -297,3 +297,60 @@ fn several_tasks_get_a_last_reader() {
         .collect();
     assert_eq!(unchecked, ["no title", "the size"]);
 }
+
+#[test]
+fn a_note_in_a_hurry_cuts_the_step_which_starts_again_with_it() {
+    let place = Place::new();
+    let id = place.conversation("");
+    let task = |id: &str| json!({ "id": id, "title": id, "proof": "p", "check": "true" });
+    let tasks = json!([task("a"), task("b")]);
+    let hurry = format!("/api/conversations/{id}/hurry");
+    approve(&place, &id, plan("true", &tasks), |place| {
+        // More cuts than the attempts a task has: none of them counts.
+        for _ in 0..4 {
+            place.does(|_, stop| {
+                stop.wait(Duration::from_secs(20));
+                Err("cut".into())
+            });
+        }
+        place.says(done("a"));
+        place.says(done("b"));
+        place.says("{}");
+    });
+    for (at, note) in ["one", "two", "three", "four"].into_iter().enumerate() {
+        // Its step has to run: before, the note would only go with it.
+        place.until(&id, |_| place.prompts().len() == at + 2);
+        assert_eq!(place.post(&hurry, &json!({})).status, 409, "nothing waits");
+        let c = place.act(&id, "messages", &json!({ "text": note }));
+        assert_eq!(c["composer"]["can_hurry"], true);
+        place.act(&id, "hurry", &json!({}));
+    }
+    let c = place.until(&id, |c| c["phase"] == "done");
+    assert!(!log(&c).contains(&"Stopped."));
+    let prompts = place.prompts();
+    assert!(prompts[2].contains("one") && prompts[2].contains("You were stopped in the middle"));
+    assert!(prompts[5].contains("one\ntwo\nthree\nfour"), "none is lost");
+    assert!(
+        !prompts[6].contains("Notes from the user") && !prompts[6].contains("You were stopped")
+    );
+}
+
+#[test]
+fn a_stop_wins_over_a_note_in_a_hurry() {
+    let place = Place::new();
+    let id = place.conversation("");
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    approve(&place, &id, plan("true", &json!([])), |place| {
+        place.does(move |_, _| {
+            wait.recv().unwrap();
+            Err("cut".into())
+        });
+    });
+    place.until(&id, |_| place.prompts().len() == 2);
+    place.act(&id, "messages", &json!({ "text": "in blue" }));
+    place.act(&id, "hurry", &json!({}));
+    place.act(&id, "stop", &json!({}));
+    go.send(()).unwrap();
+    let c = place.rest(&id);
+    assert_eq!((&c["phase"], place.prompts().len()), (&json!("chat"), 2));
+}

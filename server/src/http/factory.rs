@@ -177,7 +177,7 @@ pub async fn change(
                     .iter_mut()
                     .filter(|one| !agent.projects.contains(one))
                 {
-                    *project = folders::open(&app.config.home, project)?
+                    *project = folders::open(&app.config.places()?, project)?
                         .display()
                         .to_string();
                 }

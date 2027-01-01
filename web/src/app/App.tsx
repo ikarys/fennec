@@ -46,6 +46,7 @@ const FRESH: ComposerState = {
   next: "",
   next_files: [],
   leave: "",
+  can_hurry: false,
   waiting: [],
   can_stop: false,
   can_hand_over: true,
@@ -186,10 +187,10 @@ export function App() {
         onSend={(text, files) => fennec.say({ text, files }, fresh)}
         onStop={() => act("stop")}
         onUnsay={(at) => act("unsay", { at })}
-        onHurry={(at) => act("hurry", { at })}
+        onHurry={(at) => act("hurry", at === undefined ? {} : { at })}
         onHandOver={(text, files, flow) => fennec.say({ text, files, flow }, fresh)}
         onGoOn={() => act("start")}
-        onGive={(file) => fennec.give(file, fresh)}
+        onGive={(file, into) => fennec.give(file, fresh, into)}
         onNew={startHere}
         context={of?.context ?? null}
         onCompact={() => act("compact")}

@@ -171,13 +171,18 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
             {item.care !== null && !naming && (
               <SessionActs id={item.id} title={item.title} care={item.care} keep={keep} onRename={() => setNaming(true)} />
             )}
-            {terminal !== null && (
-              <span className="item__terminal">
+            <span className="item__tools">
+              {item.project.folder !== "" && (
+                <Button kind="icon" title="Open the folder" onPress={() => act("reveal", { path: "" })}>
+                  <Icon name="folder" />
+                </Button>
+              )}
+              {terminal !== null && (
                 <Button kind="icon" title={terminal.open ? "Hide the terminal" : "Open a terminal"} onPress={terminal.open ? terminal.hide : terminal.show}>
                   <Icon name="terminal" />
                 </Button>
-              </span>
-            )}
+              )}
+            </span>
           </div>
           <div className="item__meta">
             {standing.badge !== "" && <span className={`item__badge tone--${standing.tone}`}>{standing.badge}</span>}

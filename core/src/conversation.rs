@@ -331,6 +331,10 @@ pub struct Conversation {
     /// not lose what the user said.
     #[serde(rename = "_told")]
     pub told: usize,
+    /// The user does not want to wait for the next step: the one that runs is being stopped for these notes. Forgotten by
+    /// a restart, which stops all.
+    #[serde(skip)]
+    pub rush: bool,
     /// What the user said while it answers, not read yet. Once all stops it is offered again in the line.
     #[serde(rename = "_waiting", skip_serializing_if = "Vec::is_empty")]
     pub waiting: Vec<Waiting>,
@@ -723,6 +727,7 @@ impl Conversation {
         self.report = Some(Report::begin(self.report.as_ref(), now));
         self.phase = Phase::Working;
         self.busy = true;
+        self.rush = false;
         self.activity = "Working".into();
         true
     }

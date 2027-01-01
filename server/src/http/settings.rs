@@ -209,7 +209,7 @@ pub async fn skill(
         let home = &app.config.home;
         let root = match project.as_str() {
             "" => None,
-            shown => Some(folders::open(home, shown)?),
+            shown => Some(folders::open(&app.config.places()?, shown)?),
         };
         let found = skills::of(home, root.as_deref());
         let one = found.iter().find(|one| one.skill.name == name);
