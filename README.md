@@ -397,9 +397,13 @@ When you are not writing. A key that changes something only selects its button: 
 - A command you allow has all your rights, and nothing takes back what it did: read it first. The agent waits
   15 minutes for your word, and a command stops after 10 minutes.
 - The network is open inside the sandbox, including the services on this machine. Fennec itself asks for its key.
-- Only folders inside your home can be opened, up to 1 GB. Files whose name looks like a secret, and heavy folders
-  such as `node_modules`, are not copied: the agent does not see them. Nor are files over 100 MB, which do not count
-  in that size: the agent is told their names. Going back to a message leaves the ones it made as they are.
+- Only folders up to 1 GB can be opened, inside your home and, under WSL, on the disks of Windows mounted as `/mnt/c`,
+  `/mnt/d`… Files whose name looks like a secret, and heavy folders such as `node_modules`, are not copied: the agent
+  does not see them. Nor are files over 100 MB, which do not count in that size: the agent is told their names. Going
+  back to a message leaves the ones it made as they are.
+- On a disk of Windows, reading and copying a folder is much slower than in Linux. Git runs in Linux there: when the one
+  of Windows turned the ends of lines into CRLF, yours sees every file as changed, and no commit is made over changes of
+  your own. `git config --global core.autocrlf true` in Linux makes both agree.
 - A result with no command to prove it is judged by the same model, in a separate session. It can be wrong.
 - The pages it makes are kept away from the tool, not from the internet.
 - An app that needs a server is started by the `preview.sh` the agent writes, in the sandbox, on a throwaway copy.

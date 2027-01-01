@@ -59,7 +59,7 @@ impl Here {
         if self.folder.is_empty() {
             return Ok(None);
         }
-        folders::open(&app.config.home, &self.folder).map(Some)
+        folders::open(&app.config.places()?, &self.folder).map(Some)
     }
 }
 

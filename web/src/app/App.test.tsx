@@ -4,7 +4,7 @@ import * as api from "../api/client";
 import type { Listener } from "../api/events";
 import type { Item, Tree } from "../api/types";
 import { listen } from "../api/events";
-import { brain, build, makeBranch, makeEntry, makeFactory, makeItem, makeTree } from "../testing-items";
+import { brain, build, makeBranch, makeEntry, makeFactory, makeFolders, makeItem, makeTree } from "../testing-items";
 import { App } from "./App";
 
 vi.mock("../api/client");
@@ -316,7 +316,7 @@ test("the figures take the place of the sessions, and what waits is still said",
 });
 
 test("a request in a picked folder is written right away", async () => {
-  vi.mocked(api.listFolders).mockResolvedValue({ path: "", parent: null, exact: true, folders: [] });
+  vi.mocked(api.listFolders).mockResolvedValue(makeFolders());
   vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
   await start();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pick a folder" })));

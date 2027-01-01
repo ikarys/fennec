@@ -6,6 +6,7 @@ mod commands;
 mod commit;
 mod context;
 mod factory;
+mod folders;
 mod hosts;
 mod lent;
 mod library;

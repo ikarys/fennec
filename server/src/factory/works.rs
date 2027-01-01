@@ -117,7 +117,7 @@ fn awake(agent: &Agent) -> Result<&Agent> {
 pub fn folder(app: &Fennec, project: &str) -> Result<Option<PathBuf>> {
     let project = Some(project.trim()).filter(|project| !project.is_empty());
     project
-        .map(|text| folders::open(&app.config.home, text))
+        .map(|text| folders::open(&app.config.places()?, text))
         .transpose()
 }
 

@@ -212,9 +212,9 @@ fn keep_in(app: &Fennec, c: &Conversation, place: &str, about: &str, text: &str)
 /// The name of the sheet of the folder a session is in, when it is in one.
 fn project(app: &Fennec, memory: &Memory, c: &Conversation) -> Option<String> {
     let source = Path::new(c.source.as_deref()?);
-    let inside = source
-        .ancestors()
-        .take_while(|path| *path != app.config.home);
+    let places = app.config.places().ok();
+    let place = places.as_ref().and_then(|places| places.holding(source));
+    let inside = source.ancestors().take_while(|path| Some(*path) != place);
     let repository = inside.into_iter().find(|path| path.join(".git").exists());
     let repository = repository.map(|path| path.display().to_string());
     Some(memory.project(&source.display().to_string(), repository.as_deref()))
