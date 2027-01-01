@@ -165,3 +165,42 @@ export interface Toll {
   size: string;
   loss: string;
 }
+
+/** What is kept from one session to the next. */
+export interface MemoryView {
+  /** The user, then the folders, then the subjects. */
+  sheets: MemorySheet[];
+  /** What it costs each session, in words. */
+  cost: string;
+}
+
+/** What is kept about one thing. */
+export interface MemorySheet {
+  /** It names the sheet in a change. */
+  name: string;
+  label: string;
+  /** When the agent reads it, and how full it is. */
+  note: string;
+  /** What the subject covers, `null` for what is not a subject. */
+  about: string | null;
+  /** The oldest first. */
+  facts: MemoryFact[];
+}
+
+/** One thing that is kept. */
+export interface MemoryFact {
+  id: number;
+  text: string;
+  at: number;
+  /** The session it comes from, when it is still there. */
+  from: { id: string; title: string } | null;
+}
+
+/** A change to the memory. A place is the name of a sheet, or a new subject. */
+export type MemoryEdit =
+  | { do: "add"; place: string; text: string }
+  | { do: "amend"; id: number; text: string }
+  | { do: "move"; id: number; place: string }
+  | { do: "forget"; id: number }
+  | { do: "forget_sheet"; name: string }
+  | { do: "describe"; name: string; about: string };

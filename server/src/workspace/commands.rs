@@ -69,6 +69,11 @@ pub fn words(home: &Path, project: Option<impl AsRef<Path>>, typed: &str) -> Res
     if let Some(found) = skills.iter().find(|found| found.skill.name == name) {
         return Ok(found.skill.fill(typed));
     }
+    if name == REMEMBER {
+        let message =
+            "/remember works in a session: send a first message, or write it in Settings > Memory";
+        return Err(ApiError::invalid(message));
+    }
     if is_own(name) {
         let message = format!("/{name} is for the page: pick it in the list");
         return Err(ApiError::invalid(message));

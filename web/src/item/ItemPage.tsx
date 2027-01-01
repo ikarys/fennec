@@ -29,6 +29,7 @@ import { GroupPicker } from "./GroupPicker";
 import { Log } from "./Log";
 import { Now } from "./Now";
 import { Beside } from "./PreparedSheet";
+import type { GoBack } from "./Said";
 import { Tabs } from "./Tabs";
 import { TaskList } from "./Tasks";
 import "./ItemPage.css";
@@ -119,6 +120,12 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
     project: item.project.folder !== "",
     save: (command) => keepCommand({ id: item.id, folder: "" }, command),
   };
+  const goBack: GoBack = {
+    fork,
+    replay: (at, text, files) => act("replay", { at, text, files }),
+    askFirst: () => act("settings", { filing: "ask" }),
+    keepFact: (at, offer, keep) => act("keep", { at, offer, keep }),
+  };
   const views: Record<Part, () => ReactNode> = {
     now: () => <Now item={item} act={act} />,
     preview: () => (
@@ -144,7 +151,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
         </Card>
       ),
     workflow: () => item.job && <WorkflowPart job={item.job} />,
-    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={{ fork, replay: (at, text, files) => act("replay", { at, text, files }), askFirst: () => act("settings", { filing: "ask" }) }} keeping={keeping} />,
+    log: () => <Log messages={messages} found={aim?.at} live={live} goBack={goBack} keeping={keeping} />,
   };
   const show = (path: string): void => {
     preview.show(path);

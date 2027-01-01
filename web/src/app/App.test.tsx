@@ -309,7 +309,7 @@ test("the model is chosen before the first words, then for the open session", as
 });
 
 test("pictures leave the conversation when the settings say so, and that is remembered", async () => {
-  const messages = [{ role: "agent" as const, text: "![Two plates](plates.png)", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [] }];
+  const messages = [{ role: "agent" as const, text: "![Two plates](plates.png)", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] }];
   vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", messages }));
   window.location.hash = "c_1";
   await start();
@@ -326,8 +326,8 @@ const answered = "```bash\nbash /work/install.sh\n```\n```json\n{}\n```";
 
 test("a block of commands runs in the terminal, which opens beside and stays until it ends or is hidden", async () => {
   window.location.hash = "c_1";
-  const said = { role: "agent", text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [] } as const;
-  const item = makeItem({ id: "c_1", messages: [{ ...said, files: [], prompt: [], offers: [] }] });
+  const said = { role: "agent", text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] } as const;
+  const item = makeItem({ id: "c_1", messages: [{ ...said, files: [], prompt: [], offers: [], keeps: [] }] });
   vi.mocked(api.getItem).mockResolvedValue(item);
   vi.mocked(api.act).mockResolvedValue(item);
   vi.mocked(api.terminalAddress).mockImplementation((id) => `ws://fennec/${id}`);

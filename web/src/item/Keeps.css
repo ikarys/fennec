@@ -1,0 +1,60 @@
+.keeps {
+  margin: 6px 0 2px;
+  padding: 0;
+  font-size: 13.5px;
+  list-style: none;
+}
+
+.keeps > li,
+.keeps form {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.keeps > li {
+  min-height: 28px;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+}
+
+.keeps > li > .icon {
+  flex: none;
+  color: var(--you);
+}
+
+.keeps p {
+  flex: 1;
+  min-width: 0;
+  margin: 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.keeps b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.keeps > .keeps__kept {
+  color: var(--faint);
+}
+
+.keeps > .keeps__kept > .icon {
+  color: var(--ok);
+}
+
+.keeps form {
+  flex: 1;
+}
+
+.keeps .field {
+  border-color: var(--line);
+}
+
+.keeps .field:focus {
+  border-color: var(--you);
+}
+
+.keeps .field[name="place"] {
+  flex: 0 0 8rem;
+}

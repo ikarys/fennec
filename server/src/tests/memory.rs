@@ -149,6 +149,17 @@ fn a_fact_is_typed_without_asking_the_model() {
 }
 
 #[test]
+fn a_fact_cannot_start_a_session_and_the_page_says_where_it_goes() {
+    let place = Place::new();
+    let start = json!({ "source": "~/project", "text": "/remember Use tabs" });
+    let refused = place.post("/api/conversations", &start);
+    assert_eq!(refused.status, 400, "{refused:?}");
+    let said = refused.body["error"].as_str().unwrap();
+    assert!(said.contains("Settings > Memory"), "{said}");
+    assert_eq!(sheets(&place), []);
+}
+
+#[test]
 fn the_settings_change_what_is_kept() {
     let place = Place::new();
     let change = |edit: Value| set(&place, MEMORY, &edit);

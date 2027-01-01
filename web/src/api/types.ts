@@ -305,6 +305,16 @@ export interface Handed {
   kind: "picture" | "file";
 }
 
+/** A fact the agent proposes to keep for the next sessions. Nothing is kept before the user says so. */
+export interface Keep {
+  /** Where it would go, to be sent back. */
+  place: string;
+  /** The same, in words. */
+  label: string;
+  text: string;
+  kept: boolean;
+}
+
 /** One message of the log. */
 export interface Message {
   role: "user" | "agent" | "system";
@@ -329,6 +339,8 @@ export interface Message {
   /** What to know of it, "" for nothing. */
   note: string;
   offers: Offer[];
+  /** What it proposes to keep. */
+  keeps: Keep[];
 }
 
 /** A changed file, or a folder (`kind` null) that holds some. */
