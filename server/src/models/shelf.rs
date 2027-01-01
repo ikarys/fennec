@@ -2,15 +2,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use fennec_core::mind::{Efforts, Known, Mind};
 use fennec_core::view::mind::MindView;
-use fennec_core::view::models::{self, ModelLine, ModelsView, ServerLine};
+use fennec_core::view::models::{self, AgentLine, ModelLine, ModelsView, ServerLine};
 use fennec_core::view::pick::Pick;
 
 use crate::config::Config;
-use crate::engine::model::{Model, Status};
+use crate::engine::Engine;
+use crate::engine::agent::Agent;
+use crate::engine::model::{Model, Runner, Status};
 use crate::error::{ApiError, Result};
 use crate::kept::Kept;
 use crate::models::chosen::{self, Chosen, Given};
@@ -30,6 +32,8 @@ pub struct Shelf {
     chosen: Kept<Chosen>,
     /// Where they are.
     servers: Servers,
+    /// What knows the agents that are programs of their own.
+    engine: Arc<dyn Engine>,
     /// The efforts of each one, by name: a model that is not loaded cannot always tell.
     seen: Kept<BTreeMap<String, Efforts>>,
     /// The ones asked since the start: a model can be replaced under the same name.
@@ -42,11 +46,12 @@ pub struct Shelf {
 
 impl Shelf {
     /// Opens what was kept.
-    pub fn open(config: &Config) -> io::Result<Self> {
+    pub fn open(config: &Config, engine: Arc<dyn Engine>) -> io::Result<Self> {
         Ok(Self {
             config: config.clone(),
             chosen: Kept::open(config.data.join("models.json"))?,
             servers: Servers::default(),
+            engine,
             seen: Kept::open(config.data.join("efforts.json"))?,
             asked: Mutex::default(),
             last: Kept::open(config.data.join("mind.json"))?,
@@ -116,13 +121,25 @@ impl Shelf {
     }
 
     /// Changes a setting. One model at least stays offered.
-    pub fn edit(&self, edit: Edit) -> Result<()> {
+    pub fn edit(&self, mut edit: Edit) -> Result<()> {
+        let agents = self.engine.agents();
+        let of_agent = |url: &str| agents.iter().any(|agent| agent.id == url);
         if let Edit::Offer { id, on: false, .. } = &edit
             && !self.known().iter().any(|one| !one.hidden && one.id != *id)
         {
             return Err(ApiError::busy("One model must stay offered"));
         }
+        if let Edit::Offer { url, .. } = &mut edit
+            && of_agent(url)
+        {
+            // No server has it: the user takes it out by its name alone.
+            url.clear();
+        }
         if let Edit::Look { url } = &edit {
+            if of_agent(url) {
+                self.engine.look_again(url);
+                return Ok(());
+            }
             self.servers.ask_again(url);
         }
         self.chosen.change(|chosen| edit.make(chosen, &self.config))
@@ -132,10 +149,12 @@ impl Shelf {
     pub fn view(&self) -> ModelsView {
         let (chosen, given) = (self.chosen.read(), self.given());
         let shown = self.shown();
+        let agents = self.agents();
         let mut all = servers::together(&shown);
+        let theirs = agents.iter().flat_map(|agent| agent.models.clone());
         // The ones of the Internet can be hundreds: only the ones that are offered count.
         let known: Vec<_> = self
-            .talking(all.clone())
+            .talking(all.iter().cloned().chain(theirs).collect())
             .into_iter()
             .map(|one| one.known)
             .collect();
@@ -154,6 +173,7 @@ impl Shelf {
             start: MindView::of_session(&self.last.read(), &known),
             apart: chosen.apart,
             servers: self.lines(&given.servers, &shown),
+            agents: agents.into_iter().map(agent_line).collect(),
             public: models::public(&addresses),
             pictures: std::iter::once(usual)
                 .chain(all.iter().map(picture))
@@ -216,12 +236,26 @@ impl Shelf {
 
     /// Every model the servers give, once each.
     fn all(&self) -> Vec<Served> {
-        servers::together(&self.shown())
+        let mut all = servers::together(&self.shown());
+        all.extend(self.agents().into_iter().flat_map(|agent| agent.models));
+        all
+    }
+
+    /// The agents that are programs of their own, without the models the user took out.
+    fn agents(&self) -> Vec<Agent> {
+        let (mut agents, hidden) = (self.engine.agents(), self.chosen.read().hidden);
+        for one in agents.iter_mut().flat_map(|agent| &mut agent.models) {
+            one.known.hidden |= hidden.contains(&one.known.id);
+        }
+        agents
     }
 
     /// What the server of a model says of it, completed by the settings.
     fn told(&self, model: &Model) -> Status {
         let status = model.status();
+        if model.runner != Runner::Own {
+            return status;
+        }
         let context = status.context.or(self.given().context);
         status.holding(context)
     }
@@ -255,6 +289,16 @@ impl Shelf {
         }
         read
     }
+}
+
+/// An agent with its models, as the page shows it.
+fn agent_line(agent: Agent) -> AgentLine {
+    let line = |one: &Served| ModelLine {
+        holds: one.model.holds,
+        ..ModelLine::of(&one.known, "")
+    };
+    let models = agent.models.iter().map(line).collect();
+    AgentLine::new(agent.id, agent.name, agent.standing, models)
 }
 
 /// The best of these models that make pictures, the first one when they are alike.

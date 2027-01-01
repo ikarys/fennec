@@ -32,7 +32,10 @@ const PROMPT: [&[u8]; 2] = [b"\x1b[?2004h", b"\x1b[?2004l"];
 /// What drops a line that was started, then what is around a paste, then the key that runs it.
 const PASTE: [&str; 2] = ["\x05\x15\x1b[200~", "\x1b[201~\r"];
 
-/// The terminals, by conversation.
+/// A terminal that was started, or why not.
+type Started = std::result::Result<Arc<Terminal>, Box<dyn std::error::Error + Send + Sync>>;
+
+/// The terminals, by conversation or by agent.
 #[derive(Default)]
 pub struct Terminals(Mutex<HashMap<String, Arc<Terminal>>>);
 
@@ -94,13 +97,28 @@ impl Terminals {
         if c.is_work() {
             return Err(ApiError::invalid("a work of the factory has no terminal"));
         }
+        self.at(id, || Terminal::start(&folder(app, &c), None))
+    }
+
+    /// The terminal where the user logs in to an agent, or out of it. It ends with that.
+    pub fn door(&self, app: &Fennec, agent: &str, comes_in: bool) -> Result<Arc<Terminal>> {
+        let command = app.engine.door(agent, comes_in);
+        let command = command.ok_or_else(|| ApiError::missing("this agent is not installed"))?;
+        // What went wrong can be read before it closes.
+        let command = format!("{command} || read -rsn1 -p 'Press a key to close.'");
+        let name = format!("{agent} {comes_in}");
+        self.at(&name, || Terminal::start(&app.config.home, Some(&command)))
+    }
+
+    /// The terminal of this name, started when there is none.
+    fn at(&self, name: &str, start: impl FnOnce() -> Started) -> Result<Arc<Terminal>> {
         let mut all = lock(&self.0);
-        if let Some(open) = all.get(id).filter(|one| !lock(&one.shown).over) {
+        if let Some(open) = all.get(name).filter(|one| !lock(&one.shown).over) {
             return Ok(Arc::clone(open));
         }
-        let terminal = Terminal::start(&folder(app, &c))
+        let terminal = start()
             .map_err(|error| ApiError::new(500, format!("no terminal can be opened: {error}")))?;
-        all.insert(id.into(), Arc::clone(&terminal));
+        all.insert(name.into(), Arc::clone(&terminal));
         Ok(terminal)
     }
 
@@ -128,10 +146,8 @@ impl Terminals {
 }
 
 impl Terminal {
-    /// Starts a shell in a folder.
-    fn start(
-        folder: &Path,
-    ) -> std::result::Result<Arc<Self>, Box<dyn std::error::Error + Send + Sync>> {
+    /// Starts a shell in a folder, or only a command.
+    fn start(folder: &Path, command: Option<&str>) -> Started {
         let pair = native_pty_system().openpty(PtySize {
             rows: 30,
             cols: 100,
@@ -139,6 +155,9 @@ impl Terminal {
         })?;
         // The blocks of the chat are written for bash, whatever the shell of the user is.
         let mut bash = CommandBuilder::new("bash");
+        if let Some(command) = command {
+            bash.args(["-c", command]);
+        }
         bash.cwd(folder);
         bash.env("TERM", "xterm-256color");
         let mut child = pair.slave.spawn_command(bash)?;
@@ -244,7 +263,7 @@ mod tests {
     #[test]
     fn a_block_runs_in_the_folder_line_after_line() {
         let dir = tempfile::tempdir().unwrap();
-        let terminal = Terminal::start(dir.path()).unwrap();
+        let terminal = Terminal::start(dir.path(), None).unwrap();
         terminal.press(b"rm -rf half").unwrap();
         terminal.run("A=4\necho \"$A$A\" > here").unwrap();
         terminal.run("echo \"got $(cat here)\"").unwrap();
@@ -254,7 +273,7 @@ mod tests {
 
     #[test]
     fn nothing_is_typed_in_a_program_that_reads() {
-        let terminal = Terminal::start(Path::new("/tmp")).unwrap();
+        let terminal = Terminal::start(Path::new("/tmp"), None).unwrap();
         terminal
             .run("read -rsp 'pass: ' P; echo; echo \"${#P} long\"")
             .unwrap();
@@ -267,7 +286,7 @@ mod tests {
 
     #[test]
     fn the_end_of_the_shell_is_told() {
-        let terminal = Terminal::start(Path::new("/tmp")).unwrap();
+        let terminal = Terminal::start(Path::new("/tmp"), None).unwrap();
         let (_, mut news) = terminal.look();
         terminal.run("exit").unwrap();
         while !news.blocking_recv().unwrap().is_empty() {}

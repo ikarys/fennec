@@ -56,6 +56,11 @@ export function AgentRules({ agent, onChange, onLook }: AgentRulesProps) {
           ))}
         </Rule>
       )}
+      {agent.brain.agents.length > 0 && (
+        <Rule icon="agent" name="Works with">
+          <Choice label="Works with" picks={agent.brain.agents} onPick={(model) => onChange({ model })} />
+        </Rule>
+      )}
       {agent.brain.models.length > 0 && (
         <Rule icon="model" name="Model">
           <Choice label="Model" picks={agent.brain.models} onPick={(model) => onChange({ model })} />

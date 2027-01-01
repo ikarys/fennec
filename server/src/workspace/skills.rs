@@ -126,6 +126,12 @@ fn one(root: &Path, path: &Path, scope: Scope) -> Option<Found> {
     })
 }
 
+/// The skills the agent is told of.
+pub fn told(skills: &[Found]) -> Vec<Skill> {
+    let on = skills.iter().filter(|found| found.on);
+    on.map(|found| found.skill.clone()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::symlink;

@@ -15,7 +15,7 @@ const shop = makeTree([makeBranch("shop", [makeEntry("c_1"), makeEntry("c_2")])]
 /** Stands for the terminal itself: what it links to, and what it was told. */
 const { showTerminal, focus, leave } = vi.hoisted(() => {
   const [focus, leave] = [vi.fn<() => void>(), vi.fn<() => void>()];
-  return { focus, leave, showTerminal: vi.fn<(box: HTMLElement, session: string, onEnd: () => void) => object>(() => ({ focus, leave })) };
+  return { focus, leave, showTerminal: vi.fn<(box: HTMLElement, address: string, onEnd: () => void) => object>(() => ({ focus, leave })) };
 });
 
 let server: Listener;
@@ -330,13 +330,14 @@ test("a block of commands runs in the terminal, which opens beside and stays unt
   const item = makeItem({ id: "c_1", messages: [{ ...said, files: [], prompt: [], offers: [] }] });
   vi.mocked(api.getItem).mockResolvedValue(item);
   vi.mocked(api.act).mockResolvedValue(item);
+  vi.mocked(api.terminalAddress).mockImplementation((id) => `ws://fennec/${id}`);
   await start();
   // Only commands have the button.
   const button = screen.getByRole("button", { name: "Run in the terminal" });
   await act(async () => fireEvent.click(button));
   expect(api.act).toHaveBeenCalledWith("c_1", "terminal", { text: "bash /work/install.sh\n" });
   await screen.findByRole("complementary", { name: "Terminal" });
-  expect(showTerminal.mock.lastCall?.[1]).toBe("c_1");
+  expect(showTerminal.mock.lastCall?.[1]).toBe("ws://fennec/c_1");
   focus.mockClear();
   await act(async () => fireEvent.click(button));
   expect(focus).toHaveBeenCalled();

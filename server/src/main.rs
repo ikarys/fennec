@@ -38,7 +38,8 @@ use tokio::signal::unix::{SignalKind, signal};
 
 use crate::config::Config;
 use crate::engine::Engine;
-use crate::engine::own::{self, Own};
+use crate::engine::engines::Engines;
+use crate::engine::own;
 use crate::fennec::Fennec;
 
 /// What it can be asked for on the command line. The rest is set in the page or in the environment.
@@ -70,7 +71,7 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     let config = Config::from_env()?;
     // Before anything is read or put back on its feet: a second Fennec must not touch the data of the first.
     let listener = TcpListener::bind(("127.0.0.1", config.port)).await?;
-    let engine: Arc<dyn Engine> = Arc::new(Own::new(&config)?);
+    let engine: Arc<dyn Engine> = Arc::new(Engines::new(&config)?);
     let app = Fennec::open(config, engine)?;
     // The key goes after the `#`: a browser keeps that part for itself.
     println!(

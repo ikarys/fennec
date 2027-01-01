@@ -1,7 +1,5 @@
-import * as client from "../api/client";
 import * as api from "../api/settings";
 import type { ModelEdit } from "../api/settings-types";
-import { MindMenus } from "../mind/MindMenus";
 import { Choice } from "../ui/Choice";
 import { Field } from "../ui/Field";
 import { tokensOf } from "./Models";
@@ -19,7 +17,7 @@ export interface ModelsSectionProps {
 export function ModelsSection({ onChange }: ModelsSectionProps) {
   const { value, error, change } = useSettings(api.getModels, onChange);
   if (value === null) return <p>{error || "Asking the model servers"}</p>;
-  const { start, apart, servers, public: known, pictures, context, usual_context } = value;
+  const { servers, public: known, pictures, context, usual_context } = value;
   const edit = (what: ModelEdit): Promise<boolean> => change(() => api.editModels(what));
   return (
     <section aria-label="Models">
@@ -28,14 +26,6 @@ export function ModelsSection({ onChange }: ModelsSectionProps) {
           {error}
         </p>
       )}
-      <Setting label="New sessions" note={start.note || undefined}>
-        {/* Two requests: the choice is the one of the line for a new request, the settings are read after it. */}
-        <MindMenus brain={start} onChange={(mind) => change(() => client.think(mind).then(api.getModels))} />
-        <label>
-          <input type="checkbox" checked={!apart} onChange={() => void edit({ do: "apart", apart: !apart })} />
-          Follow the last model picked in a session
-        </label>
-      </Setting>
       <Setting label="Pictures" note="The model that draws when the agent needs a picture.">
         <Choice label="Model of the pictures" picks={pictures} onPick={(id) => edit({ do: "pictures", id })} />
       </Setting>

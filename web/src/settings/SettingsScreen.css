@@ -37,7 +37,7 @@
   border-color: var(--ink);
 }
 
-.settings h2 {
+.settings h2:not(.dialog__title) {
   margin-top: 14px;
   font-size: 14.5px;
 }

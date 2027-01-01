@@ -1,6 +1,10 @@
 //! What does the work: the engine, the model behind it, and the commands that prove a result.
 
+pub mod agent;
+pub mod claude;
+pub mod codex;
 mod commands;
+pub mod engines;
 pub mod model;
 pub mod own;
 pub mod process;
@@ -17,6 +21,7 @@ use fennec_core::mcp::Lent;
 use fennec_engine::protocol::Report;
 use serde_json::Value;
 
+use crate::engine::agent::Agent;
 use crate::engine::model::Model;
 use crate::stop::Stop;
 use crate::workspace::skills::Found;
@@ -113,4 +118,17 @@ pub trait Engine: Send + Sync {
 
     /// How long a session is, to come back to it as it is now. `None` when it is not known.
     fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64>;
+
+    /// The agents that are programs of their own.
+    fn agents(&self) -> Vec<Agent> {
+        Vec::new()
+    }
+
+    /// Has one of them asked again what it offers, at the next look.
+    fn look_again(&self, _agent: &str) {}
+
+    /// The command that logs the user in to one of them, or out. `None` when it is not there.
+    fn door(&self, _agent: &str, _comes_in: bool) -> Option<String> {
+        None
+    }
 }

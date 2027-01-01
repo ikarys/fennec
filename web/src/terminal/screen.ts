@@ -1,7 +1,6 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
-import { terminalAddress } from "../api/client";
 
 /** A terminal that is shown in the page. */
 export interface Screen {
@@ -11,8 +10,8 @@ export interface Screen {
   leave: () => void;
 }
 
-/** Shows the terminal of a session in a box, and links them. `onEnd` hears the end of its shell. */
-export function showTerminal(box: HTMLElement, session: string, onEnd: () => void): Screen {
+/** Shows the terminal at this address in a box, and links them. `onEnd` hears the end of its shell. */
+export function showTerminal(box: HTMLElement, address: string, onEnd: () => void): Screen {
   // Read from the box: only the browser knows which side of light-dark() holds.
   const { backgroundColor: background, color: foreground, fontFamily } = getComputedStyle(box);
   const terminal = new Terminal({ fontFamily, fontSize: 12.5, scrollback: 5_000, minimumContrastRatio: 4.5, theme: { background, foreground, cursor: foreground } });
@@ -25,7 +24,7 @@ export function showTerminal(box: HTMLElement, session: string, onEnd: () => voi
     return !(key === "v" || (key === "c" && terminal.hasSelection()));
   });
 
-  const socket = new WebSocket(terminalAddress(session));
+  const socket = new WebSocket(address);
   socket.binaryType = "arraybuffer";
   const send = (what: string | Uint8Array<ArrayBuffer>): void => {
     if (socket.readyState === WebSocket.OPEN) socket.send(what);

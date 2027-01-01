@@ -71,7 +71,7 @@ impl Fennec {
             tasks: Kept::open(config.data.join("tasks.json"))?,
             silenced: Kept::open(config.data.join("skills.json"))?,
             trusted: Kept::open(config.data.join("trusted.json"))?,
-            models: Shelf::open(&config)?,
+            models: Shelf::open(&config, Arc::clone(&engine))?,
             relayed: http::relay::client().map_err(io::Error::other)?,
             mcp: Hub::open(&config)?,
             config,

@@ -5,6 +5,7 @@ use std::thread;
 use std::time::Duration;
 
 use fennec_core::mind::Mind;
+use fennec_core::view::mind::locked;
 
 use crate::engine::model::Model;
 use crate::error::Result;
@@ -79,6 +80,9 @@ impl Wait<'_> {
             if let Some(one) = self.wanted(mind) {
                 let loaded = if one.known.up {
                     Loaded::Yes
+                } else if one.known.locked {
+                    // Waiting changes nothing: only the user can log in.
+                    Loaded::No(locked(&one.known))
                 } else {
                     self.load(&one)?
                 };

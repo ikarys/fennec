@@ -15,7 +15,7 @@ openly: [VIBECODING.md](VIBECODING.md) says which ones and [VERIFICATION.md](VER
 ## Install
 
 Needed: Linux, `bwrap`, `git`, `rg` ([ripgrep](https://github.com/BurntSushi/ripgrep)) and a model
-server that speaks the OpenAI API.
+server that speaks the OpenAI API, or [Claude Code or Codex](#claude-code-and-codex) with your own plan.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
@@ -92,6 +92,25 @@ until then.
   and keep the rest of it ("the same, but as a photo"), the agent starts from the picture itself, on `/v1/images/edits`:
   a server without that call only makes new ones, and the agent says so.
 
+### Claude Code and Codex
+
+A session can also be given to Claude Code or to Codex, with the plan you already have. Install the program yourself
+(under WSL, in Linux: the one of Windows is not used), then press "Log in" in Settings > Agents: its own login runs there,
+in a terminal. That login is apart from the one you use elsewhere, and Fennec never reads it. The line then starts with a
+menu of the agents, Fennec first, and the next one holds the models of the agent you pick. None is ever taken without you:
+what you ask and the files it reads go to Anthropic or to OpenAI.
+
+It works as Fennec's own engine does: on the copy, in the sandbox, with the same review, commit and way back. You can go
+from one of its models to a local one and back in the same session. What changes:
+
+- Your own settings, hooks, servers and sessions of that program are not used, nor the ones of the repository. It gets the
+  `AGENTS.md` of the project, your skills and your MCP tools from Fennec.
+- It cannot make pictures.
+- Its limits are the ones of your plan, and what it says when one is reached is shown as it is.
+- Codex only takes tools when its session starts. When you lend it a new one, it starts again from what was said.
+
+Tested with Claude Code 2.1.354 and Codex 0.180.0.
+
 ## The flow
 
 1. Talk normally. A greeting gets an answer, nothing else. When it needs you to pick, it asks on a card, with ready
@@ -111,7 +130,7 @@ until then.
    under the line spares you the question: "Files: auto in this session", or "always auto in this folder". It is then
    lit, and files go in place after each answer, without a commit. You can also choose it before the first message, beside
    Go, or with "Always, in this session" where the question is asked. Still asked: a file you changed meanwhile, what other agents
-   obey (`AGENTS.md`, `CLAUDE.md`, `.claude/`), and the commit at the end of a planned work.
+   obey (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/`, `.codex/`), and the commit at the end of a planned work.
    A file you opened counts as read. When the agent changes it again, the list says so and it opens on what is new;
    all its changes, or those since your last request, are one choice away.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
@@ -218,6 +237,7 @@ them. An agent of the factory has its own, on its page.
 
 - The models are the ones of your [model servers](#the-model-servers). Without a choice, the one that is loaded answers,
   else the first.
+- [Claude Code and Codex](#claude-code-and-codex) have their own, shown once you pick the agent. When you are logged out of it, the session says so at once.
 - A model that is not loaded is loaded when its turn comes, not when you pick it. The page says so, when its server tells.
 - When the server of the model you chose stops, Fennec waits for it: no other model answers in its place.
 - The efforts are the ones its server tells, else the ones the model really tells apart, known once it has been loaded a
@@ -245,7 +265,7 @@ computer), the size of everything, the font of the text and the font of the code
 
 The rest is kept by Fennec, in its data folder:
 
-- **Models** (`models.json`): the providers to ask, with their keys, which models the menus offer, the name of each and
+- **Models** (`models.json`): the agents to log in to, the providers to ask, with their keys, which models the menus offer, the name of each and
   how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with.
   What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the

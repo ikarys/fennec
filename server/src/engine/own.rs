@@ -5,21 +5,20 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use fennec_core::context::Part;
-use fennec_core::conversation::Usage;
 use fennec_core::skill::Skill;
 use fennec_engine::protocol::{Painter, Report, Request, Served, Work};
-use fennec_engine::session::{self, makeup, tokens};
+use fennec_engine::session::{self, makeup};
 use serde_json::{Value, json};
 
 use crate::config::Config;
 use crate::engine::model;
 use crate::engine::process::{self, Ended};
 use crate::engine::sandbox::{GIVEN, MEMORY, Mounts, Sandbox, View, WORK};
-use crate::engine::{Ask, Checked, Engine, Hear, Reply, commands, rules};
+use crate::engine::{Ask, Checked, Hear, Reply, commands, rules};
 use crate::models::efforts;
 use crate::profile::timing;
 use crate::stop::Stop;
-use crate::workspace::skills::Found;
+use crate::workspace::skills::{Found, told};
 
 /// The word that starts the engine instead of Fennec.
 pub const COMMAND: &str = "engine";
@@ -44,7 +43,7 @@ impl Own {
     }
 
     /// Runs one turn, for what can fail before it starts.
-    fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
+    pub fn turn(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> io::Result<Reply> {
         std::fs::create_dir_all(ask.memory)?;
         let skills: Vec<Skill> = told(ask.skills);
         let rules = rules::standing(ask.model, &self.sandbox, ask.large, ask.guide, &skills);
@@ -55,11 +54,14 @@ impl Own {
         let view = View::open(ask.work, ask.throwaway)?;
         let mut command = self.sandbox.command(
             view.path(),
-            Some(Mounts {
-                memory: ask.memory,
-                given: given.path(),
+            Mounts {
+                kept: &[
+                    (ask.memory.into(), MEMORY.into()),
+                    (given.path().into(), GIVEN.into()),
+                ],
                 shown: &shown,
-            }),
+                ..Mounts::default()
+            },
         );
         command.args([PROGRAM, COMMAND, &format!("{GIVEN}/{REQUEST}")]);
         let mut heard = Heard {
@@ -97,16 +99,9 @@ fn keep_program(data: &Path) -> io::Result<PathBuf> {
     Ok(kept)
 }
 
-impl Engine for Own {
-    fn ask(&self, ask: &Ask<'_>, hear: &mut Hear, stop: &Stop) -> Reply {
-        let _span = timing::span("engine turn");
-        self.turn(ask, hear, stop).unwrap_or_else(|error| Reply {
-            text: Err(error.to_string()),
-            session: ask.session.map(Into::into),
-        })
-    }
-
-    fn check(
+impl Own {
+    /// Runs a proof command on a copy of `work`.
+    pub fn check(
         &self,
         command: &str,
         work: &Path,
@@ -116,7 +111,8 @@ impl Engine for Own {
         commands::check(&self.sandbox, command, work, stop, timeout)
     }
 
-    fn serve(
+    /// Runs the app of a folder on a copy, until it ends or is stopped.
+    pub fn serve(
         &self,
         work: &Path,
         port: u16,
@@ -126,23 +122,15 @@ impl Engine for Own {
         commands::serve(&self.sandbox, work, port, on_line, stop)
     }
 
-    fn usage(&self, memory: &Path, session: Option<&str>) -> Option<Usage> {
-        tokens::total(memory, session)
-    }
-
-    fn makeup(&self, memory: &Path, session: &str, length: Option<u64>) -> Option<Vec<Part>> {
+    /// What a session is made of, or this much of it. `None` when it is not known.
+    pub fn makeup(&self, memory: &Path, session: &str, length: Option<u64>) -> Option<Vec<Part>> {
         makeup::makeup(memory, session, length)
     }
 
-    fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64> {
+    /// How long a session is, to come back to it as it is now. `None` when it is not known.
+    pub fn session_length(&self, memory: &Path, session: Option<&str>) -> Option<u64> {
         session::length(memory, session)
     }
-}
-
-/// The skills the agent is told of.
-fn told(skills: &[Found]) -> Vec<Skill> {
-    let on = skills.iter().filter(|found| found.on);
-    on.map(|found| found.skill.clone()).collect()
 }
 
 /// The request of a turn, as the engine sees things from the sandbox.
@@ -197,15 +185,8 @@ impl Heard {
 
     /// The answer, once the engine ended.
     fn reply(self, ended: &Ended) -> Reply {
-        let without = || {
-            Err(match (ended.code, ended.errors.trim()) {
-                (None, _) => "stopped or timed out".into(),
-                (_, "") => "the engine stopped without an answer".into(),
-                (_, errors) => errors.into(),
-            })
-        };
         Reply {
-            text: self.end.unwrap_or_else(without),
+            text: self.end.unwrap_or_else(|| Err(ended.why())),
             session: self.session,
         }
     }
@@ -376,7 +357,8 @@ mod tests {
         // There is no model and no answer, but the turn did start.
         assert!(
             engine
-                .ask(&ask, &mut |_| None, &Stop::default())
+                .turn(&ask, &mut |_| None, &Stop::default())
+                .unwrap()
                 .text
                 .is_err()
         );

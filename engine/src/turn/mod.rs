@@ -3,7 +3,7 @@
 mod compaction;
 mod nudge;
 mod repeats;
-mod speech;
+pub mod speech;
 #[cfg(test)]
 mod tests;
 
@@ -52,7 +52,7 @@ const MARGIN: u64 = 1_000;
 /// What the result of a call starts with when nothing was done.
 const REFUSED: &str = "Error: ";
 /// Longest line said about a tool.
-const STEP_WIDTH: usize = 160;
+pub const STEP_WIDTH: usize = 160;
 
 /// Why a turn has no answer.
 #[derive(Debug, thiserror::Error)]
@@ -214,9 +214,12 @@ impl Turn<'_> {
             let started = Instant::now();
             let asked = if work == Work::Model {
                 (self.report)(Report::Waiting { tokens: given });
-                let mut speech = Speech::new(self.report);
-                let asked = self.model.answer(&prompt, &mut |piece| speech.hear(piece));
-                speech.end(asked.as_ref().map_or(0, |answer| answer.tokens.written));
+                let mut speech = Speech::default();
+                let asked = self
+                    .model
+                    .answer(&prompt, &mut |piece| speech.hear(piece, self.report));
+                let written = asked.as_ref().map_or(0, |answer| answer.tokens.written);
+                speech.end(written, self.report);
                 asked
             } else {
                 self.model.answer(&prompt, &mut |_| ())
@@ -317,6 +320,6 @@ fn refused(why: &str) -> Output {
 }
 
 /// Milliseconds since a moment.
-fn millis(since: Instant) -> u64 {
+pub fn millis(since: Instant) -> u64 {
     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }

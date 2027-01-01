@@ -7,6 +7,8 @@ export interface ModelSettings {
   /** A model picked in a session leaves what new sessions start with as it is. */
   apart: boolean;
   servers: ModelServer[];
+  /** The agents that are programs of their own. */
+  agents: ModelAgent[];
   /** The address and the name of well-known servers that are not here. */
   public: Pick[];
   /** The one that makes pictures. */
@@ -33,6 +35,17 @@ export interface ModelServer {
   models: ServedModel[];
 }
 
+/** An agent that is a program of its own, with the account of the user. */
+export interface ModelAgent {
+  id: string;
+  name: string;
+  /** How it is, in words. */
+  standing: string;
+  /** What there is to do about its login, "" for nothing. */
+  login: "in" | "out" | "";
+  models: ServedModel[];
+}
+
 /** A model that can be talked to. */
 export interface ServedModel {
   id: string;
@@ -54,6 +67,7 @@ export interface ServedModel {
 export type ModelEdit =
   | { do: "add"; name: string; at: string; way: ServerWay }
   | { do: "change"; url: string; name: string; at: string; way: ServerWay }
+  /** `url`: for an agent, its id. The same for `offer`. */
   | { do: "remove" | "look"; url: string }
   | { do: "add_model" | "set_model"; url: string; id: string; label: string; tokens: number | null }
   | { do: "drop_model"; url: string; id: string }

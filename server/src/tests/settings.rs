@@ -2,10 +2,15 @@
 
 use std::fs;
 
+use fennec_core::mind::{Efforts, Known};
+use fennec_core::view::models::Standing;
 use serde_json::{Value, json};
 
 use super::models::Swap;
 use super::place::Place;
+use crate::engine::agent::Agent;
+use crate::engine::model::{Model, Runner};
+use crate::models::listed::Served;
 
 pub const MODELS: &str = "/api/settings/models";
 const SKILLS: &str = "/api/settings/skills";
@@ -66,6 +71,92 @@ fn a_hidden_model_leaves_the_menus_but_not_the_session_that_has_it() {
         (last.status, &last.body["error"]),
         (409, &json!("One model must stay offered"))
     );
+}
+
+/// An agent with one model, `helper/big`.
+pub fn helper(standing: Standing) -> Agent {
+    let up = standing == Standing::Ready;
+    let known = Known {
+        id: "helper/big".into(),
+        label: "Big".into(),
+        efforts: Efforts::default(),
+        up,
+        hidden: !up,
+        from: "Helper".into(),
+        agent: true,
+        away: true,
+        locked: !up,
+    };
+    let model = Model {
+        id: "big".into(),
+        away: true,
+        sees: Some(true),
+        runner: Runner::Claude,
+        ..Model::default()
+    };
+    Agent {
+        id: "helper",
+        name: "Helper",
+        standing,
+        models: vec![Served {
+            known,
+            model,
+            talks: true,
+            draws: false,
+        }],
+    }
+}
+
+#[test]
+fn an_agent_has_its_own_line_and_is_picked_before_its_models() {
+    let place = Place::new();
+    place.has_agent(helper(Standing::Ready));
+    let view = place.get(MODELS).body;
+    assert_eq!(view["agents"][0]["login"], "out");
+    assert_eq!(view["agents"][0]["models"][0]["id"], "helper/big");
+    assert_eq!(view["servers"].as_array().unwrap().len(), 1);
+    assert!(!all(&view["pictures"]).contains(&"helper/big"));
+    let id = place.conversation("");
+    let menu = || all_of(&place, &id);
+    assert!(menu().contains(&"helper/big".into()));
+    let offer = |on: bool| json!({ "do": "offer", "url": "helper", "id": "helper/big", "on": on });
+    let view = set(&place, MODELS, &offer(false));
+    assert_eq!(view["agents"][0]["models"][0]["offered"], false);
+    assert!(!menu().contains(&"helper/big".into()));
+    set(&place, MODELS, &offer(true));
+    assert!(menu().contains(&"helper/big".into()));
+    let models = || place.show(&id)["brain"]["models"].clone();
+    assert!(!all(&models()).contains(&"helper/big"));
+    place.act(&id, "settings", &json!({ "model": "helper/big" }));
+    assert_eq!(all(&models()), ["helper/big"]);
+    set(&place, MODELS, &json!({ "do": "look", "url": "helper" }));
+    assert_eq!(place.looked(), ["helper"]);
+}
+
+#[test]
+fn a_session_keeps_the_agent_it_chose_when_the_user_is_logged_out_of_it() {
+    let place = Place::new();
+    place.has_agent(helper(Standing::Ready));
+    let (chosen, other) = (place.conversation(""), place.conversation(""));
+    place.act(&chosen, "settings", &json!({ "model": "helper/big" }));
+    place.has_agent(helper(Standing::LoggedOut));
+    let view = place.get(MODELS).body;
+    assert_eq!(view["agents"][0]["login"], "in");
+    assert_eq!(view["agents"][0]["models"], json!([]));
+    assert!(!all_of(&place, &other).contains(&"helper/big".into()));
+    // No other model answers in its place, and it does not wait for what only the user can do.
+    let c = place.talk(&chosen, "go");
+    assert!(
+        c.to_string().contains("Helper cannot work now: log in"),
+        "{c:#}"
+    );
+    assert!(place.minds().iter().all(|(model, _)| model != "script"));
+}
+
+/// The models a session can choose.
+fn all_of(place: &Place, id: &str) -> Vec<String> {
+    let picks = &place.show(id)["brain"]["agents"];
+    all(picks).into_iter().map(Into::into).collect()
 }
 
 #[test]

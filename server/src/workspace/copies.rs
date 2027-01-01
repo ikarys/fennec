@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use fennec_core::changes::Change;
 
+use crate::engine::engines::WAYS;
 use crate::review::diff;
 use crate::workspace::details::Details;
 use crate::workspace::tally::Tally;
@@ -141,6 +142,11 @@ impl Copies {
         // One by one: what the agent left in place of these folders, a link for one, is copied as it is, never followed.
         for part in fennec_engine::KEPT {
             tree::copy_entry(&other.engine().join(part), &self.engine().join(part))?;
+        }
+        // What the other engines keep, beside the folder of ours.
+        for way in WAYS {
+            let theirs = |copies: &Self| way.beside(&copies.engine()).folder().to_owned();
+            tree::copy_entry(&theirs(other), &theirs(self))?;
         }
         Ok(())
     }

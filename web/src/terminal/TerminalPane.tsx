@@ -1,8 +1,7 @@
-import { useEffect, useRef } from "react";
+import { terminalAddress } from "../api/client";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
-import { showTerminal } from "./screen";
-import type { Screen } from "./screen";
+import { TerminalScreen } from "./TerminalScreen";
 import "./TerminalPane.css";
 
 /** Props for {@link TerminalPane}. */
@@ -15,18 +14,7 @@ export interface TerminalPaneProps {
 
 /** The terminal of the user, beside the session. Hiding it ends nothing. */
 export function TerminalPane({ session, asked, onClose }: TerminalPaneProps) {
-  const box = useRef<HTMLDivElement>(null);
-  const screen = useRef<Screen>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    if (box.current === null) return;
-    screen.current = showTerminal(box.current, session, () => close.current());
-    return () => screen.current?.leave();
-  }, [session]);
-  useEffect(() => screen.current?.focus(), [session, asked]);
   return (
-    // The keys typed here are for the shell, not for the page.
     <aside className="terminal" aria-label="Terminal" onKeyDown={(event) => event.stopPropagation()}>
       <header>
         <Icon name="terminal" />
@@ -36,7 +24,7 @@ export function TerminalPane({ session, asked, onClose }: TerminalPaneProps) {
           <Icon name="close" />
         </Button>
       </header>
-      <div ref={box} className="terminal__screen" />
+      <TerminalScreen address={terminalAddress(session)} asked={asked} onEnd={onClose} />
     </aside>
   );
 }

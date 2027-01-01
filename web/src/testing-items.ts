@@ -17,6 +17,7 @@ export const keep: Keep = {
 
 /** Two models, the second one loaded. */
 export const brain: Brain = {
+  agents: [],
   models: [
     { value: "glimmer", label: "Glimmer", on: false, off_limits: false },
     { value: "qwen", label: "Qwen4", on: true, off_limits: false },
@@ -190,6 +191,7 @@ export const makeAgent = (changes: Partial<AgentSheet> = {}): AgentSheet => ({
   can_pause: true,
   flows: [],
   brain: {
+    agents: [],
     models: [
       { value: "", label: "The one already loaded", on: true, off_limits: false },
       { value: "glimmer", label: "Glimmer", on: false, off_limits: false },

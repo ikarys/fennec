@@ -3,7 +3,7 @@
 use fennec_core::prompts;
 use fennec_core::skill::{self, Skill};
 
-use crate::engine::model::Model;
+use crate::engine::model::{Model, Runner};
 use crate::engine::sandbox::Sandbox;
 use crate::workspace::guide;
 
@@ -19,7 +19,10 @@ pub fn standing(
     guide: Option<&str>,
     skills: &[Skill],
 ) -> String {
-    let served = if model.is_lent() {
+    let ours = model.runner == Runner::Own;
+    let served = if !ours {
+        prompts::OUTSIDE_AGENT
+    } else if model.is_lent() {
         prompts::LENT_MODEL
     } else {
         prompts::LOCAL_MODEL
@@ -32,7 +35,11 @@ pub fn standing(
             ("props", &model.props_url()),
         ],
     );
-    let mut rules = prompts::fill(prompts::RULES, &[("served", &served)]);
+    let draw = if ours { prompts::DRAW_RULES } else { "" };
+    let mut rules = prompts::fill(
+        prompts::RULES,
+        &[("draw", draw.trim_end()), ("served", &served)],
+    );
     if sandbox.has_browser() {
         rules += prompts::LOOK_RULES;
     }
