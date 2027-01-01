@@ -31,8 +31,10 @@ Option 3. An agent is one more `Engine`: what is above it does not know which on
   own sessions. Fennec looks at whether the file is there, and never reads, copies nor sends it.
 - **Two walls.** The program needs its login, and runs in the same sandbox as what the model asks for. So each command of
   the agent runs in a second sandbox inside the first, where the folder of the login is empty and the program is not seen.
-  Its own tools that read, search and write files are refused that folder. What the agent leaves behind is never run on
-  the side of the login: the program has a home of its own, and a `PATH` that is read-only.
+  Claude Code has its commands started by a wrapper of ours, and its own tools that read, search and write files are
+  refused that folder. Codex has a sandbox of its own for commands and changes of files: Fennec writes its limits, and
+  refuses the turn when Codex does not say that it took them. What the agent leaves behind is never run on the side of the
+  login: the program has a home of its own, a `PATH` that is read-only, and a system the agent cannot write in.
 - **The folder it works in gives it no orders.** The settings, hooks and servers a repository holds for that program are
   not loaded: they would run with the login at hand. The `AGENTS.md` of the project is given by Fennec, as to our engine.
 - **Its sessions stay with the conversation**, in its memory folder: one cannot read another. Going back starts from the
@@ -42,8 +44,11 @@ Option 3. An agent is one more `Engine`: what is above it does not know which on
 ### Consequences
 
 - The program is not ours and changes often. What Fennec does not know of it is passed over, and its own words are shown
-  when it fails. Tested with Claude Code 2.1.354.
+  when it fails. Tested with Claude Code 2.1.354 and Codex 0.180.0.
 - The second wall needs a sandbox inside a sandbox. Where the system refuses it, commands fail, and the login stays hidden.
-- What keeps its own file tools from the login is a rule of the program, not a wall of Fennec: see `SECURITY.md`.
+- What keeps the file tools of Claude Code from the login is a rule of that program, and the inner wall of Codex is made
+  by Codex: neither is a wall of Fennec. See `SECURITY.md`.
+- Codex takes the lent tools when a session starts, and keeps that list. One lent later starts a new session from what was
+  said, which costs the reading of it again. It is the same when going back to a turn that was cut.
 - It has no tool to make pictures, and the tokens of its helpers are counted a little low.
 - Fennec does not install, bundle nor update the program.

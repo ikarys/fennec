@@ -29,8 +29,8 @@ issue. The report stays private, and the maintainer acknowledges it within 7 day
 | Another site, or what the agent runs, cannot use the page in place of the user. | The server listens on 127.0.0.1, checks `Host` and `Origin` (DNS rebinding, CSRF) and asks for a key. | `server/src/http/guard.rs::foreign_addresses_and_sites_are_refused`, `server/src/tests/preview.rs::what_the_agent_runs_cannot_use_the_tool` |
 | A page the agent made cannot use Fennec. | It has an address of its own, and Fennec cannot be put in a frame. | `server/src/tests/preview.rs::pages_are_served_on_an_address_that_cannot_use_the_api`, `::the_tool_loads_nothing_from_elsewhere_and_a_page_is_not_held_to_it` |
 | The agent never sees the key of a model provider. | It is given an address of Fennec that lasts one turn. The key is not shown again in the page. | `server/src/tests/providers.rs::the_agent_uses_a_model_that_has_a_key_and_never_sees_the_key`, `::a_key_is_kept_and_never_shown` |
-| The login of an agent such as Claude Code is not seen by what it runs. | Fennec never reads it. Each command runs in a second sandbox, without the folder of the login nor the processes of the program. | `server/src/engine/claude/tests.rs::the_commands_of_the_agent_never_see_the_login_nor_the_program` |
-| A repository gives no orders to such an agent. | Its settings, hooks and servers are not loaded. | `server/src/engine/claude/tests.rs::a_repository_cannot_speak_to_it_and_a_turn_without_commands_has_none` |
+| The login of Claude Code or Codex is not seen by what it runs. | Fennec never reads it. Each command runs in a second sandbox, without the folder of the login nor the processes of the program. For Codex that sandbox is its own, with the limits Fennec gives it, and no turn starts unless it says it took them. What starts it cannot be replaced by the agent. | `server/src/engine/claude/tests.rs::the_commands_of_the_agent_never_see_the_login_nor_the_program`, `::a_command_cannot_take_the_place_of_the_shell_that_starts_the_next_one`, `server/src/engine/codex/tests.rs::its_settings_keep_the_login_from_its_commands_and_the_repository_from_it`, `::nothing_is_asked_of_it_without_its_walls` |
+| A repository gives no orders to such an agent. | Its settings, hooks and servers are not loaded. | `server/src/engine/claude/tests.rs::a_repository_cannot_speak_to_it_and_a_turn_without_commands_has_none`, `server/src/engine/codex/tests.rs::its_settings_keep_the_login_from_its_commands_and_the_repository_from_it` |
 | Such an agent does not read another session. | It is only shown the sessions of its conversation. | `server/src/engine/claude/tests.rs::another_conversation_is_not_seen` |
 | An MCP tool that acts is only lent once ticked. | Tools that say they only read are ticked, the others wait. Who judges a work gets none. | `server/src/tests/mcp.rs::a_server_lends_what_only_reads_and_what_is_ticked`, `::who_judges_a_work_is_lent_nothing` |
 
@@ -48,11 +48,13 @@ issue. The report stays private, and the maintainer acknowledges it within 7 day
   read them, another program of the user can.
 - Claude Code runs in the sandbox with its login, which it needs. Its own tools that read, search and write files are kept
   from it by a rule given to the program, not by a wall of Fennec: a fault in that program could show it to the model.
+- Codex runs in the sandbox with its login too. The wall around its commands is made by that program, on the orders of
+  Fennec: the tests check the orders, and the wall itself was tried by hand with Codex 0.180.0.
 - What is said to such an agent, and the files it reads, go to the company that runs its models.
 - An MCP server is believed when it says that a tool only reads.
 - A result without a command to prove it is judged by the same model, and can be wrong.
 - The user can let files go in their folder without being asked, in a session or in a folder. What other agents obey
-  (`AGENTS.md`, `CLAUDE.md`, `.claude/`) is asked all the same.
+  (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.claude/`, `.codex/`) is asked all the same.
 - Instructions hidden in a file or a page are contained by the sandbox, not prevented.
 
 ## Check it yourself
