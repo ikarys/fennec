@@ -25,6 +25,7 @@ pub mod progress;
 pub mod report;
 pub mod said;
 pub mod search;
+pub mod servers;
 pub mod skills;
 pub mod standing;
 pub mod steps;

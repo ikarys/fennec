@@ -33,6 +33,19 @@ import "./App.css";
 
 /** Read once it is wanted: it weighs as much as the rest of the page. */
 const TerminalPane = lazy(() => import("../terminal/TerminalPane").then((all) => ({ default: all.TerminalPane })));
+const ServerPane = lazy(() => import("../servers/ServerPane").then((all) => ({ default: all.ServerPane })));
+
+/** What is shown beside a session. */
+interface Shell {
+  /** Which session, `null` for nothing. */
+  of: string | null;
+  /** The server whose output it is, `null` for the terminal of the user. */
+  server: number | null;
+  /** How many times it was asked for. */
+  asked: number;
+}
+
+const HIDDEN: Shell = { of: null, server: null, asked: 0 };
 
 /** Name under which the last picked folder is remembered. */
 const LAST_FOLDER = "lastFolder";
@@ -81,8 +94,7 @@ export function App() {
   const fresh = { folder: place.folder, group: place.group, filing: filing.chosen, agent: next.chosen };
   /** The message to open a session at: where the words looked for were found. */
   const [aim, setAim] = useState<{ id: string; at: number } | null>(null);
-  /** The session whose terminal is shown, and how many times it was asked for. */
-  const [shell, setShell] = useState<{ of: string | null; asked: number }>({ of: null, asked: 0 });
+  const [shell, setShell] = useState<Shell>(HIDDEN);
   const openAt = (id: string, at?: number): void => {
     setAim(at === undefined ? null : { id, at });
     open(id);
@@ -136,9 +148,10 @@ export function App() {
   };
   const page = (of: Item) => {
     const terminal: ItemPageProps["terminal"] = {
-      open: shell.of === of.id,
-      show: () => setShell(({ asked }) => ({ of: of.id, asked: asked + 1 })),
-      hide: () => setShell({ of: null, asked: 0 }),
+      open: shell.of === of.id && shell.server === null,
+      show: () => setShell(({ asked }) => ({ of: of.id, server: null, asked: asked + 1 })),
+      hide: () => setShell(HIDDEN),
+      watch: (server) => setShell(({ asked }) => ({ of: of.id, server, asked: asked + 1 })),
     };
     // Shown first: it says by itself why a command cannot run there now.
     const run = (text: string): Promise<boolean> => {
@@ -201,6 +214,11 @@ export function App() {
   );
   const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => setOver("usage")} />;
 
+  const hide = (): void => setShell(HIDDEN);
+  /** The server whose output is shown. Once it is removed, nothing is. */
+  const watched = item?.id === session ? item?.servers?.list.find((server) => server.id === shell.server) : undefined;
+  const beside = session !== null && shell.of === session && (shell.server === null || watched !== undefined);
+
   const sessions = (
     <>
       <Side
@@ -250,9 +268,13 @@ export function App() {
         )}
         {line(session === null ? null : item)}
       </section>
-      {session !== null && shell.of === session && (
+      {beside && (
         <Suspense>
-          <TerminalPane session={session} asked={shell.asked} onClose={() => setShell({ of: null, asked: 0 })} />
+          {watched === undefined ? (
+            <TerminalPane address={api.terminalAddress(session)} asked={shell.asked} onEnd={hide} onClose={hide} />
+          ) : (
+            <ServerPane key={watched.round} session={session} server={watched} asked={shell.asked} onOrder={(order) => act("servers", order)} onClose={hide} />
+          )}
         </Suspense>
       )}
     </>
@@ -275,7 +297,7 @@ export function App() {
           />
         )}
         {/* Hidden, not removed: what is being typed stays. */}
-        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded", session !== null && shell.of === session && "app__sessions--terminal"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
+        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded", beside && "app__sessions--terminal"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
           {sessions}
         </div>
         <FactoryScreen

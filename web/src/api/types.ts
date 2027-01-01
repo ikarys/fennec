@@ -33,6 +33,30 @@ export interface Project {
   mark: Mark;
 }
 
+/** How to start a server from the folder of a project. */
+export interface Recipe {
+  name: string;
+  command: string;
+  /** The folder it starts in, from the one of the project, "" for that one. */
+  inside: string;
+  /** `null` when its address is read in what it prints. */
+  port: number | null;
+}
+
+/** A server of a project. */
+export interface Server extends Recipe {
+  id: number;
+  /** What its button does now. */
+  press: "start" | "stop" | "wait";
+  /** Where it stands, in words, "" when it is off. */
+  note: string;
+  tone: Tone;
+  /** Where it answers, "" when nobody knows it. */
+  address: string;
+  /** Another number is another output. 0 when there is nothing to read. */
+  round: number;
+}
+
 /** One line of the tree. */
 export interface Entry {
   id: string;
@@ -598,6 +622,8 @@ export interface Item {
   context: Gauge | null;
   pages: Page[];
   app: AppView | null;
+  /** The servers of its project, `null` without a folder. */
+  servers: { list: Server[]; tone: Tone } | null;
   files_url: string;
   pages_at: number;
   /** The factory has it: nobody types in it. */

@@ -47,6 +47,8 @@ pub struct Errand {
     pub repeats: bool,
     /// The user can allow, with it, all that is without risk.
     pub fences: bool,
+    /// The name of the server it starts, "" for a command that ends by itself.
+    pub server: String,
 }
 
 /// Who gives the word for the commands of a session.
@@ -96,7 +98,7 @@ pub fn lent() -> Lent {
                 or change their system, their programs, their services, files outside of /work. Never ask them to run a \
                 command and to paste what it gives: use this. It starts in their folder, with their rights; a path in \
                 /work is replaced by where your copy is. One command at a time, that ends by itself, asks nothing and \
-                leaves nothing running. With sudo, they run it in a terminal of theirs and you do not see what it \
+                leaves nothing running, save a server: see `server`. With sudo, they run it in a terminal of theirs and you do not see what it \
                 gives. When they refuse, do without it. They may let you run without asking what is without risk: it \
                 then runs behind a fence, and what it prints says so."
             .into(),
@@ -105,6 +107,9 @@ pub fn lent() -> Lent {
             "properties": {
                 "command": { "type": "string" },
                 "why": { "type": "string", "description": "What it is for, in the user's language, under twelve words" },
+                "server": { "type": "string", "description": "For a command that goes on, such as `npm run dev`: a short name \
+                            for it. It starts in their folder, stays with their project behind a button that starts and \
+                            stops it, and you read its address. Only what is in their folder is served, not your copy" },
                 "beyond": { "type": "boolean", "description": "True after a fenced run was blocked or wrong: asks them to run it \
                             without the fence. `why` then says what it needs" },
             },

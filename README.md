@@ -133,7 +133,7 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
    you like: nothing is built before you approve. The checklist asks who does it: one agent, or a
    [workflow](#a-workflow-in-a-session).
 3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
-   at a time.
+   at a time, or up to eight: *Works at once*, on the board of the tasks.
 4. It calls you when it is finished, blocked or off track.
 5. Decide in the session. In a git repository the files come as a commit proposal: what they hold together, the
    files to stage, what changed in each, and a message to correct. Elsewhere, you put the files in your folder.
@@ -204,6 +204,23 @@ The agent works in a sandbox. For what only your machine can do, there are two w
 
 The terminal is bash, one by session, in your folder. Hidden, it goes on; it ends with `exit`, with the session or with
 Fennec. `/work`, the name of the private copy in the sandbox, is replaced by its real place.
+
+### Servers
+
+▶ at the top right of a session lists the servers of its project, such as `npm run dev`:
+
+- **Found in your files**: what `package.json`, `justfile` and `compose.yaml` can start. Fennec reads them and runs
+  nothing. ▶ keeps one and starts it.
+- **New server**: a name, a command, the folder it runs in, and a port if you want one, which the command gets as `PORT`.
+  Without a port, its address is read in what it prints.
+- **The agent can offer one.** You see its name and the whole command, and it only starts when you press Start.
+
+A dot says that one runs or failed. Its line opens its page, shows its output, restarts it or stops it. A server belongs
+to the project: all its sessions see the same one, and it goes on when you leave them. It ends with Fennec, and does not
+start again by itself.
+
+It runs from your folder, with your rights. It does not show what the agent changed before you accept it: for that, there
+is the preview. The list is kept with the data of Fennec, never in your repository.
 
 ### Commands
 

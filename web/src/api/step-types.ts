@@ -55,6 +55,8 @@ export interface Errand {
   repeats: boolean;
   /** All that is without risk can be allowed with it. */
   fences: boolean;
+  /** The name of the server it starts, "" for a command that ends by itself. */
+  server: string;
 }
 
 /** What the user says of it. */

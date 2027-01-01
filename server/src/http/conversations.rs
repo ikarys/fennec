@@ -22,6 +22,7 @@ use fennec_core::view::hosts::{Host, Hosts};
 use fennec_core::view::item::Item;
 use fennec_core::view::mind::MindView;
 use fennec_core::view::pick::Pick;
+use fennec_core::view::servers::ServersView;
 use fennec_core::view::steps::Doings;
 use fennec_core::view::tree::is_archived;
 use serde::{Deserialize, Serialize};
@@ -36,7 +37,7 @@ use crate::http::body::Body;
 use crate::http::context;
 use crate::http::machine::At;
 use crate::library::{self, Head};
-use crate::machine::{self, explorer};
+use crate::machine::{self, explorer, servers};
 use crate::memory;
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
@@ -86,6 +87,8 @@ struct Shown<'a> {
     pages: Pages,
     /// Its app, when it made one.
     app: Option<AppView>,
+    /// The servers of its project. `None` without a folder.
+    servers: Option<ServersView>,
     /// The last session it prepared that waits to be started.
     beside: Option<Beside>,
     /// What its agent does now.
@@ -703,6 +706,10 @@ fn shown(app: &Fennec, id: &str) -> Result<Value> {
             .filter(|page| page.kind == Kind::App)
             .map(|_| app.apps.look(app, id)),
         pages,
+        servers: c
+            .source
+            .as_deref()
+            .map(|project| servers::show(app, project)),
         beside: prepare::beside(app, id),
         live: app.lives.view(id),
         care: (!c.is_work()).then(|| Care::of(&c, is_archived(&c, &library))),

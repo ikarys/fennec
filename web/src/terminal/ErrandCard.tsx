@@ -16,13 +16,13 @@ export interface ErrandCardProps {
 }
 
 /** A command the agent asks to run on the machine. It waits until the user says what to do with it. */
-export function ErrandCard({ errand: { command, why, by_hand, repeats, fences }, onWord }: ErrandCardProps) {
+export function ErrandCard({ errand: { command, why, by_hand, repeats, fences, server }, onWord }: ErrandCardProps) {
   const [again, setAgain] = useState(false);
   return (
     <section className="errand" aria-label="Command to allow">
       <p className="errand__why">
         <Icon name="terminal" />
-        <b>Run this on your machine?</b>
+        <b>{server === "" ? "Run this on your machine?" : `Start the server “${server}” from your folder?`}</b>
         {why}
       </p>
       <Code text={command} language="bash" />
@@ -30,13 +30,15 @@ export function ErrandCard({ errand: { command, why, by_hand, repeats, fences },
         {!by_hand && (
           <Button kind="primary" hot="a" arm onPress={() => onWord(!again ? "run" : fences ? "fence" : "session")}>
             <Icon name="play" />
-            Run
+            {server === "" ? "Run" : "Start"}
           </Button>
         )}
-        <Button kind={by_hand ? "primary" : "plain"} title="You run it yourself: the agent does not see what it gives" onPress={() => onWord("terminal")}>
-          <Icon name="terminal" />
-          {by_hand ? "Run in the terminal" : "Terminal"}
-        </Button>
+        {server === "" && (
+          <Button kind={by_hand ? "primary" : "plain"} title="You run it yourself: the agent does not see what it gives" onPress={() => onWord("terminal")}>
+            <Icon name="terminal" />
+            {by_hand ? "Run in the terminal" : "Terminal"}
+          </Button>
+        )}
         <Button kind="danger" hot="d" onPress={() => onWord("refuse")}>
           <Icon name="close" />
           Refuse
@@ -47,6 +49,7 @@ export function ErrandCard({ errand: { command, why, by_hand, repeats, fences },
             {fences ? "Do not ask again in this session, unless it is risky" : "Do not ask again for this exact command in this session"}
           </label>
         )}
+        {server !== "" && <span>It goes on until you stop it. You find it again under ▶, at the top of the session.</span>}
         {by_hand && <span>It asks for your password: only the terminal can take it.</span>}
       </div>
     </section>

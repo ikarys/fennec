@@ -20,7 +20,7 @@ const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const doing = vi.fn<ItemPageProps["act"]>().mockResolvedValue(true);
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const accept = vi.fn<ItemPageProps["accept"]>().mockResolvedValue(undefined);
-  const terminal = { open: false, show: vi.fn<() => void>(), hide: vi.fn<() => void>() };
+  const terminal = { open: false, show: vi.fn<() => void>(), hide: vi.fn<() => void>(), watch: vi.fn<(server: number) => void>() };
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
     return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} terminal={terminal} />;
@@ -341,7 +341,7 @@ test("the instructions of the project are one click away", async () => {
   expect(page.text()).toContain("Preview");
 });
 
-const errand = { number: 7, command: "nvidia-smi\nfree -h", why: "to see the memory", by_hand: false, repeats: true, fences: false };
+const errand = { number: 7, command: "nvidia-smi\nfree -h", why: "to see the memory", by_hand: false, repeats: true, fences: false, server: "" };
 const asking = (changes = {}): Partial<Item> => ({ live: { rows: [], line: "Waiting for your word", asks: { ...errand, ...changes } } });
 
 test("a command of the agent waits, whole, until the user says what to do with it", async () => {
@@ -374,6 +374,14 @@ test("a command that wants a password only goes to the terminal, which opens onc
   await press(/Run in the terminal/);
   expect(page.act).toHaveBeenLastCalledWith("errand", { number: 7, word: "terminal" });
   expect(page.terminal.show).toHaveBeenCalledOnce();
+});
+
+test("a server the agent asks for is started or refused, nothing else", async () => {
+  const page = show(asking({ server: "site", repeats: false }));
+  expect(page.text()).toContain("Start the server “site” from your folder?");
+  expect(screen.queryByRole("button", { name: /Terminal/ })).toBeNull();
+  await press(/^Start/);
+  expect(page.act).toHaveBeenLastCalledWith("errand", { number: 7, word: "run" });
 });
 
 const filing = (on: string) => ["ask", "session", "always"].map((value) => ({ value, label: value, on: value === on, off_limits: false }));
