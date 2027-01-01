@@ -9,7 +9,6 @@ use fennec_core::factory::team::Team;
 use fennec_core::library::Library;
 use fennec_core::memory::Memory;
 use fennec_core::servers::Servers;
-use fennec_core::spent::Totals;
 
 use crate::config::Config;
 use crate::engine::Engine;
@@ -18,6 +17,7 @@ use crate::flow::worker::Places;
 use crate::http;
 use crate::kept::Kept;
 use crate::key::Key;
+use crate::ledger::{self, Ledger};
 use crate::live::Lives;
 use crate::machine::Machine;
 use crate::mcp::Hub;
@@ -26,7 +26,6 @@ use crate::preview::app::Apps;
 use crate::profile::sampler::Sampler;
 use crate::review::turns::Turns;
 use crate::store::Store;
-use crate::totals;
 
 /// The running program.
 pub struct Fennec {
@@ -49,7 +48,7 @@ pub struct Fennec {
     /// How to start the servers of their projects.
     pub servers: Kept<Servers>,
     /// What each project took, whatever became of its sessions.
-    pub totals: Kept<Totals>,
+    pub ledger: Ledger,
     /// The folders where files go without asking.
     pub trusted: Kept<BTreeSet<String>>,
     /// The models it can use.
@@ -88,7 +87,7 @@ impl Fennec {
             silenced: Kept::open(config.data.join("skills.json"))?,
             memory: Kept::open(config.data.join("memory.json"))?,
             servers: Kept::open(config.data.join("servers.json"))?,
-            totals: Kept::open(config.data.join("totals.json"))?,
+            ledger: Ledger::open(config.data.join("ledger.jsonl"))?,
             trusted: Kept::open(config.data.join("trusted.json"))?,
             models: Shelf::open(&config, Arc::clone(&engine))?,
             relayed: http::relay::client().map_err(io::Error::other)?,
@@ -103,8 +102,8 @@ impl Fennec {
             idle: Idle::default(),
             profile: Sampler::default(),
         };
-        // Without them Fennec still works: the next start tries again.
-        let _ = totals::catch_up(&app);
+        // Without it Fennec still works: the next start tries again.
+        let _ = ledger::catch_up(&app);
         Ok(Arc::new(app))
     }
 

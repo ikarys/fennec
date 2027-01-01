@@ -16,13 +16,13 @@ use serde_json::json;
 use crate::engine::Ask;
 use crate::error::Result;
 use crate::fennec::Fennec;
+use crate::ledger;
 use crate::live;
 use crate::machine;
 use crate::mcp::failed;
 use crate::memory::{self, Remembered};
 use crate::models::take::take;
 use crate::store::now;
-use crate::totals;
 use crate::workspace::copies::Copies;
 use crate::workspace::skills::{self, Found};
 use crate::workspace::tree;
@@ -238,7 +238,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     };
     app.store.update(id, |c| {
         if writes {
-            c.at_hand.insert(taken.author);
+            c.at_hand.insert(taken.author.clone());
         }
         if shown {
             c.next_step = live.next_step;
@@ -247,7 +247,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
             }
         }
         count(app, &engine, c);
-        totals::count(app, c, asked);
+        ledger::count(app, c, &taken.author, asked);
     })?;
     Ok(Turn {
         model_left: reply.text.is_err() && !model.reachable(),

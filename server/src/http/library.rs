@@ -71,7 +71,7 @@ pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<
             works: calls(&app.tasks.read(), &app.store.works()),
             ..Tree::of(&app.store.sessions(), &app.library.read(), &search)
         };
-        Ok(tree.with_spent(&app.totals.read()))
+        Ok(tree.with_spent(&app.ledger.totals()))
     });
     built.await.map(Json)
 }

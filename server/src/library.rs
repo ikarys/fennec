@@ -132,10 +132,7 @@ pub fn remove_project(app: &Fennec, project: &str) -> Result<()> {
         remove(app, &session.id)?;
     }
     servers::leave(app, project);
-    app.totals.change(|totals| {
-        totals.forget(project);
-        Ok(())
-    })?;
+    app.ledger.forget(project)?;
     arrange(app, |library| {
         library.forget_project(project);
         Ok(())

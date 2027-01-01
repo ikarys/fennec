@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::factory::{give, hire, post};
 use super::place::{Place, done};
+use crate::store::now;
 
 /// Says something in a conversation whose tokens then come to this.
 fn talk(place: &Place, id: &str, input: u64, output: u64) {
@@ -39,6 +40,10 @@ fn a_deleted_session_takes_nothing_away_and_the_next_turn_adds_only_itself() {
     let before = place.total();
     assert_eq!((before.input, before.output), (30, 12));
     assert!(before.agent > 0);
+    let lines = place.ledger();
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].at <= lines[1].at && now() - lines[1].at < 60.0);
+    assert!(lines[0].model.starts_with("Fennec:"), "{lines:?}");
 
     place.act(&two, "remove", &json!({}));
     assert_eq!(place.total(), before);
@@ -93,26 +98,28 @@ fn a_fork_does_not_count_what_it_comes_with() {
 }
 
 #[test]
-fn what_is_older_than_the_totals_is_counted_once() {
+fn what_is_older_than_the_ledger_is_counted_once() {
     let place = Place::new();
     let id = place.conversation("~/project");
     talk(&place, &id, 10, 5);
-    let mut took = 0;
+    let (mut took, mut at) = (0, 0.0);
     place.alter(&id, |c| {
         c.counted = None;
-        took = c.messages[1].took.unwrap().ms;
+        c.messages[1].at -= 86_400.0;
+        (took, at) = (c.messages[1].took.unwrap().ms, c.messages[1].at);
     });
-    fs::remove_file(place.copy(".", "totals.json")).unwrap();
+    fs::remove_file(place.copy(".", "ledger.jsonl")).unwrap();
 
     let place = place.restart();
     let caught = Spent {
         agent: took,
-        factory: 0,
-        user: 0,
         input: 10,
         output: 5,
+        ..Spent::default()
     };
     assert_eq!(place.total(), caught);
+    let line = &place.ledger()[0];
+    assert_eq!((line.at, line.model.as_str()), (at, ""));
     assert_eq!(place.restart().total(), caught);
 }
 

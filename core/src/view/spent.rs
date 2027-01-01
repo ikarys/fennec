@@ -50,24 +50,41 @@ pub enum Kind {
     Factory,
     /// Time of the user.
     You,
-    /// Tokens read.
+    /// Tokens read that the server still had.
+    Cached,
+    /// The other tokens read.
     Read,
     /// Tokens written.
     Written,
 }
 
+/// What a part is, its name, and how much of it there is.
+pub(super) type Amount = (Kind, &'static str, u64);
+
+/// The time that was spent, by whom.
+pub(super) fn time(spent: Spent) -> [Amount; 3] {
+    [
+        (Kind::Sessions, "Sessions", spent.agent),
+        (Kind::Factory, "Factory", spent.factory),
+        (Kind::You, "You", spent.user),
+    ]
+}
+
+/// The tokens that were spent, on what. A server that does not say what it reuses has all of them read.
+pub(super) fn tokens(spent: Spent) -> [Amount; 3] {
+    let cached = spent.reused.min(spent.input);
+    let read = if cached > 0 { "Read anew" } else { "Read" };
+    [
+        (Kind::Cached, "From cache", cached),
+        (Kind::Read, read, spent.input - cached),
+        (Kind::Written, "Written", spent.output),
+    ]
+}
+
 impl Bill {
     /// Tells a total.
     pub fn of(spent: Spent) -> Self {
-        let time = [
-            (Kind::Sessions, "Sessions", spent.agent),
-            (Kind::Factory, "Factory", spent.factory),
-            (Kind::You, "You", spent.user),
-        ];
-        let tokens = [
-            (Kind::Read, "Read", spent.input),
-            (Kind::Written, "Written", spent.output),
-        ];
+        let (time, tokens) = (time(spent), tokens(spent));
         let counts = [
             Count::of("Time", "clock", &time, minutes),
             Count::of("Tokens", "layers", &tokens, kilo),
@@ -89,7 +106,7 @@ impl Count {
     fn of(
         name: &'static str,
         icon: &'static str,
-        parts: &[(Kind, &'static str, u64)],
+        parts: &[Amount],
         say: fn(u64) -> String,
     ) -> Option<Self> {
         let all = parts
@@ -112,7 +129,7 @@ impl Count {
 }
 
 /// A time without its seconds, once there is a minute: they would only take room.
-fn minutes(ms: u64) -> String {
+pub(super) fn minutes(ms: u64) -> String {
     lasted(if ms < 60_000 {
         ms
     } else {
@@ -149,12 +166,14 @@ mod tests {
             user: 42_000,
             input: 295_300_000,
             output: 1_930_000,
+            told: 295_300_000,
+            reused: 289_000_000,
         };
         assert_eq!(
             told(spent),
             [
                 "Time 1 h 49 min, Sessions 8 min 8%, Factory 1 h 40 min 92%, You 42 s 1%",
-                "Tokens 297.2M, Read 295.3M 99%, Written 1.9M 1%"
+                "Tokens 297.2M, From cache 289.0M 97%, Read anew 6.3M 2%, Written 1.9M 1%"
             ]
         );
     }
@@ -171,6 +190,7 @@ mod tests {
         let absurd = Spent {
             input: u64::MAX,
             output: u64::MAX,
+            reused: u64::MAX,
             ..Spent::default()
         };
         assert_eq!(told(absurd).len(), 1);

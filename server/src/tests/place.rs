@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use fennec_core::context::{Kind, Part};
 use fennec_core::conversation::{Conversation, Role, Usage};
 use fennec_core::factory::team::Team;
-use fennec_core::spent::Spent;
+use fennec_core::spent::{Line, Spent};
 use fennec_core::step::{Detail, Form, Gave};
 use fennec_engine::protocol::Report;
 use serde_json::{Value, json};
@@ -359,9 +359,14 @@ impl Place {
     /// What is kept for the project of the test.
     pub fn total(&self) -> Spent {
         self.app
-            .totals
-            .read()
+            .ledger
+            .totals()
             .of(&self.project().display().to_string())
+    }
+
+    /// Every turn that was counted.
+    pub fn ledger(&self) -> Vec<Line> {
+        self.app.ledger.lines().unwrap()
     }
 
     /// Changes a conversation, whatever the interface allows.
