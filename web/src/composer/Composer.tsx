@@ -213,7 +213,7 @@ export function Composer(props: ComposerProps) {
             }}
           />
           <Button kind="icon" title="Add files or pictures" disabled={taking} onPress={() => picker.current?.click()}>
-            <Icon name="plus" />
+            <Icon name="clip" />
           </Button>
           {filing.length > 0 && <FilingMenu picks={filing} onPick={onFiling} />}
           {leave.length > 0 && <IconChoice icon="shield" lit label="Who allows the commands on your machine" picks={leave} onPick={onLeave} />}

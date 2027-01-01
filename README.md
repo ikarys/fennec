@@ -255,7 +255,7 @@ Point at a message, or reach it with Tab, to act on it:
 
 A message from before this existed, or a work of the factory, can only be copied.
 
-Add files with **+**, paste a picture in the line, or drop any file on it. A picture shows as a thumbnail that opens
+Add files with the paperclip, paste a picture in the line, or drop any file on it. A picture shows as a thumbnail that opens
 large, any other file by its name; the cross takes it off the message. A file can go without a word. Files are kept
 in `.fennec/` of the agent's copy, at most 25 MB each. The agent reads them before it answers, and sees a picture
 when its model can. Adding one before the first message starts the session.
