@@ -6,7 +6,14 @@ use crate::changes::Change;
 use crate::view::pick::Pick;
 
 /// Files that agents outside of the sandbox obey: the user always sees them first.
-const OBEYED: [&str; 3] = ["agents.md", "claude.md", ".claude"];
+const OBEYED: [&str; 6] = [
+    "agents.md",
+    "agents.override.md",
+    "claude.md",
+    ".claude",
+    ".codex",
+    "skill.md",
+];
 
 /// Who puts the files of a session in its folder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +59,8 @@ mod tests {
     fn what_other_agents_obey_always_waits() {
         let waits = |path: &str| waits_anyway(&Change::new(path, ChangeKind::Added));
         assert!(waits("AGENTS.md") && waits("a/Claude.md") && waits(".claude/commands/x.md"));
+        assert!(waits("AGENTS.override.md") && waits(".codex/config.toml"));
+        assert!(waits(".agents/skills/x/SKILL.md") && !waits(".agents/STATE.md"));
         assert!(!waits("agents.md.txt") && !waits("src/claude.rs"));
     }
 
