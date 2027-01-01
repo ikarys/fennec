@@ -32,7 +32,7 @@ pub fn post(place: &Place, path: &str, body: &Value) -> Value {
 }
 
 /// Gives a task on the project. Gives the id of its work.
-fn give(place: &Place, to: &str) -> String {
+pub fn give(place: &Place, to: &str) -> String {
     let given = json!({ "to": to, "project": place.project(), "text": "say two" });
     post(place, "tasks", &given)["work"]
         .as_str()
@@ -57,7 +57,7 @@ pub fn board(place: &Place) -> Vec<(String, Vec<String>)> {
 }
 
 /// Has the last agent wake up for something, on the project.
-fn awake(place: &Place, wake: Wake, may: Rights) -> String {
+pub fn awake(place: &Place, wake: Wake, may: Rights) -> String {
     let project = place.project().display().to_string();
     place.team(|team| {
         let agent = team.agents.last_mut().unwrap();
@@ -75,7 +75,7 @@ fn over(place: &Place, at: usize) -> Conversation {
 }
 
 /// Waits for something that is about to be true.
-fn soon(is: impl Fn() -> bool) {
+pub fn soon(is: impl Fn() -> bool) {
     let start = Instant::now();
     while !is() {
         assert!(start.elapsed() < Duration::from_secs(10), "it never came");
@@ -91,7 +91,7 @@ fn commit(place: &Place, name: &str) {
 }
 
 /// The next turn waits to be let go, then writes a file and answers.
-fn waits(place: &Place, path: &'static str, answer: String) -> Sender<()> {
+pub fn waits(place: &Place, path: &'static str, answer: String) -> Sender<()> {
     let (go, wait) = channel();
     place.does(move |work, _| {
         wait.recv().unwrap();

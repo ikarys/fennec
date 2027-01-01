@@ -357,7 +357,9 @@ A session can follow a workflow too: [how](#a-workflow-in-a-session).
 - **A workflow** is a drawing: who works after whom, and who gets back what is refused. Add yourself where you want to
   approve before it goes on. After two refusals the work calls you.
 - **A work** opens on the same page as a session: the chat, what stands now, the files, and where it is on its workflow.
-- Works go one at a time, after your sessions: there is one model.
+- Works go one at a time, after your sessions. Choose up to 8 at a time beside "Pause all": the plans of your sessions and
+  the works of the factory share these places, your sessions first. With one local model they share its speed. Two works
+  can be on the same project, each in its own copy: when both changed a file, the second one waits for you.
 - Your files do not change until you accept. The one exception for the factory is a right you give: an agent alone, with a proof
   command that passes, may commit by itself. A workflow never does.
 - An agent does not wake up again while a work of its own waits for you, and pauses after two failures in a row.

@@ -89,17 +89,29 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
     let _hold = app.store.hold(id, "Putting the files in place")?;
     let c = app.store.get(id)?;
     let folder = c.source.as_ref().map(PathBuf::from).ok_or(NO_FOLDER)?;
+    app.turns
+        .with(&folder, || put_in_place(app, &c, &folder, decision))
+}
+
+/// Puts the files of a conversation in its folder, where nobody else does meanwhile.
+fn put_in_place(
+    app: &Fennec,
+    c: &Conversation,
+    folder: &Path,
+    decision: &Decision,
+) -> Result<Accepted> {
+    let id = &c.id;
     let copies = app.store.copies(id);
     let wanted = select(&c.pending, decision.paths.as_deref())?;
     let paths: Vec<String> = wanted.iter().map(|change| change.path.clone()).collect();
     let commit = match &decision.commit {
-        Some(commit) => Some((ready(&folder, commit, &paths)?, commit)),
+        Some(commit) => Some((ready(folder, commit, &paths)?, commit)),
         None => None,
     };
-    fs::create_dir_all(&folder)?;
+    fs::create_dir_all(folder)?;
     let (free, conflicts): (Vec<&Change>, Vec<&Change>) = wanted
         .into_iter()
-        .partition(|change| !conflicts(&folder, &copies, change));
+        .partition(|change| !conflicts(folder, &copies, change));
     let mut done = Accepted {
         conflicts: names(&conflicts),
         ..Accepted::default()
@@ -113,7 +125,7 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
     let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S").to_string();
     let replaced = copies.replaced().join(stamp);
     for change in &free {
-        put(&folder, &copies, &replaced, change)?;
+        put(folder, &copies, &replaced, change)?;
     }
     done.applied = names(&free);
     if let Some((repo, commit)) = &commit {
@@ -124,7 +136,7 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
             Ok(name) => done.commit = Some(name),
             Err(error) => {
                 for change in &free {
-                    take_back(&folder, &copies, &replaced, change)?;
+                    take_back(folder, &copies, &replaced, change)?;
                 }
                 done = Accepted {
                     commit_error: error.to_string(),
@@ -134,12 +146,12 @@ pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
         }
     }
     if done.commit.is_some() {
-        after::committed(app, &c, true)?;
+        after::committed(app, c, true)?;
     }
     done.said = said(
         &done,
-        &c,
-        &folders::shown(&folder, &app.config.home),
+        c,
+        &folders::shown(folder, &app.config.home),
         decision,
     );
     let pending = copies.pending();

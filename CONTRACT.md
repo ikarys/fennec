@@ -98,6 +98,7 @@ of the factory. The shapes are in `web/src/api/factory-types.ts`.
 |---|---|
 | `GET /api/factory?agent=ID&flow=ID&task=ID` | The whole screen: the team, the workflows, the `board`, what `give` offers. The board has a shelf per project, then what agents do on their own, then what is done; each line is a `task`, or a work without one (""), with where it stands and what it `can` do. With `agent` or `flow`, its page and its works in their `lots` instead of the board; with `task`, the page of that task. With `columns=true`, `kanban` in place of the board: the columns, each card saying which ones it can go `to`, narrowed to one `project` by its key |
 | `POST /api/factory/halt {"on": bool}` | Pauses everything, or goes on. What runs ends its step first |
+| `POST /api/factory/at-once {"works": n}` | How many works can be under way at once, 1 to 8: the plans of the sessions and the works of the factory share these places. With fewer, what runs goes on. `at_once` of the screen has the choices |
 | `POST /api/factory/start-up {}` | Hires a ready team with two workflows. Refused when somebody is there |
 | `GET /api/factory/launch` | What a session can be left to: the `flows` of the user, and the `ready` ones they can add, with who each of them hires |
 | `POST /api/factory/ready {"id"}` | Adds a ready workflow, and hires who is missing. Returns its `{"id"}`. Refused when it is there |

@@ -1,6 +1,7 @@
 .factory__head {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 49px;
@@ -117,9 +118,5 @@
 @media (max-width: 720px) {
   .app__sessions.factory:not(.app__sessions--open) {
     grid-template: fit-content(42%) minmax(0, 1fr) / minmax(0, 1fr);
-  }
-
-  .factory__head {
-    flex-wrap: wrap;
   }
 }

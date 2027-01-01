@@ -170,6 +170,7 @@ export const makeFace = (id: string, name: string, role = ""): Face => ({ id, na
 /** The factory: only what matters in the test is given. */
 export const makeFactory = (changes: Partial<Factory> = {}): Factory => ({
   halted: false,
+  at_once: [1, 2].map((works) => ({ value: `${works}`, label: `${works} at a time`, on: works === 1, off_limits: false })),
   status: "The team is at rest",
   you: 0,
   blank: false,
