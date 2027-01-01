@@ -20,7 +20,14 @@ pub const MEMORY: &str = "/home/agent/engine";
 /// Where the engine finds what it is given for a turn, inside.
 pub const GIVEN: &str = "/opt/given";
 /// Parts of the Rust installation. The root of `~/.cargo` may hold a registry token.
-pub const RUST_PARTS: [&str; 3] = [".cargo/bin", ".cargo/registry", ".rustup"];
+pub const RUST_PARTS: [&str; 3] = [".cargo/bin", REGISTRY, ".rustup"];
+/// The crates cargo fetched.
+const REGISTRY: &str = ".cargo/registry";
+/// Where the ones of the user are shown, inside.
+const CRATES: &str = "/opt/crates";
+/// Runs before anything else when there are some: cargo can then fetch more, without writing among the user's.
+// ponytail: what is fetched is fetched again at the next turn. Keep it with the conversation if that gets slow.
+const SEED: &str = include_str!("../../assets/crates.sh");
 /// Drives a browser from the sandbox. Kept in JavaScript: so are Playwright and the steps the agent writes.
 const LOOK: &str = include_str!("../../assets/look.js");
 
@@ -31,6 +38,8 @@ pub struct Sandbox {
     mounts: Vec<(PathBuf, String)>,
     /// Where programs are looked for, inside.
     path: String,
+    /// The user has crates to share.
+    has_crates: bool,
     /// A browser is there to look at pages.
     has_browser: bool,
     /// Holds `look`, written out for the time of this process.
@@ -63,7 +72,12 @@ impl Sandbox {
             path.push("/opt/node/bin".to_owned());
         }
         for part in RUST_PARTS.iter().filter(|part| home.join(part).is_dir()) {
-            mounts.push((home.join(part), format!("{HOME}/{part}")));
+            let inside = if *part == REGISTRY {
+                CRATES.into()
+            } else {
+                format!("{HOME}/{part}")
+            };
+            mounts.push((home.join(part), inside));
         }
         path.push(format!("{HOME}/.cargo/bin"));
         let look = browser(home).map(|(shell, driver)| -> io::Result<TempDir> {
@@ -78,6 +92,7 @@ impl Sandbox {
         Ok(Self {
             mounts,
             path: path.join(":"),
+            has_crates: home.join(REGISTRY).is_dir(),
             has_browser: look.is_some(),
             _look: look.transpose()?,
         })
@@ -134,7 +149,10 @@ impl Sandbox {
                 "LOOK_BROWSER",
                 "/opt/browser/chrome-headless-shell",
             ])
-            .args(["--chdir", WORK, "--"]);
+            .args(["--setenv", "CRATES", CRATES, "--chdir", WORK, "--"]);
+        if self.has_crates {
+            command.args(["sh", "-c", SEED, "sh"]);
+        }
         command
     }
 }
@@ -312,6 +330,7 @@ mod tests {
     use super::*;
     use crate::engine::process;
     use crate::stop::Stop;
+    use crate::workspace::tree;
 
     #[test]
     fn a_copy_stands_beside_the_original_and_is_dropped() {
@@ -398,6 +417,42 @@ mod tests {
         );
         assert_eq!((ended.unwrap().code, said.as_str()), (Some(0), "done\n"));
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn cargo_writes_beside_the_crates_of_the_user_never_among_them() {
+        let (home, work) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let registry = home.path().join(REGISTRY);
+        for (path, text) in [
+            ("cache/one/a 1.crate", "a"),
+            ("src/one/a 1/lib.rs", "a"),
+            ("index/one/.cache/a", "a"),
+        ] {
+            let path = registry.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let does = "cd ~/.cargo/registry && cat 'cache/one/a 1.crate' 'src/one/a 1/lib.rs' index/one/.cache/a && \
+                    echo b > cache/one/b.crate && mkdir src/one/b && echo b > index/one/.cache/b && \
+                    ! (echo b > 'cache/one/a 1.crate') 2>/dev/null && echo \"$1\"";
+        let mut command = Sandbox::new(home.path())
+            .unwrap()
+            .command(work.path(), Mounts::default());
+        command.args(["bash", "-c", does, "bash", "two words"]);
+        let mut said = String::new();
+        let ended = process::run(
+            &mut command,
+            &mut |line| said += &line,
+            &Stop::default(),
+            Duration::from_secs(30),
+        );
+        assert_eq!(
+            (ended.unwrap().code, said.as_str()),
+            (Some(0), "aaatwo words\n")
+        );
+        assert_eq!(tree::files(&registry).len(), 3);
+        let kept = std::fs::read_to_string(registry.join("cache/one/a 1.crate"));
+        assert_eq!(kept.unwrap(), "a");
     }
 
     #[test]
