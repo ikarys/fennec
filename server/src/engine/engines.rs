@@ -86,6 +86,8 @@ impl Engine for Engines {
         let sum = |sum: Usage, one: Usage| Usage {
             input: sum.input + one.input,
             output: sum.output + one.output,
+            told: sum.told + one.told,
+            reused: sum.reused + one.reused,
             ..sum
         };
         let usage = all.reduce(sum)?;

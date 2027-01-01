@@ -122,6 +122,7 @@ fn answer(done: Completion) -> Answer {
         tokens: Tokens {
             read: done.prompt_tokens,
             written: done.completion_tokens,
+            reused: Some(done.cached_tokens),
         },
     }
 }

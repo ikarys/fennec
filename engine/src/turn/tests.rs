@@ -155,7 +155,10 @@ fn calls(arguments: &str) -> Result<Answer, Failure> {
 #[allow(clippy::unnecessary_wraps)]
 fn costs(answer: Result<Answer, Failure>, read: u64) -> Result<Answer, Failure> {
     answer.map(|answer| Answer {
-        tokens: Tokens { read, written: 0 },
+        tokens: Tokens {
+            read,
+            ..Tokens::default()
+        },
         ..answer
     })
 }
@@ -335,6 +338,26 @@ fn arguments_that_are_not_json_are_not_sent_back() {
         (sent(1), sent(3)),
         (json!("{}"), json!(r#"{"path":"a\nb"}"#))
     );
+}
+
+#[test]
+fn what_was_sent_is_sent_again_as_it_was_from_one_turn_to_the_next() {
+    let script = vec![
+        calls(r#"{"text": "b",  "a": 1}"#),
+        calls(r#"{"text":"c",}"#),
+        says("done"),
+        calls(r#"{"text": "d"}"#),
+        says("done again"),
+    ];
+    let mut place = Stage::new(script);
+    place.given = VecDeque::from([json!("in blue")]);
+    let (_, session) = place.run(None);
+    place.run(Some(session.id())).0.unwrap();
+    let asked = place.script.asked.borrow();
+    assert_eq!(asked.len(), 5);
+    for (before, after) in asked.iter().zip(asked.iter().skip(1)) {
+        assert!(after.starts_with(before), "{before:?}\n{after:?}");
+    }
 }
 
 #[test]

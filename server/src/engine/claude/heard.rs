@@ -363,5 +363,6 @@ fn spent(usage: &Value) -> Tokens {
     Tokens {
         read: read.into_iter().map(count).sum(),
         written: count("output_tokens"),
+        reused: Some(count("cache_read_input_tokens")),
     }
 }

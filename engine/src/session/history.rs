@@ -206,7 +206,7 @@ mod tests {
             calls: calls.iter().map(call).collect(),
             tokens: Tokens {
                 read: total,
-                written: 0,
+                ..Tokens::default()
             },
         }
     }

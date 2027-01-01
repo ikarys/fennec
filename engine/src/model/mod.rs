@@ -90,6 +90,9 @@ pub struct Tokens {
     pub read: u64,
     /// The answer, thoughts included.
     pub written: u64,
+    /// The part of the prompt the server did not read again. `None` in what was written before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reused: Option<u64>,
 }
 
 impl Tokens {

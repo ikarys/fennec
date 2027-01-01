@@ -49,7 +49,7 @@ export function ContextLine({ id, gauge, works, onCompact }: ContextLineProps) {
         onClick={() => setOpen(!open)}
       >
         <Level gauge={gauge} />
-        <span className="context__cost" title="Tokens read and written since the start of the session">
+        <span className="context__cost" title="Tokens read and written since the start of the session. Reused: what the model server had not to read again">
           {gauge.cost}
         </span>
         <Icon name="chevron" />

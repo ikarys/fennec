@@ -578,7 +578,7 @@ export interface Gauge {
   level: { used: number; tight: number; is_tight: boolean } | null;
   /** It is being summed up. */
   sums_up: boolean;
-  /** Tokens read and written since the start. */
+  /** Tokens read and written since the start, and the share the model server had not to read again when it says it. */
   cost: string;
 }
 

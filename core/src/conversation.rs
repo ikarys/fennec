@@ -145,6 +145,7 @@ impl Message {
 
 /// Tokens, as the engine counted them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Usage {
     /// Read since the start, side questions included.
     pub input: u64,
@@ -152,6 +153,10 @@ pub struct Usage {
     pub output: u64,
     /// Size of the last exchange.
     pub context: u64,
+    /// The part of `input` whose server was heard on what it reused.
+    pub told: u64,
+    /// The part of `told` that was not read again: the server still had it.
+    pub reused: u64,
 }
 
 /// What the agent proposes for the commit of the files that wait.
