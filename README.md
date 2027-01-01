@@ -15,7 +15,7 @@ openly: [VIBECODING.md](VIBECODING.md) says which ones and [VERIFICATION.md](VER
 ## Install
 
 Needed: Linux, `bwrap`, `git`, `rg` ([ripgrep](https://github.com/BurntSushi/ripgrep)) and a model
-server that speaks the OpenAI API.
+server that speaks the OpenAI API, or [Claude Code](#claude-code) with your own plan.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/ikarys/fennec/main/install.sh | sh
@@ -91,6 +91,23 @@ until then.
 - `FENNEC_IMAGE_MODEL`: the name of the model that makes pictures, on `/v1/images/generations`. To change a picture
   and keep the rest of it ("the same, but as a photo"), the agent starts from the picture itself, on `/v1/images/edits`:
   a server without that call only makes new ones, and the agent says so.
+
+### Claude Code
+
+A session can also be given to Claude Code, with the plan you already have. Install it yourself, then press "Log in" in
+Settings > Models: its own login runs there, in a terminal. That login is apart from the one you use elsewhere, and Fennec
+never reads it. Its models are then in the menus, with its name, and like the ones of the Internet they are never taken
+without you: what you ask and the files it reads go to Anthropic.
+
+It works as Fennec's own engine does: on the copy, in the sandbox, with the same review, commit and way back. You can go
+from one of its models to a local one and back in the same session. What changes:
+
+- Your own settings, hooks, servers and sessions of Claude Code are not used, nor the ones of the repository. It gets the
+  `AGENTS.md` of the project, your skills and your MCP tools from Fennec.
+- It cannot make pictures.
+- Its limits are the ones of your plan, and what it says when one is reached is shown as it is.
+
+Tested with version 2.1.354.
 
 ## The flow
 
@@ -218,6 +235,7 @@ them. An agent of the factory has its own, on its page.
 
 - The models are the ones of your [model servers](#the-model-servers). Without a choice, the one that is loaded answers,
   else the first.
+- The ones of [Claude Code](#claude-code) carry its name. When you are logged out of it, the session says so at once.
 - A model that is not loaded is loaded when its turn comes, not when you pick it. The page says so, when its server tells.
 - When the server of the model you chose stops, Fennec waits for it: no other model answers in its place.
 - The efforts are the ones its server tells, else the ones the model really tells apart, known once it has been loaded a
@@ -245,7 +263,7 @@ computer), the size of everything, the font of the text and the font of the code
 
 The rest is kept by Fennec, in its data folder:
 
-- **Models** (`models.json`): the providers to ask, with their keys, which models the menus offer, the name of each and
+- **Models** (`models.json`): the agents to log in to, the providers to ask, with their keys, which models the menus offer, the name of each and
   how many tokens it holds, the ones added by hand, the one that makes pictures, and what new sessions start with.
   What is picked here wins over `FENNEC_IMAGE_MODEL` and `FENNEC_CONTEXT`. The servers of `FENNEC_MODEL_URL` stay.
 - **Skills** (`skills.json`): the ones the agent is not told of. `/NAME` still calls them. The screen says what the
