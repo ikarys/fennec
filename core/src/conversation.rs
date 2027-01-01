@@ -19,6 +19,7 @@ use crate::reading::Reading;
 use crate::reply;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
 use crate::rewind::Mark;
+use crate::spent::Counted;
 use crate::step::{Step, Took};
 use crate::text::{complaint, shorten};
 use crate::waiting::Waiting;
@@ -280,6 +281,9 @@ pub struct Conversation {
     /// Tokens, absent until the engine answered once.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage: Option<Usage>,
+    /// What of it is in the total of its project. `None` until a turn ended.
+    #[serde(rename = "_counted", skip_serializing_if = "Option::is_none")]
+    pub counted: Option<Counted>,
     /// Proposed commit for the files that wait.
     pub proposal: Option<Proposal>,
     /// A proved work is accepted and committed without asking.

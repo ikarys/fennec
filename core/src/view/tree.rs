@@ -7,9 +7,11 @@ use serde::Serialize;
 
 use crate::conversation::Conversation;
 use crate::library::Library;
+use crate::spent::Totals;
 use crate::view::care::Leaving;
 use crate::view::entry::{Entry, NO_FOLDER, Project, key_of, urgency};
 use crate::view::search::Search;
+use crate::view::spent::Bill;
 use crate::view::standing::Bucket;
 
 /// Every project, with what it holds.
@@ -45,6 +47,8 @@ pub struct Branch {
     pub leaving: Leaving,
     /// What it holds, groups included.
     pub holds: Holds,
+    /// What it took since it is there, deleted sessions and works of the factory included, for who can tell.
+    pub spent: Bill,
     /// Its groups, in the order they were made.
     pub groups: Vec<Group>,
     /// Its sessions that are in no group, the last to speak first.
@@ -190,6 +194,15 @@ impl Tree {
             projects,
         }
     }
+
+    /// Says what each project took.
+    #[must_use]
+    pub fn with_spent(mut self, totals: &Totals) -> Self {
+        for branch in &mut self.projects {
+            branch.spent = Bill::of(totals.of(&branch.project.key));
+        }
+        self
+    }
 }
 
 impl Branch {
@@ -222,6 +235,7 @@ impl Branch {
             leaving,
             project,
             holds,
+            spent: Bill::default(),
             groups,
             sessions: Stem::all(sessions, library),
         }

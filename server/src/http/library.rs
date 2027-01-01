@@ -66,11 +66,12 @@ pub struct Named {
 pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<Tree>> {
     let built = blocking(app, move |app| {
         let search = days::read(search, &jiff::Zoned::now());
-        Ok(Tree {
+        let tree = Tree {
             serving: app.apps.running(),
             works: calls(&app.tasks.read(), &app.store.works()),
             ..Tree::of(&app.store.sessions(), &app.library.read(), &search)
-        })
+        };
+        Ok(tree.with_spent(&app.totals.read()))
     });
     built.await.map(Json)
 }

@@ -9,6 +9,7 @@ import { ProjectMark } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
 import { NameField } from "../ui/NameField";
 import { BranchLine, Sum } from "./BranchLine";
+import { SpentButton } from "./SpentButton";
 import { Leaf } from "./Leaf";
 import { useDrag } from "./useDrag";
 import type { Folds } from "./useFolds";
@@ -171,13 +172,14 @@ export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, on
 
   if (tree.projects.length === 0) return <p className="tree__empty">{tree.empty}</p>;
   return tree.projects.map((branch) => {
-    const { key, folder, label, mark, pinned, leaving, holds, groups, sessions } = branch;
+    const { key, folder, label, mark, pinned, leaving, holds, spent, groups, sessions } = branch;
     const open = tree.narrowed || !folds.has(key);
     return (
       <section key={key} className="tree__project" data-hue={mark.hue} aria-label={label} {...drag.zone(key, "")}>
         <BranchLine
           open={open}
           holds={holds}
+          first={spent.counts.length > 0 ? <SpentButton project={label} spent={spent} /> : undefined}
           title={`${folder || label}\nDrag it, or Alt with an arrow, to move it`}
           onFold={() => folds.fold(key)}
           onKeyDown={shift(key)}

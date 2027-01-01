@@ -13,6 +13,8 @@ export interface BranchLineProps {
   onFold: () => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   title?: string;
+  /** A button of its own, before the others: the last one removes. */
+  first?: ReactNode;
   /** What lets it be moved. */
   handle?: ComponentProps<"button">;
 }
@@ -28,13 +30,14 @@ export function Sum({ holds }: { holds: Holds }) {
 }
 
 /** A line that folds. What waits inside shows only once it is folded: open, the lines under it say it. */
-export function BranchLine({ open, holds, acts, children, onFold, onKeyDown, title, handle }: BranchLineProps) {
+export function BranchLine({ open, holds, acts, children, onFold, onKeyDown, title, first, handle }: BranchLineProps) {
   return (
     <div className="tree__head">
       <button type="button" className="tree__fold" aria-expanded={open} title={title} onClick={onFold} onKeyDown={onKeyDown} {...handle}>
         <Icon name="chevron" />
         {children}
       </button>
+      {first}
       <Acts acts={acts} />
       {!open && <Sum holds={holds} />}
     </div>
