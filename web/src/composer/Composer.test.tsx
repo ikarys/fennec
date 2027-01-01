@@ -133,8 +133,8 @@ test("what waits can be changed in the line, or removed, unless it was read", as
   expect(screen.getAllByText("read after this step")).toHaveLength(1);
   const press = (name: RegExp, at: number) => act(async () => fireEvent.click(screen.getAllByRole("button", { name })[at]!));
   // Only the one that is not on its way already can be sent now.
-  expect(screen.getAllByRole("button", { name: /send this now/ })).toHaveLength(1);
-  await press(/send this now/, 0);
+  expect(screen.getAllByRole("button", { name: /Send now/ })).toHaveLength(1);
+  await press(/Send now/, 0);
   expect(onHurry.mock.calls).toEqual([[2]]);
   fireEvent.change(field, { target: { value: "please" } });
   await press(/change it/, 0);

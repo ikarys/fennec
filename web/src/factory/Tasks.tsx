@@ -70,7 +70,7 @@ export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, o
         )}
         {factory.kanban !== null && (
           <span ref={columnButton}>
-            <Button kind="quiet" title="Add a column: what you drop there goes to who you pick" onPress={() => void (columnButton.current && onTakers(null, columnButton.current))}>
+            <Button kind="quiet" title="Add a column" onPress={() => void (columnButton.current && onTakers(null, columnButton.current))}>
               <Icon name="plus" />
               Column
             </Button>

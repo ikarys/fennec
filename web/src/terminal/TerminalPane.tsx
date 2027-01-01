@@ -20,7 +20,7 @@ export function TerminalPane({ session, asked, onClose }: TerminalPaneProps) {
         <Icon name="terminal" />
         <h3>Terminal</h3>
         <p>your machine, your rights: the agent does not see it</p>
-        <Button kind="icon" title="Hide the terminal, what runs goes on" onPress={onClose}>
+        <Button kind="icon" title="Hide terminal" onPress={onClose}>
           <Icon name="close" />
         </Button>
       </header>
