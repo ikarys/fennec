@@ -203,14 +203,15 @@ The agent works in a sandbox. For what only your machine can do, there are two w
 
 - **It asks.** The exact command shows above the line. Run lets it go, in your folder and with your rights, and the
   agent reads the result. Refuse tells the agent no.
-  Tick *Do not ask again in this session, unless it is risky* and commands run behind a fence from then on: they read
-  your files, and change or delete those of your folder. The network, services, Docker, commits and files elsewhere are
-  still asked, and your secrets stay hidden. A shield in the line shows it is on, and turns it off. You can also allow
-  one risky command, to the letter, until the session ends; not when it uses a file the agent can change. Tick *Do not
-  ask again for this command, whatever its arguments* and the same programs run again without a card, their arguments
-  free: not when an argument can hide a program, such as a shell, a substitution or a file of the agent. Tick *Do not
-  ask again for any command* and every command runs for the session, even a risky one; a password still goes to the
-  terminal, and a server is still asked. Asking again in the line takes every one of these back.
+  Choose *Session, except risky* in the “Don’t ask again for” dropdown and commands run behind a fence from then
+  on: they read your files, and change or delete those of your folder. The network, services, Docker, commits
+  and files elsewhere are still asked, and your secrets stay hidden. A shield in the line shows it is on, and
+  turns it off. You can also allow one risky command, to the letter, until the session ends; not when it uses
+  a file the agent can change. Choose *This command, any arguments* and the same programs run again without a
+  card, their arguments free: not when an argument can hide a program, such as a shell, a substitution or a
+  file of the agent. Choose *All commands* and every command runs for the session, even a risky one; a password
+  still goes to the terminal, and a server is still asked. Asking again in the line takes every one of these
+  back.
 - **▶ on a block of commands** opens a terminal on the right and runs it there. The agent does not see this terminal.
   A command with `sudo` only goes there: you type your password in it, and Fennec keeps nothing of what is typed.
 

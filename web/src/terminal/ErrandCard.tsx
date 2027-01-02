@@ -19,12 +19,12 @@ export interface ErrandCardProps {
 export function ErrandCard({ errand, onWord }: ErrandCardProps) {
   const { command, why, by_hand, repeats, programs, all, fences, server } = errand;
   const [scope, setScope] = useState<Word | undefined>(undefined);
-  // One scope at a time: the widest the user ticked is the one Run gives. The server refuses one it did not offer.
-  const offered: { word: Word; label: string; title?: string }[] = [];
-  if (repeats) offered.push({ word: "session", label: "Do not ask again for this exact command in this session" });
-  if (programs) offered.push({ word: "programs", label: "Do not ask again for this command, whatever its arguments, in this session" });
-  if (fences) offered.push({ word: "fence", label: "Do not ask again in this session, unless it is risky", title: FENCED });
-  if (all) offered.push({ word: "all", label: "Do not ask again for any command in this session" });
+  // One scope at a time, from the dropdown. The server refuses one it did not offer.
+  const offered: { word: Word; label: string }[] = [];
+  if (repeats) offered.push({ word: "session", label: "This exact command" });
+  if (programs) offered.push({ word: "programs", label: "This command, any arguments" });
+  if (fences) offered.push({ word: "fence", label: "Session, except risky" });
+  if (all) offered.push({ word: "all", label: "All commands" });
   return (
     <section className="errand" aria-label="Command to allow">
       <p className="errand__why">
@@ -50,12 +50,24 @@ export function ErrandCard({ errand, onWord }: ErrandCardProps) {
           <Icon name="close" />
           Refuse
         </Button>
-        {offered.map(({ word, label, title }) => (
-          <label key={word} title={title}>
-            <input type="checkbox" checked={scope === word} onChange={(event) => setScope(event.target.checked ? word : undefined)} />
-            {label}
-          </label>
-        ))}
+        {offered.length > 0 && (
+          <span className="errand__scope">
+            <span>Don't ask again for</span>
+            <select
+              aria-label="Don't ask again for"
+              value={scope ?? ""}
+              onChange={(event) => setScope(event.target.value === "" ? undefined : (event.target.value as Word))}
+            >
+              <option value="">Once only</option>
+              {offered.map(({ word, label }) => (
+                <option key={word} value={word}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {scope === "fence" && <span className="errand__fence">{FENCED}</span>}
+          </span>
+        )}
         {server !== "" && <span>It goes on until you stop it. You find it again under ▶, at the top of the session.</span>}
         {by_hand && <span>It asks for your password: only the terminal can take it.</span>}
       </div>

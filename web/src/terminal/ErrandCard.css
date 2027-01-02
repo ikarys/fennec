@@ -46,8 +46,13 @@
   font-size: 13.5px;
 }
 
-.errand__acts label {
+.errand__scope {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.errand__fence {
+  flex-basis: 100%;
 }
