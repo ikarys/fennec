@@ -15,7 +15,9 @@ function show(care: Partial<Care> = {}) {
       tree={makeTree([makeBranch("shop", [entry])])}
       folds={{ has: () => false, fold: () => undefined, foldAll: () => undefined }}
       current={null}
+      other={null}
       onOpen={vi.fn<() => void>()}
+      onBeside={vi.fn<() => void>()}
       onNew={vi.fn<() => void>()}
       onArrange={nothing}
       onName={nothing}

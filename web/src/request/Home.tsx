@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Entry, Recent, Tone } from "../api/types";
+import { CloseSide } from "../split/CloseSide";
 import type { Place } from "../tree/SessionTree";
 import { ProjectMark } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
@@ -25,6 +26,8 @@ export interface HomeProps {
   onNewProject: () => void;
   /** Opens a session. */
   onOpen: (id: string) => void;
+  /** Gives its room to the session beside. Absent when it is alone. */
+  onClose?: () => void;
 }
 
 /** Props for {@link Row}. */
@@ -87,12 +90,17 @@ function Sessions({ name, sessions, onOpen }: SessionsProps) {
 }
 
 /** A new request: where it goes, and what waits for the user meanwhile. */
-export function Home({ place, recent, waiting, lately, onPlace, onPick, onNewProject, onOpen }: HomeProps) {
+export function Home({ place, recent, waiting, lately, onPlace, onPick, onNewProject, onOpen, onClose }: HomeProps) {
   const { folder, label, group } = place;
   const known = recent.find((one) => one.folder === folder || one.path === folder);
   return (
     <section className="home">
       <h2>New request</h2>
+      {onClose !== undefined && (
+        <span className="home__close">
+          <CloseSide onClose={onClose} />
+        </span>
+      )}
       <p className="home__lede">
         Say what you want below. Fennec works on a private copy: your files change only when you accept.
         {group !== "" && ` It will be kept in ${group}.`}

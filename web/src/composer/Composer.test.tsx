@@ -28,6 +28,7 @@ const setup = (changes: Partial<ComposerState> = {}, sent = true, brain: Brain |
   render(
     <Composer
       place="c_0a"
+      side=""
       here={here}
       state={{ ...state, ...changes }}
       brain={brain}
@@ -220,6 +221,7 @@ test("what is typed stays in its session, through a reload too", async () => {
   const line = (place: string) => (
     <Composer
       place={place}
+      side=""
       here={here}
       state={state}
       brain={null}
@@ -384,11 +386,13 @@ test("the word that calls something is set apart, wherever the caret is, and wor
 test("a passage to answer is added under what is typed, as a quote", () => {
   const { field } = setup();
   fireEvent.change(field, { target: { value: "First" } });
-  act(() => quote("Keep the sort by date?\nOr drop it?"));
+  act(() => quote("Keep the sort by date?\nOr drop it?", "c_0a"));
   expect(field.value).toBe("First\n\n> Keep the sort by date?\n> Or drop it?\n");
   expect(document.activeElement).toBe(field);
   fireEvent.change(field, { target: { value: "" } });
-  act(() => quote(" alone "));
+  act(() => quote("said in the one beside", "c_0b"));
+  expect(field.value).toBe("");
+  act(() => quote(" alone ", "c_0a"));
   expect(field.value).toBe("> alone\n");
   fireEvent.change(field, { target: { value: "" } });
 });

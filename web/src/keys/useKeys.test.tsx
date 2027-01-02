@@ -3,14 +3,22 @@ import { expect, test, vi } from "vitest";
 import { useKeys } from "./useKeys";
 import type { KeyActions } from "./useKeys";
 
-const actions = { move: vi.fn<KeyActions["move"]>(), start: vi.fn<() => void>(), keys: vi.fn<() => void>(), find: vi.fn<() => void>() };
+const actions = { move: vi.fn<KeyActions["move"]>(), start: vi.fn<() => void>(), keys: vi.fn<() => void>(), find: vi.fn<() => void>(), turn: vi.fn<KeyActions["turn"]>(() => true) };
 const accept = vi.fn<() => void>();
 const show = vi.fn<() => void>();
+/** At the side the user is not in. */
+const aside = vi.fn<() => void>();
 
 function Page() {
   useKeys(actions);
   return (
     <>
+      <div data-off="">
+        <textarea className="composer__input" />
+        <button type="button" data-hot="p" onClick={aside}>
+          Page of the other side
+        </button>
+      </div>
       <textarea className="composer__input" />
       <button type="button" data-hot="a" data-arm onClick={accept}>
         Accept
@@ -37,8 +45,9 @@ test("letters act out of a field, and are text inside", () => {
   render(<Page />);
   press("p");
   expect(show).toHaveBeenCalledOnce();
+  expect(aside, "the user is not at that side").not.toHaveBeenCalled();
   press("i");
-  expect(document.activeElement?.className).toBe("composer__input");
+  expect(document.activeElement).toBe(screen.getAllByRole("textbox")[1]);
   press("n");
   expect(actions.start).not.toHaveBeenCalled();
   press("Escape");
@@ -72,7 +81,8 @@ test("nothing acts behind an open window", () => {
 
 test("a slash goes to the line, and is typed there when it is empty", () => {
   render(<Page />);
-  const line = screen.getByRole<HTMLTextAreaElement>("textbox");
+  const [aside, line] = screen.getAllByRole<HTMLTextAreaElement>("textbox") as [HTMLTextAreaElement, HTMLTextAreaElement];
+  aside.value = "typed at the other side";
   // `false` when the browser is kept from typing it.
   expect(press("/")).toBe(true);
   expect(document.activeElement).toBe(line);

@@ -4,6 +4,7 @@ import type { Arrangement } from "../api/client";
 import type { Branch, Entry, Group, Stem, Tree } from "../api/types";
 import { SessionActs } from "../care/SessionActs";
 import type { Keep } from "../care/SessionActs";
+import { Acts } from "../ui/Acts";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ProjectMark } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
@@ -30,8 +31,12 @@ export interface SessionTreeProps {
   folds: Folds;
   /** The open session. */
   current: string | null;
+  /** The one at the side the user is not in, `null` without any. */
+  other: { id: string; at: "left" | "right" } | null;
   /** Opens a session, at a message when words were found there. */
   onOpen: (id: string, at?: number) => void;
+  /** Opens a session beside the open one. */
+  onBeside: (id: string) => void;
   onNew: (place: Place) => void;
   onArrange: (what: Arrangement, body: object) => Promise<unknown>;
   /** The same for a name being typed. A refusal is thrown: its field shows it. */
@@ -47,7 +52,7 @@ export interface SessionTreeProps {
 }
 
 /** The sessions under their project, in the groups the user made. Everything the mouse moves, the keyboard does too. */
-export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, onName, onRemove, onFile, onUnder, keep }: SessionTreeProps) {
+export function SessionTree({ tree, folds, current, other, onOpen, onBeside, onNew, onArrange, onName, onRemove, onFile, onUnder, keep }: SessionTreeProps) {
   const [naming, setNaming] = useState<{ project: string; was: string } | null>(null);
   /** The session whose name is being typed. */
   const [titling, setTitling] = useState("");
@@ -84,13 +89,16 @@ export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, on
         <Leaf
           entry={entry}
           current={id === current}
+          beside={id === other?.id ? other.at : null}
           serves={id === tree.serving}
           onOpen={onOpen}
+          onBeside={onBeside}
           handle={drag.handle({ project, session: id, heads })}
         >
           {sum}
         </Leaf>
         <span className="leafline__acts">
+          <Acts acts={[{ icon: "split", label: "Open beside", onPress: () => onBeside(id) }]} />
           <SessionActs id={id} title={title} care={care} keep={keep} onRename={() => setTitling(id)} />
         </span>
       </div>
@@ -125,13 +133,13 @@ export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, on
         </li>
       );
     });
-  /** The sessions of a branch. The old ones are folded under the others, but for the open one. */
+  /** The sessions of a branch. The old ones are folded under the others, but for the ones on the screen. */
   const stems = (project: string, group: string, sessions: Stem[]) => {
     const old = sessions.filter(({ older }) => older);
     // The other way round: these start folded, and what is kept is that they were opened.
     const path = `${project}\n${group}\nolder`;
     const open = folds.has(path);
-    const isHere = ({ id, under }: Stem): boolean => [id, ...under.map((entry) => entry.id)].some((one) => one === current);
+    const isHere = ({ id, under }: Stem): boolean => [id, ...under.map((entry) => entry.id)].some((one) => one === current || one === other?.id);
     return (
       <>
         {stemsOf(project, group, sessions.filter(({ older }) => !older))}

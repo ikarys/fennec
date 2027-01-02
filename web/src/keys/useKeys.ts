@@ -9,16 +9,21 @@ export interface KeyActions {
   find: () => void;
   /** Shows every key. */
   keys: () => void;
+  /** Goes to the other side. Whether there is one. */
+  turn: () => boolean;
 }
+
+/** What a key can act on: not what is hidden, kept for later, nor the side the user is not in. */
+const inReach = (one: HTMLElement): boolean => one.closest("[hidden], [data-off]") === null;
 
 /** After a key that does nothing, letters are ignored for this long: it is text typed outside of a field. */
 const STRAY = 800;
 
 /** Puts the cursor where the user writes: the request of a prepared session, else the line. */
 export const write = (): void => {
-  // Several screens have a line: only one is shown.
+  // Several screens have a line, and each side.
   const lines = [...document.querySelectorAll<HTMLElement>("#request, .composer__input")];
-  lines.find((line) => line.closest("[hidden]") === null)?.focus();
+  lines.find(inReach)?.focus();
 };
 
 /** Goes to the line. Whether `/` belongs there: it starts a command, where nothing is written. */
@@ -90,12 +95,13 @@ export function useKeys(actions: KeyActions): void {
 }
 
 /** Does what a letter means here. Returns whether it meant something. */
-function letter(key: string, { move, start, keys }: KeyActions): boolean {
+function letter(key: string, { move, start, keys, turn }: KeyActions): boolean {
   if (key === "j") move(1);
   else if (key === "k") move(-1);
   else if (key === "i") write();
   else if (key === "n") start();
   else if (key === "?") keys();
+  else if (key === "o") return turn();
   else return hot(key) || (key === "e" && answer());
   return true;
 }
@@ -103,8 +109,7 @@ function letter(key: string, { move, start, keys }: KeyActions): boolean {
 /** Presses the button of this key, or only selects it when it needs a confirmation and the user is not `sure`. */
 function hot(key: string, sure = false): boolean {
   const buttons = [...document.querySelectorAll<HTMLElement>(`[data-hot="${CSS.escape(key)}"]:enabled`)];
-  // What is hidden is kept for later: a key never acts on it.
-  const button = buttons.find((one) => one.closest("[hidden]") === null);
+  const button = buttons.find(inReach);
   if (button === undefined) return false;
   // Who is writing goes on writing.
   if (!sure) button.focus();
@@ -114,7 +119,7 @@ function hot(key: string, sure = false): boolean {
 
 /** Goes to the first question. */
 function answer(): boolean {
-  const field = document.querySelector<HTMLInputElement>(".question input");
+  const field = [...document.querySelectorAll<HTMLInputElement>(".question input")].find(inReach);
   field?.focus();
-  return field !== null;
+  return field !== undefined;
 }

@@ -37,6 +37,6 @@ test("a passage selected in the log is handed to the line, and only there", asyn
   expect(screen.queryByRole("button")).toBeNull();
   select("in");
   await act(async () => fireEvent.click(screen.getByRole("button", { name: /Reply/ })));
-  expect(quote).toHaveBeenCalledWith("Keep the sort by date?");
+  expect(quote).toHaveBeenCalledWith("Keep the sort by date?", "");
   expect(screen.queryByRole("button")).toBeNull();
 });

@@ -1,15 +1,10 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import * as api from "../api/client";
-import type { ComposerState, Item } from "../api/types";
 import type { Keep } from "../care/SessionActs";
-import { Composer } from "../composer/Composer";
 import { FactoryScreen } from "../factory/FactoryScreen";
 import { QuickNote } from "../factory/QuickNote";
 import { InsightScreen } from "../insight/InsightScreen";
-import { ItemPage } from "../item/ItemPage";
-import type { ItemPageProps } from "../item/ItemPage";
-import { Hint } from "../keys/Hint";
 import { KeysDialog } from "../keys/KeysDialog";
 import { ModelLine } from "../keys/ModelLine";
 import { Palette } from "../keys/Palette";
@@ -19,67 +14,41 @@ import { UsageScreen } from "../profile/UsageScreen";
 import { Home } from "../request/Home";
 import { NewProjectDialog } from "../request/NewProjectDialog";
 import { NewRequestDialog } from "../request/NewRequestDialog";
+import { SessionLine } from "../session/SessionLine";
+import { SessionPage } from "../session/SessionPage";
+import { useShell } from "../session/useShell";
 import { SettingsScreen } from "../settings/SettingsScreen";
+import { Panes } from "../split/Panes";
 import { SessionTree } from "../tree/SessionTree";
 import type { Place } from "../tree/SessionTree";
 import { Side } from "../tree/Side";
 import { useFolds } from "../tree/useFolds";
-import { RunContext } from "../ui/CodeBlock";
 import { useFlag } from "../ui/useFlag";
 import { Icon } from "../ui/Icon";
 import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
-import { open, openFactory, openScreen, useFactoryAddress, useScreenAddress } from "./useAddress";
+import { close, here, open, openBeside, openFactory, openScreen, openSessions, turnTo, useDesk, useFactoryAddress, useScreenAddress } from "./useAddress";
+import type { Conversation } from "./useConversation";
 import { useFennec } from "./useFennec";
 import { useFiling } from "./useFiling";
 import { useHost } from "./useHost";
 import { useSeen } from "./useSeen";
 import "./App.css";
 
-/** Read once it is wanted: it weighs as much as the rest of the page. */
-const TerminalPane = lazy(() => import("../terminal/TerminalPane").then((all) => ({ default: all.TerminalPane })));
-const ServerPane = lazy(() => import("../servers/ServerPane").then((all) => ({ default: all.ServerPane })));
-
-/** What is shown beside a session. */
-interface Shell {
-  /** Which session, `null` for nothing. */
-  of: string | null;
-  /** The server whose output it is, `null` for anything else. */
-  server: number | null;
-  /** The file that is looked at, "" for none yet. `null` when it is not the preview. */
-  path: string | null;
-  /** It is the files of the session. */
-  files?: boolean;
-  /** How many times it was asked for. */
-  asked: number;
-}
-
-const HIDDEN: Shell = { of: null, server: null, path: null, asked: 0 };
-
 /** Name under which the last picked folder is remembered. */
 const LAST_FOLDER = "lastFolder";
+
+/** Width from which two sides are shown together, as in `Panes.css`. */
+const ROOM_FOR_TWO = "(min-width: 1001px)";
 
 /** A new request that works on no file. */
 const NOWHERE: Place = { folder: "", label: "", group: "" };
 
-/** The line for a new request: nothing runs. */
-const FRESH: ComposerState = {
-  placeholder: "Say what you want",
-  next: "",
-  next_files: [],
-  leave: "",
-  can_hurry: false,
-  waiting: [],
-  can_stop: false,
-  can_hand_over: true,
-  wants_words: true,
-  unfinished: "",
-};
-
 /** The whole page. */
 export function App() {
   const fennec = useFennec();
-  const { tree, id, item, act, attempt } = fennec;
+  const { tree, sides, front } = fennec;
+  const { id, item, attempt } = front;
   const factoryAt = useFactoryAddress();
   /** A screen over the others. */
   const over = useScreenAddress()?.screen;
@@ -87,10 +56,7 @@ export function App() {
   const work = item !== null && item.id === id && item.factory ? item : null;
   const session = work === null && factoryAt === null ? id : null;
   const screen: Screen = over ?? (work !== null || factoryAt !== null ? "factory" : "sessions");
-  /** The session to go back to. */
-  const left = useRef<string | null>(null);
-  if (screen === "sessions" && (id === null || item?.id === id)) left.current = id;
-  useSeen(item, screen === "sessions" && item?.id === session);
+  useDesk(screen === "sessions" && (id === null || item?.id === id));
   const [folded, fold] = useFlag("sideFolded");
   const folds = useFolds();
   const [linked, link] = useFlag("linkedPictures");
@@ -101,15 +67,24 @@ export function App() {
   const [finding, setFinding] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
   /** Who will put the files of a new request in its folder. */
-  const filing = useFiling(place.folder, id === null);
+  const asking = sides.some(({ talk }) => talk.id === null);
+  const filing = useFiling(place.folder, asking);
   /** Who will answer it. */
-  const next = useHost(id === null);
-  const fresh = { folder: place.folder, group: place.group, filing: filing.chosen, agent: next.chosen };
+  const next = useHost(asking);
+  const fresh = {
+    start: { folder: place.folder, group: place.group, filing: filing.chosen, agent: next.chosen },
+    filing,
+    host: next,
+    brain: fennec.brain,
+  };
   /** The message to open a session at: where the words looked for were found. */
   const [aim, setAim] = useState<{ id: string; at: number } | null>(null);
-  const [shell, setShell] = useState<Shell>(HIDDEN);
-  /** Where the page of the session draws its preview, beside it. */
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const shell = useShell();
+  const other = sides.find(({ on }) => !on)?.talk ?? null;
+  const reads = screen === "sessions";
+  useSeen(item, reads && item?.id === session);
+  // Out of sight on a narrow page, or under what stands beside the one in front.
+  useSeen(other?.item ?? null, reads && other?.item?.id === other?.id && !shell.isFor(id, item) && window.matchMedia(ROOM_FOR_TWO).matches);
   const openAt = (id: string, at?: number): void => {
     setAim(at === undefined ? null : { id, at });
     open(id);
@@ -127,13 +102,22 @@ export function App() {
   const startHere = (): void => start(item === null ? place : { ...item.project, group: "" });
   const move = (step: 1 | -1): void => {
     if (screen !== "sessions") return;
-    // Only what is shown: folded branches are skipped. The address is ahead of the page: two quick presses move twice.
-    const lines = [...document.querySelectorAll<HTMLElement>(".leaf")].map((line) => line.dataset);
-    const now = lines.findIndex(({ id }) => id === window.location.hash.slice(1));
+    // Only what is shown: folded branches are skipped, and the other side is stepped over. The address is ahead of the page:
+    // two quick presses move twice.
+    const lines = [...document.querySelectorAll<HTMLElement>(".leaf:not([data-beside])")].map((line) => line.dataset);
+    const open = here();
+    const now = lines.findIndex(({ id }) => id === open);
     const next = lines[now < 0 ? (step > 0 ? 0 : lines.length - 1) : Math.max(0, Math.min(lines.length - 1, now + step))];
     if (next?.id !== undefined) openAt(next.id, next.at === undefined ? undefined : Number(next.at));
   };
-  useKeys({ move, start: startHere, keys: () => setHelping(true), find: () => setFinding(true) });
+  const turn = (): boolean => {
+    if (!reads || other === null) return false;
+    // Enter would press what is left there.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    turnTo(other.id ?? "");
+    return true;
+  };
+  useKeys({ move, turn, start: startHere, keys: () => setHelping(true), find: () => setFinding(true) });
 
   useEffect(() => {
     document.title = item?.title || "Fennec";
@@ -148,7 +132,7 @@ export function App() {
     if (to === "factory") openFactory();
     else if (to !== "sessions") to !== screen && openScreen(to);
     else if (screen === "sessions") fold();
-    else open(left.current);
+    else openSessions();
   };
 
   const deeds: Deed[] = [
@@ -167,90 +151,45 @@ export function App() {
     remove: (one) =>
       attempt(async () => {
         await api.act(one, "remove");
-        if (one === id) open(null);
+        close(one);
       }),
   };
-  const showTerminal = (of: string): void => setShell(({ asked }) => ({ of, server: null, path: null, asked: asked + 1 }));
-  const page = (of: Item) => {
-    const terminal: ItemPageProps["terminal"] = {
-      open: shell.of === of.id && shell.server === null && shell.path === null && !shell.files,
-      show: () => showTerminal(of.id),
-      hide: () => setShell(HIDDEN),
-      watch: (server) => setShell(({ asked }) => ({ of: of.id, server, path: null, asked: asked + 1 })),
-    };
-    const side: ItemPageProps["side"] = {
-      open: shell.of !== of.id ? null : shell.files ? "files" : shell.path !== null ? "preview" : null,
-      slot,
-      path: shell.path ?? "",
-      show: (path) => setShell(({ asked }) => ({ of: of.id, server: null, path, asked })),
-      review: () => setShell(({ asked }) => ({ of: of.id, server: null, path: null, files: true, asked })),
-      hide: () => setShell(HIDDEN),
-    };
-    // Shown first: it says by itself why a command cannot run there now.
-    const run = (text: string): Promise<boolean> => {
-      terminal.show();
-      return act("terminal", { text });
-    };
-    // Nobody types in a work of the factory.
-    const mine = !of.factory;
-    return (
-      <main className="app__main">
-        <RunContext value={mine ? run : null}>
-          <ItemPage
-            key={of.id}
-            item={of}
-            aim={aim?.id === of.id ? aim : null}
-            pictures={!linked}
-            act={act}
-            fork={fennec.fork}
-            accept={fennec.accept}
-            begin={(other) => attempt(() => api.act(other, "start"))}
-            keep={keep}
-            terminal={mine ? terminal : null}
-            side={mine ? side : null}
-          />
-        </RunContext>
-      </main>
-    );
-  };
-  const line = (of: Item | null) => (
-    <footer className="app__foot">
-      <Composer
-        place={of?.id ?? "new"}
-        here={{ id: of?.id ?? "", folder: of === null ? place.folder : "" }}
-        state={of?.composer ?? FRESH}
-        // One that brings its model starts with it: the menu would show another.
-        brain={of !== null ? of.brain : next.host?.model ? null : fennec.brain}
-        host={of === null ? next.host : of.host}
-        onHost={(host) => (of === null ? next.choose(host) : act("settings", { agent: host.id }))}
-        closed={of?.prepared != null}
-        filing={of === null ? filing.picks : of.filing}
-        onFiling={async (to) => (of === null ? filing.choose(to) : act("settings", { filing: to }))}
-        leave={of?.leave ?? []}
-        onLeave={(leave) => act("settings", { leave })}
-        filesUrl={of?.files_url ?? ""}
-        error={fennec.error}
-        detail={fennec.detail}
-        onMind={fennec.think}
-        onSend={async (text, files) => {
-          const now = await fennec.say({ text, files, typed: true }, fresh);
-          // A command that asks for a password is waited for there.
-          if (now?.messages.at(-1)?.ran?.terminal === true) showTerminal(now.id);
-          return now !== null;
-        }}
-        onStop={() => act("stop")}
-        onUnsay={(at) => act("unsay", { at })}
-        onHurry={(at) => act("hurry", at === undefined ? {} : { at })}
-        onHandOver={async (text, files, flow) => (await fennec.say({ text, files, flow }, fresh)) !== null}
-        onGoOn={() => act("start")}
-        onGive={(file, into) => fennec.give(file, fresh, into)}
-        onNew={startHere}
-        context={of?.context ?? null}
-        onCompact={() => act("compact")}
-        onMove={move}
-      />
-      <Hint session={of !== null} onKeys={() => setHelping(true)} />
-    </footer>
+  const pageOf = (talk: Conversation, onClose?: () => void) =>
+    talk.item && <SessionPage talk={talk} item={talk.item} aim={aim} pictures={!linked} keep={keep} shell={shell} onClose={onClose} />;
+  const lineOf = (talk: Conversation) => (
+    <SessionLine talk={talk} fresh={fresh} two={sides.length === 2} onNew={startHere} onMove={move} onKeys={() => setHelping(true)} onTerminal={shell.openTerminal} />
+  );
+  /** One side: a session or a new request, and the line under it. */
+  const draw = (talk: Conversation, onClose?: () => void) => (
+    <>
+      {talk.id !== null && (
+        <button type="button" className="app__back" onClick={() => open(null)}>
+          <Icon name="chevron" />
+          Sessions{" "}
+          {tree !== null && tree.you > 0 && <em>{tree.you}</em>}
+        </button>
+      )}
+      {talk.id !== null && talk.item !== null && !talk.item.factory ? (
+        pageOf(talk, onClose)
+      ) : (
+        <main className="app__main">
+          {talk.id === null && (
+            <Home
+              place={place}
+              recent={tree?.recent ?? []}
+              waiting={tree?.waiting ?? []}
+              lately={tree?.lately ?? []}
+              onPlace={start}
+              onPick={() => setPicking(true)}
+              onNewProject={() => setMaking(true)}
+              onOpen={openAt}
+              onClose={onClose}
+            />
+          )}
+        </main>
+      )}
+      {lineOf(talk)}
+    </>
   );
   /** Checks a folder, remembers it, and starts a request in it. The caller closes its window after. */
   const useFolder = async (folder: string): Promise<void> => {
@@ -261,14 +200,6 @@ export function App() {
     start({ folder, label: folder.split("/").findLast((part) => part !== "") ?? "", group: "" });
   };
   const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => openScreen("usage")} />;
-
-  const hide = (): void => setShell(HIDDEN);
-  /** The server whose output is shown. Once it is removed, nothing is. */
-  const watched = item?.id === session ? item?.servers?.list.find((server) => server.id === shell.server) : undefined;
-  const beside = session !== null && shell.of === session && (shell.server === null || watched !== undefined);
-
-  /** The page of the session draws it: its preview or its files. */
-  const drawn = shell.path !== null || shell.files === true;
 
   const sessions = (
     <>
@@ -286,14 +217,16 @@ export function App() {
             tree={tree}
             folds={folds}
             current={session}
+            other={other?.id ? { id: other.id, at: sides[0]?.on ? "right" : "left" } : null}
             onOpen={openAt}
+            onBeside={openBeside}
             onNew={start}
             onArrange={(what, body) => attempt(() => api.arrange(what, body))}
             onName={api.arrange}
             onRemove={(key) =>
               attempt(async () => {
                 await api.arrange("projects/remove", { key });
-                if (session !== null && item?.project.key === key) open(null);
+                close(...sides.flatMap(({ talk }) => (talk.item?.project.key === key ? [talk.item.id] : [])));
               })
             }
             onFile={(session, group) => attempt(() => api.act(session, "settings", { group }))}
@@ -302,44 +235,7 @@ export function App() {
           />
         )}
       </Side>
-      <section className="app__work">
-        {session !== null && (
-          <button type="button" className="app__back" onClick={() => open(null)}>
-            <Icon name="chevron" />
-            Sessions{" "}
-            {tree !== null && tree.you > 0 && <em>{tree.you}</em>}
-          </button>
-        )}
-        {session !== null && item !== null && !item.factory ? (
-          page(item)
-        ) : (
-          <main className="app__main">
-            {session === null && (
-              <Home
-                place={place}
-                recent={tree?.recent ?? []}
-                waiting={tree?.waiting ?? []}
-                lately={tree?.lately ?? []}
-                onPlace={start}
-                onPick={() => setPicking(true)}
-                onNewProject={() => setMaking(true)}
-                onOpen={openAt}
-              />
-            )}
-          </main>
-        )}
-        {line(session === null ? null : item)}
-      </section>
-      {beside && drawn && <div ref={setSlot} className="app__aside" />}
-      {beside && !drawn && (
-        <Suspense>
-          {watched === undefined ? (
-            <TerminalPane address={api.terminalAddress(session)} asked={shell.asked} onEnd={hide} onClose={hide} />
-          ) : (
-            <ServerPane key={watched.round} session={session} server={watched} asked={shell.asked} onOrder={(order) => act("servers", order)} onClose={hide} />
-          )}
-        </Suspense>
-      )}
+      <Panes sides={sides} shell={shell} draw={draw} />
     </>
   );
   return (
@@ -354,14 +250,11 @@ export function App() {
             onPictures={link}
             onChange={fennec.look}
             onOpen={openAt}
-            onRemoved={(gone) => {
-              // There is nothing to go back to.
-              if (left.current !== null && gone.includes(left.current)) left.current = null;
-            }}
+            onRemoved={(gone) => close(...gone)}
           />
         )}
         {/* Hidden, not removed: what is being typed stays. */}
-        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded", beside && "app__sessions--beside"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
+        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
           {sessions}
         </div>
         <FactoryScreen
@@ -371,8 +264,8 @@ export function App() {
           work={
             work && (
               <>
-                {page(work)}
-                {line(work)}
+                {pageOf(front)}
+                {lineOf(front)}
               </>
             )
           }

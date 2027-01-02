@@ -29,6 +29,8 @@ import "./Composer.css";
 export interface ComposerProps {
   /** Where the words go: what is typed and not sent stays there. */
   place: string;
+  /** The conversation of its side, "" for a new request. It is there before it is read. */
+  side: string;
   /** Which commands can be called there. */
   here: Here;
   state: ComposerState;
@@ -81,7 +83,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, host, onHost, filing, onFiling, leave, onLeave, closed, filesUrl, error, detail, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
+  const { place, side, here, state, brain, host, onHost, filing, onFiling, leave, onLeave, closed, filesUrl, error, detail, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   /** Whether the user is still where they sent the last words, while these go: a second Enter would send them twice. */
@@ -102,7 +104,7 @@ export function Composer(props: ComposerProps) {
     const said = text.trim();
     if (taking || sending.current?.()) return;
     // Making a session takes seconds: a new request asked for meanwhile does not wait for it.
-    const still = stay();
+    const still = stay(side);
     sending.current = still;
     const paths = files.map((file) => file.path);
     const sent = await to(said, paths);
@@ -123,7 +125,7 @@ export function Composer(props: ComposerProps) {
     change((now) => together({ text: said, files: given }, now));
     field.current?.focus();
   };
-  useQuoted((passage) => {
+  useQuoted(place, (passage) => {
     setText((now) => withQuote(now, passage));
     field.current?.focus();
   });
