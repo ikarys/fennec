@@ -128,3 +128,13 @@
     display: none;
   }
 }
+
+.home:has(> .home__close) {
+  position: relative;
+}
+
+.home__close {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+}

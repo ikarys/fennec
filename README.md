@@ -449,6 +449,8 @@ When you are not writing. A key that changes something only selects its button: 
 | `q` | Quick note: a task for later, in the project of the open session. `Alt Q` while you write |
 | `r` `p` `f` `t` `w` `l` | Parts of the session: what stands now, preview, files, tasks, workflow, log |
 | `v` | Split view: the preview beside the chat |
+| `Ctrl` click on a session | Opens it beside the one you are in. Its button in the list does it too, or drag it to the left or the right half |
+| `o` `u` | With two sessions: goes to the other side, closes the side you are in. The other keys act where you are |
 | `g` `a` `c` `s` `h` | Go or Start, Put in my folder, Commit, Stop, Hand over |
 | `1` `2` `3` | A ready answer |
 | `d` | Discard, which asks first |

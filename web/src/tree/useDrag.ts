@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { DragEvent } from "react";
 
+/** What a session that is moved says it is, to what stands outside the tree. */
+export const SESSION = "application/x-fennec-session";
+
 /** What is under the hand: a project, or a session of a project. */
 export interface Held {
   project: string;
@@ -21,7 +24,7 @@ export interface Landing {
 }
 
 /** What a branch puts on its element to receive things. */
-type Zone = Pick<React.DOMAttributes<HTMLElement>, "onDragOver" | "onDrop"> & { "data-over"?: "in" | "before" | "after" };
+type Zone = Pick<React.DOMAttributes<HTMLElement>, "onDragOver" | "onDragLeave" | "onDrop"> & { "data-over"?: "in" | "before" | "after" };
 
 /** What a line puts on its element to be moved. */
 type Handle = Pick<React.DOMAttributes<HTMLElement>, "onDragStart" | "onDragEnd"> & { draggable: true };
@@ -49,6 +52,7 @@ export function useDrag(onLand: (held: Held, landing: Landing) => void) {
       event.stopPropagation();
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("text/plain", thing.session ?? thing.project);
+      if (thing.session !== null) event.dataTransfer.setData(SESSION, thing.session);
       setHeld(thing);
     },
     onDragEnd: end,
@@ -68,6 +72,9 @@ export function useDrag(onLand: (held: Held, landing: Landing) => void) {
         const next = landing(event, project, group, above);
         if (next !== null) event.preventDefault();
         setOver((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+      },
+      onDragLeave: (event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
       },
       onDrop: (event) => {
         if (passes()) return;

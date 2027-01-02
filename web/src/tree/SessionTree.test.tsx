@@ -10,7 +10,9 @@ const tree = makeTree([
   makeBranch("zoo", [makeEntry("c_3")]),
 ]);
 const does = {
+  other: null,
   onOpen: vi.fn<SessionTreeProps["onOpen"]>(),
+  onBeside: vi.fn<SessionTreeProps["onBeside"]>(),
   onNew: vi.fn<SessionTreeProps["onNew"]>(),
   onArrange: vi.fn<SessionTreeProps["onArrange"]>(async () => undefined),
   onName: vi.fn<SessionTreeProps["onName"]>(async () => undefined),
@@ -44,6 +46,15 @@ test("a line opens its session and says its state in words", () => {
   fireEvent.click(line(/Finished.*Title of c_1/));
   expect(does.onOpen).toHaveBeenCalledWith("c_1", undefined);
   expect(document.querySelector("[aria-current]")?.textContent).toContain("Title of c_2");
+});
+
+test("a line opens its session beside with Ctrl or its button, and says at which side it is", async () => {
+  render(<Folding tree={tree} current="c_2" {...does} other={{ id: "c_1", at: "right" }} />);
+  const beside = line(/Finished.*Title of c_1.*On the right/);
+  fireEvent.click(beside, { ctrlKey: true });
+  fireEvent.click(screen.getAllByRole("button", { name: "Open beside" })[0]!);
+  expect(does.onBeside.mock.calls).toEqual([["c_1"], ["c_1"]]);
+  expect(does.onOpen).not.toHaveBeenCalled();
 });
 
 test("a folded branch stays folded and says what it holds, unless something is looked for", () => {

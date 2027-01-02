@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { RefObject } from "react";
 import { quote } from "../composer/quote";
+import { SessionContext } from "../steps/session";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { zoom } from "../ui/zoom";
@@ -39,6 +40,7 @@ export interface QuoteButtonProps {
 /** Shown under a selected passage: it puts the passage in the line, as a quote to answer. */
 export function QuoteButton({ within }: QuoteButtonProps) {
   const [at, setAt] = useState<Picked | null>(null);
+  const session = useContext(SessionContext);
   useEffect(() => {
     const look = (): void => setAt(within.current === null ? null : picked(within.current));
     document.addEventListener("selectionchange", look);
@@ -46,7 +48,7 @@ export function QuoteButton({ within }: QuoteButtonProps) {
   }, [within]);
   if (at === null) return null;
   const reply = (): void => {
-    quote(at.text);
+    quote(at.text, session);
     document.getSelection()?.removeAllRanges();
     setAt(null);
   };

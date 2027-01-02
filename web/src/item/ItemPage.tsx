@@ -20,6 +20,7 @@ import { useDraft } from "../review/useDraft";
 import { ServersButton } from "../servers/ServersButton";
 import { SessionContext } from "../steps/session";
 import { ErrandCard } from "../terminal/ErrandCard";
+import { CloseSide } from "../split/CloseSide";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { FlairIcon, ProjectMark } from "../ui/Flair";
@@ -58,6 +59,8 @@ export interface ItemPageProps {
   terminal: { open: boolean; show: () => void; hide: () => void; watch: (server: number) => void } | null;
   /** The place beside the session, for its preview or its files. `null` where there is none. */
   side: Side | null;
+  /** Gives its room to the session beside. Absent when it is alone. */
+  onClose?: () => void;
 }
 
 /** What stands beside the chat: its preview, or its files. */
@@ -78,7 +81,7 @@ export interface Side {
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null, calls: false };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin, keep, terminal, side }: ItemPageProps) {
+export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin, keep, terminal, side, onClose }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   const [naming, setNaming] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
@@ -230,7 +233,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
             {naming ? (
               <NameField label="Session name" initial={item.title} onName={(name) => keep.rename(item.id, name)} onClose={() => setNaming(false)} />
             ) : (
-              <h2 className="item__title">{item.title || "Untitled"}</h2>
+              <h2 className="item__title" title={item.title}>{item.title || "Untitled"}</h2>
             )}
             {item.care !== null && !naming && (
               <SessionActs id={item.id} title={item.title} care={item.care} keep={keep} onRename={() => setNaming(true)} />
@@ -256,6 +259,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
                   <Icon name="terminal" />
                 </Button>
               )}
+              {onClose !== undefined && <CloseSide onClose={onClose} />}
             </span>
           </div>
           <div className="item__meta">
