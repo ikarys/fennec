@@ -7,7 +7,7 @@ const KEYS = [
   ["j k", "Next and previous session (arrows too)"],
   ["i", "Write in the line; Esc comes back to the keys"],
   ["/", "Commands: yours, the ones of the project, and a few of Fennec"],
-  ["#", "First in the line, sends it elsewhere: a new session, one under this one, the tasks, what is remembered"],
+  ["#", "In a session, first in the line, sends it elsewhere: a new session, one under this one, the tasks, what is remembered"],
   ["@", "Anywhere in the line, finds a file and writes its path"],
   ["!", "First in the line, runs the rest on your machine: the model reads what it prints"],
   ["n", "New request, in the folder of the open session"],

@@ -231,7 +231,7 @@ export function App() {
         onCompact={() => act("compact")}
         onMove={move}
       />
-      <Hint onKeys={() => setHelping(true)} />
+      <Hint session={of !== null} onKeys={() => setHelping(true)} />
     </footer>
   );
   const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => openScreen("usage")} />;

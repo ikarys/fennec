@@ -281,7 +281,7 @@ export function Composer(props: ComposerProps) {
                 </Button>
               </span>
             )}
-            <Button kind="primary" bare title="Send" disabled={taking} onPress={send}>
+            <Button kind="primary" bare title="Send" disabled={taking || (text.trim() === "" && files.length === 0)} onPress={send}>
               <Icon name="send" />
             </Button>
           </div>
