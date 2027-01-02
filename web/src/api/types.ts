@@ -192,8 +192,6 @@ export interface Tree {
   empty: string;
   you: number;
   working: number;
-  /** The session that waits for the user the most. */
-  next: string | null;
   /** The sessions that wait for the user, the most pressing first: five at most. */
   waiting: Entry[];
   /** The other ones, the ones being worked on first, then the last to speak. */

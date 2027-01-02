@@ -179,7 +179,6 @@ export const makeTree = (projects: Branch[], changes: Partial<Tree> = {}): Tree 
   empty: projects.length === 0 ? "Nothing here now." : "",
   you: 0,
   working: 0,
-  next: null,
   waiting: [],
   lately: [],
   recent: [],

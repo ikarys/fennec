@@ -81,6 +81,3 @@ export const stay = (): (() => boolean) => {
   const [from, trip] = [address(), trips];
   return () => trips === trip && address() === from;
 };
-
-/** Whether the address asks for nothing. */
-export const isBlank = (): boolean => address() === "";

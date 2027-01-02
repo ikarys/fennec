@@ -3,7 +3,7 @@ import * as api from "../api/client";
 import { listen } from "../api/events";
 import type { Accepted, Brain, Change, Handed, Item, MindChange, ModelStatus, Search, Tree } from "../api/types";
 import { call } from "./call";
-import { isBlank, open, stay, useAddress } from "./useAddress";
+import { open, stay, useAddress } from "./useAddress";
 import { useAttempt } from "./useAttempt";
 
 /** The model server can swap models at any time. */
@@ -117,18 +117,7 @@ export function useFennec(): Fennec {
     void readTree().catch(() => undefined);
   }, [search, readTree]);
 
-  // Opens on what waits for the user; with nothing waiting, on a new request.
-  useEffect(() => {
-    void api.wake();
-    if (!isBlank()) return;
-    const still = stay();
-    readTree().then(
-      ({ next }) => {
-        if (next !== null && still()) open(next);
-      },
-      () => undefined,
-    );
-  }, [readTree]);
+  useEffect(() => void api.wake(), []);
 
   const look = useCallback((): void => {
     void api.getStatus(wanted.current.id ?? "").then(setModel, () => setModel(null));

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
-import type { Item, Tree } from "../api/types";
+import type { Item } from "../api/types";
 import { listen } from "../api/events";
 import { brain, build, makeBranch, makeEntry, makeFactory, makeFolders, makeItem, makePage, makeTree } from "../testing-items";
 import { App } from "./App";
@@ -42,15 +42,12 @@ beforeEach(() => {
 const start = () => act(async () => void render(<App />));
 const heading = () => screen.queryByRole("heading", { level: 2 })?.textContent;
 
-test("it opens on what waits for the user, else on a new request", async () => {
+test("it opens on a new request, which says what waits for the user", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 1, waiting: [makeEntry("c_1")] });
   await start();
   expect(heading()).toBe("New request");
-});
-
-test("it opens on what waits for the user", async () => {
-  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 1, next: "c_1" });
-  await start();
-  await act(() => vi.waitFor(() => expect(heading()).toBe("Title of c_1")));
+  await act(async () => fireEvent.click(within(screen.getByRole("list", { name: "Waiting for you" })).getByRole("button")));
+  expect(heading()).toBe("Title of c_1");
 });
 
 test("the first words of a new request make its conversation", async () => {
@@ -346,15 +343,6 @@ test("a new request goes while the session asked for before is still being made,
   expect(api.act).toHaveBeenCalledWith("c_8", "messages", { text: "Elsewhere", files: [], typed: true });
   expect(window.location.hash).toBe("#c_9");
   localStorage.clear();
-});
-
-test("what waits for the user does not open over a request they already asked for", async () => {
-  let arrive: (tree: Tree) => void = () => undefined;
-  vi.mocked(api.getTree).mockResolvedValueOnce(shop).mockReturnValueOnce(new Promise((done) => (arrive = done)));
-  await start();
-  await pressPlus();
-  await act(async () => arrive({ ...shop, you: 1, next: "c_1" }));
-  expect([heading(), window.location.hash]).toEqual(["New request", ""]);
 });
 
 test("the figures take the place of the sessions, and what waits is still said", async () => {

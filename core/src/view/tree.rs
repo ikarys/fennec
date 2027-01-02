@@ -30,8 +30,6 @@ pub struct Tree {
     pub you: usize,
     /// Sessions being worked on. Whatever the search.
     pub working: usize,
-    /// The session that waits for the user the most. Whatever the search.
-    pub next: Option<String>,
     /// The sessions that wait for the user, the most pressing first, for the page of a new request. Whatever the search.
     pub waiting: Vec<Entry>,
     /// The other sessions, the ones being worked on first, then the last to speak, for the page of a new request.
@@ -219,7 +217,6 @@ impl Tree {
             narrowed,
             you: holds.you,
             working: holds.working,
-            next: waiting.first().map(|(_, entry)| entry.id.clone()),
             waiting: waiting
                 .iter()
                 .take(AT_HAND)
@@ -388,7 +385,6 @@ mod tests {
         };
         assert_eq!(site.holds, holds);
         assert_eq!((tree.you, tree.working, tree.narrowed), (2, 1, false));
-        assert_eq!(tree.next.as_deref(), Some("stuck"));
         let waiting: Vec<_> = tree.waiting.iter().map(|one| one.id.as_str()).collect();
         assert_eq!(waiting, ["stuck", "plan"]);
         let lately: Vec<_> = tree.lately.iter().map(|one| one.id.as_str()).collect();
@@ -402,7 +398,7 @@ mod tests {
         let mut later = all();
         later.push(session("later", None, Phase::Blocked, 2.0));
         let tree = Tree::of(&later, &library(), &Search::default());
-        assert_eq!(tree.next.as_deref(), Some("later"));
+        assert_eq!(tree.waiting[0].id, "later");
     }
 
     #[test]
@@ -457,7 +453,7 @@ mod tests {
         let tree = look(&library, "", None);
         assert_eq!(shown(&tree), "new plan", "a project goes with its sessions");
         assert_eq!((tree.you, tree.working), (1, 0), "it no longer calls");
-        assert_eq!(tree.next.as_deref(), Some("plan"));
+        assert_eq!(tree.waiting[0].id, "plan");
         assert_eq!(
             shown(&look(&library, "title", None)),
             "stuck new old plan work"
