@@ -351,7 +351,7 @@ mod tests {
         };
         c.end_work(judged, &["nothing to report".into()], 3.0);
         assert_eq!(of(&c, &team, false).label, "38 checks: nothing to report");
-        c.discarded(4.0);
+        c.discarded(None, 4.0);
         c.job.as_mut().unwrap().checks = 0;
         assert_eq!(of(&c, &team, false).label, "Discarded");
     }

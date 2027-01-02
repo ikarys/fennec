@@ -526,7 +526,7 @@ mod tests {
     /// A work that was discarded.
     fn discarded(team: &Team, id: &str) -> Conversation {
         let mut c = finished(team, id);
-        c.discarded(3.0);
+        c.discarded(None, 3.0);
         c
     }
 

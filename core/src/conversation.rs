@@ -20,7 +20,7 @@ use crate::ran::{End, Ran};
 use crate::reading::Reading;
 use crate::reply;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
-use crate::rewind::Mark;
+use crate::rewind::{Kept, Mark};
 use crate::spent::Counted;
 use crate::step::{Step, Took};
 use crate::text::{complaint, shorten};
@@ -124,6 +124,9 @@ pub struct Message {
     /// What the agent proposes to keep for the next sessions.
     #[serde(default, rename = "_keeps", skip_serializing_if = "Vec::is_empty")]
     pub keeps: Vec<Offered>,
+    /// The files the user dropped there, for as long as it is the last thing said.
+    #[serde(default, rename = "_dropped", skip_serializing_if = "Option::is_none")]
+    pub dropped: Option<Kept>,
     /// The user ran it on their machine: the text is the command.
     #[serde(default, rename = "_ran", skip_serializing_if = "Option::is_none")]
     pub ran: Option<Ran>,
@@ -147,6 +150,7 @@ impl Message {
             summed: false,
             unasked: false,
             keeps: Vec::new(),
+            dropped: None,
             ran: None,
         }
     }
@@ -967,8 +971,8 @@ impl Conversation {
         }
     }
 
-    /// The changes, the plan and the result are dropped.
-    pub fn discarded(&mut self, now: f64) {
+    /// The changes, the plan and the result are dropped. `kept` is how to get the files back.
+    pub fn discarded(&mut self, kept: Option<Kept>, now: f64) {
         self.phase = Phase::Chat;
         self.frame = None;
         self.asked.clear();
@@ -980,6 +984,9 @@ impl Conversation {
             self.job = None;
         }
         self.say(Role::System, "Its changes are gone.", now);
+        if let Some(message) = self.messages.last_mut() {
+            message.dropped = kept;
+        }
     }
 }
 

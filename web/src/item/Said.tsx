@@ -30,6 +30,8 @@ export interface GoBack {
   plan: () => Promise<unknown>;
   /** Files no longer go to the folder without a word of the user. */
   askFirst: () => Promise<unknown>;
+  /** Brings back the files that were just dropped. */
+  restore: () => Promise<unknown>;
   /** Shows the files that went in the folder. */
   files: () => void;
   /** Keeps a fact it proposes, as the user words it, or drops it. Resolves to whether it was done. */
@@ -56,6 +58,7 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
     if (offer.kind === "fork") return goBack.fork(at);
     if (offer.kind === "plan") return goBack.plan();
     if (offer.kind === "ask_first") return goBack.askFirst();
+    if (offer.kind === "restore") return goBack.restore();
     if (offer.kind === "see") return goBack.files();
     if (offer.kind === "replay" && offer.warning === "") return goBack.replay(at);
     setOpen(offer);

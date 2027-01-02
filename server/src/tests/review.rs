@@ -158,6 +158,36 @@ fn a_discard_drops_everything_and_keeps_the_repository_of_the_copy() {
 }
 
 #[test]
+fn what_was_just_dropped_comes_back_until_something_is_said() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.does(|work, _| {
+        fs::write(work.join("b.txt"), "b").unwrap();
+        fs::remove_file(work.join("a.txt")).unwrap();
+        Ok("ok".into())
+    });
+    let waited = place.talk(&id, "go")["approval"]["count"].clone();
+    let dropped = place.act(&id, "discard", &json!({}));
+    let offer =
+        |c: &serde_json::Value| c["messages"].as_array().unwrap().last().unwrap()["offers"].clone();
+    assert_eq!(offer(&dropped)[0]["kind"], "restore");
+    let back = place.act(&id, "restore", &json!({}));
+    assert_eq!((&back["approval"]["count"], waited), (&json!(2), json!(2)));
+    assert_ne!(log(&back).last(), Some(&"Its changes are gone."));
+    assert_eq!(
+        fs::read_to_string(place.copy(&id, "work").join("b.txt")).unwrap(),
+        "b"
+    );
+    assert!(!place.copy(&id, "work").join("a.txt").exists());
+    let again = format!("/api/conversations/{id}/restore");
+    assert_eq!(place.post(&again, &json!({})).status, 409, "only once");
+    place.act(&id, "discard", &json!({}));
+    place.does(|_, _| Ok("ok".into()));
+    place.talk(&id, "something else");
+    assert_eq!(place.post(&again, &json!({})).status, 409);
+}
+
+#[test]
 fn a_file_shows_its_changes_only_while_it_waits() {
     let place = Place::new();
     let id = place.conversation("~/project");

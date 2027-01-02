@@ -163,6 +163,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
     replay: (at, text, files) => act("replay", { at, text, files }),
     plan: () => act("handoff", { again: true }),
     askFirst: () => act("settings", { filing: "ask" }),
+    restore: () => act("restore"),
     files: () => go("files"),
     keepFact: (at, offer, keep) => act("keep", { at, offer, keep }),
   };

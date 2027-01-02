@@ -25,7 +25,7 @@ use crate::store::now;
 use crate::workspace::catch_up::{is_behind, is_torn};
 use crate::workspace::copies::Copies;
 use crate::workspace::folders;
-use crate::workspace::tree::{copy_entry, exists, remove, same};
+use crate::workspace::tree::{copy_entry, exists, remove, same, stays};
 
 /// A session without a folder keeps its files.
 pub(super) const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
@@ -329,10 +329,16 @@ pub fn discard(app: &Fennec, id: &str, done: bool) -> Result<()> {
     let _hold = app.store.hold(id, "Dropping its changes")?;
     let copies = app.store.copies(id);
     app.apps.stop(id);
+    let dropped = copies.pending();
+    // A large file is not kept: what would not all come back is not offered.
+    let whole = !dropped
+        .iter()
+        .any(|change| stays(&copies.work().join(&change.path)));
+    let kept = whole.then(|| copies.keep(&dropped).ok()).flatten();
     copies.reset()?;
     let pending = copies.pending();
     app.store.update(id, |c| {
-        c.discarded(now());
+        c.discarded(kept, now());
         c.set_pending(pending);
     })?;
     // A session never ticks its own.
@@ -340,6 +346,20 @@ pub fn discard(app: &Fennec, id: &str, done: bool) -> Result<()> {
         tasks::accepted(app, id)?;
     }
     Ok(())
+}
+
+/// Brings back the changes that were just dropped. They wait again, without the plan nor the result they came with.
+pub fn restore(app: &Fennec, id: &str) -> Result<()> {
+    let kept = app.store.get(id)?.dropped().cloned();
+    let kept = kept.ok_or(Refused("Nothing was dropped just before"))?;
+    let _hold = app.store.hold(id, "Bringing its changes back")?;
+    let copies = app.store.copies(id);
+    copies.put_back(&kept)?;
+    let pending = copies.pending();
+    app.store.update(id, |c| {
+        c.restored();
+        c.set_pending(pending);
+    })
 }
 
 /// Deletes a file of the preview from the agent's copy. One the user has too becomes a change that waits for their word.

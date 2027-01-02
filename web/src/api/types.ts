@@ -395,7 +395,7 @@ export type Sheet =
 
 /** Something to do with a message. */
 export interface Offer {
-  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "plan" | "ask_first" | "see";
+  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "plan" | "ask_first" | "see" | "restore";
   /** What it costs, to read before. "" when nothing is lost. */
   warning: string;
 }

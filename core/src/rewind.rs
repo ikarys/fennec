@@ -38,6 +38,18 @@ impl Conversation {
             .ok_or(Refused("one cannot go back to this message"))
     }
 
+    /// The files the user dropped last, while nothing was said since: later they would hide what came in meanwhile.
+    pub fn dropped(&self) -> Option<&Kept> {
+        let last = self.messages.last()?;
+        let free = !self.is_work() && self.at_rest().is_ok() && self.pending.is_empty();
+        last.dropped.as_ref().filter(|_| free)
+    }
+
+    /// These files wait again: what said that they were gone goes.
+    pub fn restored(&mut self) {
+        self.messages.pop();
+    }
+
     /// The request to ask again to replay a message: itself, or the one it answers, not what was read on the way.
     pub fn request_of(&self, at: usize) -> Option<usize> {
         let request = self.messages[..=at]
