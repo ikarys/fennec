@@ -127,7 +127,7 @@ test("in a talk one line asks, until it is decided", async () => {
   await press(/Put in my folder/);
   expect(page.accept).toHaveBeenCalledWith({ paths: ["a.py"] });
   expect(screen.queryByRole("button", { name: /Bring up to date/ })).toBeNull();
-  page.change({ approval: { ...brief, behind: "You changed one of these files meanwhile." } });
+  page.change({ approval: { ...brief, behind: "One of these files changed in your folder meanwhile." } });
   await press(/Bring up to date/);
   expect(page.act).toHaveBeenCalledWith("refresh");
   page.change({ approval: brief });

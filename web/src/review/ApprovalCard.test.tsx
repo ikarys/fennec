@@ -91,11 +91,11 @@ test("files the user changed meanwhile can be brought up to date", async () => {
   onRefresh.mockResolvedValue();
   const { rerender } = render(card());
   expect(screen.queryByRole("button", { name: /Bring up to date/ })).toBeNull();
-  rerender(card({ behind: "You changed 2 of these files meanwhile." }));
-  expect(screen.getByRole("status").textContent).toContain("You changed 2 of these files");
+  rerender(card({ behind: "2 of these files changed in your folder meanwhile." }));
+  expect(screen.getByRole("status").textContent).toContain("2 of these files changed");
   await act(async () => fireEvent.click(button(/Bring up to date/)));
   expect(onRefresh).toHaveBeenCalledOnce();
-  rerender(card({ behind: "You changed 2 of these files meanwhile.", open: false }));
+  rerender(card({ behind: "2 of these files changed in your folder meanwhile.", open: false }));
   expect(button(/Bring up to date/).disabled).toBe(true);
 });
 

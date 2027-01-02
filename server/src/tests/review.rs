@@ -188,6 +188,32 @@ fn what_was_just_dropped_comes_back_until_something_is_said() {
 }
 
 #[test]
+fn a_file_another_session_changed_meanwhile_names_it() {
+    let place = Place::new();
+    let (first, second) = (
+        place.conversation("~/project"),
+        place.conversation("~/project"),
+    );
+    for (id, text) in [(&first, "first\n"), (&second, "second\n")] {
+        place.writes("a.txt", text, "ok");
+        place.talk(id, &format!("make it {}", text.trim()));
+    }
+    place.act(&first, "accept", &json!({}));
+    let said = place.act(&second, "accept", &json!({}))["said"].clone();
+    let title = place.show(&first)["title"].clone();
+    assert_eq!(
+        said,
+        format!(
+            "Nothing was put in ~/project. Not replaced, because the session “{}” changed it meanwhile: a.txt.",
+            title.as_str().unwrap()
+        )
+    );
+    fs::write(place.project().join("a.txt"), "mine\n").unwrap();
+    let said = place.act(&second, "accept", &json!({}))["said"].clone();
+    assert!(said.as_str().unwrap().contains("because you changed it"));
+}
+
+#[test]
 fn a_file_shows_its_changes_only_while_it_waits() {
     let place = Place::new();
     let id = place.conversation("~/project");
