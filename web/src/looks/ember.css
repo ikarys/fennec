@@ -135,7 +135,7 @@
   }
 
   /* What the agent answered. */
-  .said:not(.said--user, .said--system, .said--failed) {
+  .said:not(.said--user, .said--system, .said--failed, .said--ran) {
     border-color: var(--band-line);
   }
 

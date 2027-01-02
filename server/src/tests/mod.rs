@@ -28,6 +28,7 @@ mod providers;
 mod refine;
 mod review;
 mod rewind;
+mod runs;
 mod servers;
 mod settings;
 mod shortcuts;

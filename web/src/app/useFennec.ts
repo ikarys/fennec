@@ -36,8 +36,11 @@ export interface Fennec {
   /** Does something in the open conversation. Resolves to whether it went. */
   act: (action: api.Action, body?: object) => Promise<boolean>;
   accept: (decision: api.Decision) => Promise<Accepted | undefined>;
-  /** Says something, in a new conversation when none is open. With a `flow`, hands the work over: "" for its agent alone. */
-  say: (words: { text: string; files: string[]; flow?: string }, start: api.Start) => Promise<boolean>;
+  /**
+   * Says something, in a new conversation when none is open. With a `flow`, hands the work over: "" for its agent alone.
+   * `typed`: the user wrote it in the line, where `!` runs a command. Resolves to the conversation, `null` when it did not go.
+   */
+  say: (words: { text: string; files: string[]; flow?: string; typed?: boolean }, start: api.Start) => Promise<Item | null>;
   /**
    * Hands a file to the agent, in a new conversation when none is open, or `into` the one an earlier file made. Resolves to
    * where it went, `null` when it did not.
@@ -170,16 +173,17 @@ export function useFennec(): Fennec {
     };
   }, [look, refresh]);
 
-  const act = async (action: api.Action, body?: object): Promise<boolean> => {
-    if (item === null) return false;
+  const ask = async (action: api.Action, body?: object): Promise<Item | null> => {
+    if (item === null) return null;
     const still = stay();
     const next = await attempt(() => api.act(item.id, action, body));
-    if (next === undefined) return false;
+    if (next === undefined) return null;
     // What was said can start another session: that one answers.
     if (next.id === item.id) keep(next);
     else show(next, still);
-    return true;
+    return next;
   };
+  const act = async (action: api.Action, body?: object): Promise<boolean> => (await ask(action, body)) !== null;
 
   /** Shows a conversation that was just made, unless the user is no longer where they asked for it: making it takes time. */
   const show = (made: Item, still: () => boolean): void => {
@@ -239,19 +243,21 @@ export function useFennec(): Fennec {
     },
     say: async (words, start) => {
       const action = words.flow === undefined ? "messages" : "handoff";
-      if (item !== null) return act(action, words);
+      if (item !== null) return ask(action, words);
       const sent = await attempt(async () => {
         // Open, but not read yet: the words are for it, not for a new one.
         if (id !== null) {
-          keep(await api.act(id, action, words));
-          return true;
+          const said = await api.act(id, action, words);
+          keep(said);
+          return said;
         }
         const still = stay();
         const made = await api.createItem(start, words.text);
-        show(await api.act(made.id, action, words), still);
-        return true;
+        const said = await api.act(made.id, action, words);
+        show(said, still);
+        return said;
       });
-      return sent === true;
+      return sent ?? null;
     },
   };
 }

@@ -208,6 +208,12 @@ The agent works in a sandbox. For what only your machine can do, there are two w
 - **▶ on a block of commands** opens a terminal on the right and runs it there. The agent does not see this terminal.
   A command with `sudo` only goes there: you type your password in it, and Fennec keeps nothing of what is typed.
 
+And there is a way in, for you: **`!` and a command**, first in the message, runs it at once, in your folder and with your
+rights. What it prints shows in the chat, and the agent reads it with your next message: nothing that should stay secret,
+above all with a model that is not on your machine. It runs in your real folder, without the changes that still wait, and
+the chat says so. One at a time, ten minutes at most; Stop ends it, and the last 16,000 characters are kept. With `sudo`, it
+goes to the terminal. Only what you type in the line runs: a ready answer or a next step the agent proposes never does.
+
 The terminal is bash, one by session, in your folder. Hidden, it goes on; it ends with `exit`, with the session or with
 Fennec. `/work`, the name of the private copy in the sandbox, is replaced by its real place.
 

@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::conversation::{Conversation, Phase};
 use crate::handed::{self, Handed};
 use crate::plan::TaskStatus;
+use crate::ran::would_run;
 use crate::waiting::Waiting;
 
 /// The state of the line for one conversation.
@@ -96,7 +97,8 @@ impl<'a> Composer<'a> {
         let talks = matches!(c.phase, Phase::Chat | Phase::Done) && c.questions().is_empty();
         let unread = c.unread();
         let offered = if unread.is_empty() && talks && !runs {
-            &c.next
+            // The model wrote it: sent from the line, a command would run.
+            if would_run(&c.next) { "" } else { &c.next }
         } else {
             &unread
         };
@@ -127,7 +129,7 @@ impl<'a> Composer<'a> {
             can_stop: runs,
             // A work of the factory is handed over already.
             can_hand_over: !runs && !c.is_work() && matches!(c.phase, Phase::Chat | Phase::Done),
-            wants_words: c.messages.is_empty(),
+            wants_words: c.unsaid(),
             unfinished: match c.lent() {
                 Some(job) if !runs && c.unfinished() => &job.name,
                 _ => "",

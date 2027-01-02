@@ -12,6 +12,7 @@ use fennec_core::filing::Filing;
 use fennec_core::host;
 use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
+use fennec_core::ran;
 use fennec_core::reading::Since;
 use fennec_core::shortcut::Shortcut;
 use fennec_core::step::Detail;
@@ -32,7 +33,7 @@ use serde_json::{Value, json};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::prepare::{self, Beside};
-use crate::flow::{self, catch_up, chat, framing, mission, rewind, shortcut};
+use crate::flow::{self, catch_up, chat, framing, mission, rewind, run, shortcut};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::context;
@@ -178,6 +179,9 @@ pub struct Said {
     /// Where the files that go with it are kept.
     #[serde(default)]
     files: Vec<String>,
+    /// The user typed it in the line. Any other text, such as a ready answer, can be of the model: it never runs.
+    #[serde(default)]
+    typed: bool,
 }
 
 /// What the user leaves with.
@@ -360,13 +364,22 @@ pub async fn step(State(app): App, Path((id, step)): Path<(String, u64)>) -> Res
     read.await.map(Json)
 }
 
-/// Says something. What goes to another session answers with that one.
+/// Says something, or runs a command the user typed. What goes to another session answers with that one.
 pub async fn say(
     State(app): App,
     Path(id): Path<String>,
     Body(said): Body<Said>,
 ) -> Result<Json<Value>> {
     let done = blocking(app, move |app| {
+        if let Some(command) = ran::command(&said.text).filter(|_| said.typed) {
+            if !said.files.is_empty() {
+                return Err(ApiError::invalid(
+                    "A command takes no files: remove them first",
+                ));
+            }
+            run::begin(app, &id, command)?;
+            return shown(app, &id);
+        }
         let Some((goes, what)) = Shortcut::of(&said.text) else {
             chat::hear(app, &id, &named(app, &id, &said.text, &said.files)?)?;
             return shown(app, &id);

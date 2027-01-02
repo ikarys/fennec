@@ -13,13 +13,15 @@ test("a command and a place are called from the start of the line, a file from a
   expect(at("/fi|")?.typed).toBe("/fi");
   expect(at("/model qw|")?.typed).toBe("/model qw");
   expect(at("#ta|")?.typed).toBe("#ta");
+  expect(at("!ls -a|")?.typed).toBe("!ls -a");
+  expect(at("!cat @re|")?.typed).toBe("@re");
   expect(at("look at @src/a|")?.typed).toBe("@src/a");
   expect(at("/fix (@a|)")?.typed).toBe("@a");
   expect(at("one\n@|")?.typed).toBe("@");
 });
 
 test("words, addresses and what is after the caret call nothing", () => {
-  for (const line of ["|", "fix|", "a /fix|", "a #task|", "me@home.org|", "@a then|", "|@a", "|/fix"]) expect(at(line), line).toBeNull();
+  for (const line of ["|", "fix|", "a /fix|", "a #task|", "done!|", "![a](b.png)|", "me@home.org|", "@a then|", "|@a", "|/fix"]) expect(at(line), line).toBeNull();
 });
 
 test("what is picked takes the place of the word, and the rest of the line stays", () => {

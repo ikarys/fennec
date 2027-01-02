@@ -379,22 +379,26 @@ fn alone(command: &str, folder: &Path) -> Command {
     alone
 }
 
-/// Runs a command to its end. Gives what it printed, and the complaints of what runs it.
-// ponytail: what it leaves in the background keeps it running to its limit, the agent is told not to.
+/// Runs what the user typed themselves, in the folder of their session. Gives what it printed, and its exit code: `None`
+/// when it was stopped.
+pub fn typed(
+    app: &Fennec,
+    c: &Conversation,
+    command: &str,
+    stop: &Stop,
+    printed: &mut dyn FnMut(String),
+) -> std::io::Result<(String, Option<i32>)> {
+    let (output, ended) = gather(&mut alone(command, &folder(app, c)), stop, printed)?;
+    Ok((output, ended.code))
+}
+
+/// Runs a command to its end for the agent. Gives what it reads, and the complaints of what runs the command.
 fn run(
     command: &mut Command,
     stop: &Stop,
     printed: &mut dyn FnMut(String),
 ) -> std::io::Result<(Returned, String)> {
-    let mut output = String::new();
-    let mut keep = |line: String| {
-        output.push_str(&line);
-        if output.len() > 2 * KEPT {
-            output = tail(&output, KEPT).to_owned();
-        }
-        printed(tail(&output, SHOWN).to_owned());
-    };
-    let Ended { code, errors } = process::run(command, &mut keep, stop, LONGEST)?;
+    let (output, Ended { code, errors }) = gather(command, stop, printed)?;
     let ending = match code {
         Some(0) => "[done]".into(),
         Some(code) => format!("[exit code {code}]"),
@@ -411,6 +415,25 @@ fn run(
         ..Returned::default()
     };
     Ok((gave, errors))
+}
+
+/// Runs a command to its end. Gives the end of what it printed, and how it ended.
+// ponytail: what it leaves in the background keeps it running to its limit, the agent is told not to.
+fn gather(
+    command: &mut Command,
+    stop: &Stop,
+    printed: &mut dyn FnMut(String),
+) -> std::io::Result<(String, Ended)> {
+    let mut output = String::new();
+    let mut keep = |line: String| {
+        output.push_str(&line);
+        if output.len() > 2 * KEPT {
+            output = tail(&output, KEPT).to_owned();
+        }
+        printed(tail(&output, SHOWN).to_owned());
+    };
+    let ended = process::run(command, &mut keep, stop, LONGEST)?;
+    Ok((output, ended))
 }
 
 #[cfg(test)]

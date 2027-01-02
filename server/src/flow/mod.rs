@@ -8,6 +8,7 @@ pub mod judge;
 pub mod mission;
 pub mod prepare;
 pub mod rewind;
+pub mod run;
 pub mod shortcut;
 pub mod turn;
 pub mod wake;

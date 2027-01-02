@@ -62,7 +62,7 @@ test("the first words of a new request make its conversation", async () => {
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
   expect(api.createItem).toHaveBeenCalledWith({ folder: "", group: "", filing: undefined }, "Hello");
-  expect(api.act).toHaveBeenCalledWith("c_9", "messages", { text: "Hello", files: [] });
+  expect(api.act).toHaveBeenCalledWith("c_9", "messages", { text: "Hello", files: [], typed: true });
   expect([heading(), line.value, window.location.hash]).toEqual(["Hello", "", "#c_9"]);
 });
 
@@ -110,9 +110,28 @@ test("words sent to a session that is still being read are for it", async () => 
   expect(line.value).toBe("Hello");
   vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_1", title: "Hello" }));
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
-  expect(api.act).toHaveBeenLastCalledWith("c_1", "messages", { text: "Hello", files: [] });
+  expect(api.act).toHaveBeenLastCalledWith("c_1", "messages", { text: "Hello", files: [], typed: true });
   expect(heading()).toBe("Hello");
   expect(api.createItem).not.toHaveBeenCalled();
+});
+
+test("a command that wants a password opens the terminal where it waits", async () => {
+  window.location.hash = "c_1";
+  vi.mocked(api.getCommands).mockResolvedValue({ picks: [], command: null });
+  const ran = { output: "", place: "On your machine, in ~/shop", end: "in the terminal: the agent does not see it", failed: false, terminal: true };
+  const said = { role: "system", by: null, text: "sudo ls", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, detail: "", summed: false, note: "", offers: [], keeps: [], ran } as const;
+  await start();
+  const line = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  const send = async (value: string, messages: Item["messages"]) => {
+    vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_1", messages }));
+    fireEvent.change(line, { target: { value } });
+    await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
+  };
+  const terminal = () => screen.queryByRole("complementary", { name: "Terminal" });
+  await send("!ls", [{ ...said, text: "ls", ran: { ...ran, terminal: false }, files: [], prompt: [], offers: [], keeps: [] }]);
+  expect(terminal()).toBeNull();
+  await send("!sudo ls", [{ ...said, files: [], prompt: [], offers: [], keeps: [] }]);
+  expect(await screen.findByRole("complementary", { name: "Terminal" })).toBeTruthy();
 });
 
 test("words that start another session open it, and leave nothing in the line", async () => {
@@ -300,7 +319,7 @@ test.each(["words", "a file"])("a session that %s started elsewhere does not tak
   await act(async () => arrive(makeItem({ id: "c_8" })));
   expect([heading(), window.location.hash]).toEqual(["New request", ""]);
   // What was asked for it still went to it.
-  if (what === "words") expect(api.act).toHaveBeenCalledWith("c_8", "messages", { text: "Elsewhere", files: [] });
+  if (what === "words") expect(api.act).toHaveBeenCalledWith("c_8", "messages", { text: "Elsewhere", files: [], typed: true });
   else expect(api.hand).toHaveBeenCalledWith("c_8", expect.any(File));
   vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
   await sayInShop();
@@ -324,7 +343,7 @@ test("a new request goes while the session asked for before is still being made,
   expect(api.createItem).toHaveBeenLastCalledWith({ folder: "/home/me/shop", group: "" }, "For the shop");
   expect(window.location.hash).toBe("#c_9");
   await act(async () => arrive(makeItem({ id: "c_8" })));
-  expect(api.act).toHaveBeenCalledWith("c_8", "messages", { text: "Elsewhere", files: [] });
+  expect(api.act).toHaveBeenCalledWith("c_8", "messages", { text: "Elsewhere", files: [], typed: true });
   expect(window.location.hash).toBe("#c_9");
   localStorage.clear();
 });

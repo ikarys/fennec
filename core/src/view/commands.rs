@@ -8,6 +8,8 @@ use serde::Serialize;
 
 use crate::command::{self, Command, Scope};
 use crate::conversation::{Conversation, Role};
+use crate::machine::is_by_hand;
+use crate::ran;
 use crate::shortcut::Shortcut;
 use crate::skill::Skill;
 use crate::view::pick::Pick;
@@ -155,6 +157,12 @@ impl Menu {
         if let Some(rest) = typed.strip_prefix('#').filter(|_| around.session) {
             return Self::elsewhere(typed, rest);
         }
+        if let Some(command) = ran::command(typed) {
+            return Self {
+                picks: Vec::new(),
+                command: Some(Expected::of_run(command)),
+            };
+        }
         let Some(rest) = typed.strip_prefix('/') else {
             return Self::default();
         };
@@ -211,6 +219,21 @@ impl Menu {
 }
 
 impl Expected {
+    /// What happens to a command of the machine that is sent.
+    fn of_run(command: &str) -> Self {
+        let what = if is_by_hand(command) {
+            "Opens in the terminal, for your password. The model does not see it"
+        } else {
+            "Runs at once on your machine. The model reads what it prints: no secrets"
+        };
+        Self {
+            usage: "! command".into(),
+            what: what.into(),
+            path: String::new(),
+            text: String::new(),
+        }
+    }
+
     /// What this command expects.
     fn of(command: &Command) -> Self {
         let Command { name, hint, .. } = command;
@@ -457,6 +480,16 @@ mod tests {
         let from: Vec<&str> = menu("/").picks.iter().map(|one| one.from).collect();
         assert_eq!(from[..2], [FENNEC; 2]);
         assert_eq!(from[2..], ["this project", "yours", "yours"]);
+    }
+
+    #[test]
+    fn a_command_of_the_machine_says_what_sending_it_does() {
+        let said = |typed| menu(typed).command.map(|one| one.what);
+        assert!(said("!ls").unwrap().contains("no secrets"));
+        assert!(said("!").unwrap().contains("no secrets"));
+        assert!(said("! sudo ls").unwrap().contains("password"));
+        assert_eq!(said("![a](b.png)"), None);
+        assert!(menu("!ls").picks.is_empty());
     }
 
     #[test]

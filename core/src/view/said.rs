@@ -8,6 +8,7 @@ use crate::command::{self, Piece};
 use crate::conversation::{Conversation, Message, Role};
 use crate::handed::{self, Handed};
 use crate::host::By;
+use crate::ran::{End, Ran};
 use crate::text::plural;
 use crate::view::failure::Failure;
 use crate::view::memory::Keep;
@@ -48,6 +49,54 @@ pub struct Said<'a> {
     pub keeps: Vec<Keep<'a>>,
     /// What can be done with it.
     pub offers: Vec<Offer>,
+    /// What came of it, when it is a command the user ran: the text is the command.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ran: Option<Run<'a>>,
+}
+
+/// A command the user ran on their machine.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Run<'a> {
+    /// What it printed, the end of it when it is long.
+    pub output: &'a str,
+    /// Where it ran, and what was not there.
+    pub place: String,
+    /// How it ended, "" while it runs.
+    pub end: String,
+    /// It went wrong.
+    pub failed: bool,
+    /// It is in the terminal: that is where to look.
+    pub terminal: bool,
+}
+
+impl<'a> Run<'a> {
+    /// Reads it.
+    fn of(ran: &'a Ran) -> Self {
+        let place = match ran.place.as_str() {
+            "" => "On your machine, in your home".into(),
+            place => format!("On your machine, in {place}"),
+        };
+        let place = match ran.waited {
+            0 => place,
+            files => format!(
+                "{place}, without the {} that {}",
+                plural(files, "file"),
+                if files == 1 { "waits" } else { "wait" }
+            ),
+        };
+        let cut = if ran.cut {
+            ", only its end is kept"
+        } else {
+            ""
+        };
+        Self {
+            output: &ran.output,
+            place,
+            end: ran.ending() + cut,
+            failed: matches!(ran.end, End::Code(..=-1 | 1..) | End::Stopped),
+            terminal: ran.end == End::Terminal,
+        }
+    }
 }
 
 /// Something to do with a message.
@@ -119,6 +168,7 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
                 },
                 keeps: message.keeps.iter().map(Keep::of).collect(),
                 offers,
+                ran: message.ran.as_ref().map(Run::of),
             }
         })
         .collect()
