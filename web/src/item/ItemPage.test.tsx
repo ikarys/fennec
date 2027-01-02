@@ -139,6 +139,25 @@ test("in a talk one line asks, until it is decided", async () => {
   expect(screen.queryByRole("region", { name: "Files that wait" })).toBeNull();
 });
 
+test("a decision under the edge of the page is asked for in one line", () => {
+  let look: (seen: boolean) => void = () => undefined;
+  class Watch {
+    constructor(tell: (seen: { isIntersecting: boolean }[]) => void) {
+      look = (isIntersecting) => act(() => tell([{ isIntersecting }]));
+    }
+    observe(): void {}
+    disconnect(): void {}
+  }
+  vi.stubGlobal("IntersectionObserver", Watch);
+  show(decided);
+  const line = () => screen.queryByRole("region", { name: "Files that wait" });
+  look(false);
+  expect(line()).toBeTruthy();
+  look(true);
+  expect(line()).toBeNull();
+  vi.unstubAllGlobals();
+});
+
 test("the files that wait are asked for from every part, except where they are decided", async () => {
   const page = show({ ...decided, tabs: [...(decided.tabs ?? []), tab("preview", "Preview")] });
   const line = () => screen.queryByRole("region", { name: "Files that wait" });

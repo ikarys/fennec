@@ -34,6 +34,31 @@
   color: var(--soft);
 }
 
+/* One line until it is opened. */
+.checked > summary {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+  list-style: none;
+}
+
+.checked > summary::-webkit-details-marker {
+  display: none;
+}
+
+.checked code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checked[open] code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .sheet__warn {
   display: flex;
   align-items: center;
@@ -86,6 +111,10 @@
 .proof dl,
 .proof dd {
   margin: 0;
+}
+
+.proof dl {
+  min-width: 0;
 }
 
 .proof dt {

@@ -28,6 +28,7 @@ import { FilesContext, Markdown } from "../ui/Markdown";
 import { NameField } from "../ui/NameField";
 import { ago } from "../ui/text";
 import { useFollow } from "../ui/useFollow";
+import { useFootSeen } from "../ui/useFootSeen";
 import { GroupPicker } from "./GroupPicker";
 import { Log } from "./Log";
 import { Now } from "./Now";
@@ -86,6 +87,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   const apart = side?.open === "files" ? side : null;
   const preview = usePreview(item, beside?.path);
   const { standing, activity, live, messages, approval, sheet, front } = item;
+  const { hold, seen } = useFootSeen();
   const draft = useDraft(approval !== null, approval?.lost ?? []);
 
   const listed = item.tabs.some((tab) => tab.part === "preview");
@@ -302,7 +304,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
               />
             )}
           </div>
-          {part === front ? approval?.asks && !approval.brief && !apart && review : views[part]()}
+          {part === front ? approval?.asks && !approval.brief && !apart && <div ref={hold}>{review}</div> : views[part]()}
         </div>
         {part === "log" && live !== null && !following && (
           <div className="item__follow">
@@ -328,8 +330,8 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
             <Markdown text={item.reply} inline />
           </p>
         )}
-        {/* Wherever one looks, except where the files are decided one by one. */}
-        {approval?.asks && part !== "files" && !apart && (approval.brief || part !== front) && (
+        {/* Wherever one looks, except where the files are decided one by one, or once their card is in sight. */}
+        {approval?.asks && part !== "files" && !apart && (approval.brief || part !== front || !seen) && (
           <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onAlways={always} onDiscard={() => setDiscarding(true)} onRefresh={() => act("refresh")} onSee={() => go("files")} />
         )}
         {live?.asks && (

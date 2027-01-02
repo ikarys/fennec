@@ -6,6 +6,7 @@ import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { took } from "../ui/text";
+import { CheckCommand } from "./CheckCommand";
 import { Agreed } from "./PlanParts";
 import { TaskList, Track } from "./Tasks";
 import "./sheets.css";
@@ -68,11 +69,7 @@ function Proofs({ proofs }: { proofs: Proof[] }) {
             <dt>{proof.label}</dt>
             <dd>
               <Markdown text={proof.text} inline />
-              {proof.command !== "" && (
-                <div>
-                  <code>{proof.command}</code>
-                </div>
-              )}
+              {proof.command !== "" && <CheckCommand command={proof.command} />}
             </dd>
           </dl>
         </div>
