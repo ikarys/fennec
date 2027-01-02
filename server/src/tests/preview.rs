@@ -158,18 +158,16 @@ fn an_app_runs_on_a_copy_and_starts_again_when_its_files_change() {
     assert_eq!(wait("/new.txt", 200).body, "new");
     place.writes("preview.sh", "echo 'no <module>'; exit 1", "ok");
     place.talk(&id, "break it");
+    let mut seen = Vec::new();
     let told = (0..100).find_map(|_| {
         std::thread::sleep(Duration::from_millis(50));
-        Some(open(&place, &id, true, "/"))
-            .filter(|answer| answer.body.as_str().unwrap().contains("The app stopped"))
+        let answer = open(&place, &id, true, "/");
+        let page = answer.body.as_str().unwrap_or_default().to_owned();
+        seen.push((answer.status, page.clone()));
+        page.contains("The app stopped").then_some(page)
     });
-    assert!(
-        told.unwrap()
-            .body
-            .as_str()
-            .unwrap()
-            .contains("no &lt;module>")
-    );
+    let told = told.unwrap_or_else(|| panic!("never told that it stopped: {:?}", seen.last()));
+    assert!(told.contains("no &lt;module>"), "{told}");
 }
 
 #[test]
