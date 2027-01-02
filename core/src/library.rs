@@ -22,6 +22,8 @@ pub struct Library {
     under: BTreeMap<String, String>,
     /// When the user put away each session that is, in Unix seconds.
     archived: BTreeMap<String, f64>,
+    /// When the user put away each project that is, in Unix seconds. What was put away in it before stays so after.
+    closed: BTreeMap<String, f64>,
 }
 
 impl Library {
@@ -105,6 +107,19 @@ impl Library {
         };
     }
 
+    /// When a project was put away, if it was.
+    pub fn closed_at(&self, project: &str) -> Option<f64> {
+        self.closed.get(project).copied()
+    }
+
+    /// Puts a project away at this time, or takes it back without one. Its place, its pin and its groups are kept.
+    pub fn close(&mut self, project: &str, at: Option<f64>) {
+        match at {
+            Some(at) => self.closed.insert(project.into(), at),
+            None => self.closed.remove(project),
+        };
+    }
+
     /// Forgets a session that is gone. The ones under it take its place in its group.
     pub fn forget(&mut self, session: &str) {
         let group = self.filed.remove(session);
@@ -126,6 +141,7 @@ impl Library {
         self.order.retain(|key| key != project);
         self.pins.remove(project);
         self.groups.remove(project);
+        self.closed.remove(project);
     }
 
     /// Keeps a project at the top, or no longer.

@@ -39,7 +39,12 @@ pub fn start(app: &Fennec, source: &str, group: &str, text: &str) -> Result<Conv
     }
     let last = app.models.last.read();
     let c = app.store.make(source.as_deref(), |c| c.mind = last)?;
-    file(app, &c.id, project, group)?;
+    arrange(app, |library| {
+        library.file(&c.id, project, group)?;
+        // Who starts something there takes it up again.
+        library.close(project, None);
+        Ok(())
+    })?;
     Ok(c)
 }
 
@@ -78,13 +83,30 @@ pub fn heads(app: &Fennec, library: &Library, c: &Conversation) -> Vec<Head> {
     heads.into_iter().map(|(_, head)| head).collect()
 }
 
-/// Puts a session away, or takes it back, and tells the pages.
+/// Puts a session away, or takes it back, and tells the pages. Its project comes back with it.
 pub fn archive(app: &Fennec, session: &str, on: bool) -> Result<()> {
+    let c = app.store.get(session)?;
     if on {
-        idle(&app.store.get(session)?)?;
+        idle(&c)?;
     }
     arrange(app, |library| {
         library.archive(session, on.then(now));
+        if !on {
+            library.close(key_of(&c), None);
+        }
+        Ok(())
+    })
+}
+
+/// Puts a project away with all its sessions, or takes it back, and tells the pages. It stays while one of them is under
+/// way.
+pub fn archive_project(app: &Fennec, project: &str, on: bool) -> Result<()> {
+    let sessions = inside(app, project)?;
+    if on {
+        sessions.iter().try_for_each(idle)?;
+    }
+    arrange(app, |library| {
+        library.close(project, on.then(now));
         Ok(())
     })
 }
@@ -122,11 +144,7 @@ pub fn remove(app: &Fennec, session: &str) -> Result<()> {
 /// Takes a project out of Fennec with all its sessions, the archived ones too, and tells the pages. The folder of the user
 /// is not touched. Nothing goes while one of them is under way.
 pub fn remove_project(app: &Fennec, project: &str) -> Result<()> {
-    let mut sessions = app.store.sessions();
-    sessions.retain(|c| key_of(c) == project);
-    if sessions.is_empty() {
-        return Err(ApiError::missing("unknown project"));
-    }
+    let sessions = inside(app, project)?;
     sessions.iter().try_for_each(idle)?;
     for session in &sessions {
         remove(app, &session.id)?;
@@ -137,6 +155,16 @@ pub fn remove_project(app: &Fennec, project: &str) -> Result<()> {
         library.forget_project(project);
         Ok(())
     })
+}
+
+/// The sessions of a project, the archived ones too. One without any is unknown.
+fn inside(app: &Fennec, project: &str) -> Result<Vec<Conversation>> {
+    let mut sessions = app.store.sessions();
+    sessions.retain(|c| key_of(c) == project);
+    if sessions.is_empty() {
+        return Err(ApiError::missing("unknown project"));
+    }
+    Ok(sessions)
 }
 
 /// Refuses a session that is under way, and a work of the factory, which has its own place.

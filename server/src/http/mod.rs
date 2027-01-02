@@ -120,6 +120,7 @@ fn router(app: Arc<Fennec>) -> Router {
         .nest("/api/factory", factory)
         .route("/api/projects/place", post(library::place))
         .route("/api/projects/pin", post(library::pin))
+        .route("/api/projects/archive", post(library::archive))
         .route("/api/projects/remove", post(library::leave))
         .route("/api/groups", post(library::add))
         .route("/api/groups/rename", post(library::rename))

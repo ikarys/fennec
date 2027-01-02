@@ -274,6 +274,42 @@ fn a_project_leaves_with_its_sessions_and_its_folder_stays() {
 }
 
 #[test]
+fn a_project_is_put_away_and_comes_back_with_what_is_taken_up_in_it() {
+    let place = Place::new();
+    let (one, two, key) = (
+        place.conversation("~/project"),
+        place.conversation("~/project"),
+        key(&place),
+    );
+    let none = format!("No folder[{}]", place.conversation(""));
+    let put = |place: &Place, on: bool| {
+        let body = json!({ "key": key, "on": on });
+        done(place, "/api/projects/archive", &body);
+    };
+    let whole = tree(&place);
+    put(&place, true);
+    let place = place.restart();
+    assert_eq!(tree(&place), std::slice::from_ref(&none));
+    let away = place.get("/api/conversations?only=archived").body;
+    assert_eq!(drawn(&away), whole[..1]);
+    assert_eq!(away["projects"][0]["archived"], true);
+    put(&place, false);
+    assert_eq!(tree(&place), whole);
+
+    put(&place, true);
+    place.act(&one, "settings", &json!({ "archived": false }));
+    assert_eq!(tree(&place), whole, "one of its sessions was taken back");
+
+    put(&place, true);
+    place.conversation("~/project");
+    let all = place.get("/api/conversations").body;
+    assert_eq!(all["projects"][0]["holds"]["all"], 3, "{one} {two}");
+
+    let nope = json!({ "key": "/nope", "on": true });
+    assert_eq!(place.post("/api/projects/archive", &nope).status, 404);
+}
+
+#[test]
 fn a_project_with_a_session_under_way_stays_whole() {
     let place = Place::new();
     let (quiet, busy, key) = (
@@ -291,6 +327,8 @@ fn a_project_with_a_session_under_way_stays_whole() {
     done(&place, &said, &json!({ "text": "go" }));
     let answer = place.post("/api/projects/remove", &json!({ "key": key }));
     assert_eq!(answer.status, 409, "{answer:?}");
+    let away = json!({ "key": key, "on": true });
+    assert_eq!(place.post("/api/projects/archive", &away).status, 409);
     assert!(place.copy(&quiet, "work").exists() && place.copy(&busy, "work").exists());
     done(
         &place,

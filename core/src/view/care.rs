@@ -34,12 +34,12 @@ impl Care {
     }
 }
 
-/// What it takes to remove a project: it is made of its sessions, and goes with them.
+/// What it takes to put a project away or to remove it: it is made of its sessions, and goes with them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Leaving {
-    /// Why it cannot be removed now, "" when it can.
+    /// Why it can be neither put away nor removed now, "" when it can.
     pub held: &'static str,
-    /// What goes with it, and what does not.
+    /// What goes with it when it is removed, and what does not.
     pub loss: String,
 }
 

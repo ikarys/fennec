@@ -37,12 +37,12 @@ pub struct Place {
     after: bool,
 }
 
-/// Whether a project is kept at the top.
+/// Something a project is, or no longer: kept at the top, or put away.
 #[derive(Debug, Deserialize)]
-pub struct Pin {
+pub struct Switch {
     /// The project.
     key: String,
-    /// Kept there, or no longer.
+    /// It is, or no longer.
     on: bool,
 }
 
@@ -99,13 +99,22 @@ pub async fn place(State(app): App, Body(to): Body<Place>) -> Result<Json<Value>
 }
 
 /// Keeps a project at the top, or no longer.
-pub async fn pin(State(app): App, Body(pin): Body<Pin>) -> Result<Json<Value>> {
+pub async fn pin(State(app): App, Body(pin): Body<Switch>) -> Result<Json<Value>> {
     arrange(app, move |library, sessions| {
         known(sessions, &pin.key)?;
         library.pin(&pin.key, pin.on);
         Ok(())
     })
     .await
+}
+
+/// Puts a project away with its sessions, or takes it back.
+pub async fn archive(State(app): App, Body(put): Body<Switch>) -> Result<Json<Value>> {
+    let done = blocking(app, move |app| {
+        library::archive_project(app, &put.key, put.on)?;
+        Ok(json!({}))
+    });
+    done.await.map(Json)
 }
 
 /// Takes a project out of Fennec, with its sessions.
