@@ -76,15 +76,28 @@ pub struct Accepted {
     pub said: String,
 }
 
-/// Where the files that wait go, for the card: without a folder they stay where the agent made them. Nothing is looked up while no file waits.
+/// Where the files that wait go, for the card: without a folder they stay where the agent made them. Nothing is looked up while no file waits
+/// and no commit was made.
 pub fn place(app: &Fennec, c: &Conversation) -> Place {
-    if c.pending.is_empty() {
+    let commits = c
+        .filed
+        .iter()
+        .any(|one| one.commit.is_some() && !one.undone);
+    if c.pending.is_empty() && !commits {
         return Place::default();
     }
     let repo = c
         .source
         .as_deref()
         .and_then(|source| Repository::of(Path::new(source)));
+    let looked = repo.as_ref().filter(|_| commits);
+    let unsent = looked.map_or_else(Vec::new, Repository::unsent);
+    if c.pending.is_empty() {
+        return Place {
+            unsent,
+            ..Place::default()
+        };
+    }
     let folder = c
         .source
         .as_ref()
@@ -109,6 +122,7 @@ pub fn place(app: &Fennec, c: &Conversation) -> Place {
             c.pending.iter().filter(behind).count()
         }),
         git: repo.map(|repo| repo.state()),
+        unsent,
     }
 }
 

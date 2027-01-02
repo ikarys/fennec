@@ -126,6 +126,7 @@ impl<'a> Item<'a> {
         let sheet = sheet(c);
         let front = tabs::front(c, sheet.as_ref());
         let project = Project::of(c.source.as_deref());
+        let filed = FiledView::all(c, &place.unsent);
         Self {
             id: &c.id,
             title: &c.title,
@@ -151,7 +152,7 @@ impl<'a> Item<'a> {
             sheet,
             messages: said::all(c),
             approval: Approval::of(c, place),
-            filed: FiledView::all(c),
+            filed,
             factory: c.is_work(),
             job: JobView::of(c),
             composer: Composer::of(c),

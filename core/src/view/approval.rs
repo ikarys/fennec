@@ -24,6 +24,9 @@ pub struct Place {
     /// How many of the files that wait the user changed meanwhile.
     #[serde(skip)]
     pub behind: usize,
+    /// The commits of this branch that are nowhere else, by their whole names.
+    #[serde(skip)]
+    pub unsent: Vec<String>,
 }
 
 /// Above this many files they start closed: the list is read first.

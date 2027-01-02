@@ -29,6 +29,8 @@ const STATUS: [&str; 5] = [
 const LOG: &str = "-8";
 /// New commits shown to who wakes up for them.
 const RECENT: &str = "-20";
+/// Commits looked at to find the ones that were never sent.
+const UNSENT: &str = "--max-count=500";
 /// What an operation cut half-way leaves in a repository, and its name.
 const UNFINISHED: [(&str, &str); 5] = [
     ("MERGE_HEAD", "merge"),
@@ -243,6 +245,12 @@ impl Repository {
             .lines()
             .find(plain)
             .map_or(String::new(), |name| format!("git push -u {name} HEAD"))
+    }
+
+    /// The last commits of this branch that no remote has, by their whole names.
+    pub fn unsent(&self) -> Vec<String> {
+        let all = self.ask(&["rev-list", UNSENT, "HEAD", "--not", "--remotes"]);
+        all.unwrap_or_default().lines().map(String::from).collect()
     }
 
     /// The last commit messages, the newest first.

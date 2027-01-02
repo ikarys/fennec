@@ -150,7 +150,7 @@ impl Runs {
         if all.get(&id).is_some_and(|one| !one.terminal.is_over()) {
             return Err(ApiError::busy("it was just started"));
         }
-        let terminal = Terminal::start(&folder, Some(&command))
+        let terminal = Terminal::start(&folder, Some(&command), || ())
             .map_err(|error| ApiError::new(500, format!("it cannot be started: {error}")))?;
         let known = recipe.port.map(|port| format!("http://localhost:{port}"));
         let started = Arc::new(Started {

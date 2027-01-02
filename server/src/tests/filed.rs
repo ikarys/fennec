@@ -149,11 +149,16 @@ fn a_commit_is_taken_back_until_others_have_it() {
         &["remote", "add", "origin", away.path().to_str().unwrap()],
     );
     place.post(&format!("/api/conversations/{id}/accept"), &commit());
+    let offered = |place: &Place| {
+        let newest = place.show(&id)["filed"][0].clone();
+        (newest["push"].clone(), newest["can_undo"].clone())
+    };
     assert_eq!(
-        place.show(&id)["filed"][0]["push"],
-        "git push -u origin HEAD"
+        offered(&place),
+        (json!("git push -u origin HEAD"), json!(true))
     );
     git(&folder, &["push", "--quiet", "-u", "origin", "HEAD"]);
+    assert_eq!(offered(&place), (json!(""), json!(false)));
     let refused = undo(&place, &id);
     assert!(
         refused.body["error"]

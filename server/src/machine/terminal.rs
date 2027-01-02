@@ -100,7 +100,10 @@ impl Terminals {
         if c.is_work() {
             return Err(ApiError::invalid("a work of the factory has no terminal"));
         }
-        self.at(id, || Terminal::start(&folder(app, &c), None))
+        let (events, of) = (app.store.events.clone(), id.to_owned());
+        // A command can change what the page says of the folder: a push, for one.
+        let back = move || events.touched(&of);
+        self.at(id, || Terminal::start(&folder(app, &c), None, back))
     }
 
     /// The terminal where the user logs in to an agent, or out of it. It ends with that.
@@ -110,7 +113,9 @@ impl Terminals {
         // What went wrong can be read before it closes.
         let command = format!("{command} || read -rsn1 -p 'Press a key to close.'");
         let name = format!("{agent} {comes_in}");
-        self.at(&name, || Terminal::start(&app.config.home, Some(&command)))
+        self.at(&name, || {
+            Terminal::start(&app.config.home, Some(&command), || ())
+        })
     }
 
     /// The terminal of this name, started when there is none.
@@ -149,8 +154,12 @@ impl Terminals {
 }
 
 impl Terminal {
-    /// Starts a shell in a folder, or only a command.
-    pub fn start(folder: &Path, command: Option<&str>) -> Started {
+    /// Starts a shell in a folder, or only a command. `back` is called each time the shell waits for a command again.
+    pub fn start(
+        folder: &Path,
+        command: Option<&str>,
+        back: impl Fn() + Send + 'static,
+    ) -> Started {
         let pair = native_pty_system().openpty(PtySize {
             rows: 30,
             cols: 100,
@@ -179,9 +188,15 @@ impl Terminal {
             // An error is how it ends on Linux.
             while let Ok(read @ 1..) = output.read(&mut piece) {
                 let mut shown = lock(&own.shown);
+                let was = shown.ready;
                 shown.add(&piece[..read]);
                 // Under the lock: who starts to look has either seen it or hears it. An error: nobody looks.
                 let _ = own.news.send(Bytes::copy_from_slice(&piece[..read]));
+                let is_back = shown.ready && !was;
+                drop(shown);
+                if is_back {
+                    back();
+                }
             }
             let code = child.wait().map_or(1, |status| status.exit_code());
             {
@@ -285,7 +300,7 @@ mod tests {
     #[test]
     fn a_block_runs_in_the_folder_line_after_line() {
         let dir = tempfile::tempdir().unwrap();
-        let terminal = Terminal::start(dir.path(), None).unwrap();
+        let terminal = Terminal::start(dir.path(), None, || ()).unwrap();
         terminal.press(b"rm -rf half").unwrap();
         terminal.run("A=4\necho \"$A$A\" > here").unwrap();
         terminal.run("echo \"got $(cat here)\"").unwrap();
@@ -294,8 +309,19 @@ mod tests {
     }
 
     #[test]
+    fn the_end_of_a_command_is_told() {
+        let (tell, told) = std::sync::mpsc::channel();
+        let back = move || tell.send(()).unwrap_or_default();
+        let terminal = Terminal::start(Path::new("/tmp"), None, back).unwrap();
+        told.recv_timeout(PATIENCE).unwrap();
+        terminal.run("sleep 0.2; echo $((40+2))").unwrap();
+        told.recv_timeout(PATIENCE).unwrap();
+        shows(&terminal, "42");
+    }
+
+    #[test]
     fn nothing_is_typed_in_a_program_that_reads() {
-        let terminal = Terminal::start(Path::new("/tmp"), None).unwrap();
+        let terminal = Terminal::start(Path::new("/tmp"), None, || ()).unwrap();
         terminal
             .run("read -rsp 'pass: ' P; echo; echo \"${#P} long\"")
             .unwrap();
@@ -308,7 +334,7 @@ mod tests {
 
     #[test]
     fn the_end_of_the_shell_is_told() {
-        let terminal = Terminal::start(Path::new("/tmp"), None).unwrap();
+        let terminal = Terminal::start(Path::new("/tmp"), None, || ()).unwrap();
         let (_, mut news) = terminal.look();
         terminal.run("exit").unwrap();
         while !news.blocking_recv().unwrap().is_empty() {}

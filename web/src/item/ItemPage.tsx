@@ -203,8 +203,9 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
     files: () => (
       <>
         {review}
-        {item.filed.map((filed) => (
-          <FiledCard key={filed.id} id={item.id} filed={filed} onUndo={() => act("undo", { filed: filed.id })} />
+        {/* A newer one came: this one starts again, folded. */}
+        {item.filed.map((filed, at) => (
+          <FiledCard key={`${filed.id} ${at === 0}`} id={item.id} filed={filed} onUndo={() => act("undo", { filed: filed.id })} />
         ))}
       </>
     ),

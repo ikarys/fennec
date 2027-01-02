@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::conversation::Conversation;
-use crate::filed::Filed;
+use crate::filed::{Committed, Filed};
 use crate::text::plural;
 use crate::view::approval::{Node, Place, tree};
 
@@ -27,15 +27,16 @@ pub struct FiledView<'a> {
 }
 
 impl<'a> FiledView<'a> {
-    /// All of them, the newest first.
-    pub fn all(c: &'a Conversation) -> Vec<Self> {
+    /// All of them, the newest first. `unsent` names the commits that are nowhere else: only these can be sent, or taken
+    /// back.
+    pub fn all(c: &'a Conversation, unsent: &[String]) -> Vec<Self> {
         let last = c.last_filed().map(|filed| filed.id.as_str());
         c.filed
             .iter()
             .rev()
             .enumerate()
             .map(|(at, filed)| {
-                let mut shown = Self::of(filed, last == Some(&filed.id));
+                let mut shown = Self::of(filed, last == Some(&filed.id), unsent);
                 // Only the newest ones are what one comes to see.
                 if at > 0 {
                     shown.tree.iter_mut().for_each(close);
@@ -46,8 +47,9 @@ impl<'a> FiledView<'a> {
     }
 
     /// One of them.
-    fn of(filed: &'a Filed, can_undo: bool) -> Self {
+    fn of(filed: &'a Filed, can_undo: bool, unsent: &[String]) -> Self {
         let commit = filed.commit.as_ref();
+        let is_here = |commit: &Committed| unsent.iter().any(|name| name.starts_with(&commit.name));
         let subject = commit.and_then(|commit| commit.message.lines().next());
         let count = plural(filed.changes.len(), "file");
         Self {
@@ -58,9 +60,9 @@ impl<'a> FiledView<'a> {
             }),
             tree: tree(&filed.changes, &Place::default(), &|_| None),
             push: commit
-                .filter(|_| !filed.undone)
+                .filter(|commit| !filed.undone && is_here(commit))
                 .map_or("", |commit| &commit.push),
-            can_undo,
+            can_undo: can_undo && commit.is_none_or(is_here),
             undone: filed.undone,
         }
     }
@@ -76,7 +78,6 @@ fn close(node: &mut Node<'_>) {
 mod tests {
     use super::*;
     use crate::changes::{Change, ChangeKind};
-    use crate::filed::Committed;
 
     #[test]
     fn what_went_is_listed_the_newest_first_and_the_last_can_come_back() {
@@ -97,11 +98,13 @@ mod tests {
         let mut c = Conversation::default();
         c.file(filed("1", None));
         c.file(filed("2", Some(commit)));
-        let shown = |c: &Conversation| -> Vec<_> {
-            let all = FiledView::all(c);
+        let here = ["abcdef".to_owned()];
+        let told = |c: &Conversation, unsent: &[String]| -> Vec<_> {
+            let all = FiledView::all(c, unsent);
             let line = |f: FiledView<'_>| (f.title, f.place, f.push.to_owned(), f.can_undo);
             all.into_iter().map(line).collect()
         };
+        let shown = |c: &Conversation| told(c, &here);
         let plain = |can_undo| ("1 file".into(), String::new(), String::new(), can_undo);
         let last = |push: &str, can_undo| {
             (
@@ -112,7 +115,9 @@ mod tests {
             )
         };
         assert_eq!(shown(&c), [last("git push", true), plain(false)]);
-        let closed: Vec<_> = FiledView::all(&c)
+        // Once others have it, there is nothing left to send nor to take back.
+        assert_eq!(told(&c, &[]), [last("", false), plain(false)]);
+        let closed: Vec<_> = FiledView::all(&c, &here)
             .iter()
             .map(|f| f.tree[0].folded)
             .collect();
