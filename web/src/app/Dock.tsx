@@ -18,7 +18,7 @@ const SCREENS: Entry[] = [
   { screen: "sessions", icon: "sessions", name: "Sessions" },
   { screen: "factory", icon: "factory", name: "Factory" },
   { screen: "insight", icon: "insight", name: "Insight" },
-  { screen: "usage", icon: "usage", name: "Usage" },
+  { screen: "usage", icon: "usage", name: "Machine" },
 ];
 
 /** The screen that stands alone, at the bottom of the bar. */

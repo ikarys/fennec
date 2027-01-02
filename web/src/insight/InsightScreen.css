@@ -17,6 +17,13 @@
   padding-bottom: 6px;
 }
 
+.insight__head small {
+  margin-left: 4px;
+  color: var(--soft);
+  font-size: 13.5px;
+  font-weight: 450;
+}
+
 .insight__head h2 {
   font-size: 16px;
 }

@@ -5,7 +5,7 @@ import { SpentParts } from "./SpentParts";
 import "./SpentChart.css";
 
 /** A count, and a bar for each day or month. The one under the pointer says what it holds. */
-export function SpentChart({ name, icon, total, parts, highest, bars }: Chart) {
+export function SpentChart({ name, icon, total, parts, scale, bars }: Chart) {
   const [seen, see] = useState<string | null>(null);
   return (
     <section className="chart" aria-label={name}>
@@ -18,12 +18,12 @@ export function SpentChart({ name, icon, total, parts, highest, bars }: Chart) {
         <SpentParts parts={parts} />
       </header>
       <p className="chart__seen" aria-hidden>
-        {seen ?? `Highest ${highest}`}
+        {seen ?? scale}
       </p>
       <ol className="chart__bars" onPointerLeave={() => see(null)}>
-        {bars.map(({ label, title, parts }) => (
+        {bars.map(({ label, title, cut, parts }) => (
           <li key={title} aria-label={title} onPointerEnter={() => see(title)}>
-            <div>
+            <div className={cut ? "is-cut" : undefined}>
               {parts.map(({ kind, height }) => (
                 <i key={kind} className="kind" data-kind={kind} style={{ height: `${height}%` }} />
               ))}

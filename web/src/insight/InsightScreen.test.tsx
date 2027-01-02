@@ -16,9 +16,9 @@ const insight: Insight = {
       name: "Time",
       icon: "clock",
       total: "4 min",
-      highest: "3 min",
+      scale: "Highest 3 min",
       parts: [{ kind: "sessions", name: "Sessions", amount: "4 min", width: 100 }],
-      bars: [{ label: "1 Jan", title: "1 Jan: 3 min (Sessions 3 min)", parts: [{ kind: "sessions", height: 100 }] }],
+      bars: [{ label: "1 Jan", title: "1 Jan: 3 min (Sessions 3 min)", cut: false, parts: [{ kind: "sessions", height: 100 }] }],
     },
   ],
   tables: [

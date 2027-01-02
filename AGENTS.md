@@ -26,7 +26,7 @@ did, and nothing reaches the files or the repository of the user before they say
 4. **The prompt only grows.** A model server reuses its work only for an exact prefix: never rewrite what was sent,
    except to sum up, on purpose.
 5. **No intelligence in the page.** Decisions, computed states and words come from the server.
-6. **Fennec stays light.** Measure a change that could cost CPU, memory or GPU: the Usage screen has the figures.
+6. **Fennec stays light.** Measure a change that could cost CPU, memory or GPU: the Machine screen has the figures.
 
 ## Code
 

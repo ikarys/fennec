@@ -139,10 +139,10 @@ export interface InsightLook {
 
 /** A count over a period, with a bar for each day or month. */
 export interface Chart extends Count {
-  /** What the highest bar comes to. */
-  highest: string;
-  /** The oldest first. Each `height` is in hundredths of the highest bar, from the bottom. */
-  bars: { /** "" when there is no room. */ label: string; title: string; parts: { kind: SpentKind; height: number }[] }[];
+  /** What the highest bar comes to, and what they are drawn up to when that one is cut. */
+  scale: string;
+  /** The oldest first. Each `height` is in hundredths of what they are drawn up to, from the bottom. */
+  bars: { /** "" when there is no room. */ label: string; title: string; /** It goes on over what is drawn. */ cut: boolean; parts: { kind: SpentKind; height: number }[] }[];
 }
 
 /** What was spent by project, or by model. */

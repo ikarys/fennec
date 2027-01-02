@@ -349,8 +349,8 @@ test("the figures take the place of the sessions, and what waits is still said",
   vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2 });
   vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
   await start();
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Usage" })));
-  expect(heading()).toBe("Usage");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Machine" })));
+  expect(heading()).toBe("Machine");
   expect(screen.getByRole("button", { name: /^Sessions/ }).textContent).toBe("2");
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Sessions/ })));
   expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
@@ -367,7 +367,7 @@ test("each screen has its address: a reload and the way back find it", async () 
   vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
   window.location.hash = "usage";
   await start();
-  expect(heading()).toBe("Usage");
+  expect(heading()).toBe("Machine");
   await goTo("c_1");
   expect(heading(), "what a notification does").toBe("Title of c_1");
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Settings" })));
@@ -454,7 +454,7 @@ test("what is being typed is still there after a look at the figures, and no key
   await start();
   const line = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   fireEvent.change(line(), { target: { value: "a long message" } });
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Usage" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Machine" })));
   expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
   vi.mocked(api.act).mockClear();
   await act(async () => void fireEvent.keyDown(document.body, { key: "g" }));

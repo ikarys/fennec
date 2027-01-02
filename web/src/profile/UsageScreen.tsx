@@ -26,9 +26,10 @@ export function formatCpu(percent: number): string {
   return `${Math.round(percent)}%`;
 }
 
-/** The largest value in a list, at least 1, for a sparkline scale. */
-function maxOf(values: number[]): number {
-  return values.length > 0 ? Math.max(1, ...values) : 1;
+/** How long the samples cover, in words. */
+function formatSpan(samples: Sample[]): string {
+  const seconds = (samples.at(-1)?.at ?? 0) - (samples[0]?.at ?? 0);
+  return seconds < 60 ? plural(Math.round(seconds), "second") : plural(Math.round(seconds / 60), "minute");
 }
 
 /** Props for LoadSection. */
@@ -52,13 +53,16 @@ function LoadSection({ title, load, history, showProcesses }: LoadSectionProps) 
         label="CPU"
         value={formatCpu(load.cpu_percent)}
         values={history.map((entry) => entry.cpu_percent)}
-        max={100}
+        // Several cores go over 100%.
+        least={100}
+        say={formatCpu}
       />
       <Meter
         label="Memory"
         value={formatMemory(load.memory_mb)}
         values={history.map((entry) => entry.memory_mb)}
-        max={maxOf(history.map((entry) => entry.memory_mb))}
+        least={1}
+        say={formatMemory}
       />
       {showProcesses && (
         <p className="profile-count">{plural(load.processes, "process")}</p>
@@ -84,7 +88,8 @@ function MachineSection({ last, samples }: MachineSectionProps) {
         label="Used"
         value={`${formatMemory(last.memory_used_mb)} of ${formatMemory(last.memory_total_mb)}`}
         values={samples.map((sample) => sample.memory_used_mb)}
-        max={last.memory_total_mb > 0 ? last.memory_total_mb : 1}
+        least={last.memory_total_mb}
+        say={formatMemory}
       />
     </section>
   );
@@ -108,7 +113,8 @@ function GpuLine({ gpu, samples }: GpuLineProps) {
       label={gpu.name}
       value={`${formatCpu(gpu.percent)} · ${formatMemory(gpu.memory_mb)} of ${formatMemory(gpu.memory_total_mb)}`}
       values={values}
-      max={100}
+      least={100}
+      say={formatCpu}
     />
   );
 }
@@ -189,7 +195,7 @@ export function UsageScreen() {
 
   return (
     <main className="usage">
-      <h2 className="usage__title">Usage</h2>
+      <h2 className="usage__title">Machine</h2>
       <div className="profile">
         {failed && (
           <p className="profile-error" role="alert">
@@ -221,6 +227,7 @@ export function UsageScreen() {
               )}
             </div>
             <p className="profile-note">100% is one core</p>
+            {profile.samples.length > 1 && <p className="profile-note">Curves: the last {formatSpan(profile.samples)}</p>}
           </>
         )}
         {profile && <TimingsTable timings={profile.timings} />}

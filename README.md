@@ -481,7 +481,7 @@ driven in JavaScript. The API is in [CONTRACT.md](CONTRACT.md).
 `just trial 3 bug page` tries the engine on known tasks with the model that is loaded, and counts the checks passed, the
 time and the tokens. Without arguments, every task is done once.
 
-Usage, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
+Machine, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
 goes. The machine is only read while someone looks or while an agent works.
 
 [SECURITY.md](SECURITY.md) says what is protected and what is not, [CONTRIBUTING.md](CONTRIBUTING.md) how to take part.

@@ -29,7 +29,9 @@ export function InsightScreen() {
   return (
     <main className="insight">
       <header className="insight__head">
-        <h2>Insight</h2>
+        <h2>
+          Insight <small>time and tokens</small>
+        </h2>
         {insight !== null && (
           <>
             <Choice label="Project" picks={insight.projects} onPick={async (project) => only(project)} />
