@@ -138,7 +138,7 @@ body:has(:is(.terminal-pane, .xterm) :focus) :is(.button, .option) > kbd {
   color: var(--ink);
 }
 
-:is(input[type="text"], input[type="search"], textarea, select) {
+:is(input[type="text"], input[type="search"], textarea) {
   font: inherit;
   color: var(--ink);
 }

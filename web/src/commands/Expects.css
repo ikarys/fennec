@@ -4,7 +4,7 @@
   align-items: baseline;
   margin-bottom: 6px;
   color: var(--soft);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .expects > code {
@@ -24,7 +24,7 @@
 .expects > button {
   flex: none;
   color: var(--soft);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .expects > button:hover {

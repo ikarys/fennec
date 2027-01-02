@@ -5,7 +5,7 @@
 
 .gate p:last-child {
   color: var(--faint);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .gate .field {

@@ -103,6 +103,7 @@ export function Tasks({ factory, error, run, columns, turn, onProject, onTeam, o
           title="New task"
           give={factory.give}
           error={error}
+          quiet={factory.halted}
           onGive={(to, project, text) => run(() => api.manage("tasks", { to, project, text }))}
         />
       </div>

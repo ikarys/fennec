@@ -18,7 +18,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 29px;
+  min-height: 28px;
   padding: 0 10px;
 }
 
@@ -78,7 +78,7 @@
 .file-tree__changed {
   flex: none;
   color: var(--you);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .file-tree__name-button {
@@ -86,7 +86,7 @@
   flex: 1;
   align-items: center;
   min-width: 0;
-  height: 29px;
+  height: 28px;
   text-align: left;
 }
 

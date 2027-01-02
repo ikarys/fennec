@@ -18,11 +18,11 @@
 }
 
 .storage__sum button {
-  height: 26px;
+  height: 28px;
   padding: 0 8px;
   color: var(--faint);
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .storage__sum button:hover {

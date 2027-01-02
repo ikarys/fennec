@@ -86,7 +86,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
           {!later && (
             <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
               <Icon name="check" />
-              {branch === null ? `Put in my folder${anyway}` : "Accept without commit"}
+              Put in my folder{anyway}
             </Button>
           )}
           {!later && onAlways !== undefined && <AlwaysButton onPress={onAlways} />}

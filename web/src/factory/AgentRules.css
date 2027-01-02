@@ -13,7 +13,7 @@
 .rules__alone small {
   margin-left: 6px;
   color: var(--faint);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 450;
 }
 
@@ -28,7 +28,7 @@
   align-items: center;
   align-self: start;
   gap: 8px;
-  height: 36px;
+  height: 34px;
   padding-left: 16px;
   color: var(--soft);
 }
@@ -42,7 +42,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 16px;
-  min-height: 36px;
+  min-height: 34px;
   margin: 0;
   padding: 3px 12px 3px 0;
 }
@@ -50,23 +50,6 @@
 /* A text starts where the other rules do. */
 .rules dd > .field {
   margin-left: -8px;
-}
-
-.rules select {
-  height: 26px;
-  margin-left: -5px;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.rules select:hover {
-  border-color: var(--line);
-}
-
-.rules option {
-  background: var(--raised);
 }
 
 .rules__tick {

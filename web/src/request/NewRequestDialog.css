@@ -7,14 +7,14 @@
 
 .new-request__hint {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.4;
   color: var(--soft);
 }
 
 .new-request__alert {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--bad);
 }
 

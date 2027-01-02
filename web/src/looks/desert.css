@@ -80,7 +80,8 @@
     outline-color: #fff;
   }
 
-  .dock [aria-current] {
+  .dock [aria-current],
+  .dock [aria-current]:hover {
     color: #7a2447;
     background: #fff3ea;
   }
@@ -145,7 +146,7 @@
   .only em {
     padding: 0 5px;
     border-radius: 3px;
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   .only em:not(.only__count--you) {
@@ -238,9 +239,5 @@
     width: 15px;
     height: 15px;
     margin: 0 0 0 4px;
-  }
-
-  .mind select {
-    color: var(--ink);
   }
 }

@@ -37,7 +37,7 @@ textarea.approval__message {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 4px;
-  font: 450 13px/1.6 var(--mono);
+  font: 450 12.5px/1.6 var(--mono);
   resize: vertical;
 }
 

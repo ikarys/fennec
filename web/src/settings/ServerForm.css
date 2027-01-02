@@ -6,7 +6,7 @@
   margin: 10px 0 6px;
 }
 
-.server-form :is(input, select) {
+.server-form input {
   min-width: 0;
   height: 28px;
   padding: 0 7px;
@@ -18,7 +18,7 @@
   outline: 0;
 }
 
-.server-form :is(input, select):is(:hover, :focus) {
+.server-form input:is(:hover, :focus) {
   border-color: var(--faint);
 }
 
@@ -30,7 +30,7 @@
 
 .server-form > p {
   color: var(--faint);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .server-form__acts {

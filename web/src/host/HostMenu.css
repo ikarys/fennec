@@ -4,10 +4,10 @@
   flex: none;
   gap: 6px;
   align-items: center;
-  height: 26px;
+  height: 28px;
   padding: 0 6px 0 3px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 13.5px;
   border-radius: 4px;
 }
 

@@ -71,12 +71,12 @@
   flex: none;
   gap: 6px;
   align-items: center;
-  height: 26px;
+  height: 28px;
   margin-left: auto;
   padding: 0 8px;
   color: var(--soft);
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 

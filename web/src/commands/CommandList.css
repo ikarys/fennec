@@ -33,7 +33,7 @@
 .commands__name {
   flex: none;
   min-width: 9.5rem;
-  font: 550 13px/1.5 var(--mono);
+  font: 550 12.5px/1.5 var(--mono);
 }
 
 .commands__name b {
