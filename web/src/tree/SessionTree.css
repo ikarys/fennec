@@ -220,6 +220,37 @@
   left: 50px;
 }
 
+/* The old ones, under the others: their line is no louder than an age. */
+.tree__older {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding-left: 28px;
+  color: var(--faint);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.tree__group .tree__older {
+  padding-left: 45px;
+}
+
+.tree__older:hover {
+  color: var(--ink);
+  background: var(--raised);
+}
+
+.tree__older .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.6;
+}
+
+.tree__older[aria-expanded="true"] .icon {
+  rotate: 90deg;
+}
+
 .leaf .icon {
   width: 14px;
   height: 14px;
@@ -282,20 +313,20 @@
   outline-offset: -2px;
 }
 
-/* Under its title: the words that were looked for, in what was said. */
-.leaf:has(.leaf__found) {
+/* Under its title: the words that were looked for, in what was said, or what it waits for. */
+.leaf:has(.leaf__more) {
   flex-wrap: wrap;
   row-gap: 0;
   height: auto;
   padding-bottom: 4px;
 }
 
-.leaf:has(.leaf__found) .leaf__title {
+.leaf:has(.leaf__more) .leaf__title {
   /* From nothing up: the age stays on its line. */
   flex-basis: 0;
 }
 
-.leaf__found {
+.leaf__more {
   flex: none;
   width: 100%;
   padding-left: 22px;
@@ -308,7 +339,7 @@
   white-space: nowrap;
 }
 
-.leaf__found mark {
+.leaf__more mark {
   color: var(--you);
   background: none;
 }

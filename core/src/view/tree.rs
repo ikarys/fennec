@@ -17,6 +17,12 @@ use crate::view::standing::{Bucket, Tone};
 /// How many folders and sessions a new request shows: the rest is in the tree.
 const AT_HAND: usize = 5;
 
+/// How many sessions of a branch always show, however old they are.
+const KEPT: usize = 3;
+
+/// For how long a session where nothing happens stays in sight, in seconds: a week.
+const IN_SIGHT: u64 = 7 * 24 * 3600;
+
 /// Every project, with what it holds.
 #[derive(Debug, Serialize)]
 pub struct Tree {
@@ -96,6 +102,8 @@ pub struct Stem {
     pub holds: Holds,
     /// The sessions under it, the last to speak first.
     pub under: Vec<Entry>,
+    /// Nothing happened there for a while, and nothing calls: it can stay out of sight.
+    pub older: bool,
 }
 
 /// What is inside a branch, to say it when it is folded.
@@ -149,12 +157,30 @@ impl Stem {
                         entry,
                         holds,
                         under,
+                        older: false,
                     },
                 )
             })
             .collect();
         stems.sort_by_key(|(first, _)| *first);
         stems.into_iter().map(|(_, stem)| stem).collect()
+    }
+
+    /// Whether nothing happened there since `limit`, and neither it nor what is under it calls or works.
+    fn rests(&self, limit: u64) -> bool {
+        let calls = Holds::of(std::iter::once(&self.entry).chain(&self.under));
+        let last = self.under.iter().map(|entry| entry.updated);
+        let last = last.fold(self.entry.updated, u64::max);
+        (calls.you, calls.unseen, calls.working) == (0, 0, 0) && last < limit
+    }
+
+    /// Marks the ones that can stay out of sight. A single one stays: the line that says so would take its place.
+    fn put_back(sessions: &mut [Self], limit: u64) {
+        let rest = sessions.iter_mut().skip(KEPT);
+        let mut old: Vec<_> = rest.filter(|stem| stem.rests(limit)).collect();
+        if old.len() > 1 {
+            old.iter_mut().for_each(|stem| stem.older = true);
+        }
     }
 }
 
@@ -237,6 +263,22 @@ impl Tree {
             works: 0,
             projects,
         }
+    }
+
+    /// Marks the sessions that can stay out of sight `now`. What is looked for always shows.
+    #[must_use]
+    pub fn with_older(mut self, now: f64) -> Self {
+        if self.narrowed {
+            return self;
+        }
+        let limit = seconds(now).saturating_sub(IN_SIGHT);
+        for branch in &mut self.projects {
+            Stem::put_back(&mut branch.sessions, limit);
+            for group in &mut branch.groups {
+                Stem::put_back(&mut group.sessions, limit);
+            }
+        }
+        self
     }
 
     /// Says what each project took.
@@ -361,6 +403,41 @@ mod tests {
         let tree = Tree::of(&all, &Library::default(), &Search::default());
         let waiting: Vec<_> = tree.waiting.iter().map(|one| one.id.as_str()).collect();
         assert_eq!(waiting, ["stuck", "old", "plan"]);
+    }
+
+    #[test]
+    fn old_sessions_are_set_apart_unless_they_call_or_are_looked_for() {
+        const DAY: f64 = 86_400.0;
+        let now = 100.0 * DAY;
+        let ago =
+            |id: &str, phase, days: f64| session(id, Some("/h/site"), phase, now - days * DAY);
+        let mut all = vec![
+            ago("a", Phase::Chat, 20.0),
+            ago("b", Phase::Chat, 21.0),
+            ago("c", Phase::Chat, 22.0),
+            ago("d", Phase::Chat, 23.0),
+            ago("plan", Phase::Ready, 24.0),
+            ago("head", Phase::Chat, 25.0),
+            ago("under", Phase::Ready, 26.0),
+        ];
+        let mut library = Library::default();
+        library.put_under("under", "head").unwrap();
+        let older = |all: &[Conversation], find: &str| {
+            let search = Search {
+                find: find.into(),
+                ..Search::default()
+            };
+            let tree = Tree::of(all, &library, &search).with_older(now);
+            let stems = tree.projects[0].sessions.iter();
+            let old = stems.filter(|stem| stem.older);
+            old.map(|stem| stem.entry.id.clone()).collect::<Vec<_>>()
+        };
+        assert!(older(&all, "").is_empty(), "one alone stays");
+        all.push(ago("e", Phase::Chat, 30.0));
+        assert_eq!(older(&all, ""), ["d", "e"], "what calls stays");
+        assert!(older(&all, "title").is_empty());
+        all.push(ago("new", Phase::Chat, 1.0));
+        assert_eq!(older(&all, ""), ["c", "d", "e"], "three always show");
     }
 
     fn library() -> Library {

@@ -104,6 +104,8 @@ export interface Stem extends Entry {
   /** What is under it, without it. */
   holds: Holds;
   under: Entry[];
+  /** Nothing happened there for a while, and nothing calls. */
+  older: boolean;
 }
 
 /** A group the user made in a project. */
