@@ -37,6 +37,9 @@
   --ok: light-dark(#0b7d50, #4cc38a);
   --bad: light-dark(#c22540, #f2555a);
   --talk: light-dark(#1b5fc4, #6aa6f2);
+  --violet: light-dark(#6a45c9, #b9a5ff);
+  --teal: light-dark(#0b7285, #5cc8d6);
+  --pink: light-dark(#ad2f75, #ee94c4);
   /* How wide what is read goes, and what is written. */
   --column: 860px;
   --text: var(--text-font, Figtree), Figtree, system-ui, sans-serif;

@@ -9,6 +9,10 @@
   gap: 2px;
 }
 
+.item__name .mark {
+  margin-right: 6px;
+}
+
 .item__name .naming {
   flex: 1;
   max-width: 60ch;

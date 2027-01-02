@@ -110,12 +110,7 @@ export function Home({ place, recent, waiting, lately, onPlace, onPick, onOpen }
         {recent.map((one) => (
           <Row
             key={one.key}
-            drawing={
-              <>
-                <Icon name="folder" />
-                <ProjectMark mark={one.mark} />
-              </>
-            }
+            drawing={<ProjectMark mark={one.mark} />}
             name={one.label}
             note={one.path}
             end={ago(one.at)}

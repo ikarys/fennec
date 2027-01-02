@@ -1,4 +1,4 @@
-/* Desert: the bar is a dusk, the grounds are the night, each project has its colour and its picture. */
+/* Desert: the bar is a dusk, the grounds are the night, each project lends its colour to what is its own. */
 [data-look="desert"] {
   --bg: light-dark(#e6edfb, #0f1526);
   --panel: light-dark(#ffffff, #161e35);
@@ -33,14 +33,6 @@
     color: inherit;
     rotate: none;
     stroke-width: 1.9;
-  }
-
-  .mark {
-    background: color-mix(in srgb, var(--hue) 26%, var(--panel));
-  }
-
-  .item__name .mark {
-    margin-right: 6px;
   }
 
   .who {
@@ -86,7 +78,7 @@
     background: #fff3ea;
   }
 
-  /* The sessions: a project has its picture and its colour. */
+  /* The sessions: each in the colour of its project. */
   .tree__project > .tree__head {
     color: var(--hue);
     background: color-mix(in srgb, var(--hue) 11%, var(--panel));
@@ -94,10 +86,6 @@
 
   .tree__project > .tree__head .tree__fold > .icon {
     color: var(--hue);
-  }
-
-  .tree__project > .tree__head .tree__fold > .icon + .icon {
-    display: none;
   }
 
   .tree__project > .tree__head:hover {
@@ -132,10 +120,6 @@
 
   .leaf--needs small {
     color: var(--you-strong);
-  }
-
-  .home button > .icon:has(+ .flair) {
-    display: none;
   }
 
   .find .icon {
