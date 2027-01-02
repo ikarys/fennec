@@ -18,7 +18,7 @@ export interface ProvidersProps {
 /** Where the models are: at home, or at a provider that wants a key. */
 export function Providers({ servers, known, onEdit }: ProvidersProps) {
   const kind: ServerKind = {
-    ways: ["nothing", "key"],
+    ways: ["nothing", "key", "headers"],
     place: "Address",
     hint: "openrouter.ai/api/v1, or 192.168.1.20:8080",
     known,
@@ -48,7 +48,7 @@ interface ProviderProps {
 
 /** One provider, which opens on its models. */
 function Provider({ server, kind, onEdit }: ProviderProps) {
-  const { url, name, standing, trouble, has_key, fixed, models } = server;
+  const { url, name, standing, trouble, by, kept, fixed, models } = server;
   const title = name || url;
   const [editing, setEditing] = useState(false);
   // One that offers nothing yet waits for its models to be picked. It stays open once the first one is.
@@ -59,7 +59,7 @@ function Provider({ server, kind, onEdit }: ProviderProps) {
         <ServerForm
           label={`Edit ${title}`}
           kind={kind}
-          server={{ name, at: url, by: has_key ? "key" : "nothing", kept: [] }}
+          server={{ name, at: url, by, kept }}
           fixed={fixed !== ""}
           onSave={(typed) => onEdit({ do: "change", url, ...typed })}
           onClose={() => setEditing(false)}
@@ -72,7 +72,7 @@ function Provider({ server, kind, onEdit }: ProviderProps) {
       name={title}
       what={<span className={trouble ? "tone--bad" : undefined}>{standing}</span>}
       open={open}
-      aside={has_key && <span className="providers__key">Key kept</span>}
+      aside={by !== "nothing" && <span className="providers__key">{by === "headers" ? "Headers kept" : "Key kept"}</span>}
       acts={[
         { icon: "edit", label: `Edit ${title}`, onPress: () => setEditing(true) },
         { icon: "reload", label: `Ask ${title} again for its models`, onPress: () => void onEdit({ do: "look", url }) },

@@ -153,10 +153,11 @@ export function App() {
         if (one === id) open(null);
       }),
   };
+  const showTerminal = (of: string): void => setShell(({ asked }) => ({ of, server: null, path: null, asked: asked + 1 }));
   const page = (of: Item) => {
     const terminal: ItemPageProps["terminal"] = {
       open: shell.of === of.id && shell.server === null && shell.path === null,
-      show: () => setShell(({ asked }) => ({ of: of.id, server: null, path: null, asked: asked + 1 })),
+      show: () => showTerminal(of.id),
       hide: () => setShell(HIDDEN),
       watch: (server) => setShell(({ asked }) => ({ of: of.id, server, path: null, asked: asked + 1 })),
     };
@@ -213,11 +214,16 @@ export function App() {
         error={fennec.error}
         detail={fennec.detail}
         onMind={fennec.think}
-        onSend={(text, files) => fennec.say({ text, files }, fresh)}
+        onSend={async (text, files) => {
+          const now = await fennec.say({ text, files, typed: true }, fresh);
+          // A command that asks for a password is waited for there.
+          if (now?.messages.at(-1)?.ran?.terminal === true) showTerminal(now.id);
+          return now !== null;
+        }}
         onStop={() => act("stop")}
         onUnsay={(at) => act("unsay", { at })}
         onHurry={(at) => act("hurry", at === undefined ? {} : { at })}
-        onHandOver={(text, files, flow) => fennec.say({ text, files, flow }, fresh)}
+        onHandOver={async (text, files, flow) => (await fennec.say({ text, files, flow }, fresh)) !== null}
         onGoOn={() => act("start")}
         onGive={(file, into) => fennec.give(file, fresh, into)}
         onNew={startHere}

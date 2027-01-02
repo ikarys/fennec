@@ -219,12 +219,14 @@ impl Shelf {
                     ..line
                 }
             };
+            let (by, kept) = server.key.told();
             let line = ServerLine {
                 url: server.url.clone(),
                 name: server.name.clone(),
                 standing: String::new(),
                 trouble: false,
-                has_key: !server.key.is_empty(),
+                by,
+                kept,
                 fixed: chosen::held(&self.config, &server.url),
                 models: gives
                     .models

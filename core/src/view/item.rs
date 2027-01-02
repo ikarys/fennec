@@ -186,7 +186,8 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
 
 /// The first line of the last thing said to the user, unless what stands in `front` came after it.
 fn reply(c: &Conversation, front: Part) -> Option<String> {
-    let last = c.messages.last().filter(|_| !c.busy)?;
+    let mut said = c.messages.iter();
+    let last = said.rfind(|one| one.ran.is_none()).filter(|_| !c.busy)?;
     let since = match (front, &c.report) {
         (Part::Now, Some(report)) => report.ended,
         (Part::Now, None) => c.planned_at,

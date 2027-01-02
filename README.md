@@ -77,8 +77,10 @@ FENNEC_MODEL_URL="http://127.0.0.1:9000/v1 http://192.168.1.20:8080/v1"
 ```
 
 Servers can also be added from the page, in Settings > Models, with an API key when they want one (OpenRouter, OpenAI,
-Mistral…). The ones of `FENNEC_MODEL_URL` come first and the ones of the page after. When two servers have a model of the
-same name, the first one answers.
+Mistral…). The key goes in `Authorization: Bearer`. For a server that wants it elsewhere, like a LiteLLM behind a
+gateway, pick "Headers" instead: the ones you write, such as `x-litellm-api-key`, are sent in its place. The ones of
+`FENNEC_MODEL_URL` come first and the ones of the page after. When two servers have a model of the same name, the first
+one answers.
 
 A server of the Internet, or one with a key, starts with no model in the menus: tick the ones you want. Its models carry
 its name there, and Fennec never takes one by itself. What you ask, and the files the agent reads, then go to that
@@ -208,6 +210,12 @@ The agent works in a sandbox. For what only your machine can do, there are two w
 - **▶ on a block of commands** opens a terminal on the right and runs it there. The agent does not see this terminal.
   A command with `sudo` only goes there: you type your password in it, and Fennec keeps nothing of what is typed.
 
+And there is a way in, for you: **`!` and a command**, first in the message, runs it at once, in your folder and with your
+rights. What it prints shows in the chat, and the agent reads it with your next message: nothing that should stay secret,
+above all with a model that is not on your machine. It runs in your real folder, without the changes that still wait, and
+the chat says so. One at a time, ten minutes at most; Stop ends it, and the last 16,000 characters are kept. With `sudo`, it
+goes to the terminal. Only what you type in the line runs: a ready answer or a next step the agent proposes never does.
+
 The terminal is bash, one by session, in your folder. Hidden, it goes on; it ends with `exit`, with the session or with
 Fennec. `/work`, the name of the private copy in the sandbox, is replaced by its real place.
 
@@ -236,10 +244,33 @@ them, so the same files serve both:
 - `.claude/commands/NAME.md` in the folder of the session, for this project. It wins when both have the name;
 - `~/.claude/commands/NAME.md`, for all your projects.
 
+`/` alone shows the last five you called, what Fennec does itself, then your commands. With a few letters, it shows the
+eight that match best, skills included. `/skills` lists the skills, and the words after it look one up.
+
 `/NAME what follows` sends the text of the file, with what follows in the place of `$ARGUMENTS`, or at the end when the
 file does not have it. The message keeps what you typed, and shows what the model received. `description` and
 `argument-hint` are read at the top of the file. Not handled: `$1`, `` !`command` ``, `@file` and folders of commands: the
 text is sent as it is, nothing in it is run. A command that counts on the tools of Claude Code will not find them here.
+
+### Sending it elsewhere
+
+`#` and a name, first in the message, send it somewhere else than to the agent of the session:
+
+| You type | What happens |
+| --- | --- |
+| `#session what to do` | A new session starts with it, on the same folder and with the same model, and opens |
+| `#sub what to do` | The same, filed under this session. It knows nothing of what was said here |
+| `#task what to do` | It is added to the tasks of the project. You stay here, and the agent does not read it, even while it works |
+| `#remember the fact` | It is kept for the next sessions, see below |
+
+What you allowed for this session only is not allowed in the one that starts. Any other word after `#`, a title or `#12`,
+is for the agent.
+
+### Naming a file
+
+`@` and a few letters, anywhere in a message, find a file by its name, then by its folder. `@` alone shows the files that
+changed in the session first. What you pick writes its path, nothing more: the agent reads the file by itself. Only what
+the agent can read is found: your secrets, and folders such as `node_modules`, are not in its copy.
 
 ### Skills
 
@@ -251,13 +282,12 @@ it when it needs some. They are read where Claude Code keeps them, so the same f
 
 The agent is only told the name and the `description` of each one, 300 characters at most: that is what decides when it
 is used, and what it costs in every request. When a task matches, it reads the `SKILL.md` by itself, says which skill
-it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it to use that one; they are in the list of
-`/` with the commands, which win over a skill of the same name. The folder of a skill is shown to the agent read-only,
+it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it to use that one, and `/skills` lists them.
+A command wins over a skill of the same name. The folder of a skill is shown to the agent read-only,
 whole. A skill written for another tool may name tools the agent does not have: it does the same with its own, and
 says what it could not do. A hundred skills at most are told.
 
-"Make it a command", on any of your requests, writes such a file. Fennec has a few of its own, such as `/model`, `/new` and
-`/remember`.
+"Make it a command", on any of your requests, writes such a file. Fennec has a few of its own, such as `/model` and `/compact`.
 
 ### What it remembers
 
@@ -268,8 +298,8 @@ A session starts with what you kept from the others, so that you do not say it a
 - **a subject** you name, such as "images": one line in every session, and the agent reads the rest when it is the subject.
 
 When you settle something that lasts, the agent asks under its answer whether to remember it: keep it, correct it first, or
-not. Nothing is kept without that click, and to ignore it keeps nothing. `/remember the fact` writes one yourself, for
-this project, or `/remember images: the fact` for a subject that exists. It counts from the next session on: the one that runs keeps
+not. Nothing is kept without that click, and to ignore it keeps nothing. `#remember the fact` writes one yourself, for
+this project, or `#remember images: the fact` for a subject that exists. `/remember` does the same. It counts from the next session on: the one that runs keeps
 what it was told at its start.
 
 To start from what you have said already, tick old sessions in **Settings > Sessions**: "Find what to keep" opens a

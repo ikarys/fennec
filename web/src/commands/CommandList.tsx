@@ -27,7 +27,7 @@ export function CommandList({ id, picks, chosen, onPoint, onPick }: CommandListP
     <ul ref={list} id={id} className="commands" role="listbox" aria-label="Commands">
       {picks.map((choice, place) => (
         <li
-          key={`${choice.from} ${choice.before}${choice.word}${choice.after}`}
+          key={`${choice.from} ${choice.before}${choice.word}${choice.after} ${choice.what}`}
           id={optionOf(id, place)}
           role="option"
           aria-selected={place === chosen}

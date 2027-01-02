@@ -1,0 +1,57 @@
+/* A command of the user: their sign and colour, what the machine printed under it. */
+.said.said--ran {
+  border-left: 3px solid var(--you);
+}
+
+.ran__line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0;
+  font: 13.5px/1.5 var(--mono);
+}
+
+.ran__line > code {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: none;
+}
+
+.ran__sign {
+  color: var(--you);
+  font-weight: 600;
+}
+
+.ran__end {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  color: var(--soft);
+  font: 12.5px/1.5 var(--text);
+}
+
+.ran__end--failed {
+  color: var(--bad);
+}
+
+/* Long outputs scroll in place, from their end: that is where an error is. */
+.said--ran > pre {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 300px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font: 12.5px/1.5 var(--mono);
+  border-radius: 4px;
+}
+
+.ran__place {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12.5px;
+}

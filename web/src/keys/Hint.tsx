@@ -29,7 +29,7 @@ function keysAt(focus: Element | null): string {
   if (focus?.hasAttribute("data-arm")) {
     return `Enter confirms “${focus.querySelector(".button__label")?.textContent ?? ""}” · any other key cancels`;
   }
-  if (focus?.matches(".composer__input")) return "Enter sends · Shift+Enter new line · / commands · Esc back to the keys · ↑ ↓ move";
+  if (focus?.matches(".composer__input")) return "Enter sends · Shift+Enter new line · / commands · # send to · @ file · ! run · Esc back to the keys";
   if (focus?.matches('input[type="radio"]')) return "Enter submits · ↑ ↓ choose";
   if (focus?.matches("input, textarea, select")) return "Esc back to the keys";
   if (focus?.matches(".tree__project > .tree__head > .tree__fold")) return "Enter folds · Alt+↑ Alt+↓ move the project";

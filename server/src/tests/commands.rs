@@ -165,19 +165,59 @@ fn the_list_follows_where_one_is() {
     let id = place.conversation("~/project");
     let menu = |query: &str| place.get(&format!("/api/commands?{query}")).body;
     let here = menu(&format!("typed=/&id={id}"));
-    assert_eq!(
-        offered(&here),
-        ["/fix", "/model", "/new", "/compact", "/remember"]
-    );
+    assert_eq!(offered(&here), ["/model", "/compact", "/fix"]);
     assert_eq!(
         offered(&menu("typed=/&folder=~/project")),
-        ["/fix", "/model"]
+        ["/model", "/fix"]
     );
     assert_eq!(offered(&menu("typed=/")), ["/model"]);
     let written = menu(&format!("typed=/fix%20it&id={id}"));
     assert_eq!(offered(&written), [""; 0]);
     assert_eq!(written["command"]["path"], ".claude/commands/fix.md");
     assert_eq!(place.get("/api/commands?typed=/&id=nobody").status, 404);
+}
+
+#[test]
+fn the_last_command_called_comes_first_in_every_session() {
+    let place = Place::new();
+    command(&place, "ask", "Ask.");
+    command(&place, "fix", "Fix it.");
+    let id = place.conversation("~/project");
+    place.says("Fixed.");
+    place.talk(&id, "/fix");
+    let other = place.conversation("~/project");
+    let menu = place.get(&format!("/api/commands?typed=/&id={other}")).body;
+    let offered = offered(&menu);
+    assert_eq!(
+        (offered[0].as_str(), offered.last().unwrap().as_str()),
+        ("/fix", "/ask")
+    );
+}
+
+#[test]
+fn a_file_is_named_from_the_copy_or_from_the_folder_to_come() {
+    let place = Place::new();
+    let project = place.project();
+    fs::create_dir_all(project.join("node_modules")).unwrap();
+    for name in ["plan.md", "my-secrets-plan.md", "node_modules/plan.js"] {
+        fs::write(project.join(name), "x").unwrap();
+    }
+    let id = place.conversation("~/project");
+    place.writes("made/plan.html", "x", "Done.");
+    place.talk(&id, "a page");
+    let menu = |query: &str| place.get(&format!("/api/commands?{query}")).body;
+    let here = menu(&format!("typed=@plan&id={id}"));
+    assert_eq!(offered(&here), ["plan.html", "plan.md"]);
+    let first = &here["picks"][0];
+    assert_eq!(
+        (&first["what"], &first["from"], &first["act"]["text"]),
+        (&json!("made"), &json!("changed"), &json!("made/plan.html "))
+    );
+    let coming = menu("typed=@plan&folder=~/project");
+    assert_eq!(offered(&coming), ["plan.md"]);
+    assert_eq!(offered(&menu("typed=@plan")), [""; 0]);
+    assert_eq!(place.get("/api/commands?typed=@a&id=nobody").status, 404);
+    assert_eq!(place.get("/api/commands?typed=@a&folder=/etc").status, 400);
 }
 
 #[test]

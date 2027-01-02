@@ -23,7 +23,8 @@ const server = (url: string, over: Partial<ModelServer> = {}): ModelServer => ({
   name: "",
   standing: "1 model",
   trouble: false,
-  has_key: false,
+  by: "nothing",
+  kept: [],
   fixed: "",
   models: [],
   ...over,
@@ -34,7 +35,7 @@ const settings = (over: Partial<ModelSettings> = {}): ModelSettings => ({
   apart: false,
   refine: { told: "", agents: [], models: [], efforts: [], note: "" },
   agents: [],
-  servers: [server("http://a/v1", { models: [model("glimmer", { label: "Glimmer", holds: 4096 })] }), server("http://b/v1", { name: "Box", has_key: true })],
+  servers: [server("http://a/v1", { models: [model("glimmer", { label: "Glimmer", holds: 4096 })] }), server("http://b/v1", { name: "Box", by: "key" })],
   public: [{ value: "https://router/v1", label: "Router", on: false, off_limits: false }],
   pictures: [{ value: "", label: "The one its server names", on: true, off_limits: false }],
   context: null,
@@ -63,7 +64,7 @@ beforeEach(() => {
 test("a provider is added with its key and removed, and the page hears of it", async () => {
   await show();
   const form = within(screen.getByRole("form", { name: "Add a provider" }));
-  expect(form.getAllByRole("option", { hidden: true }).map((one) => one.textContent)).toEqual(["Router", "No key", "API key"]);
+  expect(form.getAllByRole("option", { hidden: true }).map((one) => one.textContent)).toEqual(["Router", "No key", "API key", "Headers"]);
   fireEvent.change(form.getByLabelText("Address"), { target: { value: "router" } });
   fireEvent.change(form.getByLabelText("Opened with"), { target: { value: "key" } });
   fireEvent.change(form.getByLabelText("API key"), { target: { value: "hush" } });
@@ -84,6 +85,19 @@ test("a provider is set again without its key", async () => {
   fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Bigger box" } });
   fireEvent.submit(form);
   expect(sent()).toEqual({ do: "change", url: "http://b/v1", name: "Bigger box", at: "http://b/v1", way: { by: "key", key: "" } });
+  await screen.findByRole("button", { name: "Edit Box" });
+});
+
+test("a provider is opened by a header in the place of the key", async () => {
+  await show({ servers: [server("http://b/v1", { name: "Box", by: "headers", kept: ["x-litellm-api-key"] })] });
+  expect(screen.getByText("Headers kept")).toBeTruthy();
+  press("Edit Box");
+  const form = screen.getByRole("form", { name: "Edit Box" });
+  expect(within(form).getByLabelText<HTMLInputElement>("Header").value).toBe("x-litellm-api-key");
+  fireEvent.change(within(form).getByLabelText("Value"), { target: { value: "hush" } });
+  fireEvent.submit(form);
+  const way = { by: "headers", headers: [{ name: "x-litellm-api-key", value: "hush" }] };
+  expect(sent()).toEqual({ do: "change", url: "http://b/v1", name: "Box", at: "http://b/v1", way });
   await screen.findByRole("button", { name: "Edit Box" });
 });
 

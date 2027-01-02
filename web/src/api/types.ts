@@ -454,6 +454,21 @@ export interface Message {
   offers: Offer[];
   /** What it proposes to keep. */
   keeps: Keep[];
+  /** What came of it, when it is a command the user ran: the text is the command. */
+  ran?: Ran;
+}
+
+/** A command the user ran on their machine. */
+export interface Ran {
+  /** What it printed, the end of it when it is long. */
+  output: string;
+  /** Where it ran, and what was not there. */
+  place: string;
+  /** How it ended, "" while it runs. */
+  end: string;
+  failed: boolean;
+  /** It is in the terminal: that is where to look. */
+  terminal: boolean;
 }
 
 /** A changed file, or a folder (`kind` null) that holds some. */
@@ -649,6 +664,8 @@ export interface CommandMenu {
   picks: CommandChoice[];
   /** The command whose name is written in full. */
   command: ExpectedCommand | null;
+  /** The first word of the line when it is more than words for the agent, "" otherwise. */
+  called: string;
 }
 
 /** A command to keep. */

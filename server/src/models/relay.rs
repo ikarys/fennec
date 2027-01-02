@@ -125,7 +125,7 @@ mod tests {
         let address = pass.door().to_owned();
         let ticket = address.strip_prefix("http://127.0.0.1:1/relay/").unwrap();
         let ticket = ticket.strip_suffix("/v1").unwrap();
-        assert_eq!(relay.behind(ticket).unwrap().key.text(), "hush");
+        assert_eq!(relay.behind(ticket).unwrap().key, ApiKey::typed("hush"));
         assert_eq!(relay.behind("other").map(|one| one.url), None);
         let again = relay.lend(model("hush")).unwrap();
         assert_ne!(again.door(), address);

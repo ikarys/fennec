@@ -5,6 +5,8 @@ use std::time::Duration;
 use serde_json::Value;
 use ureq::RequestBuilder;
 
+use crate::models::api_key::ApiKey;
+
 /// A server of this machine that takes longer is as good as absent.
 const TIMEOUT: Duration = Duration::from_secs(3);
 /// The same, on the Internet, where lists can be long.
@@ -18,8 +20,8 @@ const CONNECT_AWAY: Duration = Duration::from_secs(5);
 /// How a server is spoken to.
 #[derive(Clone, Copy)]
 pub struct Caller<'a> {
-    /// Its key, "" when it asks for none.
-    pub key: &'a str,
+    /// What opens it.
+    pub key: &'a ApiKey,
     /// It is on the Internet: it is given more time.
     pub away: bool,
 }
@@ -59,17 +61,23 @@ impl Caller<'_> {
     }
 
     /// Adds the key.
-    fn opened<Body>(self, request: RequestBuilder<Body>) -> RequestBuilder<Body> {
-        if self.key.is_empty() {
-            return request;
+    fn opened<Body>(self, mut request: RequestBuilder<Body>) -> RequestBuilder<Body> {
+        if let Some(headers) = request.headers_mut() {
+            headers.extend(self.key.sent());
         }
-        request.header("authorization", format!("Bearer {}", self.key))
+        request
     }
 
-    /// What sends them, and waits this long at most.
+    /// What sends them, and waits this long at most. With a key in headers of the user's choice, a redirection is not
+    /// followed: only `Authorization` is known to be a secret, the others would go to the next server.
     fn agent(self, longest: Duration) -> ureq::Agent {
         let connect = if self.away { CONNECT_AWAY } else { CONNECT };
+        let hops = match self.key {
+            ApiKey::Bearer(_) => ureq::config::Config::default().max_redirects(),
+            ApiKey::Headers(_) => 0,
+        };
         ureq::Agent::config_builder()
+            .max_redirects(hops)
             .timeout_global(Some(longest))
             .timeout_connect(Some(connect))
             .http_status_as_error(false)

@@ -20,6 +20,8 @@ pub const HOST_LEFT: &str = include_str!("../prompts/host_left.md");
 pub const FLOW: &str = include_str!("../prompts/flow.md");
 /// Tells the agent of a session what a team did while it was away.
 pub const DEBRIEF: &str = include_str!("../prompts/debrief.md");
+/// Tells the agent what the user ran on their machine.
+pub const RAN: &str = include_str!("../prompts/ran.md");
 /// Asks a fresh reader whether a work holds what it claims.
 pub const REVIEW: &str = include_str!("../prompts/review.md");
 /// Asks a fresh reader to sort the notes of a work made of several tasks.

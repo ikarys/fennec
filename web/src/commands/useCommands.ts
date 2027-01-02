@@ -4,7 +4,7 @@ import { getCommands } from "../api/client";
 import type { Here } from "../api/client";
 import type { CommandAct, CommandChoice, CommandMenu, ExpectedCommand } from "../api/types";
 
-const NOTHING: CommandMenu = { picks: [], command: null };
+const NOTHING: CommandMenu = { picks: [], command: null, called: "" };
 
 /** The commands over the line. */
 export interface Commands {
@@ -21,14 +21,14 @@ export interface Commands {
   press: (event: KeyboardEvent) => boolean;
 }
 
-/** Follows what is typed after a `/`: what there is comes from the server, `onPick` does what was picked. */
+/** Follows what is being called, "" for nothing: what there is comes from the server, `onPick` does what was picked. */
 export function useCommands(typed: string, { id, folder }: Here, onPick: (act: CommandAct) => void): Commands {
   /** What was found, and the words it was found for. */
   const [found, setFound] = useState({ typed: "", menu: NOTHING });
   // A choice and a closed list hold until something else is typed.
   const [chosen, setChosen] = useState({ typed: "", place: 0 });
   const [closed, setClosed] = useState<string | null>(null);
-  const calls = typed.startsWith("/");
+  const calls = typed !== "";
   useEffect(() => {
     let late = false;
     const keep = (menu: CommandMenu): void => {

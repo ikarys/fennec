@@ -99,7 +99,9 @@ impl Standing {
     fn whatever_was_seen(c: &Conversation) -> Self {
         if c.busy {
             // It outranks the phase: while it answers after a report or a plan, nothing waits for the user.
-            let short = if matches!(c.phase, Phase::Chat | Phase::Framing) {
+            let short = if c.runs() {
+                "Running"
+            } else if matches!(c.phase, Phase::Chat | Phase::Framing) {
                 "Answering"
             } else {
                 "Working"
@@ -211,6 +213,7 @@ mod tests {
     use crate::changes::{Change, ChangeKind};
     use crate::plan::Question;
     use crate::prepared::Prepared;
+    use crate::ran::{End, Ran};
     use crate::report::Report;
 
     fn standing(phase: Phase, edit: impl FnOnce(&mut Conversation)) -> (Bucket, Tone, String) {
@@ -344,6 +347,8 @@ mod tests {
         );
         c.phase = Phase::Chat;
         assert_eq!(Standing::of(&c).badge, "Answering");
+        c.begin_run("ls", Ran::new(String::new(), 0, End::Running), 1.0);
+        assert_eq!(Standing::of(&c).badge, "Running");
     }
 
     #[test]

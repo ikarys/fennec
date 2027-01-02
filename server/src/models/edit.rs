@@ -9,6 +9,7 @@ use crate::error::{ApiError, Result};
 use crate::models::api_key::ApiKey;
 use crate::models::chosen::{self, Chosen, Given};
 use crate::models::provider::{self, Own, Provider};
+use crate::typed_headers::Header;
 
 /// The most tokens that can be told of a model: beyond, it is a slip of the hand.
 const MOST: u64 = 10_000_000;
@@ -113,7 +114,12 @@ pub enum Way {
     /// An API key.
     Key {
         /// The key, "" for the one that is kept.
-        key: ApiKey,
+        key: String,
+    },
+    /// The key in headers of its own, in the place of the usual one.
+    Headers {
+        /// All of them. One that is kept and is left empty stays.
+        headers: Vec<Header>,
     },
 }
 
@@ -219,11 +225,12 @@ fn set(name: &str, at: &str, way: Way, old: Option<&Provider>) -> Result<Provide
     };
     server.key = match way {
         Way::Nothing => ApiKey::default(),
-        Way::Key { key } => match ApiKey::typed(key.text()) {
-            typed if !typed.is_empty() => typed,
-            _ if !server.key.is_empty() => server.key,
+        Way::Key { key } => match (ApiKey::typed(&key), server.key) {
+            (typed, _) if !typed.is_empty() => typed,
+            (_, kept @ ApiKey::Bearer(_)) if !kept.is_empty() => kept,
             _ => return Err(ApiError::invalid("Give the API key")),
         },
+        Way::Headers { headers } => server.key.in_headers(headers)?,
     };
     if !server.key.is_empty() && server.is_away() && server.url.starts_with("http://") {
         let message = "Anyone on the way could read this key: give an address in https://";
@@ -377,10 +384,10 @@ mod tests {
             let edit = json!({ "do": "change", "url": chosen.servers[1].url, "name": "R", "at": at, "way": way });
             make(&mut chosen, &config(), edit).map(|()| {
                 let one = &chosen.servers[1];
-                (one.url.clone(), one.key.text().to_owned())
+                (one.url.clone(), one.key.clone())
             })
         };
-        let left = |url: &str, key: &str| Ok((url.to_owned(), key.to_owned()));
+        let left = |url: &str, key: &str| Ok((url.to_owned(), ApiKey::typed(key)));
         assert_eq!(change(ROUTER, &key("")), left(ROUTER, "hush"));
         assert_eq!(
             change("router.example/v2", &key("new")),
@@ -391,6 +398,14 @@ mod tests {
                 .unwrap_err()
                 .message
                 .contains("https")
+        );
+        let headers =
+            json!({ "by": "headers", "headers": [{ "name": "X-Key", "value": "other" }] });
+        assert_eq!(change(ROUTER, &headers).unwrap().1.sent()["x-key"], "other");
+        assert!(change("http://router.example/v1", &headers).is_err());
+        assert!(
+            change(ROUTER, &key("")).is_err(),
+            "a header is not the usual key"
         );
         assert_eq!(change(ROUTER, &nothing()), left(ROUTER, ""));
         assert!(change(ROUTER, &key(" ")).is_err(), "there is none left");

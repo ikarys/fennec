@@ -12,7 +12,9 @@ use fennec_core::filing::Filing;
 use fennec_core::host;
 use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
+use fennec_core::ran;
 use fennec_core::reading::Since;
+use fennec_core::shortcut::Shortcut;
 use fennec_core::step::Detail;
 use fennec_core::view::care::Care;
 use fennec_core::view::context::Gauge;
@@ -31,7 +33,7 @@ use serde_json::{Value, json};
 use crate::error::{ApiError, Result};
 use crate::fennec::Fennec;
 use crate::flow::prepare::{self, Beside};
-use crate::flow::{self, catch_up, chat, framing, mission, rewind};
+use crate::flow::{self, catch_up, chat, framing, mission, rewind, run, shortcut};
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::http::context;
@@ -177,6 +179,9 @@ pub struct Said {
     /// Where the files that go with it are kept.
     #[serde(default)]
     files: Vec<String>,
+    /// The user typed it in the line. Any other text, such as a ready answer, can be of the model: it never runs.
+    #[serde(default)]
+    typed: bool,
 }
 
 /// What the user leaves with.
@@ -359,16 +364,33 @@ pub async fn step(State(app): App, Path((id, step)): Path<(String, u64)>) -> Res
     read.await.map(Json)
 }
 
-/// Says something.
+/// Says something, or runs a command the user typed. What goes to another session answers with that one.
 pub async fn say(
     State(app): App,
     Path(id): Path<String>,
     Body(said): Body<Said>,
 ) -> Result<Json<Value>> {
-    act(app, id, move |app, id| {
-        chat::hear(app, id, &named(app, id, &said.text, &said.files)?)
-    })
-    .await
+    let done = blocking(app, move |app| {
+        if let Some(command) = ran::command(&said.text).filter(|_| said.typed) {
+            if !said.files.is_empty() {
+                return Err(ApiError::invalid(
+                    "A command takes no files: remove them first",
+                ));
+            }
+            run::begin(app, &id, command)?;
+            return shown(app, &id);
+        }
+        let Some((goes, what)) = Shortcut::of(&said.text) else {
+            chat::hear(app, &id, &named(app, &id, &said.text, &said.files)?)?;
+            return shown(app, &id);
+        };
+        if !said.files.is_empty() {
+            let message = format!("#{} takes words only: remove the files first", goes.name());
+            return Err(ApiError::invalid(message));
+        }
+        shown(app, &shortcut::send(app, &id, goes, what)?)
+    });
+    done.await.map(Json)
 }
 
 /// Keeps a fact the agent proposed for the next sessions, or drops it.

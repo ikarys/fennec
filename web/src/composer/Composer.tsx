@@ -1,10 +1,13 @@
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { ClipboardEvent, DragEvent, KeyboardEvent } from "react";
 import type { Here } from "../api/client";
 import type { Brain, ComposerState, Gauge, Handed, Host, MindChange, Pick, Waiting } from "../api/types";
 import { stay } from "../app/useAddress";
+import { calling } from "../commands/calling";
 import { CommandList, optionOf } from "../commands/CommandList";
 import { Expects } from "../commands/Expects";
+import { useCalled } from "../commands/useCalled";
 import { useCommands } from "../commands/useCommands";
 import { ContextLine } from "../context/ContextLine";
 import { HandedFiles } from "../files/HandedFiles";
@@ -91,6 +94,9 @@ export function Composer(props: ComposerProps) {
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
+  /** Where the caret was seen last, and in which words: at the end of any other ones. */
+  const [caret, setCaret] = useState({ text: "", at: 0 });
+  const called = calling(text, caret.text === text ? caret.at : text.length);
 
   const give = async (to: ComposerProps["onSend"]): Promise<void> => {
     const said = text.trim();
@@ -141,13 +147,19 @@ export function Composer(props: ComposerProps) {
     event.preventDefault();
     void take([...given]);
   };
-  const commands = useCommands(text, here, (picked) => {
-    setText(() => (picked.do === "write" ? picked.text : ""));
+  const commands = useCommands(called?.typed ?? "", here, (picked) => {
+    const next = (picked.do === "write" && called?.put(picked.text)) || { text: "", caret: 0 };
+    flushSync(() => {
+      setText(() => next.text);
+      setCaret({ text: next.text, at: next.caret });
+    });
     field.current?.focus();
+    field.current?.setSelectionRange(next.caret, next.caret);
     if (picked.do === "model") void onMind({ model: picked.model });
     if (picked.do === "new") onNew();
     if (picked.do === "compact") void onCompact();
   });
+  const first = useCalled(text, here);
   const list = `${id}-commands`;
   const offers = text === "" && files.length === 0 && (state.next !== "" || state.next_files.length > 0);
   const unsaid = state.wants_words && text.trim() === "";
@@ -206,7 +218,12 @@ export function Composer(props: ComposerProps) {
           label="Message"
           placeholder={state.next || state.placeholder}
           text={text}
-          onText={(typed) => setText(() => typed)}
+          called={first}
+          onText={(typed, at) => {
+            setText(() => typed);
+            setCaret({ text: typed, at });
+          }}
+          onCaret={(at) => setCaret({ text, at })}
           onSend={() => void send()}
           onKey={press}
           list={commands.picks.length > 0 ? { id: list, chosen: optionOf(list, commands.chosen) } : undefined}

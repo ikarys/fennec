@@ -130,7 +130,11 @@ fn run(app: &Arc<Fennec>, id: &str, brief: Brief) -> Result<()> {
     };
     let (mut written, did) = match brief.given.clone() {
         Some(frame) => (Ok(frame), Did::default()),
-        None => write(app, id, &(c.debrief() + &asks + &brief.extra))?,
+        None => write(
+            app,
+            id,
+            &(c.debrief() + &c.told_runs() + &asks + &brief.extra),
+        )?,
     };
     if let Some(said) = hurried(app, id, &did)? {
         return run(app, id, again(said));

@@ -211,7 +211,7 @@ impl Conversation {
     pub fn introduce(&mut self, team: &Team) -> Option<Agent> {
         let host = self.meet(team).filter(|_| self.picks_host());
         let aside = self.aside(host.as_ref());
-        if let Some(request) = self.messages.last_mut() {
+        if let Some(request) = self.answered() {
             request.aside = aside;
         }
         self.answering = Some(host.as_ref().map_or(OWN, |host| &host.id).into());

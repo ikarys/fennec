@@ -15,6 +15,7 @@ use crate::memory::Offered;
 use crate::mind::Mind;
 use crate::plan::{Choice, Frame, Question, Task, TaskStatus};
 use crate::prepared::Prepared;
+use crate::ran::{End, Ran};
 use crate::reading::Reading;
 use crate::reply;
 use crate::report::{ItemResult, ItemStatus, Outcome, Report};
@@ -25,7 +26,7 @@ use crate::text::{complaint, shorten};
 use crate::waiting::Waiting;
 
 /// Longest title taken from a first message.
-const TITLE_WIDTH: usize = 90;
+pub(crate) const TITLE_WIDTH: usize = 90;
 
 /// Where a conversation stands.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +123,9 @@ pub struct Message {
     /// What the agent proposes to keep for the next sessions.
     #[serde(default, rename = "_keeps", skip_serializing_if = "Vec::is_empty")]
     pub keeps: Vec<Offered>,
+    /// The user ran it on their machine: the text is the command.
+    #[serde(default, rename = "_ran", skip_serializing_if = "Option::is_none")]
+    pub ran: Option<Ran>,
 }
 
 impl Message {
@@ -142,6 +146,7 @@ impl Message {
             summed: false,
             unasked: false,
             keeps: Vec::new(),
+            ran: None,
         }
     }
 
@@ -155,7 +160,10 @@ impl Message {
 
     /// What the model got.
     pub fn received(&self) -> String {
-        command::received(&self.text, &self.prompt)
+        match &self.ran {
+            Some(ran) => ran.told(&self.text),
+            None => command::received(&self.text, &self.prompt),
+        }
     }
 }
 
@@ -419,7 +427,7 @@ impl Conversation {
     }
 
     /// Names it after what it is about, unless the user gave it a name.
-    fn entitle(&mut self, title: &str) {
+    pub(crate) fn entitle(&mut self, title: &str) {
         if !self.named {
             title.clone_into(&mut self.title);
         }
@@ -459,6 +467,17 @@ impl Conversation {
     /// Adds a message to the log.
     pub fn say(&mut self, role: Role, text: impl Into<String>, now: f64) {
         self.messages.push(Message::new(role, text, now));
+    }
+
+    /// The user asked nothing yet.
+    pub fn unsaid(&self) -> bool {
+        self.messages.iter().all(|said| said.role != Role::User)
+    }
+
+    /// The last thing the user said. What Fennec said since is not what an agent answers.
+    pub fn answered(&mut self) -> Option<&mut Message> {
+        let mut said = self.messages.iter_mut();
+        said.rfind(|message| message.role == Role::User)
     }
 
     /// A fact the agent proposed to keep, in what it said at this time, and that still waits for the user.
@@ -538,6 +557,9 @@ impl Conversation {
         }
         self.answering = None;
         self.activity.clear();
+        if let Some(ran) = self.running() {
+            ran.end = End::Stopped;
+        }
     }
 
     /// Refuses when something runs.
@@ -563,7 +585,8 @@ impl Conversation {
                 self.host_leaves();
                 self.messages.push(Message::heard(words, now));
                 if !self.decide(&received, now) {
-                    self.resume(&received, now);
+                    let told = self.told_runs() + &received;
+                    self.resume(&told, now);
                 }
                 Ok(Heard::Noted)
             }
@@ -585,7 +608,8 @@ impl Conversation {
                 self.waiting.clear();
                 self.next.clear();
                 self.prepared = None;
-                if self.messages.len() == 1 {
+                let asked = |message: &&Message| message.role == Role::User;
+                if self.messages.iter().filter(asked).count() == 1 {
                     self.entitle(&title);
                 }
                 self.seat_answerer(now);
@@ -663,14 +687,14 @@ impl Conversation {
         if self.is_work() {
             return Err(Refused("a work of the factory already has its steps"));
         }
-        if self.messages.is_empty() && last.is_none() {
+        if self.unsaid() && last.is_none() {
             return Err(Refused("say what you want first"));
         }
         if flow.is_some() || !matches!(self.phase, Phase::Questions | Phase::Ready) {
             self.flow = flow.unwrap_or_default().into();
         }
         if let Some(words) = last {
-            if self.messages.is_empty() {
+            if self.unsaid() {
                 self.entitle(&shorten(&handed::title(&words.text), TITLE_WIDTH));
             }
             self.messages.push(Message::heard(words, now));
@@ -846,6 +870,7 @@ impl Conversation {
     pub fn recover(&mut self, now: f64) -> bool {
         let (was_busy, phase) = (self.busy, self.phase);
         let (summed_up, rechecked) = (self.summing, self.rechecking);
+        let ran = self.runs();
         if was_busy {
             self.rest();
         }
@@ -865,6 +890,8 @@ impl Conversation {
                 "Its proof was not checked again: interrupted by a restart.",
                 now,
             ),
+            // Its line in the log says it.
+            _ if ran => {}
             _ if was_busy => {
                 self.fail(
                     "The answer was interrupted by a restart. Say it again.",

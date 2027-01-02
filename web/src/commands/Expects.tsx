@@ -18,9 +18,11 @@ export function Expects({ command: { usage, what, path, text } }: ExpectsProps) 
     <div className="expects">
       <code>{usage}</code>
       <span title={what}>{what}</span>
-      <button type="button" onClick={() => setReading(true)}>
-        See what it says
-      </button>
+      {path !== "" && (
+        <button type="button" onClick={() => setReading(true)}>
+          See what it says
+        </button>
+      )}
       {reading && (
         <Dialog title={usage} onClose={close}>
           <p className="expects__path">{path}</p>

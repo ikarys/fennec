@@ -17,6 +17,7 @@ import { ago } from "../ui/text";
 import { EditField } from "./EditField";
 import { Keeps } from "./Keeps";
 import { MessageActions } from "./MessageActions";
+import { RanCommand } from "./RanCommand";
 import "./Said.css";
 
 /** What a message can have done in its session. It is named by the time it was said. */
@@ -81,6 +82,7 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
       </div>
     );
   }
+  if (message.ran !== undefined) return <RanCommand command={text} ran={message.ran} look={look("said--ran")} />;
   const actions = offers.length > 0 && <MessageActions offers={offers} onPick={pick} />;
   return (
     <div className={look(role === "agent" ? "" : `said--${role}`)}>

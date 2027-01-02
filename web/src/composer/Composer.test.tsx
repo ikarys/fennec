@@ -262,6 +262,7 @@ const choice = (name: string, act: CommandChoice["act"] = { do: "write", text: `
 const menu: CommandMenu = {
   picks: [choice("fix"), choice("model", { do: "model", model: "glimmer" }), choice("new", { do: "new" })],
   command: null,
+  called: "",
 };
 const expected = { usage: "/fix <what>", what: "Fix a bug", path: "~/.claude/commands/fix.md", text: "Find the cause." };
 /** Types a line for which the server knows this. */
@@ -278,8 +279,10 @@ test("a slash opens the commands of the session, words do not", async () => {
   vi.mocked(api.getCommands).mockClear();
   const { field } = await call("fix", menu);
   expect(api.getCommands).not.toHaveBeenCalled();
+  await act(async () => fireEvent.change(field, { target: { value: "#ta" } }));
+  expect(api.getCommands).toHaveBeenLastCalledWith("#ta", here);
   await act(async () => fireEvent.change(field, { target: { value: "/" } }));
-  expect(api.getCommands).toHaveBeenCalledWith("/", here);
+  expect(api.getCommands).toHaveBeenLastCalledWith("/", here);
   expect(screen.getAllByRole("option")).toHaveLength(3);
   expect(field.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { selected: true }).id);
 });
@@ -297,6 +300,20 @@ test("the arrows choose a command, Enter takes it", async () => {
   await key(field, "Tab");
   expect(onMind).toHaveBeenCalledWith({ model: "glimmer" });
   expect([field.value, onMove.mock.calls.length, onSend.mock.calls.length]).toEqual(["", 0, 0]);
+});
+
+test("a file is named in the middle of the words", async () => {
+  const file = { before: "", word: "READ", after: "ME.md", what: "", from: "changed", act: { do: "write" as const, text: "README.md " } };
+  const { field, onSend } = await call("see @ now", { picks: [file], command: null, called: "" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  await act(async () => {
+    field.setSelectionRange(5, 5);
+    fireEvent.select(field);
+  });
+  expect(api.getCommands).toHaveBeenLastCalledWith("@", here);
+  await key(field, "Enter");
+  expect([field.value, field.selectionStart, onSend.mock.calls.length]).toEqual(["see README.md now", 14, 0]);
+  expect(screen.queryByRole("listbox")).toBeNull();
 });
 
 test("a command is picked with the pointer too", async () => {
@@ -317,7 +334,7 @@ test("Escape closes the list until something else is typed", async () => {
 });
 
 test("a command written in full is sent by Enter, unless another one was chosen", async () => {
-  const { field, onSend } = await call("/fix", { ...menu, command: expected });
+  const { field, onSend } = await call("/fix", { ...menu, command: expected, called: "" });
   await key(field, "ArrowDown");
   await key(field, "ArrowUp");
   await key(field, "Enter");
@@ -325,7 +342,7 @@ test("a command written in full is sent by Enter, unless another one was chosen"
 });
 
 test("/compact sums up the conversation, and nothing is sent", async () => {
-  const { field, onCompact, onSend } = await call("/compact", { picks: [choice("compact", { do: "compact" })], command: null });
+  const { field, onCompact, onSend } = await call("/compact", { picks: [choice("compact", { do: "compact" })], command: null, called: "" });
   await key(field, "Enter");
   expect([onCompact.mock.calls.length, onSend.mock.calls.length, field.value]).toEqual([1, 0, ""]);
 });
@@ -339,10 +356,19 @@ test("words that were not looked at yet are sent as they are", async () => {
 });
 
 test("it says what the command being written expects, and what it says", async () => {
-  await call("/fix the", { picks: [], command: expected });
+  await call("/fix the", { picks: [], command: expected, called: "" });
   expect(screen.getByText("/fix <what>")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "See what it says" }));
   expect(screen.getByRole("dialog").textContent).toContain("Find the cause.");
+});
+
+test("the word that calls something is set apart, wherever the caret is, and words are not", async () => {
+  const apart = () => screen.getByRole("textbox").previousElementSibling;
+  const { field } = await call("#session look at @src", { picks: [], command: null, called: "#session" });
+  expect(api.getCommands).toHaveBeenCalledWith("#session", here);
+  expect([apart()?.textContent, apart()?.querySelector("b")?.textContent]).toEqual(["#session look at @src", "#session"]);
+  await act(async () => fireEvent.change(field, { target: { value: "look at #session" } }));
+  expect(apart()).toBeNull();
 });
 
 test("a passage to answer is added under what is typed, as a quote", () => {

@@ -103,15 +103,15 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
     let (host, aside) = app.store.update(id, |c| {
         // Kept for the whole turn: the user may pick someone else meanwhile, for the next one.
         let host = c.introduce(&team);
-        let request = c.messages.last_mut();
+        let request = c.answered();
         let aside = request.map(|request| {
             request.mark = before;
             request.aside.clone()
         });
         (host, aside.unwrap_or_default())
     })?;
-    // Its agent was away while a team worked.
-    let mut told = format!("{aside}{}{text}", c.debrief());
+    // Its agent was away while a team worked, and saw nothing of what the user ran.
+    let mut told = format!("{aside}{}{}{text}", c.debrief(), c.told_runs());
     // What changes a work that was proved has to prove it again: the files are compared with what they were.
     let proved = c.stands_proved().then(|| copies.pending());
     if proved.is_some() {

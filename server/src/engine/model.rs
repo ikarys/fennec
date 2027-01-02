@@ -104,7 +104,7 @@ impl Model {
     /// How its server is spoken to.
     pub fn caller(&self) -> Caller<'_> {
         Caller {
-            key: self.key.text(),
+            key: &self.key,
             away: self.away,
         }
     }

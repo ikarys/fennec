@@ -30,6 +30,7 @@ mod storage;
 mod store;
 #[cfg(test)]
 mod tests;
+mod typed_headers;
 mod workspace;
 
 use std::error::Error;
