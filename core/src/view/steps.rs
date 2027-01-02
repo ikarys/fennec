@@ -158,7 +158,8 @@ impl Doings {
             }
             rows.push(Row::Step(Line {
                 since: now.since,
-                open: !now.printed.is_empty(),
+                // What a command prints is followed. What a model thinks is a draft: only who asks reads it.
+                open: !now.printed.is_empty() && doing.kind != Kind::Think,
                 printed: now.printed.clone(),
                 ..Line::now(doing.kind, doing.during, doing.on.clone())
             }));
@@ -279,7 +280,8 @@ fn gives(gave: &Gave, kind: Kind) -> Vec<Bit> {
     }
 }
 
-/// All that was done, in a few words: how many steps, the files changed, what failed.
+/// All that was done, in a few words: how many actions, the files changed, what failed. What was thought or said
+/// between them is in the list too, and is not one.
 fn summary(steps: &[Step]) -> Vec<Bit> {
     let used = || {
         steps.iter().filter_map(|step| match step {
@@ -293,7 +295,7 @@ fn summary(steps: &[Step]) -> Vec<Bit> {
     let mut said = match (count, used().map(|used| used.ms).sum()) {
         (0, 0) => vec![Bit::new(Tone::Plain, "What it was saying")],
         (0, ms) => vec![Bit::new(Tone::Plain, format!("Thought for {}", lasted(ms)))],
-        _ => vec![Bit::new(Tone::Steps, plural(count, "step"))],
+        _ => vec![Bit::new(Tone::Steps, plural(count, "action"))],
     };
     let (mut files, mut added, mut removed) = (HashSet::new(), 0, 0);
     // A command that failed is fixed once the same one ends well.
@@ -392,7 +394,7 @@ mod tests {
         let said = |steps: &[Step]| Work::of(steps).unwrap().summary;
         assert_eq!(
             texts(&said(&steps)),
-            ["4 steps", "1 file", "+5", "−1", "1 failed"]
+            ["4 actions", "1 file", "+5", "−1", "1 failed"]
         );
         assert_eq!(said(&steps)[4].tone, Tone::Bad);
         steps.push(used(5, "shell ls", exit(0)));
@@ -405,7 +407,7 @@ mod tests {
         assert_eq!(texts(&said(&steps))[4], "1 failed, then fixed");
         assert_eq!(texts(&said(&steps[..1])), ["Thought for 1.2 s"]);
         assert_eq!(texts(&said(&steps[1..2])), ["What it was saying"]);
-        assert_eq!(texts(&said(&[Step::Name("read a".into())])), ["1 step"]);
+        assert_eq!(texts(&said(&[Step::Name("read a".into())])), ["1 action"]);
         assert_eq!(Work::of(&[]), None);
     }
 
@@ -466,6 +468,12 @@ mod tests {
             ("Running", "make")
         );
         assert!(running.open && running.since == 6.0 && running.printed == "one");
+        let mut thinking = Live::new(0, false, 5.0);
+        thinking.begin("think".into(), 6.0);
+        thinking.print("Maybe the tax".into());
+        let now = Doings::of(&thinking);
+        let draft = line(&now.rows[0]);
+        assert!(!draft.open && draft.printed == "Maybe the tax");
         live.silent = true;
         live.end(1, exit(0));
         live.say("{\"goal\"");

@@ -39,7 +39,7 @@ fn an_answer_keeps_its_session_and_what_it_made_waits() {
     let did = &c["messages"][1]["work"];
     assert_eq!(
         (&did["summary"][0]["text"], &did["rows"][0]["on"]),
-        (&json!("1 step"), &json!("ls"))
+        (&json!("1 action"), &json!("ls"))
     );
     assert_eq!(c["composer"]["next"], "make c");
     assert_eq!(
