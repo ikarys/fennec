@@ -21,14 +21,14 @@ export interface Commands {
   press: (event: KeyboardEvent) => boolean;
 }
 
-/** Follows what is typed after a `/` or a `#`: what there is comes from the server, `onPick` does what was picked. */
+/** Follows what is being called, "" for nothing: what there is comes from the server, `onPick` does what was picked. */
 export function useCommands(typed: string, { id, folder }: Here, onPick: (act: CommandAct) => void): Commands {
   /** What was found, and the words it was found for. */
   const [found, setFound] = useState({ typed: "", menu: NOTHING });
   // A choice and a closed list hold until something else is typed.
   const [chosen, setChosen] = useState({ typed: "", place: 0 });
   const [closed, setClosed] = useState<string | null>(null);
-  const calls = /^[/#]/.test(typed);
+  const calls = typed !== "";
   useEffect(() => {
     let late = false;
     const keep = (menu: CommandMenu): void => {

@@ -258,6 +258,12 @@ text is sent as it is, nothing in it is run. A command that counts on the tools 
 What you allowed for this session only is not allowed in the one that starts. Any other word after `#`, a title or `#12`,
 is for the agent.
 
+### Naming a file
+
+`@` and a few letters, anywhere in a message, find a file by its name, then by its folder. `@` alone shows the files that
+changed in the session first. What you pick writes its path, nothing more: the agent reads the file by itself. Only what
+the agent can read is found: your secrets, and folders such as `node_modules`, are not in its copy.
+
 ### Skills
 
 A skill is a folder with a `SKILL.md`: a way of working for one kind of task, with scripts or models of documents beside

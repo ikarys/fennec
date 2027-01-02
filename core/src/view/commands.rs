@@ -66,7 +66,7 @@ pub struct Choice {
 }
 
 /// What picking a line does.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum Act {
     /// Puts this in the line, to go on writing.

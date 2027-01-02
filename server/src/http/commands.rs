@@ -7,6 +7,7 @@ use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use fennec_core::view::commands::{Around, Menu, called_in, last_called};
+use fennec_core::view::mentions::mentions;
 use fennec_core::view::mind::MindView;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -18,6 +19,7 @@ use crate::http::body::Body;
 use crate::workspace::commands::{self, NewCommand};
 use crate::workspace::folders;
 use crate::workspace::skills;
+use crate::workspace::tree;
 
 /// Where one is: in a session, else in the folder a new one starts in.
 #[derive(Debug, Default, Deserialize)]
@@ -51,6 +53,22 @@ pub struct Kept {
 }
 
 impl Here {
+    /// The files the agent has, or will have, that can be named. Neither the secrets of the user nor what a tool can write
+    /// again: they are not in the copy.
+    fn files(&self, app: &Fennec, asked: &str) -> Result<Menu> {
+        let pending = match self.id.as_str() {
+            "" => Vec::new(),
+            id => app.store.get(id)?.pending,
+        };
+        let changed = pending.iter().map(|change| change.path.as_str()).collect();
+        let files = match (self.id.as_str(), self.project(app)?) {
+            ("", None) => return Ok(Menu::default()),
+            ("", Some(folder)) => tree::taken(&folder),
+            (id, _) => tree::files(&app.store.copies(id).work()),
+        };
+        Ok(mentions(asked, files.keys().map(String::as_str), &changed))
+    }
+
     /// The folder of the project, when there is one.
     fn project(&self, app: &Fennec) -> Result<Option<PathBuf>> {
         if !self.id.is_empty() {
@@ -69,6 +87,9 @@ pub async fn menu(
     Query(Typed { typed, here }): Query<Typed>,
 ) -> Result<Json<Menu>> {
     let read = blocking(app, move |app| {
+        if let Some(asked) = typed.strip_prefix('@') {
+            return here.files(app, asked);
+        }
         let project = here.project(app)?;
         let session = match here.id.as_str() {
             "" => None,

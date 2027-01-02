@@ -301,6 +301,20 @@ test("the arrows choose a command, Enter takes it", async () => {
   expect([field.value, onMove.mock.calls.length, onSend.mock.calls.length]).toEqual(["", 0, 0]);
 });
 
+test("a file is named in the middle of the words", async () => {
+  const file = { before: "", word: "READ", after: "ME.md", what: "", from: "changed", act: { do: "write" as const, text: "README.md " } };
+  const { field, onSend } = await call("see @ now", { picks: [file], command: null });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  await act(async () => {
+    field.setSelectionRange(5, 5);
+    fireEvent.select(field);
+  });
+  expect(api.getCommands).toHaveBeenLastCalledWith("@", here);
+  await key(field, "Enter");
+  expect([field.value, field.selectionStart, onSend.mock.calls.length]).toEqual(["see README.md now", 14, 0]);
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
 test("a command is picked with the pointer too", async () => {
   const { field, onNew } = await call("/", menu);
   await act(async () => fireEvent.mouseDown(screen.getByRole("option", { name: /new/ })));

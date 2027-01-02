@@ -7,7 +7,9 @@ export interface LineProps {
   label: string;
   placeholder: string;
   text: string;
-  onText: (text: string) => void;
+  onText: (text: string, caret: number) => void;
+  /** The caret moved. */
+  onCaret?: (caret: number) => void;
   /** Enter was pressed, without Shift. */
   onSend: () => void;
   /** Any key, before Enter sends: one it prevents goes no further. */
@@ -18,7 +20,7 @@ export interface LineProps {
 }
 
 /** Where one writes: it grows with its words, Enter sends, Shift+Enter starts a line. */
-export function Line({ id, label, placeholder, text, onText, onSend, onKey, list, ref }: LineProps) {
+export function Line({ id, label, placeholder, text, onText, onCaret, onSend, onKey, list, ref }: LineProps) {
   return (
     <textarea
       id={id}
@@ -31,7 +33,8 @@ export function Line({ id, label, placeholder, text, onText, onSend, onKey, list
       aria-activedescendant={list?.chosen}
       placeholder={placeholder}
       value={text}
-      onChange={(event) => onText(event.target.value)}
+      onChange={(event) => onText(event.target.value, event.target.selectionEnd)}
+      onSelect={(event) => onCaret?.(event.currentTarget.selectionEnd)}
       onKeyDown={(event) => {
         // A word being composed takes its own keys.
         if (event.nativeEvent.isComposing) return;

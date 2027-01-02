@@ -20,6 +20,7 @@ pub mod launch;
 pub mod mark;
 pub mod mcp;
 pub mod memory;
+pub mod mentions;
 pub mod mind;
 pub mod models;
 pub mod parts;

@@ -8,6 +8,7 @@ const KEYS = [
   ["i", "Write in the line; Esc comes back to the keys"],
   ["/", "Commands: yours, the ones of the project, and a few of Fennec"],
   ["#", "First in the line, sends it elsewhere: a new session, one under this one, the tasks, what is remembered"],
+  ["@", "Anywhere in the line, finds a file and writes its path"],
   ["n", "New request, in the folder of the open session"],
   ["q", "Quick note, for the tasks"],
   ["b", "Hide or show the sessions"],
