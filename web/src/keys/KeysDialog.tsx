@@ -4,6 +4,7 @@ import { Dialog } from "../ui/Dialog";
 import "./KeysDialog.css";
 
 const KEYS = [
+  ["ctrl+K", "From anywhere, goes to a session or a screen by typing a few letters"],
   ["j k", "Next and previous session (arrows too)"],
   ["i", "Write in the line; Esc comes back to the keys"],
   ["/", "Commands: yours, the ones of the project, and a few of Fennec"],

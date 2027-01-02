@@ -5,6 +5,8 @@ export interface KeyActions {
   move: (step: 1 | -1) => void;
   /** Starts a new request, ready to type. */
   start: () => void;
+  /** Finds a session or a screen by typing. */
+  find: () => void;
   /** Shows every key. */
   keys: () => void;
 }
@@ -44,7 +46,7 @@ export function useKeys(actions: KeyActions): void {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if ((event.ctrlKey || event.metaKey) && key === "k") {
         event.preventDefault();
-        write();
+        if (!document.querySelector("dialog[open]")) latest.current.find();
         return;
       }
       if (event.altKey && !event.ctrlKey && !event.metaKey && key.length === 1 && !document.querySelector("dialog[open]")) {

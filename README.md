@@ -436,7 +436,8 @@ When you are not writing. A key that changes something only selects its button: 
 | `j` `k`, arrows | Next and previous item |
 | `↓` `↑` in the preview | Next and previous file, in the order of the list. A page of the agent that you clicked in keeps its keys |
 | `Delete` in the preview | Delete the file you look at, after asking. The bin on a line of the list does it for any file |
-| `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
+| `Ctrl K` | From anywhere: goes to a session, by its name or a word said in it, or to a screen |
+| `/`, `i` | Write in the line; `Esc` comes back to the keys |
 | `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
 | `n` | New request, in the folder of the open session |
 | `q` | Quick note: a task for later, in the project of the open session. `Alt Q` while you write |

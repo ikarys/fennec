@@ -12,6 +12,8 @@ import type { ItemPageProps } from "../item/ItemPage";
 import { Hint } from "../keys/Hint";
 import { KeysDialog } from "../keys/KeysDialog";
 import { ModelLine } from "../keys/ModelLine";
+import { Palette } from "../keys/Palette";
+import type { Deed } from "../keys/Palette";
 import { useKeys, write } from "../keys/useKeys";
 import { UsageScreen } from "../profile/UsageScreen";
 import { Home } from "../request/Home";
@@ -94,6 +96,7 @@ export function App() {
   const [picking, setPicking] = useState(false);
   const [noting, setNoting] = useState(false);
   const [helping, setHelping] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
   /** Who will put the files of a new request in its folder. */
   const filing = useFiling(place.folder, id === null);
@@ -128,7 +131,7 @@ export function App() {
     const next = lines[now < 0 ? (step > 0 ? 0 : lines.length - 1) : Math.max(0, Math.min(lines.length - 1, now + step))];
     if (next?.id !== undefined) openAt(next.id, next.at === undefined ? undefined : Number(next.at));
   };
-  useKeys({ move, start: startHere, keys: () => setHelping(true) });
+  useKeys({ move, start: startHere, keys: () => setHelping(true), find: () => setFinding(true) });
 
   useEffect(() => {
     document.title = item?.title || "Fennec";
@@ -145,6 +148,16 @@ export function App() {
     else if (screen === "sessions") fold();
     else open(left.current);
   };
+
+  const deeds: Deed[] = [
+    { name: "New request", icon: "plus", hot: "n", run: startHere },
+    { name: "Quick note", icon: "note", hot: "q", run: () => setNoting(true) },
+    { name: "Factory", icon: "factory", run: () => openFactory() },
+    { name: "Insight", icon: "insight", run: () => openScreen("insight") },
+    { name: "Machine", icon: "usage", run: () => openScreen("usage") },
+    { name: "Settings", icon: "settings", run: () => openScreen("settings") },
+    { name: "All the keys", icon: "command", hot: "?", run: () => setHelping(true) },
+  ];
 
   const keep: Keep = {
     archive: (one, archived) => attempt(() => api.act(one, "settings", { archived })),
@@ -357,6 +370,7 @@ export function App() {
       </div>
       {/* Always there: what was typed is found again. */}
       <QuickNote shown={noting} here={item === null ? place : item.project} onClose={() => setNoting(false)} />
+      {finding && <Palette deeds={deeds} onOpen={openAt} onClose={() => setFinding(false)} />}
       {helping && <KeysDialog onClose={() => setHelping(false)} />}
       {picking && (
         <NewRequestDialog
