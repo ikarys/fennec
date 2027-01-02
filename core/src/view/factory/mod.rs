@@ -233,7 +233,7 @@ impl<'a> Factory<'a> {
             agents: team
                 .agents
                 .iter()
-                .map(|one| mate(one, &works, &waiting, calendar))
+                .map(|one| mate(one, &works, &waiting, calendar, team.halted))
                 .collect(),
             flows: team.flows.iter().map(|one| route(one, &waiting)).collect(),
             lots,
@@ -290,6 +290,7 @@ fn mate(
     works: &[&Conversation],
     waiting: &[&Conversation],
     calendar: &Calendar,
+    halted: bool,
 ) -> Mate {
     let has = |c: &&&Conversation| holder(c).id == agent.id;
     let at = |place| {
@@ -302,10 +303,11 @@ fn mate(
     } else if at(Place::Now) > 0 {
         (Tone::Running, "Working".into())
     } else if !agent.on {
-        let label = if agent.started {
-            "Paused"
-        } else {
-            "Not started"
+        let label = match (agent.started, agent.why.is_empty()) {
+            (false, _) => "Not started",
+            // The whole factory is paused: it is said once, above.
+            (true, true) if halted => "",
+            (true, _) => "Paused",
         };
         // One that paused itself has something to say.
         let tone = if agent.why.is_empty() {
@@ -669,5 +671,12 @@ mod tests {
         team.halted = true;
         let halted = view(&team, &backlog, &[], &Look::default());
         assert!(said(&halted.give, 2).1.contains("until you resume"));
+        assert_eq!(
+            (halted.agents[0].paused, halted.agents[0].label.as_str()),
+            (true, "")
+        );
+        team.agents[0].why = "no answer".into();
+        let halted = view(&team, &backlog, &[], &Look::default());
+        assert_eq!(halted.agents[0].label, "Paused", "it has something to say");
     }
 }

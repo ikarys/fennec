@@ -102,6 +102,8 @@
   font-weight: 600;
 }
 
-.mate--paused > :is(.face, .mate__name) {
-  opacity: 0.55;
+/* Only the portrait steps back: who it is stays as easy to read. */
+.mate--paused > .face {
+  filter: grayscale(1);
+  opacity: 0.6;
 }

@@ -154,8 +154,6 @@
 
 .todo--done .todo__title {
   color: var(--faint);
-  text-decoration: line-through;
-  text-decoration-color: var(--faint);
 }
 
 .todo__time {
