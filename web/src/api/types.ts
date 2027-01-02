@@ -7,7 +7,7 @@ import type { Doings, Work } from "./step-types";
 export type Tone = "needs" | "bad" | "running" | "new" | "calm";
 
 /** The drawing of a state. */
-export type Sign = "question" | "plan" | "start" | "decide" | "stuck" | "work" | "wait" | "done" | "stopped" | "answer" | "talk";
+export type Sign = "question" | "plan" | "start" | "decide" | "stuck" | "work" | "wait" | "done" | "flag" | "stopped" | "answer" | "talk";
 
 /** Where a conversation stands. */
 export interface Standing {
