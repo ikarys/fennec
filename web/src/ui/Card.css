@@ -1,5 +1,5 @@
 .card {
-  max-width: 860px;
+  max-width: var(--column);
   margin: 0 0 12px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -73,8 +73,9 @@
   border-top: 1px solid var(--line);
 }
 
+/* Code is read at its own width. */
 .card--wide {
-  max-width: 1120px;
+  max-width: none;
 }
 
 /* Against the edge of the part it is in, whatever its padding. */

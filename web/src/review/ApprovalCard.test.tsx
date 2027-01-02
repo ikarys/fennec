@@ -16,8 +16,9 @@ const file = (path: string): TreeNode => ({
   added: 1,
   removed: 0,
   seen: null,
+  lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 });
 const approval: Approval = {
@@ -29,6 +30,8 @@ const approval: Approval = {
   brief: false,
   later: false,
   behind: "",
+  lost: [],
+  loss: "",
   unproved: false,
   analysis: "The discount and its tests.",
   message: "feat(cart): add a discount",
@@ -41,7 +44,7 @@ const onRefresh = vi.fn<() => Promise<void>>();
 const onAutoCommit = vi.fn<(on: boolean) => Promise<void>>();
 /** The card with what the page keeps for it. */
 function Kept(props: Omit<ApprovalCardProps, "draft">) {
-  return <ApprovalCard {...props} draft={useDraft(true)} />;
+  return <ApprovalCard {...props} draft={useDraft(true, props.approval.lost)} />;
 }
 const card = (changes: Partial<Approval> = {}) => (
   <Kept
@@ -55,6 +58,20 @@ const card = (changes: Partial<Approval> = {}) => (
     onAutoCommit={onAutoCommit}
   />
 );
+
+test("a deletion nothing could give back is left out until it is ticked", async () => {
+  const data = { ...file("data.json"), kind: "deleted", lost: true } as const;
+  const changes = { tree: [file("a.py"), data], lost: ["data.json"], loss: "data.json would be deleted." };
+  const { rerender } = render(card(changes));
+  expect(screen.getByRole("alert").textContent).toBe("data.json would be deleted.");
+  const tick = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "data.json" });
+  expect(tick().checked).toBe(false);
+  fireEvent.click(tick());
+  // Read again, the same list does not take it out a second time.
+  rerender(card({ ...changes, lost: ["data.json"] }));
+  expect(tick().checked).toBe(true);
+});
+
 const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const message = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" });
 
@@ -175,4 +192,20 @@ test("a file opens on what changed in it", async () => {
   expect([...container.querySelectorAll(".diff__line")].map((line) => line.textContent)).toEqual([
     "@@ -1 +1 @@", "-old", "+new",
   ]);
+});
+
+test("what is said of the lines goes together, and no more once sent", async () => {
+  vi.mocked(getDiff).mockResolvedValue({ diff: "@@ -1 +1,2 @@\n one\n+two", since: [] });
+  const send = vi.fn<NonNullable<ApprovalCardProps["onRemarks"]>>().mockResolvedValue(true);
+  const props = { id: "c_0a", version: 1, onAccept, onDiscard, onRefresh, onPropose: async () => undefined, onAutoCommit, onRemarks: send };
+  const tree = [{ ...file("a.py"), folded: false }];
+  await act(async () => void render(<Kept {...props} approval={{ ...approval, tree }} />));
+  const press = (name: RegExp) => act(async () => fireEvent.click(button(name)));
+  expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
+  await press(/^Comment on line 2/);
+  fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "Why?" } });
+  await press(/^Add/);
+  await press(/Send 1 comment/);
+  expect(send).toHaveBeenCalledWith([{ path: "a.py", line: 2, gone: false, code: "two", text: "Why?" }]);
+  expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
 });

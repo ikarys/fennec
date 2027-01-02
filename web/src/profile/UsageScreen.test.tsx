@@ -41,17 +41,24 @@ test("points returns an empty string for no values", () => {
 
 test("Meter shows label and value and draws a sparkline", () => {
   const { container } = render(
-    <Meter label="CPU" value="42%" values={[0, 50, 100]} max={100} />,
+    <Meter label="CPU" value="42%" values={[0, 50, 100]} least={100} say={(top) => `up to ${top}`} />,
   );
+  expect(screen.getByText("up to 100")).toBeTruthy();
   expect(screen.getByText("CPU")).toBeTruthy();
   expect(screen.getByText("42%")).toBeTruthy();
   const line = container.querySelector("polyline");
   expect(line?.getAttribute("points")).toBe("0.0,20.0 50.0,10.0 100.0,0.0");
-  expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(container.querySelector("svg")?.closest("[aria-hidden=true]")).toBeTruthy();
+});
+
+test("Meter goes up to its highest reading: several cores are over 100%", () => {
+  const { container } = render(<Meter label="CPU" value="42%" values={[0, 400]} least={100} say={(top) => `up to ${top}`} />);
+  expect(screen.getByText("up to 400")).toBeTruthy();
+  expect(container.querySelector("polyline")?.getAttribute("points")).toBe("0.0,20.0 100.0,0.0");
 });
 
 test("Meter draws no line under two values", () => {
-  const { container } = render(<Meter label="CPU" value="42%" values={[42]} max={100} />);
+  const { container } = render(<Meter label="CPU" value="42%" values={[42]} least={100} say={String} />);
   expect(container.querySelector("polyline")).toBeNull();
 });
 
@@ -67,7 +74,8 @@ test("UsageScreen shows the last sample", async () => {
   expect(await screen.findByText("42%")).toBeTruthy();
   expect(screen.getByText("Fennec")).toBeTruthy();
   expect(screen.getByText("55%")).toBeTruthy();
-  expect(screen.getByText("1.5 GB")).toBeTruthy();
+  // Once as the reading, once as what its curve goes up to.
+  expect(screen.getAllByText("1.5 GB")).toHaveLength(2);
   expect(screen.getByText("3 processes")).toBeTruthy();
   expect(screen.getByText("Agent and its programs")).toBeTruthy();
   expect(screen.getByText("Machine memory")).toBeTruthy();

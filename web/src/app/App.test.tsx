@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
-import type { Item, Tree } from "../api/types";
+import type { Item } from "../api/types";
 import { listen } from "../api/events";
 import { brain, build, makeBranch, makeEntry, makeFactory, makeFolders, makeItem, makePage, makeTree } from "../testing-items";
 import { App } from "./App";
@@ -42,15 +42,12 @@ beforeEach(() => {
 const start = () => act(async () => void render(<App />));
 const heading = () => screen.queryByRole("heading", { level: 2 })?.textContent;
 
-test("it opens on what waits for the user, else on a new request", async () => {
+test("it opens on a new request, which says what waits for the user", async () => {
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 1, waiting: [makeEntry("c_1")] });
   await start();
   expect(heading()).toBe("New request");
-});
-
-test("it opens on what waits for the user", async () => {
-  vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 1, next: "c_1" });
-  await start();
-  await act(() => vi.waitFor(() => expect(heading()).toBe("Title of c_1")));
+  await act(async () => fireEvent.click(within(screen.getByRole("list", { name: "Waiting for you" })).getByRole("button")));
+  expect(heading()).toBe("Title of c_1");
 });
 
 test("the first words of a new request make its conversation", async () => {
@@ -348,21 +345,12 @@ test("a new request goes while the session asked for before is still being made,
   localStorage.clear();
 });
 
-test("what waits for the user does not open over a request they already asked for", async () => {
-  let arrive: (tree: Tree) => void = () => undefined;
-  vi.mocked(api.getTree).mockResolvedValueOnce(shop).mockReturnValueOnce(new Promise((done) => (arrive = done)));
-  await start();
-  await pressPlus();
-  await act(async () => arrive({ ...shop, you: 1, next: "c_1" }));
-  expect([heading(), window.location.hash]).toEqual(["New request", ""]);
-});
-
 test("the figures take the place of the sessions, and what waits is still said", async () => {
   vi.mocked(api.getTree).mockResolvedValue({ ...shop, you: 2 });
   vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
   await start();
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Usage" })));
-  expect(heading()).toBe("Usage");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Machine" })));
+  expect(heading()).toBe("Machine");
   expect(screen.getByRole("button", { name: /^Sessions/ }).textContent).toBe("2");
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Sessions/ })));
   expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
@@ -379,7 +367,7 @@ test("each screen has its address: a reload and the way back find it", async () 
   vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
   window.location.hash = "usage";
   await start();
-  expect(heading()).toBe("Usage");
+  expect(heading()).toBe("Machine");
   await goTo("c_1");
   expect(heading(), "what a notification does").toBe("Title of c_1");
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Settings" })));
@@ -423,8 +411,10 @@ test("a picked folder is ready to be written for, and no session is made before 
 test("a new request starts again from a folder, and shows what waits for the user", async () => {
   const recent = { ...makeBranch("shop", []), path: "~/shop", at: 1 };
   const waiting = makeEntry("c_2", { title: "Choose a colour" });
-  vi.mocked(api.getTree).mockResolvedValue({ ...shop, recent: [recent], waiting: [waiting] });
+  const last = makeEntry("c_3", { title: "Add a card" });
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, recent: [recent], waiting: [waiting], lately: [last] });
   await start();
+  expect(within(screen.getByRole("list", { name: "Go on with" })).getByRole("button", { name: /Add a card/ })).toBeTruthy();
   const folder = () => screen.getByRole("button", { name: /~\/shop/ });
   expect(folder().ariaPressed).toBe("false");
   await act(async () => void fireEvent.click(folder()));
@@ -464,7 +454,7 @@ test("what is being typed is still there after a look at the figures, and no key
   await start();
   const line = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   fireEvent.change(line(), { target: { value: "a long message" } });
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Usage" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Machine" })));
   expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
   vi.mocked(api.act).mockClear();
   await act(async () => void fireEvent.keyDown(document.body, { key: "g" }));
@@ -574,6 +564,29 @@ test("the preview stands beside the chat on demand, and its part takes it back",
   expect(tab()).toContain("Chat");
   expect(aside()?.querySelector("b")?.textContent).toBe("b.html");
   await press("Hide preview");
+  expect(aside()).toBeNull();
+});
+
+test("the files stand beside the chat, once", async () => {
+  window.location.hash = "c_1";
+  const tabs = [
+    { part: "log", label: "Chat", count: null, calls: false },
+    { part: "files", label: "Files", count: 1, calls: false },
+  ] as const;
+  const filed = [{ id: "f", title: "1 file", place: "", tree: [], push: "", can_undo: true, undone: false }];
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", tabs: [...tabs], filed }));
+  await start();
+  const aside = () => document.querySelector<HTMLElement>(".app__aside");
+  const press = (name: RegExp | string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+  await press("Files1");
+  await press(/^Split view/);
+  expect(document.querySelector(".tabs [aria-current]")?.textContent).toContain("Chat");
+  expect(within(aside()!).getByRole("region", { name: "Files" })).toBeTruthy();
+  // Its part takes it back.
+  await press("Files1");
+  expect(aside()).toBeNull();
+  await press(/^Split view/);
+  await press("Hide the files");
   expect(aside()).toBeNull();
 });
 

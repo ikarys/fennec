@@ -3,7 +3,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use fennec_core::changes::ChangeKind;
 use fennec_core::conversation::{Conversation, Proposal};
 use fennec_core::{prompts, reply};
 
@@ -88,14 +87,7 @@ fn write(
         pending.filter(|change| !ignored.contains(&change.path))
     };
     let files: Vec<String> = kept()
-        .map(|change| {
-            let kind = match change.kind {
-                ChangeKind::Added => "added",
-                ChangeKind::Modified => "modified",
-                ChangeKind::Deleted => "deleted",
-            };
-            format!("{kind} {}", change.path)
-        })
+        .map(|change| format!("{} {}", change.kind.word(), change.path))
         .collect();
     let diff = judge::cut_diff(
         &copies.base(),

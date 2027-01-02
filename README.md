@@ -436,7 +436,9 @@ When you are not writing. A key that changes something only selects its button: 
 | `j` `k`, arrows | Next and previous item |
 | `↓` `↑` in the preview | Next and previous file, in the order of the list. A page of the agent that you clicked in keeps its keys |
 | `Delete` in the preview | Delete the file you look at, after asking. The bin on a line of the list does it for any file |
-| `/`, `i`, `Ctrl K` | Write in the line; `Esc` comes back to the keys |
+| `Ctrl K` | From anywhere: goes to a session, by its name or a word said in it, or to a screen |
+| `/`, `i` | Write in the line; `Esc` comes back to the keys |
+| `y` | Picks the advised answer of every question left. Nothing goes before you submit |
 | `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
 | `n` | New request, in the folder of the open session |
 | `q` | Quick note: a task for later, in the project of the open session. `Alt Q` while you write |
@@ -481,7 +483,7 @@ driven in JavaScript. The API is in [CONTRACT.md](CONTRACT.md).
 `just trial 3 bug page` tries the engine on known tasks with the model that is loaded, and counts the checks passed, the
 time and the tokens. Without arguments, every task is done once.
 
-Usage, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
+Machine, in the bar on the left, shows the figures: CPU, memory and GPU of Fennec and of its engine, and where the time
 goes. The machine is only read while someone looks or while an agent works.
 
 [SECURITY.md](SECURITY.md) says what is protected and what is not, [CONTRIBUTING.md](CONTRIBUTING.md) how to take part.

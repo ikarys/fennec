@@ -286,7 +286,9 @@ fn the_servers_of_claude_code_are_taken_at_once() {
     let place = Place::new();
     let home = place.project().parent().unwrap().to_owned();
     fs::write(home.join("server.sh"), PROGRAM).unwrap();
-    fs::write(home.join("broken.sh"), "echo no such key >&2; exit 1").unwrap();
+    // What it says is read after it left.
+    let broken = "setsid sh -c 'sleep 0.2; echo no such key' >&2 </dev/null & sleep 0.1; exit 1";
+    fs::write(home.join("broken.sh"), broken).unwrap();
     let program = |name: &str| {
         let path = home.join(name);
         json!({ "command": "bash", "args": [path], "env": { "KIND": "s3same" } })

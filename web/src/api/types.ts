@@ -139,10 +139,10 @@ export interface InsightLook {
 
 /** A count over a period, with a bar for each day or month. */
 export interface Chart extends Count {
-  /** What the highest bar comes to. */
-  highest: string;
-  /** The oldest first. Each `height` is in hundredths of the highest bar, from the bottom. */
-  bars: { /** "" when there is no room. */ label: string; title: string; parts: { kind: SpentKind; height: number }[] }[];
+  /** What the highest bar comes to, and what they are drawn up to when that one is cut. */
+  scale: string;
+  /** The oldest first. Each `height` is in hundredths of what they are drawn up to, from the bottom. */
+  bars: { /** "" when there is no room. */ label: string; title: string; /** It goes on over what is drawn. */ cut: boolean; parts: { kind: SpentKind; height: number }[] }[];
 }
 
 /** What was spent by project, or by model. */
@@ -192,10 +192,10 @@ export interface Tree {
   empty: string;
   you: number;
   working: number;
-  /** The session that waits for the user the most. */
-  next: string | null;
   /** The sessions that wait for the user, the most pressing first: five at most. */
   waiting: Entry[];
+  /** The other ones, the ones being worked on first, then the last to speak. */
+  lately: Entry[];
   /** The folders where something was said last: five at most. */
   recent: Recent[];
   /** The session whose app runs. */
@@ -390,12 +390,12 @@ export interface Report {
 /** What stands now and what is asked of the user. */
 export type Sheet =
   | { kind: "plan"; frame: Frame; proves_nothing: boolean }
-  | { kind: "work"; progress: Progress; now: { title: string; gives: string; step: string }; started: number }
-  | { kind: "report"; progress: Progress; board: Board | null; report: Report; started: number; ended: number };
+  | { kind: "work"; frame: Frame; progress: Progress; now: { title: string; gives: string; step: string }; started: number }
+  | { kind: "report"; frame: Frame; progress: Progress; board: Board | null; report: Report; started: number; ended: number };
 
 /** Something to do with a message. */
 export interface Offer {
-  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "plan" | "ask_first";
+  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "plan" | "ask_first" | "see";
   /** What it costs, to read before. "" when nothing is lost. */
   warning: string;
 }
@@ -480,6 +480,8 @@ export interface TreeNode {
   removed: number;
   /** Where the user stands with a file: `null` when they never opened it. */
   seen: "read" | "changed" | null;
+  /** It goes, and nothing could give it back. */
+  lost: boolean;
   files: number;
   /** It starts folded. */
   folded: boolean;
@@ -506,6 +508,10 @@ export interface Approval {
   later: boolean;
   /** Why they cannot all go there before the user's own changes are brought in, "" when they can. */
   behind: string;
+  /** The files to delete that nothing could give back: left out until the user ticks them. */
+  lost: string[];
+  /** The same, in words, "" for none. */
+  loss: string;
   unproved: boolean;
   analysis: string;
   message: string;
@@ -732,6 +738,8 @@ export interface Item {
   reply: string | null;
   messages: Message[];
   approval: Approval | null;
+  /** What went in the folder already, the newest first. */
+  filed: Filed[];
   composer: ComposerState;
   /** How full its model is, `null` before its first answer. */
   context: Gauge | null;
@@ -786,6 +794,29 @@ export interface ContextRow {
   /** It is what is left. */
   free: boolean;
   rows: ContextRow[];
+}
+
+/** What the user says of a line that changed. */
+export interface Remark {
+  path: string;
+  line: number;
+  /** The agent took this line away. */
+  gone: boolean;
+  code: string;
+  text: string;
+}
+
+/** Files that went in the folder together. */
+export interface Filed {
+  id: string;
+  title: string;
+  /** The commit and its branch, "" without one. */
+  place: string;
+  tree: TreeNode[];
+  /** The command that sends its commit away, "" when there is nothing to send. */
+  push: string;
+  can_undo: boolean;
+  undone: boolean;
 }
 
 /** What came of an approval. */

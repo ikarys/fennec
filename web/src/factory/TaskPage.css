@@ -1,7 +1,7 @@
 .sheet {
   display: grid;
   gap: 2px 0;
-  max-width: 860px;
+  max-width: var(--column);
   padding: 14px 16px;
 }
 

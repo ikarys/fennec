@@ -93,6 +93,7 @@ interface OptionProps {
 /** A ready answer. */
 function Option({ group, label, note, why, hot, picked, tile, picture, onPick }: OptionProps) {
   const [enlarged, setEnlarged] = useState(false);
+  const [lost, setLost] = useState(false);
   const text = (
     <span className="option__text">
       <span className="option__label">{label}</span>
@@ -113,12 +114,13 @@ function Option({ group, label, note, why, hot, picked, tile, picture, onPick }:
     <div className={picture ? "tile" : "tile tile--wide"}>
       <label className={picture ? "option option--tile" : "option"}>
         {/* The label names the answer already: said twice, a screen reader would repeat it. */}
-        {picture && <img className="option__sketch" src={picture} alt="" />}
+        {picture && !lost && <img className="option__sketch" src={picture} alt="" onError={() => setLost(true)} />}
+        {picture && lost && <span className="option__lost">This picture cannot be shown</span>}
         <input type="radio" name={group} checked={picked} onChange={onPick} data-hot={hot} />
         {text}
         {hot !== undefined && <kbd aria-hidden="true">{hot}</kbd>}
       </label>
-      {picture && (
+      {picture && !lost && (
         <button className="option__enlarge" type="button" aria-label={`Enlarge ${label}`} onClick={() => setEnlarged(true)}>
           Enlarge
         </button>

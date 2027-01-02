@@ -8,9 +8,19 @@
   font-size: 12.5px;
 }
 
-.gate .field {
-  width: 22rem;
-  max-width: 100%;
+.gate code {
+  user-select: all;
+}
+
+.gate form {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.gate input {
+  flex: 1;
+  min-width: 0;
   height: 28px;
   padding: 0 7px;
   background: var(--raised);

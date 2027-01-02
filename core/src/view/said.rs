@@ -126,6 +126,8 @@ pub enum Kind {
     Plan,
     /// Ask before files go in the folder, from now on.
     AskFirst,
+    /// Look at the files that went there.
+    See,
 }
 
 /// The whole log.
@@ -196,29 +198,27 @@ impl Offer {
     /// What can be done with the message at this place.
     fn of(c: &Conversation, at: usize, message: &Message) -> Vec<Self> {
         let role = message.role;
-        if message.unasked && c.auto_file && !c.messages[at + 1..].iter().any(|later| later.unasked)
-        {
-            return vec![Self {
-                kind: Kind::AskFirst,
-                warning: String::new(),
-            }];
+        let free = |kind| Self {
+            kind,
+            warning: String::new(),
+        };
+        let alone = message.unasked && c.auto_file;
+        let asks = alone && !c.messages[at + 1..].iter().any(|later| later.unasked);
+        let filed = c.filed.iter().any(|filed| filed.at == message.at);
+        if filed || asks {
+            let see = filed.then(|| free(Kind::See));
+            let asks = asks.then(|| free(Kind::AskFirst));
+            return see.into_iter().chain(asks).collect();
         }
         // What failed is only asked again when it was the answer.
         let unanswered = message.failed && at > 0 && c.messages[at - 1].role == Role::User;
         if Self::replans(c, at) {
-            return vec![Self {
-                kind: Kind::Plan,
-                warning: String::new(),
-            }];
+            return vec![free(Kind::Plan)];
         }
         // Neither has what only led to a plan.
         if role == Role::System && !unanswered || message.text.is_empty() {
             return Vec::new();
         }
-        let free = |kind| Self {
-            kind,
-            warning: String::new(),
-        };
         let mut offers = if unanswered {
             Vec::new()
         } else {
@@ -274,6 +274,7 @@ fn warning(c: &Conversation, request: usize) -> String {
 mod tests {
     use super::*;
     use crate::factory::job::Job;
+    use crate::filed::Filed;
     use crate::rewind::Mark;
 
     /// Two requests with their answers, then a word of Fennec.
@@ -341,6 +342,17 @@ mod tests {
         assert!(kinds(&c)[5].is_empty(), "the user took it back already");
         c.auto_file = true;
         assert_eq!(kinds(&c)[4..], [vec![], vec![Kind::AskFirst]]);
+        for at in [4.0, 5.0] {
+            c.file(Filed {
+                at,
+                ..Filed::default()
+            });
+        }
+        let found = kinds(&c);
+        assert_eq!(
+            (&found[4], &found[5]),
+            (&vec![Kind::See], &vec![Kind::See, Kind::AskFirst])
+        );
     }
 
     #[test]

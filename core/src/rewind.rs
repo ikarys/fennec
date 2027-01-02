@@ -85,8 +85,9 @@ impl Conversation {
         });
         fork.allowed.clear();
         fork.fenced = false;
-        // Its files are another copy, which nobody read.
+        // Its files are another copy, which nobody read, and nothing went in the folder from there.
         fork.readings.clear();
+        fork.filed.clear();
         Some((fork, mark))
     }
 }

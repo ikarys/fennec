@@ -207,12 +207,20 @@ fn a_skill_that_is_off_is_no_longer_told_and_can_still_be_called() {
     skill(&home, "adr");
     skill(&place.project(), "ship");
     let id = place.conversation("~/project");
-    let groups = place.get(SKILLS).body;
-    assert_eq!(groups[0]["label"], "All your projects");
-    assert_eq!(groups[1]["label"], "~/project");
-    let groups = set(&place, SKILLS, &json!({ "name": "adr", "on": false }));
-    assert_eq!(groups[0]["skills"][0]["on"], false);
-    assert_eq!(groups[1]["skills"][0]["on"], true);
+    let view = place.get(SKILLS).body;
+    assert_eq!(view["places"][0]["label"], "All your projects");
+    assert_eq!(view["places"][1]["label"], "~/project");
+    let off = json!({ "project": "", "names": ["adr", "no skill"], "on": false });
+    let view = set(&place, SKILLS, &off);
+    assert_eq!(view["group"]["skills"][0]["on"], false);
+    let here = format!("{SKILLS}?project=~/project");
+    let names = |view: &Value| -> Vec<(String, bool)> {
+        let skills = view["group"]["skills"].as_array().unwrap().iter();
+        let one = |one: &Value| (one["name"].as_str().unwrap().into(), one["on"] == true);
+        skills.map(one).collect()
+    };
+    let both = [("ship".to_owned(), true), ("adr".to_owned(), false)];
+    assert_eq!(names(&place.get(&here).body), both);
     place.says("done");
     place.talk(&id, "/adr the database");
     assert!(
@@ -223,10 +231,17 @@ fn a_skill_that_is_off_is_no_longer_told_and_can_still_be_called() {
             .contains("/opt/skills/adr/SKILL.md")
     );
     let told = place.skills();
-    assert_eq!(
-        told,
-        [[("ship".to_owned(), true), ("adr".to_owned(), false)]]
-    );
+    assert_eq!(told, [both]);
+    // One project wants it.
+    let on = json!({ "project": "~/project", "names": ["adr"], "on": true });
+    set(&place, SKILLS, &on);
+    let all = place.get(SKILLS).body;
+    assert_eq!(all["group"]["skills"][0]["except"], "on in ~/project");
+    place.says("done");
+    place.talk(&id, "again");
+    assert!(place.skills().last().unwrap().iter().all(|(_, on)| *on));
+    let away = json!({ "project": "/etc", "names": ["adr"], "on": true });
+    assert_eq!(place.post(SKILLS, &away).status, 400);
 }
 
 #[test]

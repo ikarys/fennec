@@ -211,10 +211,6 @@
     font-size: 12.5px;
   }
 
-  .tree__project > .tree__head .tree__fold > .icon:nth-child(2) {
-    color: var(--you);
-  }
-
   .leaf[aria-current] {
     background: var(--you-soft);
     font-weight: 600;

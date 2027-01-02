@@ -26,8 +26,8 @@
   --hover: light-dark(#d0d8e8, #2a313b);
   --line: light-dark(#ccd4e3, #272c34);
   --ink: light-dark(#171b2e, #e7e9ec);
-  --soft: light-dark(#4d5573, #9aa2ae);
-  --faint: light-dark(#5f6785, #7d848f);
+  --soft: light-dark(#454d6a, #a8afba);
+  --faint: light-dark(#555d7b, #949ba7);
   --you: light-dark(#b83c06, #f08a4b);
   --you-soft: color-mix(in srgb, var(--you) 15%, transparent);
   --you-strong: light-dark(#8a3609, #f6a876);
@@ -37,9 +37,20 @@
   --ok: light-dark(#0b7d50, #4cc38a);
   --bad: light-dark(#c22540, #f2555a);
   --talk: light-dark(#1b5fc4, #6aa6f2);
+  --violet: light-dark(#6a45c9, #b9a5ff);
+  --teal: light-dark(#0b7285, #5cc8d6);
+  --pink: light-dark(#ad2f75, #ee94c4);
+  /* How wide what is read goes, and what is written. */
+  --column: 860px;
   --text: var(--text-font, Figtree), Figtree, system-ui, sans-serif;
   --mono: var(--code-font, "Geist Mono"), "Geist Mono", ui-monospace, monospace;
   zoom: var(--zoom, 1);
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --column: 1120px;
+  }
 }
 
 * {

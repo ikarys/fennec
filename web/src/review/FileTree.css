@@ -44,9 +44,10 @@
   rotate: 90deg;
 }
 
-.file-tree__spacer {
-  flex: none;
-  width: 16px;
+.file-tree__tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
 }
 
 .file-tree__checkbox {
@@ -79,6 +80,15 @@
   flex: none;
   color: var(--you);
   font-size: 13.5px;
+}
+
+.file-tree__lost {
+  flex: none;
+  padding: 1px 7px;
+  color: var(--bad);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 12.5px;
 }
 
 .file-tree__name-button {

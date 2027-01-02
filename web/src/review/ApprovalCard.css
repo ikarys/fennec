@@ -61,11 +61,20 @@ textarea.approval__message {
   color: var(--soft);
 }
 
+.approval__lasting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-left: auto;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
 .approval__auto {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-left: 6px;
   color: var(--soft);
   font-size: 13.5px;
   cursor: pointer;

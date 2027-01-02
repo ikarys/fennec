@@ -22,6 +22,16 @@ pub struct Opened {
     since: Vec<Pick>,
 }
 
+impl Opened {
+    /// All that changed, without a choice.
+    pub const fn whole(diff: String) -> Self {
+        Self {
+            diff,
+            since: Vec::new(),
+        }
+    }
+}
+
 /// Opens a file that waits. From then on, the user has read it as it is.
 pub fn open(app: &Fennec, id: &str, path: &str, asked: Option<Since>) -> Result<Opened> {
     let c = app.store.get(id)?;
@@ -37,10 +47,7 @@ pub fn open(app: &Fennec, id: &str, path: &str, asked: Option<Since>) -> Result<
     );
     let again = remember(app, &c, path, stamp, now.as_deref());
     let (Some(start), Some(now)) = (start, now) else {
-        return Ok(Opened {
-            diff: BINARY.into(),
-            since: Vec::new(),
-        });
+        return Ok(Opened::whole(BINARY.into()));
     };
     let mut others: Vec<(Since, String)> = Vec::new();
     let read = again.then(|| known(&copies.reading_before(path))).flatten();

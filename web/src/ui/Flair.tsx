@@ -11,7 +11,7 @@ export interface FlairProps {
   children: ReactNode;
 }
 
-/** Something drawn for the pleasure of it. Only some themes show it: the words beside it say it all. */
+/** Something drawn beside words that say it all. Only some themes show it, but for the picture of a project. */
 export function Flair({ hue, children }: FlairProps) {
   return (
     <span className="flair" data-hue={hue} aria-hidden="true">
@@ -29,7 +29,7 @@ export function FlairIcon({ hue, name }: { hue: FlairProps["hue"]; name: IconNam
   );
 }
 
-/** The picture of a project. */
+/** The picture of a project, in every theme: it is what tells one from another at a glance. */
 export function ProjectMark({ mark: { sign, hue } }: { mark: Mark }) {
   return (
     <Flair hue={hue}>

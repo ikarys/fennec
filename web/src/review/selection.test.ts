@@ -11,6 +11,7 @@ function makeFile(path: string): TreeNode {
     added: 1,
     removed: 1,
     seen: null,
+    lost: false,
     files: 1,
     folded: false,
     children: [],
@@ -25,6 +26,7 @@ function makeFolder(path: string, children: TreeNode[]): TreeNode {
     added: 0,
     removed: 0,
     seen: null,
+    lost: false,
     files: children.reduce(
       (total, child) => total + (child.kind === null ? child.files : 1),
       0,

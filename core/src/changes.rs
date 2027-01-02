@@ -33,6 +33,17 @@ pub enum ChangeKind {
     Deleted,
 }
 
+impl ChangeKind {
+    /// What happened, in a word, for who reads the list.
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Added => "added",
+            Self::Modified => "modified",
+            Self::Deleted => "deleted",
+        }
+    }
+}
+
 impl Change {
     /// A change whose lines are not counted.
     pub fn new(path: impl Into<String>, kind: ChangeKind) -> Self {

@@ -4,18 +4,21 @@ import { LiveSteps } from "../steps/LiveSteps";
 import { WorkFold } from "../steps/WorkFold";
 import { Card } from "../ui/Card";
 import { ago } from "../ui/text";
+import { Agreed } from "./PlanParts";
 import { TaskList, Track } from "./Tasks";
 import "./sheets.css";
 
 /** Props for {@link WorkSheet}. */
 export interface WorkSheetProps {
   sheet: Extract<Sheet, { kind: "work" }>;
+  /** A team does it. */
+  team: boolean;
   /** What the agent does now, `null` when it does nothing or when what it does is a check. */
   live: Doings | null;
 }
 
 /** Where a work is while it runs. */
-export function WorkSheet({ sheet: { progress, now, started }, live }: WorkSheetProps) {
+export function WorkSheet({ sheet: { frame, progress, now, started }, team, live }: WorkSheetProps) {
   const whole = progress.tasks.length === 0;
   return (
     <Card icon="work" title={now.title}>
@@ -36,6 +39,7 @@ export function WorkSheet({ sheet: { progress, now, started }, live }: WorkSheet
       ) : (
         <TaskList progress={progress} live={live} />
       )}
+      <Agreed frame={frame} team={team} />
     </Card>
   );
 }

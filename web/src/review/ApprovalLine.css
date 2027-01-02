@@ -4,7 +4,7 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 3px max(16px, 100% - 876px) 3px 16px;
+  padding: 3px max(16px, 100% - var(--column) - 16px) 3px 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -13,12 +13,25 @@
 }
 
 .waits p {
+  display: flex;
   flex: 1;
+  gap: 8px;
   min-width: 0;
-  overflow: hidden;
   color: var(--soft);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.waits__place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* The end of the path tells the project: the start is cut. */
+  direction: rtl;
+}
+
+/* It holds from now on: apart from what is done once. */
+.waits__lasting {
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
 }
 
 .waits p b {
@@ -26,11 +39,12 @@
   font-weight: 600;
 }
 
-/* What the user changed meanwhile stands above: the buttons leave it no room beside them. */
-.waits:has(.behind) {
+/* What is to know first stands above: the buttons leave it no room beside them. */
+.waits:has(.behind, .loss) {
   flex-wrap: wrap;
 }
 
+.waits .loss,
 .waits .behind {
   flex: 1 0 100%;
   order: -1;

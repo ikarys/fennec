@@ -149,6 +149,13 @@
   border-bottom: 1px solid var(--line);
 }
 
+.option__lost {
+  grid-column: 1 / -1;
+  padding: 10px 0;
+  color: var(--bad);
+  font-size: 13px;
+}
+
 .option--tile input {
   margin-top: 4px;
 }

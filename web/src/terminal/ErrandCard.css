@@ -10,7 +10,7 @@
 /* As wide as the chat above and the line under. */
 .errand > * {
   flex: none;
-  max-width: 860px;
+  max-width: var(--column);
 }
 
 .errand__why {

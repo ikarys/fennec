@@ -11,6 +11,7 @@ use crate::view::approval::{Approval, Place};
 use crate::view::composer::Composer;
 use crate::view::entry::Project;
 use crate::view::failure::Failure;
+use crate::view::filed::FiledView;
 use crate::view::job::JobView;
 use crate::view::parts::{self, Board};
 use crate::view::progress::{Now, Progress};
@@ -58,6 +59,8 @@ pub struct Item<'a> {
     pub messages: Vec<Said<'a>>,
     /// The files that wait.
     pub approval: Option<Approval<'a>>,
+    /// What went in the folder already, the newest first.
+    pub filed: Vec<FiledView<'a>>,
     /// The factory has it: it is not a session of the user.
     pub factory: bool,
     /// Who has it, and what each one did, when a team does.
@@ -90,6 +93,8 @@ pub enum Sheet<'a> {
     },
     /// A work in progress.
     Work {
+        /// What was agreed.
+        frame: &'a Frame,
         /// How far it is.
         progress: Progress<'a>,
         /// What it is on.
@@ -99,6 +104,8 @@ pub enum Sheet<'a> {
     },
     /// A result.
     Report {
+        /// What was agreed.
+        frame: &'a Frame,
         /// How far it went.
         progress: Progress<'a>,
         /// What the user keeps or sends back, when a team made it.
@@ -119,6 +126,7 @@ impl<'a> Item<'a> {
         let sheet = sheet(c);
         let front = tabs::front(c, sheet.as_ref());
         let project = Project::of(c.source.as_deref());
+        let filed = FiledView::all(c, &place.unsent);
         Self {
             id: &c.id,
             title: &c.title,
@@ -144,6 +152,7 @@ impl<'a> Item<'a> {
             sheet,
             messages: said::all(c),
             approval: Approval::of(c, place),
+            filed,
             factory: c.is_work(),
             job: JobView::of(c),
             composer: Composer::of(c),
@@ -169,18 +178,28 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
             proves_nothing: frame.check_before == CheckBefore::Passes,
         }),
         Phase::Queued | Phase::Working => Some(Sheet::Work {
+            frame,
             progress: Progress::of(c),
             now: Now::of(c),
             started: times.0,
         }),
-        Phase::Done | Phase::Blocked | Phase::OffTrack => Some(Sheet::Report {
-            progress: Progress::of(c),
-            board: Board::of(c).map(Box::new),
-            report: ReportView::of(c.report.as_ref()?, frame),
-            started: times.0,
-            ended: times.1,
-        }),
-        Phase::Chat | Phase::Framing | Phase::Questions => None,
+        // Once decided it stays to be read, without what it asked.
+        Phase::Chat if times.1 == 0.0 => None,
+        Phase::Chat | Phase::Done | Phase::Blocked | Phase::OffTrack => {
+            let mut report = ReportView::of(c.report.as_ref()?, frame);
+            if c.phase == Phase::Chat {
+                report.options = &[];
+            }
+            Some(Sheet::Report {
+                frame,
+                progress: Progress::of(c),
+                board: Board::of(c).map(Box::new),
+                report,
+                started: times.0,
+                ended: times.1,
+            })
+        }
+        Phase::Framing | Phase::Questions => None,
     }
 }
 
@@ -220,6 +239,7 @@ fn meta(c: &Conversation, project: &str, place: &Place) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::plan::Choice;
     use crate::report::{Outcome, Report};
     use crate::view::approval::Git;
 
@@ -246,7 +266,7 @@ mod tests {
     #[test]
     fn each_phase_has_its_sheet() {
         for (phase, sheet) in [
-            (Phase::Chat, "none"),
+            (Phase::Chat, "report"),
             (Phase::Framing, "none"),
             (Phase::Questions, "none"),
             (Phase::Ready, "plan"),
@@ -262,6 +282,20 @@ mod tests {
             ..conversation(Phase::Ready)
         };
         assert_eq!(kind(&corrected), "none");
+    }
+
+    #[test]
+    fn a_result_stays_to_be_read_once_decided_and_asks_nothing_more() {
+        let mut c = conversation(Phase::Chat);
+        let report = c.report.as_mut().unwrap();
+        report.outcome = Outcome::Blocked;
+        report.options = vec![Choice::default()];
+        let Some(Sheet::Report { report, .. }) = sheet(&c) else {
+            panic!("no result");
+        };
+        assert!(report.options.is_empty());
+        c.report.as_mut().unwrap().ended = 0.0;
+        assert!(sheet(&c).is_none(), "nothing ended yet");
     }
 
     #[test]

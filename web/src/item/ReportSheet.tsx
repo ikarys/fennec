@@ -6,16 +6,19 @@ import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { took } from "../ui/text";
+import { Agreed } from "./PlanParts";
 import { TaskList, Track } from "./Tasks";
 import "./sheets.css";
 
 /** Props for {@link ReportSheet}. */
 export interface ReportSheetProps {
   sheet: Extract<Sheet, { kind: "report" }>;
+  /** A team did it. */
+  team: boolean;
 }
 
 /** The result of a work: what it gives, what proves it, what was lost or chosen on the way. */
-export function ReportSheet({ sheet: { progress, report, started, ended } }: ReportSheetProps) {
+export function ReportSheet({ sheet: { frame, progress, report, started, ended }, team }: ReportSheetProps) {
   return (
     // The card below asks the question itself when it comes with answers.
     <Card icon={report.went_wrong ? "alert" : "tasks"} title={report.options.length === 0 ? report.heading : "So far"}>
@@ -23,6 +26,7 @@ export function ReportSheet({ sheet: { progress, report, started, ended } }: Rep
       {progress.lists && <TaskList progress={progress} />}
       <div className="sheet">
         <Done lines={report.done} />
+        <Gone removed={report.removed} />
         {progress.work !== null && <WorkFold work={progress.work} />}
         {report.proof.length > 0 && <Proofs proofs={report.proof} />}
         {report.evidence !== "" && (
@@ -32,7 +36,8 @@ export function ReportSheet({ sheet: { progress, report, started, ended } }: Rep
             </pre>
           </Fold>
         )}
-        <Losses report={report} />
+        <Choices report={report} />
+        <Agreed frame={frame} team={team} />
       </div>
     </Card>
   );
@@ -76,19 +81,25 @@ function Proofs({ proofs }: { proofs: Proof[] }) {
   );
 }
 
-/** What the user no longer has, and what was decided without them. */
-function Losses({ report }: { report: Report }) {
+/** What the user no longer has: before any proof, which says nothing of it. */
+function Gone({ removed }: { removed: Report["removed"] }) {
+  if (removed === null) return <p>I could not check whether something you had is gone. Look at the files below.</p>;
+  if (removed.length === 0) return null;
+  return (
+    <section className="gone">
+      <h3>
+        <Icon name="warning" />
+        What is gone
+      </h3>
+      <Lines lines={removed} />
+    </section>
+  );
+}
+
+/** What was decided without the user. */
+function Choices({ report }: { report: Report }) {
   return (
     <>
-      {report.removed === null && (
-        <p>I could not check whether something you had is gone. Look at the files below.</p>
-      )}
-      {report.removed !== null && report.removed.length > 0 && (
-        <>
-          <h3>What is gone</h3>
-          <Lines lines={report.removed} />
-        </>
-      )}
       {report.choices.length > 0 && (
         <Fold summary={report.choices_label}>
           <Lines lines={report.choices} />

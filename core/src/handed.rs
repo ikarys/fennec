@@ -87,12 +87,12 @@ pub fn join<S: AsRef<str>>(words: &str, paths: &[S]) -> String {
     }
 }
 
-/// What a message is about, in a few words: what it says, else the name of its first file.
+/// What a message is about: what it says, without the marks of Markdown, else the name of its first file.
 pub fn title(text: &str) -> String {
     let (words, files) = split(text);
     match files.into_iter().next() {
         Some(file) if words.trim().is_empty() => file.name,
-        _ => words.into(),
+        _ => words.replace(['`', '*'], ""),
     }
 }
 

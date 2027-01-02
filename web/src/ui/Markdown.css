@@ -1,3 +1,8 @@
+/* Lines longer than that are lost from one to the next. Tables and code take what they need. */
+.markdown > :is(p, ul, ol, blockquote) {
+  max-width: 108ch;
+}
+
 .markdown p {
   margin: 0.35rem 0;
 }

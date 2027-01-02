@@ -14,6 +14,7 @@ use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
 use fennec_core::ran;
 use fennec_core::reading::Since;
+use fennec_core::remark::{self, Remark};
 use fennec_core::shortcut::Shortcut;
 use fennec_core::step::Detail;
 use fennec_core::view::care::Care;
@@ -44,6 +45,7 @@ use crate::memory;
 use crate::preview::app::AppView;
 use crate::preview::pages::{self, Kind, Pages};
 use crate::review::accept::{self, Accepted, Decision};
+use crate::review::filed;
 use crate::review::filing;
 use crate::review::proposal;
 use crate::review::reading::{self, Opened};
@@ -168,6 +170,15 @@ pub struct Wanted {
     path: String,
     /// From when on, what is new to the user when absent.
     since: Option<Since>,
+    /// What it was when it went in the folder with these, and not what waits.
+    filed: Option<String>,
+}
+
+/// Files that went in the folder.
+#[derive(Debug, Deserialize)]
+pub struct Went {
+    /// What names them.
+    filed: String,
 }
 
 /// Something the user says.
@@ -325,8 +336,9 @@ pub async fn diff(
     Path(id): Path<String>,
     Query(wanted): Query<Wanted>,
 ) -> Result<Json<Opened>> {
-    blocking(app, move |app| {
-        reading::open(app, &id, &wanted.path, wanted.since)
+    blocking(app, move |app| match &wanted.filed {
+        Some(filed) => filed::difference(app, &id, filed, &wanted.path).map(Opened::whole),
+        None => reading::open(app, &id, &wanted.path, wanted.since),
     })
     .await
     .map(Json)
@@ -391,6 +403,18 @@ pub async fn say(
         shown(app, &shortcut::send(app, &id, goes, what)?)
     });
     done.await.map(Json)
+}
+
+/// Says what the user thinks of some lines, in one message.
+pub async fn remark(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(remarks): Body<Vec<Remark>>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        chat::hear(app, id, &remark::message(&remarks)?)
+    })
+    .await
 }
 
 /// Keeps a fact the agent proposed for the next sessions, or drops it.
@@ -609,6 +633,15 @@ pub async fn discard(
         accept::discard(app, id, dropped.done)
     })
     .await
+}
+
+/// Takes back the last files that went in the folder.
+pub async fn undo(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(went): Body<Went>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| filed::undo(app, id, &went.filed)).await
 }
 
 /// Brings in what the user changed in their folder while files wait.

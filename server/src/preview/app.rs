@@ -1,9 +1,10 @@
 //! The agent's app, run from a copy of its folder: what it writes never mixes with the changes to accept.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::io;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -23,6 +24,10 @@ use crate::workspace::tree;
 const OUTPUT_KEPT: usize = 30;
 /// Time left to an app to end when Fennec does.
 const GOODBYE: Duration = Duration::from_secs(3);
+
+/// Where apps listen: below the ports the system hands out by itself. One of those could be given to somebody else between
+/// the moment it is found free and the one the app opens it, and the page would then show another program.
+const PORTS: std::ops::Range<u16> = 20_000..30_000;
 
 /// What tells that the files of an app changed: when each was written, and its size.
 type Files = BTreeMap<String, (SystemTime, u64)>;
@@ -74,6 +79,21 @@ pub struct AppView {
 #[derive(Debug, Default)]
 pub struct Apps(Mutex<Option<Arc<App>>>);
 
+/// A port nobody listens on, never the same twice in a row: the last app may still be leaving it.
+fn free_port() -> io::Result<u16> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let count = u32::from(PORTS.end - PORTS.start);
+    for _ in 0..count {
+        // From its own process number on: another Fennec looks elsewhere.
+        let at = std::process::id().wrapping_add(NEXT.fetch_add(1, Ordering::Relaxed)) % count;
+        let port = PORTS.start + at as u16;
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return Ok(port);
+        }
+    }
+    Err(io::ErrorKind::AddrInUse.into())
+}
+
 impl App {
     /// Starts it on a thread of its own: the sandbox dies with the thread that started it.
     fn start(
@@ -85,7 +105,7 @@ impl App {
         let app = Arc::new(Self {
             id: id.into(),
             files: files(&work),
-            port: TcpListener::bind("127.0.0.1:0")?.local_addr()?.port(),
+            port: free_port()?,
             output: Mutex::default(),
             stop: Stop::default(),
             alive: AtomicBool::new(true),

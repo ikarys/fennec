@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { useKeys } from "./useKeys";
 import type { KeyActions } from "./useKeys";
 
-const actions = { move: vi.fn<KeyActions["move"]>(), start: vi.fn<() => void>(), keys: vi.fn<() => void>() };
+const actions = { move: vi.fn<KeyActions["move"]>(), start: vi.fn<() => void>(), keys: vi.fn<() => void>(), find: vi.fn<() => void>() };
 const accept = vi.fn<() => void>();
 const show = vi.fn<() => void>();
 
@@ -95,4 +95,15 @@ test("with Alt a letter presses its button while one writes, which goes on", () 
   // AltGr writes a character.
   fireEvent.keyDown(line ?? document.body, { key: "a", altKey: true, ctrlKey: true });
   expect(accept).toHaveBeenCalledOnce();
+});
+
+test("Ctrl+K finds from anywhere, even while writing, but not over a window", () => {
+  render(<Page />);
+  document.querySelector<HTMLElement>(".composer__input")?.focus();
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "k", ctrlKey: true });
+  expect(actions.find).toHaveBeenCalledOnce();
+  const over = document.body.appendChild(Object.assign(document.createElement("dialog"), { open: true }));
+  fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+  expect(actions.find).toHaveBeenCalledOnce();
+  over.remove();
 });

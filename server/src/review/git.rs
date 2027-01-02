@@ -29,6 +29,8 @@ const STATUS: [&str; 5] = [
 const LOG: &str = "-8";
 /// New commits shown to who wakes up for them.
 const RECENT: &str = "-20";
+/// Commits looked at to find the ones that were never sent.
+const UNSENT: &str = "--max-count=500";
 /// What an operation cut half-way leaves in a repository, and its name.
 const UNFINISHED: [(&str, &str); 5] = [
     ("MERGE_HEAD", "merge"),
@@ -89,6 +91,19 @@ impl Repository {
     pub fn changed(&self, paths: &[String]) -> io::Result<Vec<String>> {
         let listed = self.must(&STATUS, paths, &Stop::default(), QUICK)?;
         Ok(self.own(&listed).map(|(_, path)| path).collect())
+    }
+
+    /// Which of these files the last commit holds as they are: git can give them back. None when it cannot tell.
+    pub fn kept(&self, paths: &[String]) -> BTreeSet<String> {
+        let known = self.must(&["ls-files", "-z"], paths, &Stop::default(), QUICK);
+        let (Ok(known), Ok(changed)) = (known, self.changed(paths)) else {
+            return BTreeSet::new();
+        };
+        let known = known.split('\0').filter(|path| !path.is_empty());
+        known
+            .map(String::from)
+            .filter(|path| !changed.contains(path))
+            .collect()
     }
 
     /// Which of these files git ignores.
@@ -180,6 +195,62 @@ impl Repository {
             .unwrap_or_default()
             .trim()
             .to_owned())
+    }
+
+    /// Takes back the last commit, when it is this one and nobody else can have it: these files stay as they are, and are
+    /// no longer staged.
+    pub fn take_back(&self, commit: &str, paths: &[String]) -> io::Result<()> {
+        let refuse = |why: &str| Err(io::Error::other(why.to_owned()));
+        let refusal = self.state().refusal;
+        if !refusal.is_empty() {
+            return refuse(&refusal);
+        }
+        if commit.is_empty() || !self.head().starts_with(commit) {
+            return refuse("There are commits after this one");
+        }
+        if self.parent().is_empty() {
+            return refuse("It is the first commit of this repository");
+        }
+        // When git cannot tell, it may be there.
+        let away = self.ask(&["branch", "--remotes", "--contains", "HEAD"]);
+        if away.is_none_or(|away| !away.trim().is_empty()) {
+            return refuse("This commit was pushed already: make another one that undoes it");
+        }
+        let quick = |options: &[&str], paths: &[String]| {
+            self.must(options, paths, &Stop::default(), QUICK)
+                .map(|_| ())
+        };
+        quick(&["reset", "--soft", "HEAD~1"], &[])?;
+        if paths.is_empty() {
+            return Ok(());
+        }
+        quick(&["reset", "--quiet"], paths)
+    }
+
+    /// The command that sends the commits of this branch away, "" when there is nowhere to send them. Fennec only shows it.
+    pub fn push(&self) -> String {
+        let follows = ["rev-parse", "--verify", "--quiet", "@{upstream}"];
+        if self.ask(&follows).is_some() {
+            return "git push".into();
+        }
+        let remotes = self.ask(&["remote"]).unwrap_or_default();
+        // It goes in a terminal: a name that is not plain is for who chose it to write.
+        let plain = |name: &&str| {
+            name.starts_with(|first: char| first.is_ascii_alphanumeric())
+                && name
+                    .chars()
+                    .all(|one| one.is_ascii_alphanumeric() || "._-".contains(one))
+        };
+        remotes
+            .lines()
+            .find(plain)
+            .map_or(String::new(), |name| format!("git push -u {name} HEAD"))
+    }
+
+    /// The last commits of this branch that no remote has, by their whole names.
+    pub fn unsent(&self) -> Vec<String> {
+        let all = self.ask(&["rev-list", UNSENT, "HEAD", "--not", "--remotes"]);
+        all.unwrap_or_default().lines().map(String::from).collect()
     }
 
     /// The last commit messages, the newest first.

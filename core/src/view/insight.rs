@@ -91,8 +91,8 @@ pub struct Chart {
     /// All of it.
     #[serde(flatten)]
     pub count: Count,
-    /// What the highest bar comes to.
-    pub highest: String,
+    /// What the highest bar comes to, and what they are drawn up to when that one is cut.
+    pub scale: String,
     /// Its bars, the oldest first.
     pub bars: Vec<Bar>,
 }
@@ -104,6 +104,8 @@ pub struct Bar {
     pub label: String,
     /// All it says, in words.
     pub title: String,
+    /// It goes on over what is drawn.
+    pub cut: bool,
     /// What it is made of, from the bottom.
     pub parts: Vec<Level>,
 }
@@ -113,7 +115,7 @@ pub struct Bar {
 pub struct Level {
     /// What gives it its colour.
     pub kind: Kind,
-    /// Its height, in hundredths of the highest bar.
+    /// Its height, in hundredths of what the bars are drawn up to.
     pub height: f64,
 }
 
@@ -146,6 +148,11 @@ pub struct Row {
     /// Tokens written.
     pub written: String,
 }
+
+/// How many times the usual bar the others are drawn up to: one big day would flatten all of them.
+const OVER: u64 = 8;
+/// Bars needed to tell a usual one.
+const ENOUGH: usize = 4;
 
 /// What is said of an amount that is not known.
 const UNKNOWN: &str = "—";
@@ -183,11 +190,17 @@ impl Insight {
                 _ => (tokens, kilo),
             };
             let bars: Vec<_> = spent.iter().map(|spent| parts(*spent)).collect();
-            let highest = bars.iter().map(sum).max().unwrap_or_default();
+            let sums: Vec<_> = bars.iter().map(sum).collect();
+            let highest = sums.iter().copied().max().unwrap_or_default();
+            let top = top(sums);
             Chart {
                 count,
-                highest: say(highest),
-                bars: levels(slots, &bars, highest, say),
+                scale: if top < highest {
+                    format!("Highest {}, drawn up to {}", say(highest), say(top))
+                } else {
+                    format!("Highest {}", say(highest))
+                },
+                bars: levels(slots, &bars, top, say),
             }
         });
         // One project alone has nothing to be compared with.
@@ -236,25 +249,42 @@ fn sum(parts: &[Amount; 3]) -> u64 {
     amounts.fold(0, u64::saturating_add)
 }
 
-/// The bars of a count, as high as they are beside the highest.
-fn levels(slots: &[Slot], bars: &[[Amount; 3]], highest: u64, say: Say) -> Vec<Bar> {
-    let highest = highest.max(1) as f64;
+/// What the bars are drawn up to: the highest one, unless it is far over the usual one.
+fn top(mut sums: Vec<u64>) -> u64 {
+    sums.retain(|sum| *sum > 0);
+    sums.sort_unstable();
+    let highest = sums.last().copied().unwrap_or_default();
+    let usual = sums.get(sums.len() / 2).copied().unwrap_or_default();
+    let most = usual.saturating_mul(OVER);
+    if sums.len() < ENOUGH || highest <= most {
+        return highest;
+    }
+    let near = sums.into_iter().rfind(|sum| *sum <= most);
+    // A usual bar never looks like one that is cut.
+    near.unwrap_or_default().max(usual.saturating_mul(2))
+}
+
+/// The bars of a count, as high as they are beside what they are drawn up to.
+fn levels(slots: &[Slot], bars: &[[Amount; 3]], top: u64, say: Say) -> Vec<Bar> {
     let bars = slots.iter().zip(bars).map(|(slot, parts)| {
         let known = parts.iter().filter(|(.., amount)| *amount > 0);
         let said = known
             .clone()
             .map(|(_, name, amount)| format!("{name} {}", say(*amount)));
         let said: Vec<String> = said.collect();
+        // One that is cut keeps its proportions.
+        let whole = sum(parts).max(top).max(1) as f64;
         Bar {
             label: slot.label.clone(),
             title: match said.len() {
                 0 => format!("{}: nothing", slot.name),
                 _ => format!("{}: {} ({})", slot.name, say(sum(parts)), said.join(", ")),
             },
+            cut: sum(parts) > top,
             parts: known
                 .map(|(kind, _, amount)| Level {
                     kind: *kind,
-                    height: (*amount as f64 / highest * 1000.0).round() / 10.0,
+                    height: (*amount as f64 / whole * 1000.0).round() / 10.0,
                 })
                 .collect(),
         }
@@ -301,7 +331,10 @@ fn of_project(key: &str) -> (String, String) {
 fn of_model(by: &str) -> (String, String) {
     match by.split_once(':') {
         Some((tool, model)) => (model.into(), tool.into()),
-        None => ("Unknown".into(), "Before models were noted".into()),
+        None => (
+            "Earlier turns".into(),
+            "Their model was not noted yet".into(),
+        ),
     }
 }
 
@@ -405,7 +438,7 @@ mod tests {
             .map(|p| p.height)
             .collect();
         assert_eq!(heights, [14.3, 57.1, 28.6]);
-        assert_eq!(page.charts[0].highest, "7 min");
+        assert_eq!(page.charts[0].scale, "Highest 7 min");
         assert_eq!(
             told(&page.tables[0]),
             [
@@ -429,7 +462,7 @@ mod tests {
         assert_eq!(page.charts[1].count.total, "1.1k");
         let names: Vec<&str> = page.tables.iter().map(|table| table.name).collect();
         assert_eq!(names, ["Model"]);
-        assert_eq!(page.tables[0].rows[0].name, "Unknown");
+        assert_eq!(page.tables[0].rows[0].name, "Earlier turns");
         let picks: Vec<_> = page.projects.iter().map(|p| (&*p.label, p.on)).collect();
         assert_eq!(
             picks,
@@ -441,6 +474,36 @@ mod tests {
                 ("shop", false)
             ]
         );
+    }
+
+    #[test]
+    fn one_big_day_does_not_flatten_the_others() {
+        assert_eq!(top(vec![0, 1, 2, 3, 8]), 8, "nothing is cut near the usual");
+        assert_eq!(top(vec![1, 90]), 90, "two bars tell no usual one");
+        assert_eq!(top(vec![10, 10, 0, 10, 60, 900]), 60);
+        assert_eq!(top(vec![10, 10, 10, 10, 900]), 20);
+        assert_eq!(top(Vec::new()), 0);
+        let slot = |at| Slot {
+            start: at,
+            name: "day".into(),
+            label: String::new(),
+        };
+        let bar = |mine, yours| {
+            let mut bar = time(Spent::default());
+            (bar[0].2, bar[2].2) = (mine, yours);
+            bar
+        };
+        let bars = levels(
+            &[slot(1.0), slot(2.0)],
+            &[bar(30, 90), bar(5, 0)],
+            20,
+            minutes,
+        );
+        let drawn: Vec<_> = bars
+            .iter()
+            .map(|bar| (bar.cut, bar.parts.iter().map(|part| part.height).collect()))
+            .collect();
+        assert_eq!(drawn, [(true, vec![25.0, 75.0]), (false, vec![25.0])]);
     }
 
     #[test]

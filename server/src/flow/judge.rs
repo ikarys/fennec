@@ -107,7 +107,7 @@ pub fn prove(app: &Fennec, id: &str, piece: &Piece, summary: &str) -> Result<(bo
     let changed: Vec<String> = copies
         .pending()
         .into_iter()
-        .map(|change| change.path)
+        .map(|change| format!("{} {}", change.kind.word(), change.path))
         .collect();
     let files = if changed.is_empty() {
         "(none)".into()

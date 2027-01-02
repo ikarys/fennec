@@ -5,7 +5,7 @@
 }
 
 .insight > * {
-  max-width: 1000px;
+  max-width: max(1000px, var(--column));
 }
 
 .insight__head {
@@ -15,6 +15,13 @@
   align-items: center;
   min-height: 32px;
   padding-bottom: 6px;
+}
+
+.insight__head small {
+  margin-left: 4px;
+  color: var(--soft);
+  font-size: 13.5px;
+  font-weight: 450;
 }
 
 .insight__head h2 {

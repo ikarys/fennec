@@ -3,9 +3,9 @@ import { STILL_WAIT } from "../review/AlwaysButton";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
-import { Markdown } from "../ui/Markdown";
 import { plural } from "../ui/text";
 import { CrewLine } from "./CrewLine";
+import { Goal, Limits, Proof } from "./PlanParts";
 import { TaskTitle } from "./Tasks";
 import "./sheets.css";
 
@@ -51,15 +51,7 @@ export function PlanSheet({ frame, provesNothing, crew, filing, onFiling, onGo, 
       }
     >
       <div className="sheet">
-        <p className="sheet__goal">
-          <Markdown text={frame.goal} inline />
-        </p>
-        {frame.brief !== "" && (
-          <>
-            <h3>{crew === null ? "What to know" : "What everyone must know"}</h3>
-            <Markdown text={frame.brief} />
-          </>
-        )}
+        <Goal frame={frame} team={crew !== null} />
         {frame.tasks.length > 0 && (
           <>
             <h3>{crew?.parts || `${plural(frame.tasks.length, "task")}, in this order`}</h3>
@@ -78,35 +70,14 @@ export function PlanSheet({ frame, provesNothing, crew, filing, onFiling, onGo, 
             <CrewLine legs={crew.legs} />
           </>
         )}
-        {frame.proof !== "" && (
-          <>
-            <h3>How you will know it is done</h3>
-            <p>
-              <Markdown text={frame.proof} inline />
-            </p>
-          </>
-        )}
-        {frame.check !== "" && (
-          <p className="sheet__soft">
-            Checked by a command that Fennec runs itself: <code>{frame.check}</code>
-          </p>
-        )}
+        <Proof frame={frame} />
         {provesNothing && (
           <p className="sheet__warn">
             <Icon name="warning" />
             This check already passes today, so it proves nothing.
           </p>
         )}
-        {frame.limits.length > 0 && (
-          <>
-            <h3>{crew === null ? "My limits" : "Our limits"}</h3>
-            <ul>
-              {frame.limits.map((limit) => (
-                <li key={limit}>{limit}</li>
-              ))}
-            </ul>
-          </>
-        )}
+        <Limits frame={frame} team={crew !== null} />
       </div>
     </Card>
   );

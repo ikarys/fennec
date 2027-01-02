@@ -13,7 +13,7 @@ pub enum Part {
     Now,
     /// What it made, to look at.
     Preview,
-    /// The files that wait.
+    /// The files that wait, and those that went in the folder.
     Files,
     /// The tasks of a work that ended.
     Tasks,
@@ -64,7 +64,8 @@ pub fn of(c: &Conversation, sheet: Option<&Sheet<'_>>, previews: usize) -> Vec<T
         started.then(|| plain(Part::Log, "Chat")),
         now(c, sheet).map(|label| plain(Part::Now, label)),
         counted(Part::Preview, "Preview", previews).filter(|_| started),
-        counted(Part::Files, "Files", c.pending.len()),
+        counted(Part::Files, "Files", c.pending.len())
+            .or_else(|| (!c.filed.is_empty()).then(|| plain(Part::Files, "Files"))),
         counted(Part::Tasks, "Tasks", tasks),
         follows.then(|| plain(Part::Workflow, "Workflow")),
     ]
@@ -95,8 +96,11 @@ fn now(c: &Conversation, sheet: Option<&Sheet<'_>>) -> Option<&'static str> {
     }
 }
 
-/// Whether the user spoke again after a finished work: its report is history, not a decision.
+/// Whether the user decided, or spoke again after a finished work: its report is history, not a decision.
 fn talked_past(c: &Conversation) -> bool {
+    if c.phase == Phase::Chat && c.report.is_some() {
+        return true;
+    }
     let ended = c
         .report
         .as_ref()
@@ -113,6 +117,7 @@ fn talked_past(c: &Conversation) -> bool {
 mod tests {
     use super::*;
     use crate::changes::{Change, ChangeKind};
+    use crate::filed::Filed;
     use crate::plan::{Frame, Question, Task};
     use crate::prepared::Prepared;
     use crate::report::Report;
@@ -151,7 +156,7 @@ mod tests {
     #[test]
     fn what_waits_for_the_user_opens_first() {
         for (phase, tabs) in [
-            (Phase::Chat, "[Chat]"),
+            (Phase::Chat, "[Chat] Result Tasks1"),
             (Phase::Framing, "[Chat]"),
             (Phase::Questions, "Chat [Questions]"),
             (Phase::Ready, "Chat [Plan]"),
@@ -177,6 +182,10 @@ mod tests {
         let mut c = conversation(Phase::Done);
         c.pending.push(Change::new("a", ChangeKind::Added));
         assert_eq!(drawn(&c, 2), "Chat [Result] Preview2 Files1 Tasks1");
+        c.file(Filed::default());
+        assert_eq!(drawn(&c, 0), "Chat [Result] Files1 Tasks1");
+        c.pending.clear();
+        assert_eq!(drawn(&c, 0), "Chat [Result] Files Tasks1", "to look at");
     }
 
     #[test]
@@ -192,7 +201,7 @@ mod tests {
     fn a_question_of_the_talk_is_read_with_what_was_said() {
         let mut c = conversation(Phase::Chat);
         c.asked.push(Question::default());
-        assert_eq!(drawn(&c, 0), "[Chat]");
+        assert_eq!(drawn(&c, 0), "[Chat] Result Tasks1");
         let corrected = Conversation {
             busy: true,
             ..conversation(Phase::Questions)

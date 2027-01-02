@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import "./Hint.css";
 
-/** The keys that work now: they depend on where the focus is. `onKeys` shows them all. */
-export function Hint({ onKeys }: { onKeys: () => void }) {
+/** Props for {@link Hint}. */
+export interface HintProps {
+  /** A session is open: there are others to send words to. */
+  session: boolean;
+  /** Shows all the keys. */
+  onKeys: () => void;
+}
+
+/** The keys that work now: they depend on where the focus is. */
+export function Hint({ session, onKeys }: HintProps) {
   const [focus, setFocus] = useState<Element | null>(null);
   useEffect(() => {
     const look = (): void => setFocus(document.activeElement);
@@ -16,7 +24,7 @@ export function Hint({ onKeys }: { onKeys: () => void }) {
   const armed = focus?.hasAttribute("data-arm") === true;
   return (
     <div className={armed ? "hint hint--armed" : "hint"}>
-      <p>{keysAt(focus)}</p>
+      <p>{keysAt(focus, session)}</p>
       <button type="button" onClick={onKeys}>
         <kbd>?</kbd> All the keys
       </button>
@@ -25,11 +33,11 @@ export function Hint({ onKeys }: { onKeys: () => void }) {
 }
 
 /** What the keys do from there. */
-function keysAt(focus: Element | null): string {
+function keysAt(focus: Element | null, session: boolean): string {
   if (focus?.hasAttribute("data-arm")) {
     return `Enter confirms “${focus.querySelector(".button__label")?.textContent ?? ""}” · any other key cancels`;
   }
-  if (focus?.matches(".composer__input")) return "Enter sends · Shift+Enter new line · / commands · # send to · @ file · ! run · Esc back to the keys";
+  if (focus?.matches(".composer__input")) return `Enter sends · Shift+Enter new line · / commands · ${session ? "# send to · " : ""}@ file · ! run · Esc back to the keys`;
   if (focus?.matches('input[type="radio"]')) return "Enter submits · ↑ ↓ choose";
   if (focus?.matches("input, textarea, select")) return "Esc back to the keys";
   if (focus?.matches(".tree__project > .tree__head > .tree__fold")) return "Enter folds · Alt+↑ Alt+↓ move the project";

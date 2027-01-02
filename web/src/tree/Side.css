@@ -52,11 +52,16 @@
 
 .only {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   padding: 9px 13px 8px;
   color: var(--faint);
   border-bottom: 1px solid var(--line);
   font-size: 12.5px;
+}
+
+.only button {
+  white-space: nowrap;
 }
 
 .only button:hover {

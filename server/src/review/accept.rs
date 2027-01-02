@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use fennec_core::changes::{Change, ChangeKind};
 use fennec_core::conversation::{Conversation, Phase, Refused, Role};
+use fennec_core::filed::{Committed, Filed};
 use fennec_core::filing::Filing;
 use fennec_core::text::plural;
 use fennec_core::view::approval::Place;
@@ -16,7 +17,9 @@ use crate::error::{ApiError, Result};
 use crate::factory::{after, tasks};
 use crate::fennec::Fennec;
 use crate::preview::pages;
+use crate::review::filed;
 use crate::review::git::{self, Repository};
+use crate::review::losses;
 use crate::stop::Stop;
 use crate::store::now;
 use crate::workspace::catch_up::{is_behind, is_torn};
@@ -25,7 +28,7 @@ use crate::workspace::folders;
 use crate::workspace::tree::{copy_entry, exists, remove, same};
 
 /// A session without a folder keeps its files.
-const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
+pub(super) const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
 
 /// Where git reads what it ignores.
 const RULES: &str = ".gitignore";
@@ -34,7 +37,8 @@ const RULES: &str = ".gitignore";
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Decision {
-    /// The files, all of them when not given. The others keep waiting.
+    /// The files. The others keep waiting, but for a deletion nothing could give back: its file stays. When not given, all
+    /// of them but those.
     pub paths: Option<Vec<String>>,
     /// Also commit them, with this message.
     pub commit: Option<Commit>,
@@ -66,25 +70,48 @@ pub struct Accepted {
     pub commit_error: String,
     /// Files in place but not in the commit: git ignores them.
     pub left_out: Vec<String>,
+    /// Files that were to be deleted, and that the user did not let go: nothing could give them back.
+    pub stays: Vec<String>,
     /// All of this, in words.
     pub said: String,
 }
 
-/// Where the files that wait go, for the card: without a folder they stay where the agent made them. Nothing is looked up while no file waits.
+/// Where the files that wait go, for the card: without a folder they stay where the agent made them. Nothing is looked up while no file waits
+/// and no commit was made.
 pub fn place(app: &Fennec, c: &Conversation) -> Place {
-    if c.pending.is_empty() {
+    let commits = c
+        .filed
+        .iter()
+        .any(|one| one.commit.is_some() && !one.undone);
+    if c.pending.is_empty() && !commits {
         return Place::default();
     }
     let repo = c
         .source
         .as_deref()
         .and_then(|source| Repository::of(Path::new(source)));
+    let looked = repo.as_ref().filter(|_| commits);
+    let unsent = looked.map_or_else(Vec::new, Repository::unsent);
+    if c.pending.is_empty() {
+        return Place {
+            unsent,
+            ..Place::default()
+        };
+    }
     let folder = c
         .source
         .as_ref()
         .map_or_else(|| app.store.copies(&c.id).work(), PathBuf::from);
     Place {
         folder: folders::shown(&folder, &app.config.home),
+        lost: c
+            .source
+            .as_deref()
+            .map(|source| {
+                let copies = app.store.copies(&c.id);
+                losses::of(Path::new(source), repo.as_ref(), &copies, &c.pending)
+            })
+            .unwrap_or_default(),
         ignored: repo
             .as_ref()
             .map(|repo| ignored(repo, &app.store.copies(&c.id), &c.pending))
@@ -95,6 +122,7 @@ pub fn place(app: &Fennec, c: &Conversation) -> Place {
             c.pending.iter().filter(behind).count()
         }),
         git: repo.map(|repo| repo.state()),
+        unsent,
     }
 }
 
@@ -127,7 +155,8 @@ fn put_in_place(
 ) -> Result<Accepted> {
     let id = &c.id;
     let copies = app.store.copies(id);
-    let wanted = select(&c.pending, decision.paths.as_deref())?;
+    let lost = losses::of(folder, Repository::of(folder).as_ref(), &copies, &c.pending);
+    let wanted = select(&c.pending, decision.paths.as_deref(), &lost)?;
     let paths: Vec<String> = wanted.iter().map(|change| change.path.clone()).collect();
     let torn = wanted.iter().copied();
     let torn: Vec<&Change> = torn
@@ -157,8 +186,9 @@ fn put_in_place(
             "You changed {list} meanwhile. Nothing was committed: leave it out, or look at both versions first."
         )));
     }
-    let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S").to_string();
-    let replaced = copies.replaced().join(stamp);
+    let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S%3f").to_string();
+    let replaced = copies.replaced().join(&stamp);
+    let differences = filed::differences(&copies, &free);
     for (placed, change) in free.iter().enumerate() {
         put(folder, &copies, &replaced, change).map_err(|error| {
             let what = match placed {
@@ -186,8 +216,34 @@ fn put_in_place(
             }
         }
     }
+    let went = (!free.is_empty() && done.commit_error.is_empty()).then(|| Filed {
+        id: stamp,
+        at: now(),
+        changes: filed::placed(folder, &free),
+        commit: done
+            .commit
+            .clone()
+            .zip(commit)
+            .map(|(name, (repo, commit))| Committed {
+                name,
+                branch: commit.branch.clone(),
+                message: commit.message.clone(),
+                push: repo.push(),
+            }),
+        undone: false,
+    });
+    if let Some(went) = &went {
+        // The files are there: not being able to show them again is no reason to say otherwise.
+        let _ = filed::keep(&copies, &went.id, &differences);
+    }
     if done.commit.is_some() {
         after::committed(app, c, true)?;
+    }
+    // Without the user, it keeps waiting for them.
+    if done.commit_error.is_empty() && decision.alone.is_none() {
+        let refused = lost.into_iter().filter(|path| !paths.contains(path));
+        done.stays = refused.collect();
+        losses::restore(&copies, &done.stays)?;
     }
     done.said = said(
         &done,
@@ -206,7 +262,12 @@ fn put_in_place(
         if c.pending.is_empty() {
             c.accepted(now());
         }
-        c.say(Role::System, done.said.clone(), now());
+        c.say(
+            Role::System,
+            done.said.clone(),
+            went.as_ref().map_or_else(now, |went| went.at),
+        );
+        went.into_iter().for_each(|went| c.file(went));
         if let Some(message) = c.messages.last_mut() {
             message.unasked = decision.alone.is_some();
         }
@@ -236,6 +297,15 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
         return Err(ApiError::busy(
             "this repository runs programs at each commit, outside of the sandbox. Look at the files, then confirm.",
         ));
+    }
+    let copies = app.store.copies(id);
+    let folder = Path::new(c.source.as_deref().unwrap_or_default());
+    let lost = losses::of(folder, Some(&repo), &copies, &c.pending);
+    if !lost.is_empty() {
+        let list = lost.into_iter().collect::<Vec<_>>().join(", ");
+        return Err(ApiError::busy(format!(
+            "it deletes {list}, and git could not give it back. Look at the files, then confirm."
+        )));
     }
     let commit = Commit {
         message: proposal.message.clone(),
@@ -282,9 +352,15 @@ pub fn delete(app: &Fennec, id: &str, path: &str) -> Result<()> {
 }
 
 /// The changes the user chose. A path that does not wait is an error: what they saw is no longer true.
-fn select<'a>(pending: &'a [Change], paths: Option<&[String]>) -> Result<Vec<&'a Change>> {
+/// Without a choice, all of them but the deletions nothing could give back.
+fn select<'a>(
+    pending: &'a [Change],
+    paths: Option<&[String]>,
+    lost: &BTreeSet<String>,
+) -> Result<Vec<&'a Change>> {
     let Some(paths) = paths else {
-        return Ok(pending.iter().collect());
+        let free = pending.iter().filter(|change| !lost.contains(&change.path));
+        return Ok(free.collect());
     };
     if paths.is_empty() {
         return Err(ApiError::invalid("Choose at least one file"));
@@ -358,7 +434,7 @@ pub(super) fn conflicts(folder: &Path, copies: &Copies, change: &Change) -> bool
 }
 
 /// Whether a path goes through a link out of the folder.
-fn leaves(folder: &Path, target: &Path) -> bool {
+pub(super) fn leaves(folder: &Path, target: &Path) -> bool {
     let Ok(root) = folder.canonicalize() else {
         return true;
     };
@@ -441,7 +517,18 @@ fn said(done: &Accepted, c: &Conversation, folder: &str, decision: &Decision) ->
             done.conflicts.join(", ")
         );
     }
-    let left = c.pending.len() - done.applied.len() - done.conflicts.len();
+    if !done.stays.is_empty() {
+        let stay = if done.stays.len() == 1 {
+            "stays"
+        } else {
+            "stay"
+        };
+        said += &format!(
+            " Not deleted, because nothing could give it back: {} {stay}.",
+            done.stays.join(", ")
+        );
+    }
+    let left = c.pending.len() - done.applied.len() - done.conflicts.len() - done.stays.len();
     if left > 0 {
         said += &format!(" {} still waiting.", plural(left, "file"));
     }

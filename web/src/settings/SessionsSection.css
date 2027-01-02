@@ -46,6 +46,12 @@
   font-size: 13.5px;
 }
 
+/* The words give way, not the buttons. */
 .storage__acts > span {
-  margin-right: auto;
+  flex: 1 1 220px;
+}
+
+.storage__there {
+  color: var(--you);
+  text-decoration: underline;
 }

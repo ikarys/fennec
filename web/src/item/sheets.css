@@ -54,6 +54,21 @@
   white-space: nowrap;
 }
 
+.gone {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--bad);
+  border-radius: 4px;
+}
+
+.gone h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--bad);
+}
+
 .proofs {
   margin: 12px 0;
 }

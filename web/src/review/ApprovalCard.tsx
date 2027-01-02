@@ -1,13 +1,15 @@
 import type { Decision } from "../api/client";
-import type { Accepted, Approval } from "../api/types";
+import type { Accepted, Approval, Remark } from "../api/types";
 import { Button } from "../ui/Button";
 import { Card, CardPart } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
+import { plural } from "../ui/text";
 import { AlwaysButton } from "./AlwaysButton";
 import { Behind } from "./Behind";
 import { Diff } from "./Diff";
 import { FileTree } from "./FileTree";
+import { Loss } from "./Loss";
 import { selected } from "./selection";
 import type { Draft } from "./useDraft";
 import "./ApprovalCard.css";
@@ -30,15 +32,17 @@ export interface ApprovalCardProps {
   /** Has the commit message written. */
   onPropose: () => Promise<unknown>;
   onAutoCommit: (on: boolean) => Promise<unknown>;
+  /** Sends what the user says of the lines. Without it, nobody is there to read it. */
+  onRemarks?: (remarks: Remark[]) => Promise<boolean>;
   /** Goes to the files, when they are shown elsewhere. Without it, they are here. */
   onFiles?: () => void;
 }
 
 /** The files that wait: read them, choose them, then commit them or only put them in place. */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const { id, approval, version, draft, onAccept, onAlways, onDiscard, onRefresh, onPropose, onAutoCommit, onFiles } = props;
-  const { place, tree, count, open, later, behind, unproved, analysis } = approval;
-  const { out, setOut, done, setDone, setMessage } = draft;
+  const { id, approval, version, draft, onAccept, onAlways, onDiscard, onRefresh, onPropose, onAutoCommit, onRemarks, onFiles } = props;
+  const { place, tree, count, open, later, behind, loss, unproved, analysis } = approval;
+  const { out, setOut, done, setDone, setMessage, remarks, setRemarks } = draft;
 
   const paths = selected(tree, out);
   const message = draft.message ?? approval.message;
@@ -55,6 +59,12 @@ export function ApprovalCard(props: ApprovalCardProps) {
   const name = branch === null ? "Files for your folder" : "Commit proposal";
   const refused = done !== null && done.commit_error !== "";
   const none = !open || paths.length === 0;
+  // What holds from now on stands apart from what is done once.
+  const always = !later && onAlways !== undefined;
+  const commits = branch !== null && approval.auto_commit !== null;
+  const speaks = onRemarks !== undefined && remarks.length > 0;
+  // What the user has to say comes before what they take.
+  const main = unproved || speaks ? "plain" : "primary";
 
   return (
     <Card
@@ -70,10 +80,21 @@ export function ApprovalCard(props: ApprovalCardProps) {
         </span>
       }
       footer={
-        later && branch === null ? undefined : <>
+        later && branch === null && !speaks ? undefined : <>
+          {speaks && (
+            <Button
+              kind="primary"
+              onPress={async () => {
+                if (await onRemarks(remarks)) setRemarks([]);
+              }}
+            >
+              <Icon name="send" />
+              Send {plural(remarks.length, "comment")}
+            </Button>
+          )}
           {!later && branch !== null && (
             <Button
-              kind={unproved ? "plain" : "primary"}
+              kind={main}
               hot="c"
               arm
               disabled={none || message.trim() === ""}
@@ -84,27 +105,31 @@ export function ApprovalCard(props: ApprovalCardProps) {
             </Button>
           )}
           {!later && (
-            <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
+            <Button kind={branch === null ? main : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
               <Icon name="check" />
               Put in my folder{anyway}
             </Button>
           )}
-          {!later && onAlways !== undefined && <AlwaysButton onPress={onAlways} />}
           {!later && (
             <Button kind="danger" hot="d" disabled={!open} onPress={onDiscard}>
               <Icon name="drop" />
               Discard
             </Button>
           )}
-          {branch !== null && approval.auto_commit !== null && (
-            <label className="approval__auto" title="A proved work is accepted and committed without asking">
-              <input
-                type="checkbox"
-                checked={approval.auto_commit}
-                onChange={(event) => void onAutoCommit(event.target.checked)}
-              />
-              Auto-approve commits
-            </label>
+          {(always || commits) && (
+            <span className="approval__lasting" role="group" aria-label="From now on">
+              {always && <AlwaysButton onPress={onAlways} />}
+              {commits && (
+                <label className="approval__auto" title="A proved work is accepted and committed without asking">
+                  <input
+                    type="checkbox"
+                    checked={approval.auto_commit ?? false}
+                    onChange={(event) => void onAutoCommit(event.target.checked)}
+                  />
+                  Auto-approve commits
+                </label>
+              )}
+            </span>
           )}
         </>
       }
@@ -115,6 +140,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
         </p>
       )}
       {behind !== "" && <Behind said={behind} disabled={!open} onRefresh={onRefresh} />}
+      {loss !== "" && !later && <Loss said={loss} />}
       {analysis !== "" && (
         <CardPart title="Analysis">
           <p className="approval__analysis">
@@ -137,10 +163,8 @@ export function ApprovalCard(props: ApprovalCardProps) {
         {onFiles === undefined && (
           <FileTree
             nodes={tree}
-            out={out}
-            onChange={setOut}
-            disabled={!open}
-            renderFile={(path) => <Diff id={id} path={path} version={version} />}
+            choice={{ out, onChange: setOut, disabled: !open }}
+            renderFile={(path) => <Diff id={id} path={path} version={version} remarks={onRemarks && { all: remarks, set: setRemarks }} />}
           />
         )}
       </CardPart>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Question } from "../api/types";
 import { FilesContext } from "../ui/Markdown";
@@ -43,6 +43,19 @@ test("every question needs an answer before they are sent, in their order", () =
   expect(onSubmit).toHaveBeenCalledWith(["Ember", "Fennec"]);
 });
 
+test("the advised answers are picked for the questions that are left, and sent by the user", async () => {
+  const onSubmit = ask([plate, { ...plate, q: "Which frame?" }, open]);
+  fireEvent.click(screen.getAllByRole("radio", { name: /Ember/ })[0] as Element);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /Pick the advised/ })));
+  expect(screen.queryByRole("button", { name: /Pick the advised/ })).toBeNull();
+  expect(document.activeElement).toBe(screen.getAllByRole("radio")[0]);
+  expect(submit().disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox", { name: "Which name?" }), { target: { value: "Fennec" } });
+  expect(onSubmit).not.toHaveBeenCalled();
+  fireEvent.click(submit());
+  expect(onSubmit).toHaveBeenCalledWith(["Ember", "Dark red", "Fennec"]);
+});
+
 test("another answer is written in one's own words", () => {
   const onSubmit = ask([plate]);
   fireEvent.click(screen.getByRole("radio", { name: /Dark red/ }));
@@ -75,6 +88,15 @@ test("options with pictures show a sketch each, and clicking one picks it", () =
   expect(submit().disabled).toBe(false);
   fireEvent.click(submit());
   expect(onSubmit).toHaveBeenCalledWith(["Ember plate"]);
+});
+
+test("a sketch that cannot be read says so, and its answer can still be picked", () => {
+  const onSubmit = ask([sketch]);
+  fireEvent.error(document.querySelector("img.option__sketch") as Element);
+  expect(screen.queryByRole("button", { name: "Enlarge Red plate" })).toBeNull();
+  fireEvent.click(screen.getByText("This picture cannot be shown"));
+  fireEvent.click(submit());
+  expect(onSubmit).toHaveBeenCalledWith(["Red plate"]);
 });
 
 test("Enlarge opens the sketch and does not pick the answer", () => {

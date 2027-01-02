@@ -117,10 +117,10 @@ function Editor({ flow, error, onEdit }: CanvasEditorProps) {
   return (
     <section className="flow" aria-label="Workflow">
       <div className="canvas__frame">
-        <span>One part is a</span>
-        <Field label="What one part is" value={flow.part} placeholder="part: a chapter, a picture, a task" onSave={(part) => onEdit({ do: "frame", part, settle: flow.settle })} />
-        <span>Settle with me first</span>
-        <Field label="What to settle before the plan" value={flow.settle} placeholder="What to ask before the plan is written" onSave={(settle) => onEdit({ do: "frame", part: flow.part, settle })} />
+        <span>Each part of the work is a</span>
+        <Field label="What one part is" value={flow.part} placeholder="chapter, picture, task…" onSave={(part) => onEdit({ do: "frame", part, settle: flow.settle })} />
+        <span>Ask me first about</span>
+        <Field label="What to settle before the plan" value={flow.settle} placeholder="what you want to choose before the plan: the style, the length…" onSave={(settle) => onEdit({ do: "frame", part: flow.part, settle })} />
       </div>
       <div className="canvas__bar">
         <span>Add</span>

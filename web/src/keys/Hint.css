@@ -1,7 +1,7 @@
 .hint {
   display: flex;
   gap: 16px;
-  max-width: 860px;
+  max-width: var(--column);
   min-height: 1.4em;
   margin-top: 4px;
   color: var(--faint);

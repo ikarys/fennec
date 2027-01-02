@@ -39,7 +39,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The dashed line is the highest bar. */
+/* The dashed line is what they are drawn up to. */
 .chart__bars {
   display: flex;
   margin: 2px 0 0;
@@ -72,6 +72,27 @@
   margin: 0 auto;
   background: var(--kind);
   border-top: 1px solid var(--bg);
+}
+
+/* Torn near its top: it goes on over what is drawn. */
+.chart__bars .is-cut {
+  position: relative;
+}
+
+.chart__bars .is-cut::after {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: min(100%, 36px);
+  height: 5px;
+  background: var(--bg);
+  translate: -50% 0;
+  rotate: -14deg;
+  content: "";
+}
+
+.chart__bars li:hover .is-cut::after {
+  background: var(--hover);
 }
 
 /* A little is not nothing. Only once a bar: more would make it look like a lot. */

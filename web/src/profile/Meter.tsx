@@ -8,8 +8,10 @@ export interface MeterProps {
   value: string;
   /** History, oldest first, drawn as a sparkline. */
   values: number[];
-  /** Upper end of the sparkline scale. */
-  max: number;
+  /** The sparkline goes up to this at least, and to its highest reading. */
+  least: number;
+  /** Says what it goes up to. */
+  say: (reading: number) => string;
 }
 
 /** Maps readings to sparkline points in a 100 by 20 box, clamped to max. */
@@ -29,7 +31,8 @@ export function points(values: number[], max: number): string {
 }
 
 /** A labelled reading with a sparkline of its history. */
-export function Meter({ label, value, values, max }: MeterProps) {
+export function Meter({ label, value, values, least, say }: MeterProps) {
+  const max = Math.max(least, ...values);
   return (
     <div className="meter">
       <div className="meter-head">
@@ -37,20 +40,19 @@ export function Meter({ label, value, values, max }: MeterProps) {
         <span className="meter-value">{value}</span>
       </div>
       {values.length >= 2 && (
-        <svg
-          className="meter-spark"
-          viewBox="0 0 100 20"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <polyline
-            points={points(values, max)}
-            fill="none"
-            stroke="var(--you)"
-            strokeWidth={1.5}
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+        <div className="meter-plot" aria-hidden="true">
+          <svg className="meter-spark" viewBox="0 0 100 20" preserveAspectRatio="none">
+            <polyline
+              points={points(values, max)}
+              fill="none"
+              stroke="var(--you)"
+              strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <span>{say(max)}</span>
+          <span>0</span>
+        </div>
       )}
     </div>
   );

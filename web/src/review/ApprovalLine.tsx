@@ -5,6 +5,7 @@ import { Icon } from "../ui/Icon";
 import { plural } from "../ui/text";
 import { AlwaysButton } from "./AlwaysButton";
 import { Behind } from "./Behind";
+import { Loss } from "./Loss";
 import { selected } from "./selection";
 import type { Selection } from "./selection";
 import "./ApprovalLine.css";
@@ -26,15 +27,19 @@ export interface ApprovalLineProps {
 }
 
 /** The files that wait, in one line: a talk goes on around it. */
-export function ApprovalLine({ approval: { place, tree, count, behind, unproved }, out, onAccept, onAlways, onDiscard, onRefresh, onSee }: ApprovalLineProps) {
+export function ApprovalLine({ approval: { place, tree, count, behind, loss, unproved }, out, onAccept, onAlways, onDiscard, onRefresh, onSee }: ApprovalLineProps) {
   const paths = selected(tree, out);
   const commits = place.git !== null && place.git.refusal === "";
   return (
     <div className="waits" role="region" aria-label="Files that wait">
       <Icon name={commits ? "commit" : "folder"} />
-      <p title={place.folder}>
-        <b>{paths.length === count ? plural(count, "changed file") : `${paths.length} of ${plural(count, "changed file")}`}</b> for {place.folder}
+      <p title={`For ${place.folder}`}>
+        <b>{paths.length === count ? plural(count, "changed file") : `${paths.length} of ${plural(count, "changed file")}`}</b> for{" "}
+        <span className="waits__place">
+          <bdi>{place.folder}</bdi>
+        </span>
       </p>
+      {loss !== "" && <Loss said={loss} />}
       {behind !== "" && <Behind said={behind} disabled={false} onRefresh={onRefresh} />}
       <Button kind="quiet" onPress={onSee}>
         <Icon name="files" />
@@ -44,11 +49,15 @@ export function ApprovalLine({ approval: { place, tree, count, behind, unproved 
         <Icon name="check" />
         Put in my folder{unproved ? " anyway" : ""}
       </Button>
-      {onAlways !== undefined && <AlwaysButton onPress={onAlways} />}
       <Button kind="danger" hot="d" onPress={onDiscard}>
         <Icon name="drop" />
         Discard
       </Button>
+      {onAlways !== undefined && (
+        <span className="waits__lasting">
+          <AlwaysButton bare onPress={onAlways} />
+        </span>
+      )}
     </div>
   );
 }

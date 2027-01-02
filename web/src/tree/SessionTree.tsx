@@ -203,7 +203,6 @@ export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, on
             { icon: "drop", label: `Remove ${label} from Fennec`, removes: true, held: leaving.held, onPress: () => setRemoving(key) },
           ]}
         >
-          <Icon name="folder" />
           <ProjectMark mark={mark} />
           <span>{label}</span>
         </BranchLine>

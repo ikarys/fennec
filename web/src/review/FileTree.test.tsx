@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { TreeNode } from "../api/types";
 import { FileTree } from "./FileTree";
 import type { Selection } from "./selection";
@@ -11,8 +11,9 @@ const fileA: TreeNode = {
   added: 3,
   removed: 0,
   seen: null,
+  lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 };
 
@@ -23,8 +24,9 @@ const fileB: TreeNode = {
   added: 1,
   removed: 1,
   seen: null,
+  lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 };
 
@@ -35,8 +37,9 @@ const fileC: TreeNode = {
   added: 0,
   removed: 2,
   seen: null,
+  lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 };
 
@@ -47,6 +50,7 @@ const folder: TreeNode = {
   added: 4,
   removed: 3,
   seen: null,
+  lost: false,
   files: 3,
   folded: false,
   children: [fileA, fileB, fileC],
@@ -60,9 +64,7 @@ function renderTree(
   return render(
     <FileTree
       nodes={[folder]}
-      out={out}
-      onChange={onChange}
-      disabled={disabled}
+      choice={{ out, onChange, disabled }}
       renderFile={(path) => <p>{`Detail for ${path}`}</p>}
     />,
   );
@@ -165,13 +167,29 @@ test("disabled disables checkboxes but opening still works", () => {
 });
 
 test("a file that changed since it was read says so", () => {
-  render(<FileTree nodes={[{ ...fileA, seen: "read" }, { ...fileB, seen: "changed" }, fileC]} out={new Set()} onChange={() => undefined} renderFile={() => null} />);
+  render(<FileTree nodes={[{ ...fileA, seen: "read" }, { ...fileB, seen: "changed" }, fileC]} choice={{ out: new Set(), onChange: () => undefined }} renderFile={() => null} />);
   expect(screen.getAllByText("New changes")).toHaveLength(1);
 });
 
 test("a folder can start folded, and opens", () => {
-  render(<FileTree nodes={[{ ...folder, name: "Ignored by git", path: "", folded: true }]} out={new Set()} onChange={() => undefined} renderFile={() => null} />);
+  render(<FileTree nodes={[{ ...folder, name: "Ignored by git", path: "", folded: true }]} choice={{ out: new Set(), onChange: () => undefined }} renderFile={() => null} />);
   expect(screen.queryByText("a.ts")).toBeNull();
   fireEvent.click(screen.getByLabelText("Toggle Ignored by git"));
   expect(screen.getByText("a.ts")).toBeTruthy();
+});
+
+test("files that are only shown have nothing to choose", () => {
+  render(<FileTree nodes={[folder]} renderFile={(path) => <p>{`Detail for ${path}`}</p>} />);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "a.ts" }));
+  expect(screen.getByText("Detail for src/a.ts")).toBeTruthy();
+});
+
+test("a few short files start open, and all of them open or close at once", async () => {
+  render(<FileTree nodes={[{ ...fileA, folded: false }, fileB]} renderFile={(path) => <p>{`Detail for ${path}`}</p>} />);
+  expect(screen.getAllByText(/^Detail for/)).toHaveLength(1);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close all" })));
+  expect(screen.queryAllByText(/^Detail for/)).toHaveLength(0);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open all" })));
+  expect(screen.getAllByText(/^Detail for/)).toHaveLength(2);
 });

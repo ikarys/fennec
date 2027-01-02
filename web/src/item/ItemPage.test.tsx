@@ -12,6 +12,8 @@ const report: Report = {
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
+/** What the user approved. */
+const agreed = { goal: "A **shop**", brief: "", proof: "It opens", check: "just test", limits: ["No push"], tasks: [] };
 const said = (role: Message["role"], text: string): Message => ({ role, by: null, text, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, detail: "", summed: false, note: "", offers: [], keeps: [] });
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count, calls: false });
 const LOG = tab("log", "Chat");
@@ -21,7 +23,7 @@ const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const accept = vi.fn<ItemPageProps["accept"]>().mockResolvedValue(undefined);
   const terminal = { open: false, show: vi.fn<() => void>(), hide: vi.fn<() => void>(), watch: vi.fn<(server: number) => void>() };
-  const side = { open: false, slot: document.createElement("aside"), path: "", show: vi.fn<(path: string) => void>(), hide: vi.fn<() => void>() };
+  const side = { open: null, slot: document.createElement("aside"), path: "", review: vi.fn<() => void>(), show: vi.fn<(path: string) => void>(), hide: vi.fn<() => void>() };
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
     return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} terminal={terminal} side={side} />;
@@ -48,7 +50,7 @@ test("a plan is approved or put off", async () => {
 });
 
 test("a work shows its current task", () => {
-  const page = show({ sheet: { kind: "work", progress, now: { title: "Task b", gives: "", step: "Running the tests" }, started: 1 } });
+  const page = show({ sheet: { kind: "work", frame: agreed, progress, now: { title: "Task b", gives: "", step: "Running the tests" }, started: 1 } });
   expect(page.text()).toContain("Running the tests");
   expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("Task b");
 });
@@ -58,21 +60,21 @@ test("what was done is under each task, and what is being done under the current
   const tasks = [task("a", "done", work), task("b", "doing")];
   const now = { title: "Task b", gives: "", step: "Running the tests" };
   const live = { rows: [makeLine({ on: "make b" })], line: "Running", asks: null };
-  const page = show({ sheet: { kind: "work", progress: { ...progress, tasks }, now, started: 1 }, live });
+  const page = show({ sheet: { kind: "work", frame: agreed, progress: { ...progress, tasks }, now, started: 1 }, live });
   expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("make b");
   expect(page.text()).not.toContain("make a");
   await press(/2 steps/);
   expect(page.text()).toContain("make a");
   // In one piece: there is no list to put it under.
-  page.change({ sheet: { kind: "work", progress: { ...progress, tasks: [], work }, now, started: 1 } });
+  page.change({ sheet: { kind: "work", frame: agreed, progress: { ...progress, tasks: [], work }, now, started: 1 } });
   expect(page.text()).toMatch(/2 steps.*make b/);
-  page.change({ sheet: { kind: "report", progress: { ...progress, tasks: [], work }, board: null, report, started: 1, ended: 2 }, live: null });
+  page.change({ sheet: { kind: "report", frame: agreed, progress: { ...progress, tasks: [], work }, board: null, report, started: 1, ended: 2 }, live: null });
   expect(page.text()).toContain("2 steps");
 });
 
 test("a blocked work asks its question once, and the answer goes back to it", async () => {
   const asks = { ...report, heading: "Which colour?", options: [{ label: "Red", why: "Warm" }], proof: [] };
-  const page = show({ sheet: { kind: "report", progress, board: null, report: asks, started: 1, ended: 2 } });
+  const page = show({ sheet: { kind: "report", frame: agreed, progress, board: null, report: asks, started: 1, ended: 2 } });
   expect(page.text().split("Which colour?")).toHaveLength(2);
   fireEvent.click(screen.getByRole("radio", { name: /Red/ }));
   await press(/Submit/);
@@ -88,14 +90,21 @@ test("questions come first, and are answered together", async () => {
 
 const approval: Approval = {
   place: { folder: "~/shop", git: { branch: "main", refusal: "" } },
-  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, files: 1, folded: false, children: [] }],
-  count: 1, open: true, asks: true, brief: false, later: false, behind: "", unproved: false, analysis: "", message: "feat: a", auto_commit: false,
+  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, lost: false, files: 1, folded: false, children: [] }],
+  count: 1, open: true, asks: true, brief: false, later: false, behind: "", lost: [], loss: "", unproved: false, analysis: "", message: "feat: a", auto_commit: false,
 };
-const result = { kind: "report", progress, board: null, report, started: 1, ended: 2 } as const;
+const result = { kind: "report", frame: agreed, progress, board: null, report, started: 1, ended: 2 } as const;
 const decided: Partial<Item> = {
   phase: "done", sheet: result, approval,
   tabs: [tab("now", "Result"), tab("files", "Files", 1), tab("tasks", "Tasks", 2), LOG],
 };
+
+test("what was agreed stays under the work and its result", () => {
+  const page = show(decided);
+  expect(within(screen.getByText("What was agreed").closest("details") as HTMLElement).getByText("No push")).toBeTruthy();
+  page.change({ sheet: { kind: "work", frame: agreed, progress, now: { title: "Task b", gives: "", step: "" }, started: 1 } });
+  expect(screen.getByText("What was agreed")).toBeTruthy();
+});
 
 test("a result is decided right under it, its files are one tab away", async () => {
   const page = show(decided);
@@ -181,7 +190,7 @@ test("a file the agent speaks of opens in the preview, even when nothing is list
 });
 
 test("a loss that could not be checked is said", () => {
-  expect(show({ sheet: { kind: "report", progress, board: null, report: { ...report, removed: null }, started: 1, ended: 2 } }).text()).toContain(
+  expect(show({ sheet: { kind: "report", frame: agreed, progress, board: null, report: { ...report, removed: null }, started: 1, ended: 2 } }).text()).toContain(
     "could not check",
   );
 });
@@ -434,7 +443,7 @@ test("a part shows who has it, what was sent back, what it waits for and what it
     { ...task("b", "doing"), hands, back: 2 },
     { ...task("c", "todo"), after: "The boat" },
   ];
-  const page = show({ pages_at: 5, sheet: { kind: "work", progress: { ...progress, tasks }, now: { title: "Six pictures", gives: "", step: "" }, started: 1 } });
+  const page = show({ pages_at: 5, sheet: { kind: "work", frame: agreed, progress: { ...progress, tasks }, now: { title: "Six pictures", gives: "", step: "" }, started: 1 } });
   expect(screen.getByRole("img", { name: "Otto" }).className).toContain("face--now");
   expect(screen.getByTitle("Sent back 2×")).toBeTruthy();
   expect(page.text()).toContain("after The boat");

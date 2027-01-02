@@ -1,3 +1,24 @@
+/* The colours of the projects, and of the drawings beside the words. */
+[data-hue="teal"] {
+  --hue: var(--teal);
+}
+
+[data-hue="pink"] {
+  --hue: var(--pink);
+}
+
+[data-hue="violet"] {
+  --hue: var(--violet);
+}
+
+[data-hue="blue"] {
+  --hue: var(--talk);
+}
+
+[data-hue="you"] {
+  --hue: var(--you);
+}
+
 /* Hidden unless the theme wants it. */
 .flair {
   display: none;
@@ -5,9 +26,16 @@
   align-items: center;
 }
 
+/* The picture of a project tells it from the others: every theme has it. */
+.flair:has(.mark) {
+  display: inline-flex;
+  color: var(--hue);
+}
+
 .mark {
   width: 20px;
   height: 20px;
   padding: 3px;
+  background: color-mix(in srgb, var(--hue) 26%, var(--panel));
   border-radius: 4px;
 }

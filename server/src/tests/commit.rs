@@ -1,6 +1,7 @@
 //! The commit made from the card.
 
 use std::fs;
+use std::path::Path;
 
 use serde_json::{Value, json};
 
@@ -173,12 +174,21 @@ fn a_message_is_written_on_demand_and_dropped_when_the_files_change() {
 
 /// Runs a work that changes `a.txt`, with commits made without asking.
 fn work(place: &Place) -> Value {
+    worked(place, |_| ())
+}
+
+/// The same, with something else done beside.
+fn worked(place: &Place, also: fn(&Path)) -> Value {
     let id = place.conversation("~/project");
     place.act(&id, "settings", &json!({ "auto_commit": true }));
     place.says(plan("grep -q two a.txt", &json!([])));
     place.hand_over(&id);
     place.until(&id, |c| c["phase"] == "ready");
-    place.writes("a.txt", "two\n", done("changed"));
+    place.does(move |work, _| {
+        fs::write(work.join("a.txt"), "two\n").unwrap();
+        also(work);
+        Ok(done("changed"))
+    });
     place.says(r#"{"removed": []}"#);
     place.says(r#"{"analysis": "One file.", "message": "feat: by itself"}"#);
     place.act(&id, "start", &json!({}));
@@ -195,6 +205,21 @@ fn a_proved_work_is_committed_by_itself_when_the_user_chose_so() {
         (&json!("chat"), &Value::Null)
     );
     assert_eq!(last_commit(&place), "feat: by itself\n\na.txt\n");
+}
+
+#[test]
+fn a_commit_without_asking_never_deletes_what_git_could_not_give_back() {
+    let place = Place::new();
+    repository(&place.project());
+    let own = place.project().join("data.json");
+    fs::write(&own, "[1]").unwrap();
+    let c = worked(&place, |work| {
+        fs::remove_file(work.join("data.json")).unwrap();
+    });
+    let said = log(&c).last().unwrap().to_owned();
+    assert!(said.contains("it deletes data.json"), "{said}");
+    assert_eq!(c["approval"]["tree"][1]["lost"], true);
+    assert!(own.exists());
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! What the user sets for all of Fennec: the models, the skills and the MCP servers.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::Json;
@@ -9,7 +9,7 @@ use axum::extract::{Query, State};
 use fennec_core::view::mcp::McpView;
 use fennec_core::view::memory::MemoryView;
 use fennec_core::view::models::ModelsView;
-use fennec_core::view::skills::SkillGroup;
+use fennec_core::view::skills::{SkillGroup, SkillPlace, SkillsView, Stands};
 use fennec_core::view::storage::{Storage, Toll};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -22,6 +22,7 @@ use crate::mcp;
 use crate::memory;
 use crate::models::edit::Edit;
 use crate::storage::{self, Sweep};
+use crate::workspace::skills::Found;
 use crate::workspace::{folders, skills};
 
 /// The models: their servers, which ones are offered, and what new sessions start with.
@@ -158,35 +159,50 @@ pub async fn finish_mcp(
     ended.await.map(Json)
 }
 
-/// The skills, by place.
-pub async fn skills(State(app): State<Arc<Fennec>>) -> Result<Json<Vec<SkillGroup>>> {
-    blocking(app, |app| Ok(groups(app))).await.map(Json)
+/// Where skills are looked at.
+#[derive(Debug, Deserialize)]
+pub struct Where {
+    /// The project, as shown, "" for what holds in all of them.
+    #[serde(default)]
+    project: String,
 }
 
-/// A skill to tell the agent of, or not.
+/// The skills that can be used in a place.
+pub async fn skills(
+    State(app): State<Arc<Fennec>>,
+    Query(Where { project }): Query<Where>,
+) -> Result<Json<SkillsView>> {
+    let read = blocking(app, move |app| skills_in(app, &project));
+    read.await.map(Json)
+}
+
+/// Skills to tell the agent of, or not.
 #[derive(Debug, Deserialize)]
 pub struct Tell {
-    /// Its name. It goes for every skill that has it.
-    name: String,
-    /// The agent is told of it.
+    /// Where, as shown, "" for all the projects.
+    project: String,
+    /// Their names. What is no skill is left out.
+    names: Vec<String>,
+    /// The agent is told of them.
     on: bool,
 }
 
-/// Tells the agent of a skill, or no more.
+/// Tells the agent of skills, or no more.
 pub async fn tell(
     State(app): State<Arc<Fennec>>,
-    Body(Tell { name, on }): Body<Tell>,
-) -> Result<Json<Vec<SkillGroup>>> {
+    Body(Tell { project, names, on }): Body<Tell>,
+) -> Result<Json<SkillsView>> {
     let changed = blocking(app, move |app| {
-        app.silenced.change(|silenced| {
-            if on {
-                silenced.remove(&name);
-            } else {
-                silenced.insert(name);
+        let root = root_of(app, &project)?;
+        let key = root.as_deref().map(Path::to_string_lossy);
+        let found = skills::known(&app.config.home, root.as_deref());
+        app.told.change(|told| {
+            for one in found.iter().filter(|one| names.contains(&one.skill.name)) {
+                told.tell(key.as_deref().unwrap_or_default(), &one.skill.name, on);
             }
             Ok(())
         })?;
-        Ok(groups(app))
+        skills_in(app, &project)
     });
     changed.await.map(Json)
 }
@@ -207,11 +223,8 @@ pub async fn skill(
 ) -> Result<Json<Value>> {
     let read = blocking(app, move |app| {
         let home = &app.config.home;
-        let root = match project.as_str() {
-            "" => None,
-            shown => Some(folders::open(&app.config.places()?, shown)?),
-        };
-        let found = skills::of(home, root.as_deref());
+        let root = root_of(app, &project)?;
+        let found = skills::known(home, root.as_deref());
         let one = found.iter().find(|one| one.skill.name == name);
         let text = one.and_then(skills::text);
         let text = text.ok_or_else(|| ApiError::missing("This skill is gone"))?;
@@ -220,26 +233,50 @@ pub async fn skill(
     read.await.map(Json)
 }
 
-/// The user's own skills, then the ones of each project that has a session. A place without any is left out.
-fn groups(app: &Fennec) -> Vec<SkillGroup> {
+/// The folder of a project as shown, `None` for all of them.
+fn root_of(app: &Fennec, project: &str) -> Result<Option<PathBuf>> {
+    if project.is_empty() {
+        return Ok(None);
+    }
+    folders::open(&app.config.places()?, project).map(Some)
+}
+
+/// What can be used in a project, its own skills first, or the user's own. Every project that has a session is proposed.
+fn skills_in(app: &Fennec, project: &str) -> Result<SkillsView> {
     let home = &app.config.home;
-    let silenced = app.silenced.read();
+    let root = root_of(app, project)?;
+    let told = app.told.read();
+    let mut found = skills::known(home, root.as_deref());
+    let key = root.as_deref().map(Path::to_string_lossy);
+    skills::tell(&mut found, key.as_deref().unwrap_or_default(), &told);
+    let stands = |one: Found| {
+        // Seen from one project, the others do not matter.
+        let but = if root.is_none() {
+            told.differs(&one.skill.name)
+        } else {
+            Vec::new()
+        };
+        Stands {
+            skill: one.skill,
+            on: one.on,
+            but: but
+                .into_iter()
+                .map(|folder| folders::shown(Path::new(folder), home))
+                .collect(),
+        }
+    };
     let projects: BTreeSet<PathBuf> = app
         .store
         .pick(|c| c.source.as_ref().map(PathBuf::from))
         .into_iter()
+        .filter(|folder| folder != home && folder.is_dir())
         .collect();
-    let group = |project: Option<PathBuf>| {
-        let mut found = skills::of(home, project.as_deref());
-        skills::tell(&mut found, &silenced);
-        let shown = project.map_or_else(String::new, |project| folders::shown(&project, home));
-        let told = found.into_iter().map(|one| (one.skill, one.on)).collect();
-        SkillGroup::of(shown, told)
-    };
-    let mut groups: Vec<_> = std::iter::once(None)
-        .chain(projects.into_iter().filter(|one| one != home).map(Some))
-        .map(group)
-        .collect();
-    groups.retain(|group| !group.skills.is_empty());
-    groups
+    let projects = projects.iter().map(|folder| folders::shown(folder, home));
+    Ok(SkillsView {
+        places: std::iter::once(String::new())
+            .chain(projects)
+            .map(SkillPlace::of)
+            .collect(),
+        group: SkillGroup::of(project.into(), found.into_iter().map(stands).collect()),
+    })
 }

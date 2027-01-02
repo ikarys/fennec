@@ -64,6 +64,16 @@ test("the context line above the composer says used of max, not a share", () => 
   expect(document.body.textContent).not.toContain("79%");
 });
 
+test("an empty line has nothing to send", () => {
+  const { field } = setup();
+  const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+  expect(send.disabled).toBe(true);
+  fireEvent.change(field, { target: { value: "  " } });
+  expect(send.disabled).toBe(true);
+  fireEvent.change(field, { target: { value: "hello" } });
+  expect(send.disabled).toBe(false);
+});
+
 test("Enter sends and empties the line, Shift+Enter does not", async () => {
   const { onSend, field } = setup();
   fireEvent.change(field, { target: { value: " hello " } });

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::factory::graph::ME;
+use crate::handed;
 use crate::reply;
 use crate::text::{put_right, shorten};
 
@@ -114,7 +115,7 @@ impl From<Written> for Choice {
                 label,
                 why,
                 picture,
-            } => (label, why, in_folder(&picture)),
+            } => (label, why, picture_path(&picture)),
         };
         Self {
             label,
@@ -393,7 +394,18 @@ pub fn read_options(raw: &Map<String, Value>) -> Vec<Choice> {
 
 /// The picture that goes with a question, as a path in the folder.
 pub fn read_picture(raw: &Map<String, Value>) -> String {
-    read_path(raw, "picture")
+    picture_path(&reply::text(raw, "picture"))
+}
+
+/// A picture the agent names, as a path in the folder. "" for anything else: it sometimes gives the name of a picture that
+/// another tool keeps, and no file answers to it.
+fn picture_path(written: &str) -> String {
+    let path = in_folder(written);
+    if handed::is_picture(&path) {
+        path
+    } else {
+        String::new()
+    }
 }
 
 /// A file the agent names, as a path in the folder.
@@ -612,10 +624,11 @@ mod tests {
 
     #[test]
     fn an_option_keeps_its_sketch() {
-        let raw = json!({ "options": ["bare", { "label": "all of it", "picture": " /work/.fennec/all.png " }] });
+        let raw = json!({ "options": ["bare", { "label": "all of it", "picture": " /work/.fennec/all.png " },
+            { "label": "a card of another tool", "picture": "@witch-11" }] });
         let found = read_options(raw.as_object().unwrap());
         let sketches: Vec<_> = found.iter().map(|option| option.picture.as_str()).collect();
-        assert_eq!(sketches, ["", ".fennec/all.png"]);
+        assert_eq!(sketches, ["", ".fennec/all.png", ""]);
         let saved = serde_json::to_value(&found).unwrap();
         assert_eq!(saved[0], json!({ "label": "bare", "why": "" }));
         assert_eq!(serde_json::from_value::<Vec<Choice>>(saved).unwrap(), found);

@@ -5,6 +5,28 @@ use serde_json::{Value, json};
 use super::place::{Place, log, plan};
 
 #[test]
+fn the_first_answer_names_the_session_until_the_user_does() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("Hello.\n\n[[TITLE: Total of the shop]]");
+    let c = place.talk(&id, "look at `total.py`, it is wrong");
+    assert_eq!(
+        (log(&c)[1], &c["title"]),
+        ("Hello.", &json!("Total of the shop"))
+    );
+    place.says("Again.\n\n[[TITLE: Something else]]");
+    let c = place.talk(&id, "and?");
+    assert_eq!(
+        (log(&c)[3], &c["title"]),
+        ("Again.", &json!("Total of the shop"))
+    );
+    let plain = place.conversation("~/project");
+    place.says("Hello.");
+    let c = place.talk(&plain, "look at `total.py`");
+    assert_eq!(c["title"], "look at total.py");
+}
+
+#[test]
 fn an_answer_keeps_its_session_and_what_it_made_waits() {
     let place = Place::new();
     let id = place.conversation("~/project");
@@ -17,7 +39,7 @@ fn an_answer_keeps_its_session_and_what_it_made_waits() {
     let did = &c["messages"][1]["work"];
     assert_eq!(
         (&did["summary"][0]["text"], &did["rows"][0]["on"]),
-        (&json!("1 step"), &json!("ls"))
+        (&json!("1 action"), &json!("ls"))
     );
     assert_eq!(c["composer"]["next"], "make c");
     assert_eq!(
@@ -285,4 +307,20 @@ fn a_file_goes_with_a_message_and_is_shown_apart_from_its_words() {
     let nothing = json!({ "text": " ", "files": [] });
     let refused = place.post(&format!("/api/conversations/{id}/messages"), &nothing);
     assert_eq!(refused.status, 400);
+}
+
+#[test]
+fn remarks_on_lines_go_in_one_message() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("Changed.");
+    let remark = |text: &str| json!({ "path": "a.txt", "line": 1, "gone": false, "code": "two", "text": text });
+    place.act(&id, "remarks", &json!([remark("Why?"), remark("Shorter")]));
+    let c = place.rest(&id);
+    assert!(log(&c)[0].contains("> two\n\nWhy?") && log(&c)[0].ends_with("Shorter"));
+    let refused = place.post(
+        &format!("/api/conversations/{id}/remarks"),
+        &json!([remark(" ")]),
+    );
+    assert_eq!(refused.status, 409);
 }

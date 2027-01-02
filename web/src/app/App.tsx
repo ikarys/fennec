@@ -12,6 +12,8 @@ import type { ItemPageProps } from "../item/ItemPage";
 import { Hint } from "../keys/Hint";
 import { KeysDialog } from "../keys/KeysDialog";
 import { ModelLine } from "../keys/ModelLine";
+import { Palette } from "../keys/Palette";
+import type { Deed } from "../keys/Palette";
 import { useKeys, write } from "../keys/useKeys";
 import { UsageScreen } from "../profile/UsageScreen";
 import { Home } from "../request/Home";
@@ -45,6 +47,8 @@ interface Shell {
   server: number | null;
   /** The file that is looked at, "" for none yet. `null` when it is not the preview. */
   path: string | null;
+  /** It is the files of the session. */
+  files?: boolean;
   /** How many times it was asked for. */
   asked: number;
 }
@@ -92,6 +96,7 @@ export function App() {
   const [picking, setPicking] = useState(false);
   const [noting, setNoting] = useState(false);
   const [helping, setHelping] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
   /** Who will put the files of a new request in its folder. */
   const filing = useFiling(place.folder, id === null);
@@ -126,7 +131,7 @@ export function App() {
     const next = lines[now < 0 ? (step > 0 ? 0 : lines.length - 1) : Math.max(0, Math.min(lines.length - 1, now + step))];
     if (next?.id !== undefined) openAt(next.id, next.at === undefined ? undefined : Number(next.at));
   };
-  useKeys({ move, start: startHere, keys: () => setHelping(true) });
+  useKeys({ move, start: startHere, keys: () => setHelping(true), find: () => setFinding(true) });
 
   useEffect(() => {
     document.title = item?.title || "Fennec";
@@ -144,6 +149,16 @@ export function App() {
     else open(left.current);
   };
 
+  const deeds: Deed[] = [
+    { name: "New request", icon: "plus", hot: "n", run: startHere },
+    { name: "Quick note", icon: "note", hot: "q", run: () => setNoting(true) },
+    { name: "Factory", icon: "factory", run: () => openFactory() },
+    { name: "Insight", icon: "insight", run: () => openScreen("insight") },
+    { name: "Machine", icon: "usage", run: () => openScreen("usage") },
+    { name: "Settings", icon: "settings", run: () => openScreen("settings") },
+    { name: "All the keys", icon: "command", hot: "?", run: () => setHelping(true) },
+  ];
+
   const keep: Keep = {
     archive: (one, archived) => attempt(() => api.act(one, "settings", { archived })),
     rename: (one, title) => api.act(one, "settings", { title }),
@@ -156,16 +171,17 @@ export function App() {
   const showTerminal = (of: string): void => setShell(({ asked }) => ({ of, server: null, path: null, asked: asked + 1 }));
   const page = (of: Item) => {
     const terminal: ItemPageProps["terminal"] = {
-      open: shell.of === of.id && shell.server === null && shell.path === null,
+      open: shell.of === of.id && shell.server === null && shell.path === null && !shell.files,
       show: () => showTerminal(of.id),
       hide: () => setShell(HIDDEN),
       watch: (server) => setShell(({ asked }) => ({ of: of.id, server, path: null, asked: asked + 1 })),
     };
     const side: ItemPageProps["side"] = {
-      open: shell.of === of.id && shell.path !== null,
+      open: shell.of !== of.id ? null : shell.files ? "files" : shell.path !== null ? "preview" : null,
       slot,
       path: shell.path ?? "",
       show: (path) => setShell(({ asked }) => ({ of: of.id, server: null, path, asked })),
+      review: () => setShell(({ asked }) => ({ of: of.id, server: null, path: null, files: true, asked })),
       hide: () => setShell(HIDDEN),
     };
     // Shown first: it says by itself why a command cannot run there now.
@@ -231,7 +247,7 @@ export function App() {
         onCompact={() => act("compact")}
         onMove={move}
       />
-      <Hint onKeys={() => setHelping(true)} />
+      <Hint session={of !== null} onKeys={() => setHelping(true)} />
     </footer>
   );
   const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => openScreen("usage")} />;
@@ -240,6 +256,9 @@ export function App() {
   /** The server whose output is shown. Once it is removed, nothing is. */
   const watched = item?.id === session ? item?.servers?.list.find((server) => server.id === shell.server) : undefined;
   const beside = session !== null && shell.of === session && (shell.server === null || watched !== undefined);
+
+  /** The page of the session draws it: its preview or its files. */
+  const drawn = shell.path !== null || shell.files === true;
 
   const sessions = (
     <>
@@ -290,6 +309,7 @@ export function App() {
                 place={place}
                 recent={tree?.recent ?? []}
                 waiting={tree?.waiting ?? []}
+                lately={tree?.lately ?? []}
                 onPlace={start}
                 onPick={() => setPicking(true)}
                 onOpen={openAt}
@@ -299,8 +319,8 @@ export function App() {
         )}
         {line(session === null ? null : item)}
       </section>
-      {beside && shell.path !== null && <div ref={setSlot} className="app__aside" />}
-      {beside && shell.path === null && (
+      {beside && drawn && <div ref={setSlot} className="app__aside" />}
+      {beside && !drawn && (
         <Suspense>
           {watched === undefined ? (
             <TerminalPane address={api.terminalAddress(session)} asked={shell.asked} onEnd={hide} onClose={hide} />
@@ -350,6 +370,7 @@ export function App() {
       </div>
       {/* Always there: what was typed is found again. */}
       <QuickNote shown={noting} here={item === null ? place : item.project} onClose={() => setNoting(false)} />
+      {finding && <Palette deeds={deeds} onOpen={openAt} onClose={() => setFinding(false)} />}
       {helping && <KeysDialog onClose={() => setHelping(false)} />}
       {picking && (
         <NewRequestDialog

@@ -9,6 +9,7 @@ use crate::changes::Change;
 use crate::command::{self, Piece, Words};
 use crate::factory::agent::Agent;
 use crate::factory::job::Job;
+use crate::filed::Filed;
 use crate::handed;
 use crate::host::By;
 use crate::memory::Offered;
@@ -295,6 +296,9 @@ pub struct Conversation {
     /// What of it is in the total of its project. `None` until a turn ended.
     #[serde(rename = "_counted", skip_serializing_if = "Option::is_none")]
     pub counted: Option<Counted>,
+    /// What went in the folder, the oldest first.
+    #[serde(rename = "_filed", skip_serializing_if = "Vec::is_empty")]
+    pub filed: Vec<Filed>,
     /// Proposed commit for the files that wait.
     pub proposal: Option<Proposal>,
     /// A proved work is accepted and committed without asking.
@@ -430,6 +434,14 @@ impl Conversation {
     pub(crate) fn entitle(&mut self, title: &str) {
         if !self.named {
             title.clone_into(&mut self.title);
+        }
+    }
+
+    /// The agent names it in its first answer, better than its first words do.
+    pub fn named_by_agent(&mut self, title: &str) {
+        let answered = self.messages.iter().any(|said| said.role == Role::Agent);
+        if !title.is_empty() && !answered && !self.is_work() {
+            self.entitle(title);
         }
     }
 
