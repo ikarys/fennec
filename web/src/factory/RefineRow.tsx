@@ -53,10 +53,10 @@ export function RefineRow({ onRefine, onKeep }: RefineRowProps) {
   };
   return (
     <>
-      <div className="sheet__row">
+      <div className="taskpage__row">
         <b>Refine</b>
         <input
-          className="field sheet__wish"
+          className="field taskpage__wish"
           type="text"
           autoComplete="off"
           aria-label="What matters in it"
@@ -92,9 +92,9 @@ export function RefineRow({ onRefine, onKeep }: RefineRowProps) {
         </p>
       )}
       {refined !== null && (
-        <section className="sheet__refined" aria-label="Proposed task">
+        <section className="taskpage__refined" aria-label="Proposed task">
           {refined.remark !== "" && (
-            <p className="sheet__remark">
+            <p className="taskpage__remark">
               <Icon name="warning" />
               {refined.remark}
             </p>
@@ -110,7 +110,7 @@ export function RefineRow({ onRefine, onKeep }: RefineRowProps) {
               keys={false}
             />
           ))}
-          <div className="sheet__acts">
+          <div className="taskpage__acts">
             <Button
               kind="primary"
               disabled={asking !== null}

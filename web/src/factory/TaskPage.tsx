@@ -26,11 +26,11 @@ export function TaskPage({ task, give, onChange, onRefine, onGive, onOpen }: Tas
   const takers = give.to.filter((one) => one.kind !== "later");
   const who = (takers.find((one) => one.id === picked) ?? takers[0])?.id ?? "";
   return (
-    <div className="sheet">
-      <div className="sheet__title">
+    <div className="taskpage">
+      <div className="taskpage__title">
         <Field label="Title" long value={task.title} onSave={(value) => onChange({ title: value })} />
       </div>
-      <div className="sheet__note">
+      <div className="taskpage__note">
         <Field
           label="Note"
           long
@@ -39,7 +39,7 @@ export function TaskPage({ task, give, onChange, onRefine, onGive, onOpen }: Tas
           onSave={(value) => onChange({ note: value })}
         />
       </div>
-      <div className="sheet__row">
+      <div className="taskpage__row">
         <b>Project</b>
         {task.movable ? (
           <span className="give">
@@ -59,7 +59,7 @@ export function TaskPage({ task, give, onChange, onRefine, onGive, onOpen }: Tas
           <span>{give.projects.find((project) => project.folder === task.folder)?.label ?? task.folder}</span>
         )}
       </div>
-      <div className="sheet__row">
+      <div className="taskpage__row">
         <b>State</b>
         <LineState line={task.line} />
         {task.line.opens && (
@@ -70,7 +70,7 @@ export function TaskPage({ task, give, onChange, onRefine, onGive, onOpen }: Tas
       </div>
       {task.movable && !task.done && <RefineRow onRefine={onRefine} onKeep={onChange} />}
       {task.movable && !task.done && (
-        <div className="sheet__row">
+        <div className="taskpage__row">
           <b>Give to</b>
           <span className="give">
             <select aria-label="Who does it" value={who} onChange={(event) => setPicked(event.target.value)}>
