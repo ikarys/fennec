@@ -135,6 +135,15 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
       onDiscard={() => setDiscarding(true)}
       onRefresh={() => act("refresh")}
       onPropose={() => act("proposal")}
+      onRemarks={
+        item.factory
+          ? undefined
+          : async (remarks) => {
+              const sent = await act("remarks", remarks);
+              if (sent) go("log");
+              return sent;
+            }
+      }
       onAutoCommit={(on) => act("settings", { auto_commit: on })}
       onFiles={part === "files" ? undefined : () => go("files")}
     />

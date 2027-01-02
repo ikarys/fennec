@@ -26,6 +26,12 @@ pub struct Place {
     pub behind: usize,
 }
 
+/// Above this many files they start closed: the list is read first.
+const OPEN_FILES: usize = 5;
+
+/// Above this many lines changed a file starts closed, with few others or not.
+const OPEN_LINES: usize = 400;
+
 /// What the files that git ignores stand under, apart from the ones to read.
 const IGNORED: &str = "Ignored by git";
 
@@ -157,7 +163,8 @@ pub(super) fn tree<'a>(changes: &'a [Change], place: &Place, seen: Reads<'_>) ->
     let (apart, read): (Vec<_>, Vec<_>) =
         all.partition(|(path, _)| place.ignored.contains(*path) && !place.lost.contains(*path));
     let mut nodes = level(&read, seen);
-    nodes.iter_mut().for_each(|node| mark(node, &place.lost));
+    let few = changes.len() <= OPEN_FILES;
+    nodes.iter_mut().for_each(|node| mark(node, place, few));
     if !apart.is_empty() {
         nodes.push(Node {
             folded: true,
@@ -167,10 +174,14 @@ pub(super) fn tree<'a>(changes: &'a [Change], place: &Place, seen: Reads<'_>) ->
     nodes
 }
 
-/// Marks the files that would be lost.
-fn mark(node: &mut Node<'_>, lost: &BTreeSet<String>) {
-    node.lost = node.kind.is_some() && lost.contains(node.path);
-    node.children.iter_mut().for_each(|child| mark(child, lost));
+/// Marks the files that would be lost, and opens those that are quickly read when there are `few`.
+fn mark(node: &mut Node<'_>, place: &Place, few: bool) {
+    if node.kind.is_some() {
+        node.lost = place.lost.contains(node.path);
+        node.folded = !few || node.added + node.removed > OPEN_LINES;
+    }
+    let children = node.children.iter_mut();
+    children.for_each(|child| mark(child, place, few));
 }
 
 /// One level of the tree: `entries` go with what is left of their path.
@@ -208,7 +219,7 @@ fn file<'a>(name: &str, change: &'a Change, seen: Option<Seen>) -> Node<'a> {
         seen,
         lost: false,
         files: 1,
-        folded: false,
+        folded: true,
         children: Vec::new(),
     }
 }
@@ -329,10 +340,24 @@ mod tests {
             ]
         );
         assert!(nodes[1].folded && !nodes[0].folded && !nodes[1].children[0].folded);
+        assert!(!nodes[0].children[0].folded && nodes[1].children[1].folded);
         place.lost = ["z.log".to_owned()].into();
         let nodes = tree(&changes, &place, &|_| None);
         let lost = nodes.iter().find(|node| node.lost).unwrap();
         assert_eq!(lost.name, "z.log", "what would be lost is in sight");
+    }
+
+    #[test]
+    fn a_few_short_files_start_open() {
+        let mut changes: Vec<Change> = ["a", "b"].map(change).into();
+        changes[1].added = OPEN_LINES;
+        let folded = |changes: &[Change]| -> Vec<bool> {
+            let nodes = tree(changes, &Place::default(), &|_| None);
+            nodes.iter().map(|node| node.folded).collect()
+        };
+        assert_eq!(folded(&changes), [false, true]);
+        changes.extend(["c", "d", "e", "f"].map(change));
+        assert_eq!(folded(&changes), [true; 6]);
     }
 
     #[test]

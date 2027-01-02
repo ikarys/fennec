@@ -14,6 +14,7 @@ use fennec_core::machine::Leave;
 use fennec_core::mind::MindChange;
 use fennec_core::ran;
 use fennec_core::reading::Since;
+use fennec_core::remark::{self, Remark};
 use fennec_core::shortcut::Shortcut;
 use fennec_core::step::Detail;
 use fennec_core::view::care::Care;
@@ -402,6 +403,18 @@ pub async fn say(
         shown(app, &shortcut::send(app, &id, goes, what)?)
     });
     done.await.map(Json)
+}
+
+/// Says what the user thinks of some lines, in one message.
+pub async fn remark(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(remarks): Body<Vec<Remark>>,
+) -> Result<Json<Value>> {
+    act(app, id, move |app, id| {
+        chat::hear(app, id, &remark::message(&remarks)?)
+    })
+    .await
 }
 
 /// Keeps a fact the agent proposed for the next sessions, or drops it.

@@ -1,9 +1,10 @@
 import type { Decision } from "../api/client";
-import type { Accepted, Approval } from "../api/types";
+import type { Accepted, Approval, Remark } from "../api/types";
 import { Button } from "../ui/Button";
 import { Card, CardPart } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
+import { plural } from "../ui/text";
 import { AlwaysButton } from "./AlwaysButton";
 import { Behind } from "./Behind";
 import { Diff } from "./Diff";
@@ -31,15 +32,17 @@ export interface ApprovalCardProps {
   /** Has the commit message written. */
   onPropose: () => Promise<unknown>;
   onAutoCommit: (on: boolean) => Promise<unknown>;
+  /** Sends what the user says of the lines. Without it, nobody is there to read it. */
+  onRemarks?: (remarks: Remark[]) => Promise<boolean>;
   /** Goes to the files, when they are shown elsewhere. Without it, they are here. */
   onFiles?: () => void;
 }
 
 /** The files that wait: read them, choose them, then commit them or only put them in place. */
 export function ApprovalCard(props: ApprovalCardProps) {
-  const { id, approval, version, draft, onAccept, onAlways, onDiscard, onRefresh, onPropose, onAutoCommit, onFiles } = props;
+  const { id, approval, version, draft, onAccept, onAlways, onDiscard, onRefresh, onPropose, onAutoCommit, onRemarks, onFiles } = props;
   const { place, tree, count, open, later, behind, loss, unproved, analysis } = approval;
-  const { out, setOut, done, setDone, setMessage } = draft;
+  const { out, setOut, done, setDone, setMessage, remarks, setRemarks } = draft;
 
   const paths = selected(tree, out);
   const message = draft.message ?? approval.message;
@@ -56,6 +59,9 @@ export function ApprovalCard(props: ApprovalCardProps) {
   const name = branch === null ? "Files for your folder" : "Commit proposal";
   const refused = done !== null && done.commit_error !== "";
   const none = !open || paths.length === 0;
+  const speaks = onRemarks !== undefined && remarks.length > 0;
+  // What the user has to say comes before what they take.
+  const main = unproved || speaks ? "plain" : "primary";
 
   return (
     <Card
@@ -71,10 +77,21 @@ export function ApprovalCard(props: ApprovalCardProps) {
         </span>
       }
       footer={
-        later && branch === null ? undefined : <>
+        later && branch === null && !speaks ? undefined : <>
+          {speaks && (
+            <Button
+              kind="primary"
+              onPress={async () => {
+                if (await onRemarks(remarks)) setRemarks([]);
+              }}
+            >
+              <Icon name="send" />
+              Send {plural(remarks.length, "comment")}
+            </Button>
+          )}
           {!later && branch !== null && (
             <Button
-              kind={unproved ? "plain" : "primary"}
+              kind={main}
               hot="c"
               arm
               disabled={none || message.trim() === ""}
@@ -85,7 +102,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
             </Button>
           )}
           {!later && (
-            <Button kind={branch === null && !unproved ? "primary" : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
+            <Button kind={branch === null ? main : "plain"} hot="a" arm disabled={none} onPress={() => accept(false)}>
               <Icon name="check" />
               Put in my folder{anyway}
             </Button>
@@ -140,7 +157,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
           <FileTree
             nodes={tree}
             choice={{ out, onChange: setOut, disabled: !open }}
-            renderFile={(path) => <Diff id={id} path={path} version={version} />}
+            renderFile={(path) => <Diff id={id} path={path} version={version} remarks={onRemarks && { all: remarks, set: setRemarks }} />}
           />
         )}
       </CardPart>

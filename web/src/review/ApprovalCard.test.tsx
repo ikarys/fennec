@@ -18,7 +18,7 @@ const file = (path: string): TreeNode => ({
   seen: null,
   lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 });
 const approval: Approval = {
@@ -192,4 +192,20 @@ test("a file opens on what changed in it", async () => {
   expect([...container.querySelectorAll(".diff__line")].map((line) => line.textContent)).toEqual([
     "@@ -1 +1 @@", "-old", "+new",
   ]);
+});
+
+test("what is said of the lines goes together, and no more once sent", async () => {
+  vi.mocked(getDiff).mockResolvedValue({ diff: "@@ -1 +1,2 @@\n one\n+two", since: [] });
+  const send = vi.fn<NonNullable<ApprovalCardProps["onRemarks"]>>().mockResolvedValue(true);
+  const props = { id: "c_0a", version: 1, onAccept, onDiscard, onRefresh, onPropose: async () => undefined, onAutoCommit, onRemarks: send };
+  const tree = [{ ...file("a.py"), folded: false }];
+  await act(async () => void render(<Kept {...props} approval={{ ...approval, tree }} />));
+  const press = (name: RegExp) => act(async () => fireEvent.click(button(name)));
+  expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
+  await press(/^Comment on line 2/);
+  fireEvent.change(screen.getByRole("textbox", { name: "Comment" }), { target: { value: "Why?" } });
+  await press(/^Add/);
+  await press(/Send 1 comment/);
+  expect(send).toHaveBeenCalledWith([{ path: "a.py", line: 2, gone: false, code: "two", text: "Why?" }]);
+  expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
 });

@@ -44,9 +44,10 @@
   rotate: 90deg;
 }
 
-.file-tree__spacer {
-  flex: none;
-  width: 16px;
+.file-tree__tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
 }
 
 .file-tree__checkbox {

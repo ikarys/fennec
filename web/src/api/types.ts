@@ -796,6 +796,16 @@ export interface ContextRow {
   rows: ContextRow[];
 }
 
+/** What the user says of a line that changed. */
+export interface Remark {
+  path: string;
+  line: number;
+  /** The agent took this line away. */
+  gone: boolean;
+  code: string;
+  text: string;
+}
+
 /** Files that went in the folder together. */
 export interface Filed {
   id: string;

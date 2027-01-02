@@ -51,6 +51,7 @@ fn router(app: Arc<Fennec>) -> Router {
             "/files",
             post(handed::take).layer(DefaultBodyLimit::max(handed::LARGEST)),
         )
+        .route("/remarks", post(conversations::remark))
         .route("/keep", post(conversations::keep))
         .route("/unsay", post(conversations::unsay))
         .route("/hurry", post(conversations::hurry))

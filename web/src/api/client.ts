@@ -62,7 +62,7 @@ export const getHosts = (chosen: string): Promise<Hosts> => ask(`hosts?${new URL
 export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "undo" | "refresh" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "servers" | "compact" | "reveal" | "keep" | "seen";
+export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "undo" | "refresh" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "servers" | "compact" | "reveal" | "keep" | "remarks" | "seen";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>

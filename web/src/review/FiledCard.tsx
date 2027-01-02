@@ -63,5 +63,5 @@ function FiledDiff({ id, path, filed }: { id: string; path: string; filed: strin
   useEffect(() => {
     getFiled(id, path, filed).then(setDiff, (error: unknown) => setDiff(reason(error)));
   }, [id, path, filed]);
-  return diff !== "" && <DiffLines text={diff} />;
+  return diff !== "" && <DiffLines text={diff} path={path} />;
 }

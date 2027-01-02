@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { TreeNode } from "../api/types";
 import { FileTree } from "./FileTree";
 import type { Selection } from "./selection";
@@ -13,7 +13,7 @@ const fileA: TreeNode = {
   seen: null,
   lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 };
 
@@ -26,7 +26,7 @@ const fileB: TreeNode = {
   seen: null,
   lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 };
 
@@ -39,7 +39,7 @@ const fileC: TreeNode = {
   seen: null,
   lost: false,
   files: 1,
-  folded: false,
+  folded: true,
   children: [],
 };
 
@@ -183,4 +183,13 @@ test("files that are only shown have nothing to choose", () => {
   expect(screen.queryByRole("checkbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "a.ts" }));
   expect(screen.getByText("Detail for src/a.ts")).toBeTruthy();
+});
+
+test("a few short files start open, and all of them open or close at once", async () => {
+  render(<FileTree nodes={[{ ...fileA, folded: false }, fileB]} renderFile={(path) => <p>{`Detail for ${path}`}</p>} />);
+  expect(screen.getAllByText(/^Detail for/)).toHaveLength(1);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close all" })));
+  expect(screen.queryAllByText(/^Detail for/)).toHaveLength(0);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open all" })));
+  expect(screen.getAllByText(/^Detail for/)).toHaveLength(2);
 });

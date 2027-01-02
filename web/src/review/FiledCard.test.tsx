@@ -9,7 +9,7 @@ vi.mock("../api/client", () => ({ getFiled: vi.fn() }));
 
 const filed: Filed = {
   id: "2027", title: "feat: a", place: "abc on main", push: "git push", can_undo: true, undone: false,
-  tree: [{ name: "a.py", path: "a.py", kind: "modified", added: 1, removed: 1, seen: null, lost: false, files: 1, folded: false, children: [] }],
+  tree: [{ name: "a.py", path: "a.py", kind: "modified", added: 1, removed: 1, seen: null, lost: false, files: 1, folded: true, children: [] }],
 };
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
 
@@ -20,7 +20,7 @@ test("what went in the folder is read again, sent away or taken back", async () 
   render(<RunContext value={run}><FiledCard id="c_0a" filed={filed} onUndo={undo} /></RunContext>);
   await press("a.py");
   expect(getFiled).toHaveBeenCalledWith("c_0a", "a.py", "2027");
-  expect(screen.getByText("+two")).toBeTruthy();
+  expect(screen.getByText("two")).toBeTruthy();
   await press("Push");
   expect(run).toHaveBeenCalledWith("git push");
   await press("Take back");

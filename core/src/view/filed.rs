@@ -33,7 +33,15 @@ impl<'a> FiledView<'a> {
         c.filed
             .iter()
             .rev()
-            .map(|filed| Self::of(filed, last == Some(&filed.id)))
+            .enumerate()
+            .map(|(at, filed)| {
+                let mut shown = Self::of(filed, last == Some(&filed.id));
+                // Only the newest ones are what one comes to see.
+                if at > 0 {
+                    shown.tree.iter_mut().for_each(close);
+                }
+                shown
+            })
             .collect()
     }
 
@@ -56,6 +64,12 @@ impl<'a> FiledView<'a> {
             undone: filed.undone,
         }
     }
+}
+
+/// Has every file start closed.
+fn close(node: &mut Node<'_>) {
+    node.folded |= node.kind.is_some();
+    node.children.iter_mut().for_each(close);
 }
 
 #[cfg(test)]
@@ -98,6 +112,11 @@ mod tests {
             )
         };
         assert_eq!(shown(&c), [last("git push", true), plain(false)]);
+        let closed: Vec<_> = FiledView::all(&c)
+            .iter()
+            .map(|f| f.tree[0].folded)
+            .collect();
+        assert_eq!(closed, [false, true]);
         c.filed[1].undone = true;
         assert_eq!(shown(&c), [last("", false), plain(true)]);
     }

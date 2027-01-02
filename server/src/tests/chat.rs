@@ -286,3 +286,19 @@ fn a_file_goes_with_a_message_and_is_shown_apart_from_its_words() {
     let refused = place.post(&format!("/api/conversations/{id}/messages"), &nothing);
     assert_eq!(refused.status, 400);
 }
+
+#[test]
+fn remarks_on_lines_go_in_one_message() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("Changed.");
+    let remark = |text: &str| json!({ "path": "a.txt", "line": 1, "gone": false, "code": "two", "text": text });
+    place.act(&id, "remarks", &json!([remark("Why?"), remark("Shorter")]));
+    let c = place.rest(&id);
+    assert!(log(&c)[0].contains("> two\n\nWhy?") && log(&c)[0].ends_with("Shorter"));
+    let refused = place.post(
+        &format!("/api/conversations/{id}/remarks"),
+        &json!([remark(" ")]),
+    );
+    assert_eq!(refused.status, 409);
+}

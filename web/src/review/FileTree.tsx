@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { TreeNode } from "../api/types";
+import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { leaves, selectedCount, toggle } from "./selection";
 import type { Selection } from "./selection";
@@ -30,6 +31,8 @@ export interface FileChoice {
 
 interface TreeItemProps extends Pick<FileTreeProps, "choice" | "renderFile"> {
   node: TreeNode;
+  /** Every file starts open, or closed. `null` for each as it is. */
+  all: boolean | null;
 }
 
 const KIND_INFO = {
@@ -46,14 +49,31 @@ const KIND_INFO = {
  * Shows changed files as a nested list, with checkboxes when there is something to choose.
  */
 export function FileTree({ nodes, choice, renderFile }: FileTreeProps) {
+  const files = nodes.flatMap(filesOf);
+  const [all, setAll] = useState<boolean | null>(null);
+  const opens = !(all ?? files.some((file) => !file.folded));
   return (
-    <ul className="file-tree">
-      {nodes.map((node) => (
-        <TreeItem key={node.path} node={node} choice={choice} renderFile={renderFile} />
-      ))}
-    </ul>
+    <>
+      {files.length > 1 && (
+        <div className="file-tree__tools">
+          <Button kind="quiet" onPress={() => setAll(opens)}>
+            <Icon name={opens ? "expand" : "collapse"} />
+            {opens ? "Open all" : "Close all"}
+          </Button>
+        </div>
+      )}
+      {/* Another list: each file starts again as it was asked. */}
+      <ul key={String(all)} className="file-tree">
+        {nodes.map((node) => (
+          <TreeItem key={node.path} node={node} all={all} choice={choice} renderFile={renderFile} />
+        ))}
+      </ul>
+    </>
   );
 }
+
+/** The files of a node, itself when it is one. */
+const filesOf = (node: TreeNode): TreeNode[] => (node.kind === null ? node.children.flatMap(filesOf) : [node]);
 
 function TreeItem(props: TreeItemProps) {
   if (props.node.kind === null) {
@@ -62,7 +82,7 @@ function TreeItem(props: TreeItemProps) {
   return <FileItem {...props} />;
 }
 
-function FolderItem({ node, choice, renderFile }: TreeItemProps) {
+function FolderItem({ node, all: opened, choice, renderFile }: TreeItemProps) {
   const [open, setOpen] = useState(!node.folded);
   const total = leaves(node).length;
   const selected = choice ? selectedCount(node, choice.out) : total;
@@ -108,7 +128,7 @@ function FolderItem({ node, choice, renderFile }: TreeItemProps) {
       {open && node.children.length > 0 && (
         <ul className="file-tree__children">
           {node.children.map((child) => (
-            <TreeItem key={child.path} node={child} choice={choice} renderFile={renderFile} />
+            <TreeItem key={child.path} node={child} all={opened} choice={choice} renderFile={renderFile} />
           ))}
         </ul>
       )}
@@ -116,14 +136,22 @@ function FolderItem({ node, choice, renderFile }: TreeItemProps) {
   );
 }
 
-function FileItem({ node, choice, renderFile }: TreeItemProps) {
-  const [open, setOpen] = useState(false);
+function FileItem({ node, all, choice, renderFile }: TreeItemProps) {
+  const [open, setOpen] = useState(all ?? !node.folded);
   const info = node.kind === null ? undefined : KIND_INFO[node.kind];
 
   return (
     <li className="file-tree__item">
       <div className="file-tree__row file-tree__row--file">
-        <span className="file-tree__spacer" aria-hidden="true" />
+        <button
+          type="button"
+          className={open ? "file-tree__chevron file-tree__chevron--open" : "file-tree__chevron"}
+          aria-expanded={open}
+          aria-label={`Toggle ${node.name}`}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Icon name="chevron" />
+        </button>
         {choice && (
           <input
             type="checkbox"
