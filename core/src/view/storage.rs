@@ -94,7 +94,7 @@ impl Storage {
                 String::new()
             } else {
                 let size = weight(works);
-                format!("The works of the factory take {size} more. They are removed there.")
+                format!("The works of the factory take {size} more.")
             },
             rows: sessions.iter().map(|one| Row::of(one, most)).collect(),
             said,

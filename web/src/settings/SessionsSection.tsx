@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as api from "../api/settings";
 import type { StorageRow, Toll } from "../api/settings-types";
+import { openFactory } from "../app/useAddress";
 import { useAttempt } from "../app/useAttempt";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -92,7 +93,14 @@ export function SessionsSection({ onOpen, onRemoved }: SessionsSectionProps) {
         </p>
       )}
       {rows.length === 0 ? <p>None here.</p> : <SessionTable rows={rows} ticked={ticked} onTick={setTicked} onOpen={onOpen} />}
-      {value.foot !== "" && <p>{value.foot}</p>}
+      {value.foot !== "" && (
+        <p>
+          {value.foot}{" "}
+          <button type="button" className="storage__there" onClick={() => openFactory()}>
+            Remove them in the factory
+          </button>
+        </p>
+      )}
       {removing && toll !== null && (
         <ConfirmDialog title={`Delete ${toll.count}?`} yes={`Delete, free ${toll.size}`} no="Cancel" onConfirm={() => clean("remove")} onClose={() => setRemoving(false)}>
           {toll.loss}
