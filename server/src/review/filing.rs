@@ -10,6 +10,7 @@ use crate::error::Result;
 use crate::fennec::Fennec;
 use crate::review::accept::{self, Decision};
 use crate::review::git::Repository;
+use crate::review::losses;
 use crate::store::now;
 use crate::workspace::catch_up::is_torn;
 use crate::workspace::folders;
@@ -82,16 +83,19 @@ fn ready(app: &Fennec, c: &Conversation) -> Vec<String> {
         return Vec::new();
     }
     let copies = app.store.copies(&c.id);
+    let repo = Repository::of(source);
+    let lost = losses::of(source, repo.as_ref(), &copies, &c.pending);
     let free = c.pending.iter().filter(|change| {
         !waits_anyway(change)
+            && !lost.contains(&change.path)
             && !accept::conflicts(source, &copies, change)
             && !is_torn(&copies.work().join(&change.path))
     });
     free.map(|change| change.path.clone()).collect()
 }
 
-/// Puts in the folder what waits, when the user chose so. A file they changed meanwhile, or that other agents obey,
-/// still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
+/// Puts in the folder what waits, when the user chose so. A file they changed meanwhile, that other agents obey, or
+/// whose deletion nothing could undo, still waits for them. A proved work of a repository does too: it ends with a commit to confirm.
 pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
     let c = app.store.get(id)?;
     let chosen = of(app, &c).filter(|filing| *filing != Filing::Ask);

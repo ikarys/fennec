@@ -168,6 +168,11 @@ function FileItem({
         >
           <span className={node.seen === "read" ? "file-tree__name file-tree__name--read" : "file-tree__name"}>{node.name}</span>
         </button>
+        {node.lost && (
+          <span className="file-tree__lost" title="Nothing could give it back">
+            Only copy
+          </span>
+        )}
         {node.seen === "changed" && <span className="file-tree__changed" title="Changed since you read it">New changes</span>}
         {info !== undefined && (
           <span className={`file-tree__kind ${info.className}`} title={info.word}>

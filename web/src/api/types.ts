@@ -480,6 +480,8 @@ export interface TreeNode {
   removed: number;
   /** Where the user stands with a file: `null` when they never opened it. */
   seen: "read" | "changed" | null;
+  /** It goes, and nothing could give it back. */
+  lost: boolean;
   files: number;
   /** It starts folded. */
   folded: boolean;
@@ -506,6 +508,10 @@ export interface Approval {
   later: boolean;
   /** Why they cannot all go there before the user's own changes are brought in, "" when they can. */
   behind: string;
+  /** The files to delete that nothing could give back: left out until the user ticks them. */
+  lost: string[];
+  /** The same, in words, "" for none. */
+  loss: string;
   unproved: boolean;
   analysis: string;
   message: string;

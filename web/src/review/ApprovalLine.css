@@ -26,11 +26,12 @@
   font-weight: 600;
 }
 
-/* What the user changed meanwhile stands above: the buttons leave it no room beside them. */
-.waits:has(.behind) {
+/* What is to know first stands above: the buttons leave it no room beside them. */
+.waits:has(.behind, .loss) {
   flex-wrap: wrap;
 }
 
+.waits .loss,
 .waits .behind {
   flex: 1 0 100%;
   order: -1;

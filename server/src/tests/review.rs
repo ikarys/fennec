@@ -67,6 +67,60 @@ fn chosen_files_go_in_place_and_the_others_keep_waiting() {
 }
 
 #[test]
+fn a_deletion_nothing_could_give_back_waits_for_its_own_word() {
+    let place = Place::new();
+    fs::write(place.project().join("data.json"), "[1]").unwrap();
+    let id = place.conversation("~/project");
+    let clean = || {
+        place.does(|work, _| {
+            fs::write(work.join("a.txt"), "two\n").unwrap();
+            fs::remove_file(work.join("data.json")).unwrap();
+            Ok("ok".into())
+        });
+        place.talk(&id, "go")
+    };
+    let c = clean();
+    assert_eq!(c["approval"]["lost"], json!(["data.json"]));
+    let loss = c["approval"]["loss"].as_str().unwrap();
+    assert!(loss.starts_with("data.json would be deleted"), "{loss}");
+    // Nobody named the files: all go but this one, and nothing waits any more.
+    let done = place.act(&id, "accept", &json!({}));
+    assert_eq!(
+        (&done["applied"], &done["stays"]),
+        (&json!(["a.txt"]), &json!(["data.json"]))
+    );
+    assert!(done["said"].as_str().unwrap().ends_with("data.json stays."));
+    let own = place.project().join("data.json");
+    assert_eq!(fs::read_to_string(&own).unwrap(), "[1]");
+    assert_eq!(place.show(&id)["approval"], json!(null));
+    place.does(|work, _| {
+        fs::remove_file(work.join("data.json")).unwrap();
+        Ok("ok".into())
+    });
+    place.talk(&id, "delete it, really");
+    place.act(&id, "accept", &json!({ "paths": ["data.json"] }));
+    assert!(!own.exists(), "the user said so");
+}
+
+#[test]
+fn files_that_go_alone_never_delete_what_nothing_could_give_back() {
+    let place = Place::new();
+    fs::write(place.project().join("data.json"), "[1]").unwrap();
+    let id = place.conversation("~/project");
+    place.act(&id, "settings", &json!({ "filing": "session" }));
+    place.does(|work, _| {
+        fs::write(work.join("a.txt"), "two\n").unwrap();
+        fs::remove_file(work.join("data.json")).unwrap();
+        Ok("ok".into())
+    });
+    place.act(&id, "messages", &json!({ "text": "go" }));
+    let gone = || fs::read_to_string(place.project().join("a.txt")).unwrap() == "two\n";
+    let c = place.until(&id, |c| c["busy"] == false && gone());
+    assert!(place.project().join("data.json").exists());
+    assert_eq!(c["approval"]["lost"], json!(["data.json"]), "it waits");
+}
+
+#[test]
 fn the_copy_follows_the_folder_until_something_waits() {
     let place = Place::new();
     let id = place.conversation("~/project");

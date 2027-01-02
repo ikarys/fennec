@@ -8,6 +8,7 @@ import { AlwaysButton } from "./AlwaysButton";
 import { Behind } from "./Behind";
 import { Diff } from "./Diff";
 import { FileTree } from "./FileTree";
+import { Loss } from "./Loss";
 import { selected } from "./selection";
 import type { Draft } from "./useDraft";
 import "./ApprovalCard.css";
@@ -37,7 +38,7 @@ export interface ApprovalCardProps {
 /** The files that wait: read them, choose them, then commit them or only put them in place. */
 export function ApprovalCard(props: ApprovalCardProps) {
   const { id, approval, version, draft, onAccept, onAlways, onDiscard, onRefresh, onPropose, onAutoCommit, onFiles } = props;
-  const { place, tree, count, open, later, behind, unproved, analysis } = approval;
+  const { place, tree, count, open, later, behind, loss, unproved, analysis } = approval;
   const { out, setOut, done, setDone, setMessage } = draft;
 
   const paths = selected(tree, out);
@@ -115,6 +116,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
         </p>
       )}
       {behind !== "" && <Behind said={behind} disabled={!open} onRefresh={onRefresh} />}
+      {loss !== "" && !later && <Loss said={loss} />}
       {analysis !== "" && (
         <CardPart title="Analysis">
           <p className="approval__analysis">

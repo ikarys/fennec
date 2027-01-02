@@ -81,6 +81,15 @@
   font-size: 13.5px;
 }
 
+.file-tree__lost {
+  flex: none;
+  padding: 1px 7px;
+  color: var(--bad);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 12.5px;
+}
+
 .file-tree__name-button {
   display: flex;
   flex: 1;

@@ -82,7 +82,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   const beside = side?.open ? side : null;
   const preview = usePreview(item, beside?.path);
   const { standing, activity, live, messages, approval, sheet, front } = item;
-  const draft = useDraft(approval !== null);
+  const draft = useDraft(approval !== null, approval?.lost ?? []);
 
   const listed = item.tabs.some((tab) => tab.part === "preview");
   const tabs = listed || preview.view === null ? item.tabs : [...item.tabs, UNLISTED];

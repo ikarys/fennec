@@ -88,8 +88,8 @@ test("questions come first, and are answered together", async () => {
 
 const approval: Approval = {
   place: { folder: "~/shop", git: { branch: "main", refusal: "" } },
-  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, files: 1, folded: false, children: [] }],
-  count: 1, open: true, asks: true, brief: false, later: false, behind: "", unproved: false, analysis: "", message: "feat: a", auto_commit: false,
+  tree: [{ name: "a.py", path: "a.py", kind: "added", added: 1, removed: 0, seen: null, lost: false, files: 1, folded: false, children: [] }],
+  count: 1, open: true, asks: true, brief: false, later: false, behind: "", lost: [], loss: "", unproved: false, analysis: "", message: "feat: a", auto_commit: false,
 };
 const result = { kind: "report", progress, board: null, report, started: 1, ended: 2 } as const;
 const decided: Partial<Item> = {

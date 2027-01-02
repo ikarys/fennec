@@ -16,6 +16,7 @@ const file = (path: string): TreeNode => ({
   added: 1,
   removed: 0,
   seen: null,
+  lost: false,
   files: 1,
   folded: false,
   children: [],
@@ -29,6 +30,8 @@ const approval: Approval = {
   brief: false,
   later: false,
   behind: "",
+  lost: [],
+  loss: "",
   unproved: false,
   analysis: "The discount and its tests.",
   message: "feat(cart): add a discount",
@@ -41,7 +44,7 @@ const onRefresh = vi.fn<() => Promise<void>>();
 const onAutoCommit = vi.fn<(on: boolean) => Promise<void>>();
 /** The card with what the page keeps for it. */
 function Kept(props: Omit<ApprovalCardProps, "draft">) {
-  return <ApprovalCard {...props} draft={useDraft(true)} />;
+  return <ApprovalCard {...props} draft={useDraft(true, props.approval.lost)} />;
 }
 const card = (changes: Partial<Approval> = {}) => (
   <Kept
@@ -55,6 +58,20 @@ const card = (changes: Partial<Approval> = {}) => (
     onAutoCommit={onAutoCommit}
   />
 );
+
+test("a deletion nothing could give back is left out until it is ticked", async () => {
+  const data = { ...file("data.json"), kind: "deleted", lost: true } as const;
+  const changes = { tree: [file("a.py"), data], lost: ["data.json"], loss: "data.json would be deleted." };
+  const { rerender } = render(card(changes));
+  expect(screen.getByRole("alert").textContent).toBe("data.json would be deleted.");
+  const tick = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "data.json" });
+  expect(tick().checked).toBe(false);
+  fireEvent.click(tick());
+  // Read again, the same list does not take it out a second time.
+  rerender(card({ ...changes, lost: ["data.json"] }));
+  expect(tick().checked).toBe(true);
+});
+
 const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const message = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" });
 

@@ -91,6 +91,19 @@ impl Repository {
         Ok(self.own(&listed).map(|(_, path)| path).collect())
     }
 
+    /// Which of these files the last commit holds as they are: git can give them back. None when it cannot tell.
+    pub fn kept(&self, paths: &[String]) -> BTreeSet<String> {
+        let known = self.must(&["ls-files", "-z"], paths, &Stop::default(), QUICK);
+        let (Ok(known), Ok(changed)) = (known, self.changed(paths)) else {
+            return BTreeSet::new();
+        };
+        let known = known.split('\0').filter(|path| !path.is_empty());
+        known
+            .map(String::from)
+            .filter(|path| !changed.contains(path))
+            .collect()
+    }
+
     /// Which of these files git ignores.
     pub fn ignored(&self, paths: &[String]) -> Vec<String> {
         let options = [&STATUS[..], &["--ignored"]].concat();

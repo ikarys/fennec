@@ -18,6 +18,9 @@ pub struct Place {
     /// The files that wait and that it ignores: they go in the folder, never in a commit.
     #[serde(skip)]
     pub ignored: BTreeSet<String>,
+    /// The ones to delete that nothing could give back: they stay, unless the user ticks them.
+    #[serde(skip)]
+    pub lost: BTreeSet<String>,
     /// How many of the files that wait the user changed meanwhile.
     #[serde(skip)]
     pub behind: usize,
@@ -54,6 +57,10 @@ pub struct Approval<'a> {
     pub later: bool,
     /// Why the files cannot all go there before the user's own changes are brought in, "" when they can.
     pub behind: String,
+    /// The files to delete that nothing could give back: they are left out until the user ticks them.
+    pub lost: Vec<String>,
+    /// The same, in words. "" when there is none.
+    pub loss: String,
     /// The work is not proved.
     pub unproved: bool,
     /// What the files hold together, "" when nobody wrote it.
@@ -79,6 +86,8 @@ pub struct Node<'a> {
     pub removed: usize,
     /// Where the user stands with a file, `None` when they never opened it.
     pub seen: Option<Seen>,
+    /// It goes, and nothing could give it back.
+    pub lost: bool,
     /// How many files it holds, itself included.
     pub files: usize,
     /// It starts folded: there is hardly a reason to read what it holds.
@@ -97,7 +106,9 @@ impl<'a> Approval<'a> {
             } else {
                 String::new()
             },
-            tree: tree(&c.pending, &place.ignored, &|change| c.seen(change)),
+            tree: tree(&c.pending, &place, &|change| c.seen(change)),
+            loss: loss(&place.lost),
+            lost: place.lost.iter().cloned().collect(),
             place,
             count: c.pending.len(),
             open: !c.busy && decides,
@@ -124,14 +135,29 @@ fn behind(count: usize) -> String {
     }
 }
 
+/// What the card says of the files that would be lost.
+fn loss(lost: &BTreeSet<String>) -> String {
+    match (lost.len(), lost.first()) {
+        (1, Some(path)) => format!(
+            "{path} would be deleted, and nothing could give it back. It stays, unless you tick it."
+        ),
+        (0, _) => String::new(),
+        (count, _) => format!(
+            "{count} files would be deleted, and nothing could give them back. They stay, unless you tick them."
+        ),
+    }
+}
+
 /// Tells where the user stands with a file.
 type Reads<'r> = &'r dyn Fn(&Change) -> Option<Seen>;
 
-/// The changes as a tree, what git ignores apart at its end.
-fn tree<'a>(changes: &'a [Change], ignored: &BTreeSet<String>, seen: Reads<'_>) -> Vec<Node<'a>> {
+/// The changes as a tree, what git ignores apart at its end, but for what would be lost: it is never folded away.
+fn tree<'a>(changes: &'a [Change], place: &Place, seen: Reads<'_>) -> Vec<Node<'a>> {
     let all = changes.iter().map(|change| (change.path.as_str(), change));
-    let (apart, read): (Vec<_>, Vec<_>) = all.partition(|(path, _)| ignored.contains(*path));
+    let (apart, read): (Vec<_>, Vec<_>) =
+        all.partition(|(path, _)| place.ignored.contains(*path) && !place.lost.contains(*path));
     let mut nodes = level(&read, seen);
+    nodes.iter_mut().for_each(|node| mark(node, &place.lost));
     if !apart.is_empty() {
         nodes.push(Node {
             folded: true,
@@ -139,6 +165,12 @@ fn tree<'a>(changes: &'a [Change], ignored: &BTreeSet<String>, seen: Reads<'_>) 
         });
     }
     nodes
+}
+
+/// Marks the files that would be lost.
+fn mark(node: &mut Node<'_>, lost: &BTreeSet<String>) {
+    node.lost = node.kind.is_some() && lost.contains(node.path);
+    node.children.iter_mut().for_each(|child| mark(child, lost));
 }
 
 /// One level of the tree: `entries` go with what is left of their path.
@@ -174,6 +206,7 @@ fn file<'a>(name: &str, change: &'a Change, seen: Option<Seen>) -> Node<'a> {
         added: *added,
         removed: *removed,
         seen,
+        lost: false,
         files: 1,
         folded: false,
         children: Vec::new(),
@@ -208,6 +241,7 @@ fn holding<'a>(name: &str, path: &'a str, children: Vec<Node<'a>>) -> Node<'a> {
         added,
         removed,
         seen: None,
+        lost: false,
         files,
         folded: false,
         children,
@@ -256,7 +290,7 @@ mod tests {
         .map(change)
         .into();
         assert_eq!(
-            drawn(&tree(&changes, &BTreeSet::new(), &|_| None), 0),
+            drawn(&tree(&changes, &Place::default(), &|_| None), 0),
             [
                 "a/b [a/b] 3 +6",
                 " c [a/b/c] 2 +4",
@@ -276,7 +310,11 @@ mod tests {
             .map(change)
             .into();
         let ignored = ["out/b.o", "out/deep/c.o", "z.log"].map(String::from);
-        let nodes = tree(&changes, &ignored.into(), &|_| None);
+        let mut place = Place {
+            ignored: ignored.into(),
+            ..Place::default()
+        };
+        let nodes = tree(&changes, &place, &|_| None);
         assert_eq!(
             drawn(&nodes, 0),
             [
@@ -291,6 +329,10 @@ mod tests {
             ]
         );
         assert!(nodes[1].folded && !nodes[0].folded && !nodes[1].children[0].folded);
+        place.lost = ["z.log".to_owned()].into();
+        let nodes = tree(&changes, &place, &|_| None);
+        let lost = nodes.iter().find(|node| node.lost).unwrap();
+        assert_eq!(lost.name, "z.log", "what would be lost is in sight");
     }
 
     #[test]

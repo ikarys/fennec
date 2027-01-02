@@ -17,6 +17,7 @@ use crate::factory::{after, tasks};
 use crate::fennec::Fennec;
 use crate::preview::pages;
 use crate::review::git::{self, Repository};
+use crate::review::losses;
 use crate::stop::Stop;
 use crate::store::now;
 use crate::workspace::catch_up::{is_behind, is_torn};
@@ -34,7 +35,8 @@ const RULES: &str = ".gitignore";
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Decision {
-    /// The files, all of them when not given. The others keep waiting.
+    /// The files. The others keep waiting, but for a deletion nothing could give back: its file stays. When not given, all
+    /// of them but those.
     pub paths: Option<Vec<String>>,
     /// Also commit them, with this message.
     pub commit: Option<Commit>,
@@ -66,6 +68,8 @@ pub struct Accepted {
     pub commit_error: String,
     /// Files in place but not in the commit: git ignores them.
     pub left_out: Vec<String>,
+    /// Files that were to be deleted, and that the user did not let go: nothing could give them back.
+    pub stays: Vec<String>,
     /// All of this, in words.
     pub said: String,
 }
@@ -85,6 +89,14 @@ pub fn place(app: &Fennec, c: &Conversation) -> Place {
         .map_or_else(|| app.store.copies(&c.id).work(), PathBuf::from);
     Place {
         folder: folders::shown(&folder, &app.config.home),
+        lost: c
+            .source
+            .as_deref()
+            .map(|source| {
+                let copies = app.store.copies(&c.id);
+                losses::of(Path::new(source), repo.as_ref(), &copies, &c.pending)
+            })
+            .unwrap_or_default(),
         ignored: repo
             .as_ref()
             .map(|repo| ignored(repo, &app.store.copies(&c.id), &c.pending))
@@ -127,7 +139,8 @@ fn put_in_place(
 ) -> Result<Accepted> {
     let id = &c.id;
     let copies = app.store.copies(id);
-    let wanted = select(&c.pending, decision.paths.as_deref())?;
+    let lost = losses::of(folder, Repository::of(folder).as_ref(), &copies, &c.pending);
+    let wanted = select(&c.pending, decision.paths.as_deref(), &lost)?;
     let paths: Vec<String> = wanted.iter().map(|change| change.path.clone()).collect();
     let torn = wanted.iter().copied();
     let torn: Vec<&Change> = torn
@@ -189,6 +202,12 @@ fn put_in_place(
     if done.commit.is_some() {
         after::committed(app, c, true)?;
     }
+    // Without the user, it keeps waiting for them.
+    if done.commit_error.is_empty() && decision.alone.is_none() {
+        let refused = lost.into_iter().filter(|path| !paths.contains(path));
+        done.stays = refused.collect();
+        losses::restore(&copies, &done.stays)?;
+    }
     done.said = said(
         &done,
         c,
@@ -237,6 +256,15 @@ pub fn by_itself(app: &Fennec, id: &str) -> Result<()> {
             "this repository runs programs at each commit, outside of the sandbox. Look at the files, then confirm.",
         ));
     }
+    let copies = app.store.copies(id);
+    let folder = Path::new(c.source.as_deref().unwrap_or_default());
+    let lost = losses::of(folder, Some(&repo), &copies, &c.pending);
+    if !lost.is_empty() {
+        let list = lost.into_iter().collect::<Vec<_>>().join(", ");
+        return Err(ApiError::busy(format!(
+            "it deletes {list}, and git could not give it back. Look at the files, then confirm."
+        )));
+    }
     let commit = Commit {
         message: proposal.message.clone(),
         branch: repo.state().branch,
@@ -282,9 +310,15 @@ pub fn delete(app: &Fennec, id: &str, path: &str) -> Result<()> {
 }
 
 /// The changes the user chose. A path that does not wait is an error: what they saw is no longer true.
-fn select<'a>(pending: &'a [Change], paths: Option<&[String]>) -> Result<Vec<&'a Change>> {
+/// Without a choice, all of them but the deletions nothing could give back.
+fn select<'a>(
+    pending: &'a [Change],
+    paths: Option<&[String]>,
+    lost: &BTreeSet<String>,
+) -> Result<Vec<&'a Change>> {
     let Some(paths) = paths else {
-        return Ok(pending.iter().collect());
+        let free = pending.iter().filter(|change| !lost.contains(&change.path));
+        return Ok(free.collect());
     };
     if paths.is_empty() {
         return Err(ApiError::invalid("Choose at least one file"));
@@ -441,7 +475,18 @@ fn said(done: &Accepted, c: &Conversation, folder: &str, decision: &Decision) ->
             done.conflicts.join(", ")
         );
     }
-    let left = c.pending.len() - done.applied.len() - done.conflicts.len();
+    if !done.stays.is_empty() {
+        let stay = if done.stays.len() == 1 {
+            "stays"
+        } else {
+            "stay"
+        };
+        said += &format!(
+            " Not deleted, because nothing could give it back: {} {stay}.",
+            done.stays.join(", ")
+        );
+    }
+    let left = c.pending.len() - done.applied.len() - done.conflicts.len() - done.stays.len();
     if left > 0 {
         said += &format!(" {} still waiting.", plural(left, "file"));
     }
