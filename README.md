@@ -236,6 +236,9 @@ them, so the same files serve both:
 - `.claude/commands/NAME.md` in the folder of the session, for this project. It wins when both have the name;
 - `~/.claude/commands/NAME.md`, for all your projects.
 
+`/` alone shows the last five you called, what Fennec does itself, then your commands. With a few letters, it shows the
+eight that match best, skills included. `/skills` lists the skills, and the words after it look one up.
+
 `/NAME what follows` sends the text of the file, with what follows in the place of `$ARGUMENTS`, or at the end when the
 file does not have it. The message keeps what you typed, and shows what the model received. `description` and
 `argument-hint` are read at the top of the file. Not handled: `$1`, `` !`command` ``, `@file` and folders of commands: the
@@ -251,8 +254,8 @@ it when it needs some. They are read where Claude Code keeps them, so the same f
 
 The agent is only told the name and the `description` of each one, 300 characters at most: that is what decides when it
 is used, and what it costs in every request. When a task matches, it reads the `SKILL.md` by itself, says which skill
-it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it to use that one; they are in the list of
-`/` with the commands, which win over a skill of the same name. The folder of a skill is shown to the agent read-only,
+it uses, and the log shows "Used the skill NAME". `/NAME what follows` tells it to use that one, and `/skills` lists them.
+A command wins over a skill of the same name. The folder of a skill is shown to the agent read-only,
 whole. A skill written for another tool may name tools the agent does not have: it does the same with its own, and
 says what it could not do. A hundred skills at most are told.
 

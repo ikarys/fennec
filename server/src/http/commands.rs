@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use fennec_core::view::commands::{Around, Menu};
+use fennec_core::view::commands::{Around, Menu, called_in, last_called};
 use fennec_core::view::mind::MindView;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -86,9 +86,15 @@ pub async fn menu(
         };
         let found = skills::known(&app.config.home, project.as_deref());
         let skills: Vec<_> = found.into_iter().map(|found| found.skill).collect();
+        // Every session is read for it: only for the list that shows it.
+        let recent = match typed.as_str() {
+            "/" => last_called(app.store.pick(|c| Some(called_in(c))).concat()),
+            _ => Vec::new(),
+        };
         let around = Around {
             commands: &commands::known(&app.config.home, project.as_deref()),
             skills: &skills,
+            recent: &recent,
             models: &models,
             session: free && session.is_some(),
         };

@@ -167,17 +167,34 @@ fn the_list_follows_where_one_is() {
     let here = menu(&format!("typed=/&id={id}"));
     assert_eq!(
         offered(&here),
-        ["/fix", "/model", "/new", "/compact", "/remember"]
+        ["/model", "/new", "/compact", "/remember", "/fix"]
     );
     assert_eq!(
         offered(&menu("typed=/&folder=~/project")),
-        ["/fix", "/model"]
+        ["/model", "/fix"]
     );
     assert_eq!(offered(&menu("typed=/")), ["/model"]);
     let written = menu(&format!("typed=/fix%20it&id={id}"));
     assert_eq!(offered(&written), [""; 0]);
     assert_eq!(written["command"]["path"], ".claude/commands/fix.md");
     assert_eq!(place.get("/api/commands?typed=/&id=nobody").status, 404);
+}
+
+#[test]
+fn the_last_command_called_comes_first_in_every_session() {
+    let place = Place::new();
+    command(&place, "ask", "Ask.");
+    command(&place, "fix", "Fix it.");
+    let id = place.conversation("~/project");
+    place.says("Fixed.");
+    place.talk(&id, "/fix");
+    let other = place.conversation("~/project");
+    let menu = place.get(&format!("/api/commands?typed=/&id={other}")).body;
+    let offered = offered(&menu);
+    assert_eq!(
+        (offered[0].as_str(), offered.last().unwrap().as_str()),
+        ("/fix", "/ask")
+    );
 }
 
 #[test]
