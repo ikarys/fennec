@@ -21,6 +21,8 @@ export interface HomeProps {
   onPlace: (place: Place) => void;
   /** Picks another folder. */
   onPick: () => void;
+  /** Makes a new project folder and starts there. */
+  onNewProject: () => void;
   /** Opens a session. */
   onOpen: (id: string) => void;
 }
@@ -85,7 +87,7 @@ function Sessions({ name, sessions, onOpen }: SessionsProps) {
 }
 
 /** A new request: where it goes, and what waits for the user meanwhile. */
-export function Home({ place, recent, waiting, lately, onPlace, onPick, onOpen }: HomeProps) {
+export function Home({ place, recent, waiting, lately, onPlace, onPick, onNewProject, onOpen }: HomeProps) {
   const { folder, label, group } = place;
   const known = recent.find((one) => one.folder === folder || one.path === folder);
   return (
@@ -119,6 +121,12 @@ export function Home({ place, recent, waiting, lately, onPlace, onPick, onOpen }
             onPress={() => onPlace(one === known ? place : { folder: one.folder, label: one.label, group: "" })}
           />
         ))}
+        <Row
+          drawing={<Icon name="folderPlus" />}
+          name="New project…"
+          note="makes a new folder, then starts there"
+          onPress={onNewProject}
+        />
         <Row drawing={<Icon name="plus" />} name="Another folder…" onPress={onPick} />
       </ul>
       <Sessions name="Waiting for you" sessions={waiting} onOpen={onOpen} />

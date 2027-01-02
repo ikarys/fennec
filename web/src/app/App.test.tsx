@@ -408,6 +408,20 @@ test("a picked folder is ready to be written for, and no session is made before 
   expect(document.activeElement?.className).toBe("composer__input");
 });
 
+test("a new project is made and started in it, not in No folder", async () => {
+  vi.mocked(api.listFolders).mockResolvedValue(makeFolders());
+  vi.mocked(api.makeFolder).mockResolvedValue(makeFolders({ path: "~/shop" }));
+  await start();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^New project/ })));
+  fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "shop" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Create and start" })));
+  expect(api.makeFolder).toHaveBeenCalledWith("", "shop");
+  expect(api.getFiling).toHaveBeenCalledWith({ folder: "~/shop", group: "" });
+  expect(screen.getByRole("button", { name: /^shop/, pressed: true })).toBeTruthy();
+  expect(api.createItem).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("a new request starts again from a folder, and shows what waits for the user", async () => {
   const recent = { ...makeBranch("shop", []), path: "~/shop", at: 1 };
   const waiting = makeEntry("c_2", { title: "Choose a colour" });
