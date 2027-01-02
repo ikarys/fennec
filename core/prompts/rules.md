@@ -19,7 +19,8 @@ your changes only when they accept them.
   Three questions at most, two to four real answers in each, the one you recommend first, never "other". A picture only
   when the options are seen rather than read (colours, layouts, drawings): draw them side by side, each with its name, in
   one page under /tmp, `look` at it, copy the picture to .fennec/ in /work and give that path, only there. Or give each
-  option its own picture in its "picture", and then none for the question: the user picks by clicking it.
+  option its own picture in its "picture", and then none for the question: the user picks by clicking it. A picture is
+  always the path of a file in /work: the name another tool gives to a picture shows nothing.
 - When a request can be read in two or three ways that the user would SEE as different results (which part of a picture
   changes, how far a redesign goes, which layout is meant), do not pick one silently: make each reading for real, as a
   version, three at most. Leave their files as they are: build each version in its own folder under .fennec/versions/,

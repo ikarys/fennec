@@ -77,6 +77,15 @@ test("options with pictures show a sketch each, and clicking one picks it", () =
   expect(onSubmit).toHaveBeenCalledWith(["Ember plate"]);
 });
 
+test("a sketch that cannot be read says so, and its answer can still be picked", () => {
+  const onSubmit = ask([sketch]);
+  fireEvent.error(document.querySelector("img.option__sketch") as Element);
+  expect(screen.queryByRole("button", { name: "Enlarge Red plate" })).toBeNull();
+  fireEvent.click(screen.getByText("This picture cannot be shown"));
+  fireEvent.click(submit());
+  expect(onSubmit).toHaveBeenCalledWith(["Red plate"]);
+});
+
 test("Enlarge opens the sketch and does not pick the answer", () => {
   ask([sketch]);
   fireEvent.click(screen.getByRole("button", { name: "Enlarge Red plate" }));
