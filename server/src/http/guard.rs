@@ -68,7 +68,7 @@ fn stranger(app: &Fennec) -> ApiError {
     ApiError::new(
         401,
         format!(
-            "Fennec does not know this browser. Open the address it printed when it started, or paste the key kept in {kept}"
+            "Fennec does not know this browser. Open the address it printed when it started, or paste the key kept in `{kept}`"
         ),
     )
 }
