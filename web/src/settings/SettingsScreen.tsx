@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { isBack } from "../api/login";
+import { openScreen, useScreenAddress } from "../app/useAddress";
 import { AgentsSection } from "./AgentsSection";
 import { LooksSection } from "./LooksSection";
 import type { LooksSectionProps } from "./LooksSection";
@@ -16,13 +15,14 @@ const SECTIONS = ["Looks", "Agents", "Models", "Skills", "MCP", "Memory", "Sessi
 
 /** What can be set, all of Fennec over, one section at a time. */
 export function SettingsScreen({ onChange, onOpen, onRemoved, ...looks }: LooksSectionProps & ModelsSectionProps & SessionsSectionProps) {
-  const [shown, show] = useState<(typeof SECTIONS)[number]>(isBack() ? "MCP" : "Looks");
+  const asked = useScreenAddress()?.section;
+  const shown = SECTIONS.find((section) => section.toLowerCase() === asked) ?? "Looks";
   return (
     <main className="settings">
       <h1>Settings</h1>
       <nav aria-label="Sections">
         {SECTIONS.map((section) => (
-          <button key={section} type="button" aria-current={section === shown ? "page" : undefined} onClick={() => show(section)}>
+          <button key={section} type="button" aria-current={section === shown ? "page" : undefined} onClick={() => openScreen("settings", section.toLowerCase())}>
             {section}
           </button>
         ))}

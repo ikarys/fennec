@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import * as api from "../api/client";
-import { isBack } from "../api/login";
 import type { ComposerState, Item } from "../api/types";
 import type { Keep } from "../care/SessionActs";
 import { Composer } from "../composer/Composer";
@@ -26,7 +25,7 @@ import { useFlag } from "../ui/useFlag";
 import { Icon } from "../ui/Icon";
 import { Dock } from "./Dock";
 import type { Screen } from "./Dock";
-import { open, openFactory, useFactoryAddress } from "./useAddress";
+import { open, openFactory, openScreen, useFactoryAddress, useScreenAddress } from "./useAddress";
 import { useFennec } from "./useFennec";
 import { useFiling } from "./useFiling";
 import { useHost } from "./useHost";
@@ -73,8 +72,8 @@ export function App() {
   const fennec = useFennec();
   const { tree, id, item, act, attempt } = fennec;
   const factoryAt = useFactoryAddress();
-  /** A screen that has no address of its own, over the others. */
-  const [over, setOver] = useState<"insight" | "usage" | "settings" | null>(isBack() ? "settings" : null);
+  /** A screen over the others. */
+  const over = useScreenAddress()?.screen;
   // A work can be opened by its own address too, from a notification: it still belongs to the factory.
   const work = item !== null && item.id === id && item.factory ? item : null;
   const session = work === null && factoryAt === null ? id : null;
@@ -104,7 +103,6 @@ export function App() {
   const start = (where: Place): void => {
     // The line must be there to be written in.
     flushSync(() => {
-      setOver(null);
       setPlace(where);
       open(null);
     });
@@ -131,11 +129,11 @@ export function App() {
   }, [id, untouched]);
 
   const show = (to: Screen): void => {
-    if (to === "sessions" && screen === "sessions") fold();
-    setOver(to === "sessions" || to === "factory" ? null : to);
-    if (to === "sessions" && screen !== "sessions" && (factoryAt !== null || work !== null)) open(left.current);
     // From one of its pages too: the button leads to all the work.
     if (to === "factory") openFactory();
+    else if (to !== "sessions") to !== screen && openScreen(to);
+    else if (screen === "sessions") fold();
+    else open(left.current);
   };
 
   const keep: Keep = {
@@ -213,7 +211,7 @@ export function App() {
       <Hint />
     </footer>
   );
-  const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => setOver("usage")} />;
+  const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => openScreen("usage")} />;
 
   const hide = (): void => setShell(HIDDEN);
   /** The server whose output is shown. Once it is removed, nothing is. */
@@ -291,11 +289,11 @@ export function App() {
             pictures={!linked}
             onPictures={link}
             onChange={fennec.look}
-            onOpen={(one) => {
-              setOver(null);
-              openAt(one);
+            onOpen={openAt}
+            onRemoved={(gone) => {
+              // There is nothing to go back to.
+              if (left.current !== null && gone.includes(left.current)) left.current = null;
             }}
-            onRemoved={(gone) => id !== null && gone.includes(id) && open(null)}
           />
         )}
         {/* Hidden, not removed: what is being typed stays. */}

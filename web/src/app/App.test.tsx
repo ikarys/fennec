@@ -335,6 +335,28 @@ test("the figures take the place of the sessions, and what waits is still said",
   expect(screen.getByRole("textbox", { name: "Message" })).toBeTruthy();
 });
 
+/** What the browser does when the user goes back, or follows a link. */
+const goTo = (address: string) =>
+  act(async () => {
+    window.location.hash = address;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+
+test("each screen has its address: a reload and the way back find it", async () => {
+  vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
+  window.location.hash = "usage";
+  await start();
+  expect(heading()).toBe("Usage");
+  await goTo("c_1");
+  expect(heading(), "what a notification does").toBe("Title of c_1");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Settings" })));
+  expect(window.location.hash).toBe("#settings");
+  await act(async () => void fireEvent.click(within(screen.getByRole("navigation", { name: "Fennec" })).getByRole("button", { name: /^Sessions/ })));
+  expect(window.location.hash).toBe("#c_1");
+  await goTo("settings/nothing");
+  expect(screen.getByRole("button", { name: "Looks" }).getAttribute("aria-current")).toBe("page");
+});
+
 test("a request in a picked folder is written right away", async () => {
   vi.mocked(api.listFolders).mockResolvedValue(makeFolders());
   vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));

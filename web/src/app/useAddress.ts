@@ -1,9 +1,16 @@
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 
 /** The part of the address that says the factory. */
 const FACTORY = "factory";
 /** A work of the factory, opened from there. */
 const WORK = `${FACTORY}/work/`;
+
+/** The screens that are about no conversation. */
+const SCREENS = ["insight", "usage", "settings"] as const;
+type Alone = (typeof SCREENS)[number];
+
+/** Which of these an address shows, `null` for none. */
+const alone = (at: string): Alone | null => SCREENS.find((screen) => screen === at.split("/")[0]) ?? null;
 
 const subscribe = (tell: () => void): (() => void) => {
   window.addEventListener("hashchange", tell);
@@ -34,15 +41,31 @@ export type Looked = "" | `agent/${string}` | `flow/${string}` | `task/${string}
 /** Looks at the factory. */
 export const openFactory = (what: Looked = ""): void => go(what === "" ? FACTORY : `${FACTORY}/${what}`);
 
+/** Shows a screen that is about no conversation, or one section of it. */
+export const openScreen = (screen: Alone, section = ""): void => go(section === "" ? screen : `${screen}/${section}`);
+
 /** The conversation in an address, `null` for none. */
 const conversation = (at: string): string | null => {
   if (at.startsWith(WORK)) return at.slice(WORK.length);
   return at === "" || at.split("/")[0] === FACTORY ? null : at;
 };
 
-/** The open conversation, `null` on a new request and in the lists of the factory. */
+/**
+ * The open conversation, `null` on a new request and in the lists of the factory. On a screen that is about none, the one
+ * before stays open behind it: what is typed there is not lost.
+ */
 export function useAddress(): string | null {
-  return useSyncExternalStore(subscribe, () => conversation(address()));
+  const at = useSyncExternalStore(subscribe, address);
+  const before = useRef<string | null>(null);
+  if (alone(at) === null) before.current = conversation(at);
+  return before.current;
+}
+
+/** The screen that is shown over the conversations and the factory, and its section. `null` for none. */
+export function useScreenAddress(): { screen: Alone; section: string } | null {
+  const at = useSyncExternalStore(subscribe, address);
+  const screen = alone(at);
+  return screen && { screen, section: at.slice(screen.length + 1) };
 }
 
 /** Where the user is in the factory: "" for everything, `agent/…`, `flow/…`, `task/…` or `work/…`. `null` elsewhere. */
