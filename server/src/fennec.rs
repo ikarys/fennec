@@ -9,6 +9,7 @@ use fennec_core::factory::team::Team;
 use fennec_core::library::Library;
 use fennec_core::memory::Memory;
 use fennec_core::servers::Servers;
+use fennec_core::told::Told;
 
 use crate::config::Config;
 use crate::engine::Engine;
@@ -41,8 +42,8 @@ pub struct Fennec {
     pub factory: Kept<Team>,
     /// What the user wants done.
     pub tasks: Kept<Backlog>,
-    /// The names of the skills the agent is not told of.
-    pub silenced: Kept<BTreeSet<String>>,
+    /// The skills the agent is told of.
+    pub told: Kept<Told>,
     /// What they keep from one session to the next.
     pub memory: Kept<Memory>,
     /// How to start the servers of their projects.
@@ -84,7 +85,7 @@ impl Fennec {
             library: Kept::open(config.data.join("library.json"))?,
             factory: Kept::open(config.data.join("factory.json"))?,
             tasks: Kept::open(config.data.join("tasks.json"))?,
-            silenced: Kept::open(config.data.join("skills.json"))?,
+            told: Kept::open(config.data.join("skills.json"))?,
             memory: Kept::open(config.data.join("memory.json"))?,
             servers: Kept::open(config.data.join("servers.json"))?,
             ledger: Ledger::open(config.data.join("ledger.jsonl"))?,

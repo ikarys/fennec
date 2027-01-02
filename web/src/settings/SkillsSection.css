@@ -1,0 +1,17 @@
+/* Where, which ones, and what is done with them. */
+.skills__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.skills__bar > input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.skills__except {
+  color: var(--run);
+}

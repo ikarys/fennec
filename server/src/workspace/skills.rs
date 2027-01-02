@@ -2,12 +2,12 @@
 //!
 //! They are where Claude Code looks for them, so that one folder serves them all.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use fennec_core::command::Scope;
 use fennec_core::skill::Skill;
+use fennec_core::told::Told;
 
 use crate::preview::pages;
 use crate::workspace::guide::start_of;
@@ -51,21 +51,13 @@ pub fn known(home: &Path, project: Option<&Path>) -> Vec<Found> {
     found
 }
 
-/// Puts out the ones the user does not want told, and what is over the most there can be.
-pub fn tell(found: &mut [Found], silenced: &BTreeSet<String>) {
+/// Puts out the ones the user does not want told in this project, "" for none, and what is over the most there can be.
+pub fn tell(found: &mut [Found], project: &str, told: &Told) {
     let mut left = MOST;
     for one in found {
-        one.on = left > 0 && !silenced.contains(&one.skill.name);
+        one.on = left > 0 && told.tells(project, &one.skill.name);
         left -= usize::from(one.on);
     }
-}
-
-/// The skills of a project, or the user's own, with their folder.
-pub fn of(home: &Path, project: Option<&Path>) -> Vec<Found> {
-    project.map_or_else(
-        || read(home, Scope::User),
-        |project| read(project, Scope::Project),
-    )
 }
 
 /// What a skill says, to be read by the user.
@@ -200,7 +192,9 @@ mod tests {
         let files: Vec<_> = files.iter().map(|path| (path.as_str(), "Do it.")).collect();
         let (_dir, home, _project) = made(&files);
         let mut found = known(&home, None);
-        tell(&mut found, &BTreeSet::from(["s001".into()]));
+        let mut told = Told::default();
+        told.tell("", "s001", false);
+        tell(&mut found, "", &told);
         let off: Vec<_> = found.iter().filter(|one| !one.on).collect();
         let off: Vec<_> = off.iter().map(|one| one.skill.name.as_str()).collect();
         assert_eq!(off, ["s001", "s101"]);

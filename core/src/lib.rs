@@ -37,5 +37,6 @@ pub mod spent;
 pub mod step;
 pub mod summing;
 pub mod text;
+pub mod told;
 pub mod view;
 pub mod waiting;

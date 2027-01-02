@@ -137,7 +137,7 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
     let guide = copies.guide();
     let source = c.source.as_deref().map(Path::new);
     let large = source.map(tree::large).unwrap_or_default();
-    let skills = skills_told(app, &copies);
+    let skills = skills_told(app, &c, &copies);
     // The tools are at the start of what the model reads: in a session they stay the same at each turn, else its server
     // reads everything again. What cannot be used now is refused when it is asked for.
     // A reader is asked about the work, nothing else.
@@ -261,9 +261,10 @@ fn run(app: &Fennec, id: &str, prompt: Option<&str>, on: On, silent: bool) -> Re
 
 /// The skills the agent is told of. The user's version of the project, as for its instructions: what the agent writes there
 /// counts once accepted.
-fn skills_told(app: &Fennec, copies: &Copies) -> Vec<Found> {
+fn skills_told(app: &Fennec, c: &Conversation, copies: &Copies) -> Vec<Found> {
     let mut skills = skills::known(&app.config.home, Some(&copies.base()));
-    skills::tell(&mut skills, &app.silenced.read());
+    let project = c.source.as_deref().unwrap_or_default();
+    skills::tell(&mut skills, project, &app.told.read());
     skills
 }
 

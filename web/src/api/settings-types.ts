@@ -81,14 +81,30 @@ export type ModelEdit =
   | { do: "apart"; apart: boolean }
   | ({ do: "refine" } & MindChange);
 
-/** The skills of one place. */
+/** A skill. */
+export interface SkillLine {
+  name: string;
+  what: string;
+  path: string;
+  /** The agent is told of it. */
+  on: boolean;
+  /** Where it is not so, "" when it is so everywhere. */
+  except: string;
+}
+
+/** The skills that can be used in one place, and the other places. */
+export interface SkillsView {
+  places: { project: string; label: string }[];
+  group: SkillGroup;
+}
+
+/** The skills that can be used in one place. */
 export interface SkillGroup {
-  /** The folder of the project, "" for the user's own. */
+  /** The folder of the project, "" for what holds in all of them. */
   project: string;
-  label: string;
   /** How many are on, and what they cost. */
   note: string;
-  skills: { name: string; what: string; path: string; on: boolean }[];
+  skills: SkillLine[];
 }
 
 /** An MCP server, and what it can do. */
