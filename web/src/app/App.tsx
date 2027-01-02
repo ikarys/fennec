@@ -17,6 +17,7 @@ import type { Deed } from "../keys/Palette";
 import { useKeys, write } from "../keys/useKeys";
 import { UsageScreen } from "../profile/UsageScreen";
 import { Home } from "../request/Home";
+import { NewProjectDialog } from "../request/NewProjectDialog";
 import { NewRequestDialog } from "../request/NewRequestDialog";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { SessionTree } from "../tree/SessionTree";
@@ -94,6 +95,7 @@ export function App() {
   const folds = useFolds();
   const [linked, link] = useFlag("linkedPictures");
   const [picking, setPicking] = useState(false);
+  const [making, setMaking] = useState(false);
   const [noting, setNoting] = useState(false);
   const [helping, setHelping] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -250,6 +252,14 @@ export function App() {
       <Hint session={of !== null} onKeys={() => setHelping(true)} />
     </footer>
   );
+  /** Checks a folder, remembers it, and starts a request in it. The caller closes its window after. */
+  const useFolder = async (folder: string): Promise<void> => {
+    // It says what is wrong with this folder, if something is.
+    if (folder !== "") await api.getFiling({ folder, group: "" });
+    if (folder !== "") localStorage.setItem(LAST_FOLDER, folder);
+    // The closing window gives the focus back to its button: the line takes it after.
+    start({ folder, label: folder.split("/").findLast((part) => part !== "") ?? "", group: "" });
+  };
   const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => openScreen("usage")} />;
 
   const hide = (): void => setShell(HIDDEN);
@@ -312,6 +322,7 @@ export function App() {
                 lately={tree?.lately ?? []}
                 onPlace={start}
                 onPick={() => setPicking(true)}
+                onNewProject={() => setMaking(true)}
                 onOpen={openAt}
               />
             )}
@@ -377,12 +388,18 @@ export function App() {
           initial={localStorage.getItem(LAST_FOLDER) ?? ""}
           onClose={() => setPicking(false)}
           onUse={async (folder) => {
-            // It says what is wrong with this folder, if something is.
-            if (folder !== "") await api.getFiling({ folder, group: "" });
-            if (folder !== "") localStorage.setItem(LAST_FOLDER, folder);
-            // The closing window gives the focus back to its button: the line takes it after.
+            await useFolder(folder);
             flushSync(() => setPicking(false));
-            start({ folder, label: folder.split("/").findLast((part) => part !== "") ?? "", group: "" });
+          }}
+        />
+      )}
+      {making && (
+        <NewProjectDialog
+          initial={localStorage.getItem(LAST_FOLDER) ?? ""}
+          onClose={() => setMaking(false)}
+          onUse={async (folder) => {
+            await useFolder(folder);
+            flushSync(() => setMaking(false));
           }}
         />
       )}
