@@ -18,6 +18,9 @@ pub(super) const PICTURES_SENT: usize = 6;
 const PICTURES_DROPPED: usize = 3;
 /// What stands for a picture that is no longer sent.
 const PICTURE_GONE: &str = "[This picture is no longer shown. Read the file again to see it.]";
+/// Goes between a request that was never answered and the next one: joined alone, the model answers both, and lists them.
+const UNANSWERED: &str = "[You gave no answer to what is above: the user stopped it, or it failed. Leave it, unless what \
+                          follows speaks of it. Now the user says:]";
 /// Characters of a token, on the low side: better make room too early than too late.
 const TOKEN: usize = 3;
 /// Tokens of a picture, on the high side.
@@ -31,7 +34,12 @@ pub fn messages(entries: &[Entry], pictures: &Path) -> Vec<Value> {
         .saturating_sub(PICTURES_SENT)
         .next_multiple_of(PICTURES_DROPPED);
     let mut messages = Vec::new();
+    let mut before: Option<&Entry> = None;
     for entry in entries {
+        if let (Some(Entry::Asked { .. }), Entry::Asked { .. }) = (before, entry) {
+            say(&mut messages, UNANSWERED);
+        }
+        before = Some(entry);
         match entry {
             Entry::Asked { text } | Entry::Nudged { text } | Entry::Compacted { text } => {
                 say(&mut messages, text);
@@ -249,9 +257,13 @@ mod tests {
     }
 
     #[test]
-    fn two_requests_in_a_row_are_one_message() {
+    fn a_request_that_was_stopped_is_left_in_one_message_with_the_next() {
+        let content = format!("one\n\n{UNANSWERED}\n\ntwo");
         let sent = messages(&[asked("one"), asked("two")], Path::new("/nowhere"));
-        assert_eq!(sent, [json!({ "role": "user", "content": "one\n\ntwo" })]);
+        assert_eq!(sent, [json!({ "role": "user", "content": content })]);
+        let heard = [answered_with(&["a"], 1), returned("a", None), asked("two")];
+        let sent = messages(&heard, Path::new("/nowhere"));
+        assert_eq!(sent[2]["content"], "two", "heard while it works");
     }
 
     #[test]
