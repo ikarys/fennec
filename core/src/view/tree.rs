@@ -69,7 +69,9 @@ pub struct Branch {
     pub project: Project,
     /// It is kept at the top.
     pub pinned: bool,
-    /// What it takes to remove it.
+    /// The user put it away, and nothing was said since in what shows of it.
+    pub archived: bool,
+    /// What it takes to put it away or to remove it.
     pub leaving: Leaving,
     /// What it holds, groups included.
     pub holds: Holds,
@@ -301,6 +303,8 @@ impl Branch {
         narrowed: bool,
     ) -> Self {
         let holds = Holds::of(&inside);
+        let archived = library.closed_at(&project.key).is_some()
+            && inside.iter().all(|entry| entry.care.archived);
         let mut sessions = inside;
         let mut groups = Vec::new();
         for name in library.groups(&project.key) {
@@ -318,6 +322,7 @@ impl Branch {
         }
         Self {
             pinned: library.pinned(&project.key),
+            archived,
             leaving,
             project,
             holds,
@@ -360,9 +365,10 @@ pub fn projects(conversations: &[Conversation], library: &Library) -> Vec<Projec
     found
 }
 
-/// Whether a session is put away. Something said since brings it back.
+/// Whether a session is put away, alone or with its project. Something said since brings it back.
 pub fn is_archived(c: &Conversation, library: &Library) -> bool {
-    library.archived_at(&c.id).is_some_and(|at| spoke(c) <= at)
+    let away = [library.archived_at(&c.id), library.closed_at(key_of(c))];
+    away.into_iter().flatten().any(|at| spoke(c) <= at)
 }
 
 /// When something was last said in a session.
@@ -563,6 +569,41 @@ mod tests {
             (shown(&none).as_str(), none.empty),
             ("", "Nothing is archived.")
         );
+    }
+
+    #[test]
+    fn a_project_is_put_away_whole_and_comes_back_as_it_was() {
+        let mut library = library();
+        library.archive("old", Some(5.0));
+        library.close("/h/site", Some(5.0));
+        let look = |library: &Library, all: &[Conversation], only| {
+            let search = Search {
+                only,
+                ..Search::default()
+            };
+            let tree = Tree::of(all, library, &search);
+            let found = tree.projects.into_iter();
+            found
+                .map(|one| (one.project.label, one.archived, one.holds.all))
+                .collect::<Vec<_>>()
+        };
+        let line = |label: &str, archived, all| (label.to_owned(), archived, all);
+        let others = [line("Api", false, 1), line("No folder", false, 1)];
+        let away = Some(Only::Archived);
+        assert_eq!(look(&library, &all(), None), others);
+        assert_eq!(look(&library, &all(), away), [line("site", true, 3)]);
+
+        let mut more = all();
+        more[1].say(Role::User, "again", 6.0);
+        let back = line("site", false, 1);
+        assert!(look(&library, &more, None).contains(&back));
+        assert_eq!(look(&library, &more, away), [line("site", true, 2)]);
+
+        library.close("/h/site", None);
+        let whole = line("site", false, 2);
+        assert!(look(&library, &all(), None).contains(&whole));
+        let alone = line("site", false, 1);
+        assert_eq!(look(&library, &all(), away), [alone], "put away before");
     }
 
     #[test]

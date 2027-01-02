@@ -158,6 +158,17 @@ test("a branch is pinned, a group removed, a session started in it", () => {
   expect(does.onNew).toHaveBeenCalledWith({ folder: "/home/me/shop", label: "shop", group: "UI" });
 });
 
+test("a project goes to the archive and back, unless one of its sessions works", () => {
+  const held = { ...makeBranch("zoo", [makeEntry("c_3")]), leaving: { held: "One of its sessions is under way", loss: "" } };
+  const away = { ...makeBranch("old", [makeEntry("c_4")]), archived: true };
+  show(makeTree([makeBranch("shop", [makeEntry("c_1")]), held, away]));
+  fireEvent.click(line("Archive shop"));
+  expect(does.onArrange).toHaveBeenLastCalledWith("projects/archive", { key: "/home/me/shop", on: true });
+  expect(line("Archive zoo").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(line("Take old out of the archive"));
+  expect(does.onArrange).toHaveBeenLastCalledWith("projects/archive", { key: "/home/me/old", on: false });
+});
+
 test("a project is removed once its loss was read, and not while one of its sessions works", async () => {
   const held = { ...makeBranch("zoo", [makeEntry("c_3")]), leaving: { held: "One of its sessions is under way", loss: "" } };
   show(makeTree([makeBranch("shop", [makeEntry("c_1")]), held]));

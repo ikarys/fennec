@@ -202,7 +202,7 @@ export function SessionTree({ tree, folds, current, other, onOpen, onBeside, onN
 
   if (tree.projects.length === 0) return <p className="tree__empty">{tree.empty}</p>;
   return tree.projects.map((branch) => {
-    const { key, folder, label, mark, pinned, leaving, holds, spent, groups, sessions } = branch;
+    const { key, folder, label, mark, pinned, archived, leaving, holds, spent, groups, sessions } = branch;
     const open = tree.narrowed || !folds.has(key);
     return (
       <section key={key} className="tree__project" data-hue={mark.hue} aria-label={label} {...drag.zone(key, "")}>
@@ -230,6 +230,9 @@ export function SessionTree({ tree, folds, current, other, onOpen, onBeside, onN
               on: pinned,
               onPress: () => void onArrange("projects/pin", { key, on: !pinned }),
             },
+            archived
+              ? { icon: "unarchive", label: `Take ${label} out of the archive`, onPress: () => void onArrange("projects/archive", { key, on: false }) }
+              : { icon: "archive", label: `Archive ${label}`, held: leaving.held, onPress: () => void onArrange("projects/archive", { key, on: true }) },
             { icon: "drop", label: `Remove ${label} from Fennec`, removes: true, held: leaving.held, onPress: () => setRemoving(key) },
           ]}
         >

@@ -166,6 +166,7 @@ export const makeBranch = (label: string, sessions: (Entry | Stem)[], group = ""
   label,
   mark: { sign: "cactus", hue: "teal" },
   pinned: false,
+  archived: false,
   leaving: { held: "", loss: "It goes with its sessions." },
   holds: holds(sessions.length + inside.length),
   spent: { counts: [], foot: "" },

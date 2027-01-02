@@ -55,6 +55,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `GET …/ID/servers/N/terminal?key=` | A WebSocket on what that server prints, like the one of the terminal. It starts nothing |
 | `POST /api/projects/place {"key", "beside", "after": bool}` | Puts a project before or after another one, whose pin it takes, or lack of one |
 | `POST /api/projects/pin {"key", "on": bool}` | Keeps a project at the top, or no longer |
+| `POST /api/projects/archive {"key", "on": bool}` | Puts a project away with all its sessions, or takes it back as it was: what was archived in it before stays so. Something said in one of its sessions brings that one back; a new session there, or one taken out of the archive, brings the whole project back. 409 while one of the sessions is under way. In the tree, `archived` says that it is put away |
 | `POST /api/projects/remove {"key"}` | Takes a project out of Fennec: deletes all its sessions, the archived ones too, its groups, its pin and its totals. The folder of the user is not touched. 409 while one of the sessions is under way: nothing goes. In the tree, `leaving` says why it is `held` and what the `loss` is |
 | `POST /api/groups {"project", "name"}` | New group in a project. A name is unique there |
 | `POST /api/groups/rename {"project", "name", "to"}` | Renames a group |

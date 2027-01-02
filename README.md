@@ -357,6 +357,8 @@ Rename a session, archive it or delete it from its line in the tree, or beside i
 - The name you give stays: neither a message nor a plan replaces it.
 - An archived session leaves the tree and no longer calls you. "Archived" and any search still find it. It comes back
   with the button, or by itself as soon as something is said in it.
+- A whole project goes to the archive from its line, and comes back from "Archived" with its place, its pin and its
+  groups. Starting a session in its folder brings it back too.
 - Deleting is final. The question says what goes with the session, files you did not accept included. Your folder is not
   touched.
 

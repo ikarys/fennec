@@ -168,7 +168,9 @@ export interface Insight {
 /** A project and what is under it. */
 export interface Branch extends Project {
   pinned: boolean;
-  /** Why it cannot be removed now, "" when it can, and what goes with it. */
+  /** It was put away, with its sessions. */
+  archived: boolean;
+  /** Why it can be neither put away nor removed now, "" when it can, and what goes with it when it is removed. */
   leaving: { held: string; loss: string };
   holds: Holds;
   spent: Spent;
