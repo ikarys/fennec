@@ -30,5 +30,6 @@ mod review;
 mod rewind;
 mod servers;
 mod settings;
+mod shortcuts;
 mod tasks;
 mod waiting;

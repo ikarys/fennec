@@ -7,6 +7,7 @@ use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use fennec_core::command::{self, Command, Scope, Words};
+use fennec_core::shortcut::Shortcut;
 use fennec_core::view::commands::{REMEMBER, is_own};
 use serde::Deserialize;
 
@@ -55,8 +56,16 @@ pub fn to_remember<'a>(home: &Path, project: Option<&str>, typed: &'a str) -> Op
         .then_some(fact)
 }
 
-/// What the user said, a command replaced by its prompt. What names none stays as it is: a path starts the same way.
+/// What the user said, a command replaced by its prompt. What names none stays as it is: a path starts the same way. What
+/// goes elsewhere than to an agent is refused: where it can go, it was sent already.
 pub fn words(home: &Path, project: Option<impl AsRef<Path>>, typed: &str) -> Result<Words> {
+    if let Some((goes, _)) = Shortcut::of(typed) {
+        let message = format!(
+            "#{} works in a session that is open, sent as a message",
+            goes.name()
+        );
+        return Err(ApiError::invalid(message));
+    }
     let Some(name) = command::called(typed) else {
         return Ok(typed.into());
     };
@@ -275,6 +284,8 @@ mod tests {
             "There is no command /fxi"
         );
         assert_eq!(words("/model qwen").unwrap_err().status, 400);
+        assert_eq!(words("#task later").unwrap_err().status, 400);
+        assert_eq!(words("# Title"), Ok("# Title".into()));
     }
 
     #[test]

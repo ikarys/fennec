@@ -1,4 +1,4 @@
-//! What can be called while a message that starts with `/` is being typed.
+//! What can be called while a message that starts with `/` or `#` is being typed.
 //!
 //! The sign alone shows what is used most, in a few lines. The skills can be many: they have their own list.
 
@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::command::{self, Command, Scope};
 use crate::conversation::{Conversation, Role};
+use crate::shortcut::Shortcut;
 use crate::skill::Skill;
 use crate::view::pick::Pick;
 
@@ -151,6 +152,9 @@ pub fn is_own(name: &str) -> bool {
 impl Menu {
     /// What there is for this line. Nothing for a path or for words.
     pub fn of(typed: &str, around: Around<'_>) -> Self {
+        if let Some(rest) = typed.strip_prefix('#').filter(|_| around.session) {
+            return Self::elsewhere(typed, rest);
+        }
         let Some(rest) = typed.strip_prefix('/') else {
             return Self::default();
         };
@@ -176,6 +180,33 @@ impl Menu {
             Some(_) => Vec::new(),
         };
         Self { picks, command }
+    }
+
+    /// Where a message that starts with `#` can go, `rest` being what follows the sign.
+    fn elsewhere(typed: &str, rest: &str) -> Self {
+        let wanted = rest.to_lowercase();
+        let named = Shortcut::ALL.into_iter();
+        let named = named.filter(|one| one.name().starts_with(&wanted));
+        Self {
+            picks: named
+                .map(|one| Choice {
+                    before: "#".into(),
+                    word: wanted.clone(),
+                    after: one.name()[wanted.len()..].into(),
+                    what: one.what().into(),
+                    from: "",
+                    act: Act::Write {
+                        text: format!("#{} ", one.name()),
+                    },
+                })
+                .collect(),
+            command: Shortcut::of(typed).map(|(goes, _)| Expected {
+                usage: format!("#{} {}", goes.name(), goes.expects()),
+                what: goes.what().into(),
+                path: String::new(),
+                text: String::new(),
+            }),
+        }
     }
 }
 
@@ -229,8 +260,13 @@ fn first(around: Around<'_>) -> Vec<Choice> {
     let others = kept
         .iter()
         .filter(|one| last.iter().all(|other| other.name != one.name));
+    // These two have their sign: `#session` and `#remember`. Typed, they still work.
+    let own: Vec<_> = own(around)
+        .into_iter()
+        .filter(|one| ![NEW, REMEMBER].contains(&one.name))
+        .collect();
     last.iter()
-        .chain(&own(around))
+        .chain(&own)
         .chain(others)
         .map(|one| choice("", one))
         .collect()
@@ -416,19 +452,11 @@ mod tests {
 
     #[test]
     fn a_slash_lists_everything_in_order() {
-        let all = [
-            "/[]model",
-            "/[]new",
-            "/[]compact",
-            "/[]remember",
-            "/[]prefix",
-            "/[]fix",
-            "/[]spike",
-        ];
+        let all = ["/[]model", "/[]compact", "/[]prefix", "/[]fix", "/[]spike"];
         assert_eq!(offered("/"), all);
         let from: Vec<&str> = menu("/").picks.iter().map(|one| one.from).collect();
-        assert_eq!(from[..4], [FENNEC; 4]);
-        assert_eq!(from[4..], ["this project", "yours", "yours"]);
+        assert_eq!(from[..2], [FENNEC; 2]);
+        assert_eq!(from[2..], ["this project", "yours", "yours"]);
     }
 
     #[test]
@@ -539,6 +567,29 @@ mod tests {
     fn named(menu: &Menu) -> Vec<String> {
         let name = |one: &Choice| format!("{}{}{}", one.before, one.word, one.after);
         menu.picks.iter().map(name).collect()
+    }
+
+    #[test]
+    fn a_hash_lists_where_a_message_can_go() {
+        assert_eq!(
+            offered("#"),
+            ["#[]session", "#[]sub", "#[]task", "#[]remember"]
+        );
+        assert_eq!(offered("#S"), ["#[s]ession", "#[s]ub"]);
+        // A sign that is longer than its small letter.
+        assert_eq!(offered("#tas\u{212a}"), ["#[task]"]);
+        let text = "#sub ".into();
+        assert_eq!(menu("#su").picks[0].act, Act::Write { text });
+        let written = menu("#task water the plants");
+        assert_eq!(
+            (written.picks.len(), written.command.unwrap().usage),
+            (0, "#task what to do later".into())
+        );
+        for typed in ["# Title", "#536", "##", "#é", "a #", "#tasks"] {
+            assert_eq!(menu(typed), Menu::default(), "{typed}");
+        }
+        // A new request starts a session already.
+        assert_eq!(Menu::of("#", Around::default()), Menu::default());
     }
 
     #[test]

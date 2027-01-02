@@ -172,9 +172,13 @@ export function useFennec(): Fennec {
 
   const act = async (action: api.Action, body?: object): Promise<boolean> => {
     if (item === null) return false;
+    const still = stay();
     const next = await attempt(() => api.act(item.id, action, body));
-    if (next !== undefined) keep(next);
-    return next !== undefined;
+    if (next === undefined) return false;
+    // What was said can start another session: that one answers.
+    if (next.id === item.id) keep(next);
+    else show(next, still);
+    return true;
   };
 
   /** Shows a conversation that was just made, unless the user is no longer where they asked for it: making it takes time. */

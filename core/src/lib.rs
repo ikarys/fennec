@@ -28,6 +28,7 @@ pub mod reply;
 pub mod report;
 pub mod rewind;
 pub mod servers;
+pub mod shortcut;
 pub mod skill;
 pub mod spent;
 pub mod step;

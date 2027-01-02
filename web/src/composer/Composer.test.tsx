@@ -278,8 +278,10 @@ test("a slash opens the commands of the session, words do not", async () => {
   vi.mocked(api.getCommands).mockClear();
   const { field } = await call("fix", menu);
   expect(api.getCommands).not.toHaveBeenCalled();
+  await act(async () => fireEvent.change(field, { target: { value: "#ta" } }));
+  expect(api.getCommands).toHaveBeenLastCalledWith("#ta", here);
   await act(async () => fireEvent.change(field, { target: { value: "/" } }));
-  expect(api.getCommands).toHaveBeenCalledWith("/", here);
+  expect(api.getCommands).toHaveBeenLastCalledWith("/", here);
   expect(screen.getAllByRole("option")).toHaveLength(3);
   expect(field.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { selected: true }).id);
 });

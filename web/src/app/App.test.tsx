@@ -115,6 +115,19 @@ test("words sent to a session that is still being read are for it", async () => 
   expect(api.createItem).not.toHaveBeenCalled();
 });
 
+test("words that start another session open it, and leave nothing in the line", async () => {
+  window.location.hash = "c_1";
+  vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9", title: "Look" }));
+  vi.mocked(api.getCommands).mockResolvedValue({ picks: [], command: null });
+  await start();
+  const line = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+  fireEvent.change(line(), { target: { value: "#session look" } });
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_9", title: "Look" }));
+  await act(async () => fireEvent.keyDown(line(), { key: "Enter" }));
+  expect([window.location.hash, heading(), line().value]).toEqual(["#c_9", "Look", ""]);
+  expect(localStorage.getItem("draft c_1")).toBeNull();
+});
+
 test("a change of the server is read again, an answer that comes too late is not shown", async () => {
   window.location.hash = "c_1";
   await start();

@@ -461,6 +461,12 @@ impl Conversation {
         self.messages.push(Message::new(role, text, now));
     }
 
+    /// The last thing the user said. What Fennec said since is not what an agent answers.
+    pub fn answered(&mut self) -> Option<&mut Message> {
+        let mut said = self.messages.iter_mut();
+        said.rfind(|message| message.role == Role::User)
+    }
+
     /// A fact the agent proposed to keep, in what it said at this time, and that still waits for the user.
     pub fn offer(&mut self, said_at: f64, text: &str) -> Result<&mut Offered, Refused> {
         let offers = self
@@ -585,7 +591,8 @@ impl Conversation {
                 self.waiting.clear();
                 self.next.clear();
                 self.prepared = None;
-                if self.messages.len() == 1 {
+                let asked = |message: &&Message| message.role == Role::User;
+                if self.messages.iter().filter(asked).count() == 1 {
                     self.entitle(&title);
                 }
                 self.seat_answerer(now);

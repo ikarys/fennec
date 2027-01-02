@@ -165,10 +165,7 @@ fn the_list_follows_where_one_is() {
     let id = place.conversation("~/project");
     let menu = |query: &str| place.get(&format!("/api/commands?{query}")).body;
     let here = menu(&format!("typed=/&id={id}"));
-    assert_eq!(
-        offered(&here),
-        ["/model", "/new", "/compact", "/remember", "/fix"]
-    );
+    assert_eq!(offered(&here), ["/model", "/compact", "/fix"]);
     assert_eq!(
         offered(&menu("typed=/&folder=~/project")),
         ["/model", "/fix"]

@@ -244,6 +244,20 @@ file does not have it. The message keeps what you typed, and shows what the mode
 `argument-hint` are read at the top of the file. Not handled: `$1`, `` !`command` ``, `@file` and folders of commands: the
 text is sent as it is, nothing in it is run. A command that counts on the tools of Claude Code will not find them here.
 
+### Sending it elsewhere
+
+`#` and a name, first in the message, send it somewhere else than to the agent of the session:
+
+| You type | What happens |
+| --- | --- |
+| `#session what to do` | A new session starts with it, on the same folder and with the same model, and opens |
+| `#sub what to do` | The same, filed under this session. It knows nothing of what was said here |
+| `#task what to do` | It is added to the tasks of the project. You stay here, and the agent does not read it, even while it works |
+| `#remember the fact` | It is kept for the next sessions, see below |
+
+What you allowed for this session only is not allowed in the one that starts. Any other word after `#`, a title or `#12`,
+is for the agent.
+
 ### Skills
 
 A skill is a folder with a `SKILL.md`: a way of working for one kind of task, with scripts or models of documents beside
@@ -259,8 +273,7 @@ A command wins over a skill of the same name. The folder of a skill is shown to 
 whole. A skill written for another tool may name tools the agent does not have: it does the same with its own, and
 says what it could not do. A hundred skills at most are told.
 
-"Make it a command", on any of your requests, writes such a file. Fennec has a few of its own, such as `/model`, `/new` and
-`/remember`.
+"Make it a command", on any of your requests, writes such a file. Fennec has a few of its own, such as `/model` and `/compact`.
 
 ### What it remembers
 
@@ -271,8 +284,8 @@ A session starts with what you kept from the others, so that you do not say it a
 - **a subject** you name, such as "images": one line in every session, and the agent reads the rest when it is the subject.
 
 When you settle something that lasts, the agent asks under its answer whether to remember it: keep it, correct it first, or
-not. Nothing is kept without that click, and to ignore it keeps nothing. `/remember the fact` writes one yourself, for
-this project, or `/remember images: the fact` for a subject that exists. It counts from the next session on: the one that runs keeps
+not. Nothing is kept without that click, and to ignore it keeps nothing. `#remember the fact` writes one yourself, for
+this project, or `#remember images: the fact` for a subject that exists. `/remember` does the same. It counts from the next session on: the one that runs keeps
 what it was told at its start.
 
 To start from what you have said already, tick old sessions in **Settings > Sessions**: "Find what to keep" opens a
