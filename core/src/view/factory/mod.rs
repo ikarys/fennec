@@ -18,7 +18,7 @@ use crate::library::Library;
 use crate::mind::Known;
 use crate::text::plural;
 use crate::view::canvas::Face;
-use crate::view::entry::{NO_FOLDER, Project};
+use crate::view::entry::{NO_FOLDER, Project, key_of};
 pub use crate::view::factory::board::free;
 use crate::view::factory::board::{Floor, Sheet, Shelf, waits};
 use crate::view::factory::kanban::Kanban;
@@ -242,7 +242,7 @@ impl<'a> Factory<'a> {
             agent: agent.map(|agent| AgentSheet::of(agent, team, &folders, known)),
             flow: flow.map(|flow| FlowSheet::of(flow, team)),
             task: task.map(|todo| floor.sheet(todo)),
-            give: give(team, agent, flow, &folders),
+            give: give(team, agent, flow, &folders, last_used(all)),
         }
     }
 }
@@ -372,8 +372,21 @@ fn folders(
     folders
 }
 
-/// Who can be given work, and where.
-fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[Project]) -> Give {
+/// The folder something happened in last.
+fn last_used(all: &[Conversation]) -> Option<&str> {
+    let placed = all.iter().filter(|c| c.source.is_some());
+    let last = placed.max_by(|one, other| one.updated.total_cmp(&other.updated));
+    last.map(key_of)
+}
+
+/// Who can be given work, and where. The folder that comes first is the one of the agent, else the `last` used.
+fn give(
+    team: &Team,
+    agent: Option<&Agent>,
+    flow: Option<&Workflow>,
+    folders: &[Project],
+    last: Option<&str>,
+) -> Give {
     let then = |works: String, commits: bool| {
         if team.halted {
             "Everything is paused: it waits in line until you resume.".into()
@@ -444,9 +457,10 @@ fn give(team: &Team, agent: Option<&Agent>, flow: Option<&Workflow>, folders: &[
         face: None,
     });
     let to: Vec<Target> = anyone.chain(mates).chain(flows).collect();
-    let likely = agent.and_then(|agent| agent.projects.first());
+    let own = agent.and_then(|agent| agent.projects.first());
+    let likely = own.map(String::as_str).or(last);
     let mut projects = folders.to_vec();
-    projects.sort_by_key(|project| Some(&project.key) != likely);
+    projects.sort_by_key(|project| Some(project.key.as_str()) != likely);
     projects.push(Project::of(None));
     Give {
         hint: name.map_or(
@@ -562,6 +576,22 @@ mod tests {
             ("At rest", "02:00", "1 for you", "1 in line")
         );
         assert_eq!(view.flows[1].label, "2 steps");
+    }
+
+    #[test]
+    fn work_goes_by_default_where_something_happened_last() {
+        let (team, _) = scene();
+        let placed = |folder: &str, at: f64| {
+            let mut c = Conversation::new(folder.into(), Some(folder.into()), 0.0);
+            c.updated = at;
+            c
+        };
+        let mut nowhere = Conversation::new("n".into(), None, 0.0);
+        nowhere.updated = 9.0;
+        let all = [placed("/a", 1.0), placed("/b", 3.0), nowhere];
+        let backlog = Backlog::default();
+        let view = view(&team, &backlog, &all, &Look::default());
+        assert_eq!(view.give.projects[0].key, "/b");
     }
 
     #[test]
