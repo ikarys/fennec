@@ -14,7 +14,7 @@ export interface NowProps {
 }
 
 /** What stands now: what another session prepared, the plan, the work, or its result. */
-export function Now({ item: { prepared, sheet, live, crew, filing }, act }: NowProps) {
+export function Now({ item: { prepared, sheet, live, crew, job, filing }, act }: NowProps) {
   if (prepared !== null) return <PreparedSheet prepared={prepared} act={act} />;
   switch (sheet?.kind) {
     case undefined:
@@ -36,7 +36,7 @@ export function Now({ item: { prepared, sheet, live, crew, filing }, act }: NowP
         />
       );
     case "work":
-      return <WorkSheet sheet={sheet} live={live} />;
+      return <WorkSheet sheet={sheet} team={job !== null} live={live} />;
     case "report": {
       const { heading: q, options, picture } = sheet.report;
       const { board } = sheet;
@@ -44,7 +44,7 @@ export function Now({ item: { prepared, sheet, live, crew, filing }, act }: NowP
         <>
           {board !== null && <ResultBoard board={board} onVerdict={(verdict) => act("verdict", verdict)} />}
           {/* A board that asks says already why it stands there. */}
-          {(board === null || board.asks === "") && <ReportSheet sheet={sheet} />}
+          {(board === null || board.asks === "") && <ReportSheet sheet={sheet} team={job !== null} />}
           {board === null && options.length > 0 && (
             <QuestionsCard
               key={q}

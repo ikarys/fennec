@@ -6,16 +6,19 @@ import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/Icon";
 import { Markdown } from "../ui/Markdown";
 import { took } from "../ui/text";
+import { Agreed } from "./PlanParts";
 import { TaskList, Track } from "./Tasks";
 import "./sheets.css";
 
 /** Props for {@link ReportSheet}. */
 export interface ReportSheetProps {
   sheet: Extract<Sheet, { kind: "report" }>;
+  /** A team did it. */
+  team: boolean;
 }
 
 /** The result of a work: what it gives, what proves it, what was lost or chosen on the way. */
-export function ReportSheet({ sheet: { progress, report, started, ended } }: ReportSheetProps) {
+export function ReportSheet({ sheet: { frame, progress, report, started, ended }, team }: ReportSheetProps) {
   return (
     // The card below asks the question itself when it comes with answers.
     <Card icon={report.went_wrong ? "alert" : "tasks"} title={report.options.length === 0 ? report.heading : "So far"}>
@@ -34,6 +37,7 @@ export function ReportSheet({ sheet: { progress, report, started, ended } }: Rep
           </Fold>
         )}
         <Choices report={report} />
+        <Agreed frame={frame} team={team} />
       </div>
     </Card>
   );

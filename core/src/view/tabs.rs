@@ -95,8 +95,11 @@ fn now(c: &Conversation, sheet: Option<&Sheet<'_>>) -> Option<&'static str> {
     }
 }
 
-/// Whether the user spoke again after a finished work: its report is history, not a decision.
+/// Whether the user decided, or spoke again after a finished work: its report is history, not a decision.
 fn talked_past(c: &Conversation) -> bool {
+    if c.phase == Phase::Chat && c.report.is_some() {
+        return true;
+    }
     let ended = c
         .report
         .as_ref()
@@ -151,7 +154,7 @@ mod tests {
     #[test]
     fn what_waits_for_the_user_opens_first() {
         for (phase, tabs) in [
-            (Phase::Chat, "[Chat]"),
+            (Phase::Chat, "[Chat] Result Tasks1"),
             (Phase::Framing, "[Chat]"),
             (Phase::Questions, "Chat [Questions]"),
             (Phase::Ready, "Chat [Plan]"),
@@ -192,7 +195,7 @@ mod tests {
     fn a_question_of_the_talk_is_read_with_what_was_said() {
         let mut c = conversation(Phase::Chat);
         c.asked.push(Question::default());
-        assert_eq!(drawn(&c, 0), "[Chat]");
+        assert_eq!(drawn(&c, 0), "[Chat] Result Tasks1");
         let corrected = Conversation {
             busy: true,
             ..conversation(Phase::Questions)

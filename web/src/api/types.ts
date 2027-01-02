@@ -390,8 +390,8 @@ export interface Report {
 /** What stands now and what is asked of the user. */
 export type Sheet =
   | { kind: "plan"; frame: Frame; proves_nothing: boolean }
-  | { kind: "work"; progress: Progress; now: { title: string; gives: string; step: string }; started: number }
-  | { kind: "report"; progress: Progress; board: Board | null; report: Report; started: number; ended: number };
+  | { kind: "work"; frame: Frame; progress: Progress; now: { title: string; gives: string; step: string }; started: number }
+  | { kind: "report"; frame: Frame; progress: Progress; board: Board | null; report: Report; started: number; ended: number };
 
 /** Something to do with a message. */
 export interface Offer {
