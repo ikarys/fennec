@@ -437,6 +437,14 @@ impl Conversation {
         }
     }
 
+    /// The agent names it in its first answer, better than its first words do.
+    pub fn named_by_agent(&mut self, title: &str) {
+        let answered = self.messages.iter().any(|said| said.role == Role::Agent);
+        if !title.is_empty() && !answered && !self.is_work() {
+            self.entitle(title);
+        }
+    }
+
     /// Gives it what another session prepared. It waits for the user to start it.
     pub fn prepare(&mut self, prepared: Prepared) {
         self.title.clone_from(&prepared.title);

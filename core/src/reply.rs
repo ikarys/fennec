@@ -5,6 +5,7 @@ use std::ops::Range;
 use serde_json::{Map, Value};
 
 use crate::memory::Offered;
+use crate::text::shorten;
 
 /// What a model answers instead of starting big work: it wants to be asked for a plan.
 pub const HANDOFF: &str = "[[HANDOFF]]";
@@ -14,8 +15,15 @@ const NEXT: &str = "[[NEXT:";
 /// Longest next message worth offering: it has to be read at a glance.
 const NEXT_WIDTH: usize = 140;
 
+/// What opens the name a model gives the session, at the end of its first answer.
+const TITLE: &str = "[[TITLE:";
+/// Longest name: it has to hold on a line of the tree.
+const TITLE_WIDTH: usize = 60;
+
 /// What opens a fact a model proposes to keep for the next sessions.
 const KEEP: &str = "[[KEEP";
+/// Everything that is written in an answer for Fennec, and not for the user.
+const MARKS: [&str; 4] = [HANDOFF, NEXT, TITLE, KEEP];
 /// The most facts taken from one answer.
 const MOST_KEPT: usize = 12;
 
@@ -58,15 +66,29 @@ pub fn around(text: &str) -> String {
 
 /// Tells an answer from the next message it ends with, "" when there is none worth offering.
 pub fn next_step(text: &str) -> (String, String) {
-    let Some(start) = text.rfind(NEXT) else {
-        return (text.to_owned(), String::new());
+    let (said, next) = cut_out(text, NEXT);
+    (said, offered(next))
+}
+
+/// Tells an answer from the name it gives the session, "" when it gives none.
+pub fn name(text: &str) -> (String, String) {
+    let (said, name) = cut_out(text, TITLE);
+    let name = offered(name);
+    (said, shorten(name.trim_end_matches('.'), TITLE_WIDTH))
+}
+
+/// Takes the last thing this mark opens out of a text. "" when there is none.
+fn cut_out<'a>(text: &'a str, mark: &str) -> (String, &'a str) {
+    let Some(start) = text.rfind(mark) else {
+        return (text.to_owned(), "");
     };
-    let after = &text[start + NEXT.len()..];
+    let after = &text[start + mark.len()..];
     // It sometimes forgets to close it: the line then ends it.
     let end = after.find("]]").or_else(|| after.find('\n'));
-    let next = offered(&after[..end.unwrap_or(after.len())]);
+    let inside = &after[..end.unwrap_or(after.len())];
     let rest = end.map_or("", |end| after[end..].trim_start_matches("]]"));
-    (format!("{}{rest}", &text[..start]).trim().to_owned(), next)
+    let said = format!("{}{rest}", &text[..start]);
+    (said.trim().to_owned(), inside)
 }
 
 /// Tells an answer from the facts it proposes to keep for the next sessions.
@@ -90,9 +112,7 @@ pub fn to_keep(text: &str) -> (String, Vec<Offered>) {
 /// The part of an answer still being written that is for the user. It stops before what is written for Fennec, even when
 /// only its beginning has come.
 pub fn showable(text: &str) -> &str {
-    let marks = [HANDOFF, NEXT, KEEP]
-        .into_iter()
-        .filter_map(|mark| text.find(mark));
+    let marks = MARKS.into_iter().filter_map(|mark| text.find(mark));
     let end = marks.chain(for_us(text)).min().unwrap_or(text.len());
     let text = &text[..end];
     let begun = |mark: &str| {
@@ -101,10 +121,7 @@ pub fn showable(text: &str) -> &str {
             .into_iter()
             .find(|size| text.ends_with(&mark[..*size]))
     };
-    let held = [HANDOFF, NEXT, KEEP, JSON]
-        .into_iter()
-        .filter_map(begun)
-        .max();
+    let held = MARKS.into_iter().chain([JSON]).filter_map(begun).max();
     text[..text.len() - held.unwrap_or_default()].trim()
 }
 
@@ -274,9 +291,20 @@ mod tests {
     }
 
     #[test]
+    fn the_name_of_the_session_is_told_from_the_answer() {
+        let (said, title) = name("Done.\n[[TITLE: Total  of the shop.]]\n[[NEXT: test it]]");
+        assert_eq!(title, "Total of the shop");
+        assert_eq!(next_step(&said), ("Done.".into(), "test it".into()));
+        assert_eq!(name("Done."), ("Done.".into(), String::new()));
+        let (_, long) = name(&format!("[[TITLE: {}]]", "word ".repeat(20)));
+        assert!(long.chars().count() <= TITLE_WIDTH);
+    }
+
+    #[test]
     fn what_is_written_for_fennec_is_never_shown_even_half_arrived() {
         let answers = [
             "Done.\n[[NEXT: test it]]",
+            "Done.\n[[TITLE: A test]]",
             "Done.\n[[HANDOFF]]",
             "Done.\n```json\n{\"questions\": []}\n```",
             "Done.\n{\"goal\": \"g\"}",

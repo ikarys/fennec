@@ -5,6 +5,28 @@ use serde_json::{Value, json};
 use super::place::{Place, log, plan};
 
 #[test]
+fn the_first_answer_names_the_session_until_the_user_does() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("Hello.\n\n[[TITLE: Total of the shop]]");
+    let c = place.talk(&id, "look at `total.py`, it is wrong");
+    assert_eq!(
+        (log(&c)[1], &c["title"]),
+        ("Hello.", &json!("Total of the shop"))
+    );
+    place.says("Again.\n\n[[TITLE: Something else]]");
+    let c = place.talk(&id, "and?");
+    assert_eq!(
+        (log(&c)[3], &c["title"]),
+        ("Again.", &json!("Total of the shop"))
+    );
+    let plain = place.conversation("~/project");
+    place.says("Hello.");
+    let c = place.talk(&plain, "look at `total.py`");
+    assert_eq!(c["title"], "look at total.py");
+}
+
+#[test]
 fn an_answer_keeps_its_session_and_what_it_made_waits() {
     let place = Place::new();
     let id = place.conversation("~/project");

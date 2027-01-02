@@ -155,6 +155,8 @@ fn answer(app: &Arc<Fennec>, id: &str, text: &str, planned: bool) -> Result<()> 
             }
             Ok(said) => {
                 c.debriefed();
+                let (said, title) = reply::name(&said);
+                c.named_by_agent(&title);
                 let (said, mut keeps) = reply::to_keep(&said);
                 let known = app.memory.read();
                 // The factory works without the user, and what is kept is not proposed again.
