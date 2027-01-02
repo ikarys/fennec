@@ -75,10 +75,11 @@ impl Entry {
     /// The line of a conversation. `archived` when the user put it away.
     pub(super) fn of(c: &Conversation, archived: bool) -> Self {
         let standing = Standing::of(c);
-        let question = c
-            .report
-            .as_ref()
-            .map(|report| report.question.as_str())
+        let asked = c.questions().first().map(|question| question.q.as_str());
+        let plan = c.frame.as_ref().filter(|_| c.phase == Phase::Ready);
+        let question = asked
+            .or(plan.map(|frame| frame.goal.as_str()))
+            .or(c.report.as_ref().map(|report| report.question.as_str()))
             .unwrap_or_default();
         let files = if c.undecided() {
             plural(c.pending.len(), "file") + " to decide"
@@ -99,7 +100,8 @@ impl Entry {
             id: c.id.clone(),
             title: c.title.clone(),
             hint: match standing.bucket {
-                Bucket::Needs if !question.is_empty() => question.into(),
+                // Plain words on a line: the page writes no code there.
+                Bucket::Needs if !question.is_empty() => question.replace('`', ""),
                 Bucket::Needs => files.clone(),
                 _ => String::new(),
             },
@@ -144,7 +146,7 @@ pub fn key_of(c: &Conversation) -> &str {
 mod tests {
     use super::*;
     use crate::changes::{Change, ChangeKind};
-    use crate::plan::{Frame, Task, TaskStatus};
+    use crate::plan::{Frame, Question, Task, TaskStatus};
     use crate::report::Report;
 
     #[test]
@@ -178,6 +180,17 @@ mod tests {
             ..Report::default()
         });
         assert_eq!(Entry::of(&c, false).hint, "which?");
+        c.phase = Phase::Ready;
+        c.frame = Some(Frame {
+            goal: "A `shop`".into(),
+            ..Frame::default()
+        });
+        assert_eq!(Entry::of(&c, false).hint, "A shop");
+        c.asked = vec![Question {
+            q: "which colour?".into(),
+            ..Question::default()
+        }];
+        assert_eq!(Entry::of(&c, false).hint, "which colour?");
         c.busy = true;
         assert_eq!(Entry::of(&c, false).hint, "");
     }

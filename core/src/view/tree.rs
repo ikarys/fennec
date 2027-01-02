@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::conversation::Conversation;
+use crate::conversation::{Conversation, Phase};
 use crate::library::Library;
 use crate::spent::Totals;
 use crate::view::care::Leaving;
@@ -202,7 +202,12 @@ impl Tree {
             .iter()
             .filter(|(_, entry)| entry.standing.bucket == Bucket::Needs)
             .collect();
-        waiting.sort_by_key(|(c, entry)| (urgency(c.phase), Reverse(entry.updated)));
+        // A question holds the work up, whenever it was asked.
+        let rank = |c: &Conversation| match c.questions() {
+            [] => urgency(c.phase),
+            _ => urgency(c.phase).min(urgency(Phase::Questions)),
+        };
+        waiting.sort_by_key(|(c, entry)| (rank(c), Reverse(entry.updated)));
         let mut lately: Vec<_> = all
             .iter()
             .filter(|(_, entry)| entry.standing.bucket != Bucket::Needs)
@@ -326,7 +331,8 @@ pub fn spoke(c: &Conversation) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conversation::{Phase, Role};
+    use crate::conversation::Role;
+    use crate::plan::Question;
     use crate::view::search::Only;
 
     fn session(id: &str, source: Option<&str>, phase: Phase, at: f64) -> Conversation {
@@ -346,6 +352,15 @@ mod tests {
             session("stuck", Some("/h/Api"), Phase::Blocked, 1.0),
             session("work", None, Phase::Working, 1.0),
         ]
+    }
+
+    #[test]
+    fn a_question_comes_before_a_plan_wherever_it_was_asked() {
+        let mut all = all();
+        all[0].asked = vec![Question::default()];
+        let tree = Tree::of(&all, &Library::default(), &Search::default());
+        let waiting: Vec<_> = tree.waiting.iter().map(|one| one.id.as_str()).collect();
+        assert_eq!(waiting, ["stuck", "old", "plan"]);
     }
 
     fn library() -> Library {

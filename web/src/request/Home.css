@@ -85,7 +85,7 @@
 
 /* One column of names, whatever the list. */
 .home button > b {
-  flex: 0 1 260px;
+  flex: 0 1 min(260px, 36%);
   min-width: 0;
   overflow: hidden;
   font-weight: 600;
