@@ -18,6 +18,7 @@ const KEYS = [
   ["v", "Split view: the preview or the files beside the chat"],
   ["g a c s h", "Go, Put in my folder, Commit, Stop, Hand over: the key selects the button, Enter confirms"],
   ["1 2 3", "Pick a ready answer, Enter submits"],
+  ["y", "Pick the advised answer of every question left"],
   ["d", "Discard, after asking"],
   ["alt ↑ ↓", "On a project: move it. A session changes group from the list under its title"],
   ["?", "This list"],

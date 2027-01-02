@@ -438,6 +438,7 @@ When you are not writing. A key that changes something only selects its button: 
 | `Delete` in the preview | Delete the file you look at, after asking. The bin on a line of the list does it for any file |
 | `Ctrl K` | From anywhere: goes to a session, by its name or a word said in it, or to a screen |
 | `/`, `i` | Write in the line; `Esc` comes back to the keys |
+| `y` | Picks the advised answer of every question left. Nothing goes before you submit |
 | `Tab` | In an empty line, takes the next step the agent proposes, to change or send |
 | `n` | New request, in the folder of the open session |
 | `q` | Quick note: a task for later, in the project of the open session. `Alt Q` while you write |

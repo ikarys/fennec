@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Question } from "../api/types";
 import { Button } from "../ui/Button";
@@ -22,8 +22,17 @@ export interface QuestionsCardProps {
 export function QuestionsCard({ questions, onSubmit, onCancel }: QuestionsCardProps) {
   const [answers, setAnswers] = useState(() => questions.map(() => ""));
   const address = useFileAddress();
+  const form = useRef<HTMLFormElement>(null);
   const ready = answers.every((answer) => answer.trim() !== "");
   const answer = (at: number, text: string): void => setAnswers(answers.map((old, n) => (n === at ? text : old)));
+  /** Questions left with an answer that the agent advises. */
+  const advised = questions.filter(({ options }, at) => options.length > 0 && answers[at]?.trim() === "").length;
+  /** Only picks: what goes is still read, and sent by the user. */
+  const advise = (): void => {
+    setAnswers(answers.map((old, at) => (old.trim() === "" ? (questions[at]?.options[0]?.label ?? "") : old)));
+    // Its button goes: from the first answer, Enter submits.
+    form.current?.querySelector("input")?.focus();
+  };
   const submit = async (): Promise<void> => {
     if (ready) await onSubmit(answers.map((text) => text.trim()));
   };
@@ -32,7 +41,7 @@ export function QuestionsCard({ questions, onSubmit, onCancel }: QuestionsCardPr
     void submit();
   };
   return (
-    <form onSubmit={enter}>
+    <form ref={form} onSubmit={enter}>
       {questions.map(
         ({ picture, tag, q }) => picture !== "" && <Picture key={q} url={address(picture)} caption={tag || q} />,
       )}
@@ -46,6 +55,13 @@ export function QuestionsCard({ questions, onSubmit, onCancel }: QuestionsCardPr
               <Icon name="check" />
               Submit
             </Button>
+            {/* One question: its first answer is one press away already. */}
+            {questions.length > 1 && advised > 0 && (
+              <Button kind="plain" hot="y" title="For the questions you left" onPress={advise}>
+                <Icon name="proof" />
+                Pick the advised
+              </Button>
+            )}
             {onCancel !== undefined && (
               <Button kind="danger" hot="x" arm onPress={onCancel}>
                 <Icon name="close" />
