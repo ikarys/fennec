@@ -194,7 +194,7 @@ export const makeFace = (id: string, name: string, role = ""): Face => ({ id, na
 export const makeFactory = (changes: Partial<Factory> = {}): Factory => ({
   halted: false,
   at_once: [1, 2].map((works) => ({ value: `${works}`, label: `${works} at a time`, on: works === 1, off_limits: false })),
-  status: "The team is at rest",
+  status: "Team is ready",
   you: 0,
   blank: false,
   agents: [{ face: makeFace("a1", "Sam", "Developer"), tone: "calm", paused: false, label: "At rest" }],

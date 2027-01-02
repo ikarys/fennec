@@ -278,7 +278,7 @@ fn status(team: &Team, works: &[&Conversation]) -> String {
     let halted = team.halted.then(|| "Paused".to_owned());
     let parts: Vec<String> = [halted, doing(works), line].into_iter().flatten().collect();
     if parts.is_empty() {
-        "The team is at rest".into()
+        "Team is ready".into()
     } else {
         parts.join(", ")
     }
@@ -685,7 +685,7 @@ mod tests {
         assert_eq!(everyone.give.to[0].kind, Kind::Later);
         assert_eq!(everyone.give.to[1].id, SESSION);
         assert_eq!(everyone.give.to[1].kind, Kind::Session);
-        assert_eq!(everyone.status, "The team is at rest");
+        assert_eq!(everyone.status, "Team is ready");
         let said = |give: &Give, at: usize| (give.to[at].act.clone(), give.to[at].then.clone());
         let (act, then) = said(&everyone.give, 0);
         assert!(act == "Add task" && then.contains("Nothing starts"));
