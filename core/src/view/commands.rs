@@ -48,6 +48,8 @@ pub struct Menu {
     pub picks: Vec<Choice>,
     /// The command whose name is written in full.
     pub command: Option<Expected>,
+    /// The first word of the line, sign included, when it is more than words for the agent. "" otherwise.
+    pub called: String,
 }
 
 /// A line of the list. Its name comes in three parts, to show the one that was typed.
@@ -154,13 +156,23 @@ pub fn is_own(name: &str) -> bool {
 impl Menu {
     /// What there is for this line. Nothing for a path or for words.
     pub fn of(typed: &str, around: Around<'_>) -> Self {
+        let menu = Self::listed(typed, around);
+        let ours = |name| own(around).iter().any(|one| one.name == name);
+        let known = menu.command.is_some() || command::called(typed).is_some_and(ours);
+        let first = typed.split(char::is_whitespace).next();
+        let called = first.filter(|_| known).unwrap_or_default().into();
+        Self { called, ..menu }
+    }
+
+    /// The same, before its first word is looked at.
+    fn listed(typed: &str, around: Around<'_>) -> Self {
         if let Some(rest) = typed.strip_prefix('#').filter(|_| around.session) {
             return Self::elsewhere(typed, rest);
         }
         if let Some(command) = ran::command(typed) {
             return Self {
-                picks: Vec::new(),
                 command: Some(Expected::of_run(command)),
+                ..Self::default()
             };
         }
         let Some(rest) = typed.strip_prefix('/') else {
@@ -187,7 +199,11 @@ impl Menu {
             Some((MODEL, asked)) if command.is_none() => models(asked, around.models),
             Some(_) => Vec::new(),
         };
-        Self { picks, command }
+        Self {
+            picks,
+            command,
+            ..Self::default()
+        }
     }
 
     /// Where a message that starts with `#` can go, `rest` being what follows the sign.
@@ -214,6 +230,7 @@ impl Menu {
                 path: String::new(),
                 text: String::new(),
             }),
+            ..Self::default()
         }
     }
 }
@@ -522,6 +539,31 @@ mod tests {
             );
         }
         assert_eq!(menu("/fix the total").picks, []);
+    }
+
+    #[test]
+    fn the_first_word_is_told_once_it_is_more_than_words() {
+        for (typed, called) in [
+            ("/fix the total", "/fix"),
+            ("/compact", "/compact"),
+            ("/model gli", "/model"),
+            ("#session hello", "#session"),
+            ("#task\nhello", "#task"),
+            ("!ls -l", "!ls"),
+            ("! ls", "!"),
+            ("/fi", ""),
+            ("/fixes it", ""),
+            ("/etc/hosts is wrong", ""),
+            ("#sess", ""),
+            ("#536 is done", ""),
+            ("# Title", ""),
+            ("![a](b.png)", ""),
+            ("hello", ""),
+        ] {
+            assert_eq!(menu(typed).called, called, "{typed}");
+        }
+        let nowhere = Menu::of("/compact", Around::default());
+        assert_eq!(nowhere.called, "", "there is no session to sum up");
     }
 
     #[test]

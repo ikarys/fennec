@@ -4,7 +4,7 @@ import { getCommands } from "../api/client";
 import type { Here } from "../api/client";
 import type { CommandAct, CommandChoice, CommandMenu, ExpectedCommand } from "../api/types";
 
-const NOTHING: CommandMenu = { picks: [], command: null };
+const NOTHING: CommandMenu = { picks: [], command: null, called: "" };
 
 /** The commands over the line. */
 export interface Commands {

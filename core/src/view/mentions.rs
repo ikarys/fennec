@@ -32,7 +32,7 @@ pub fn mentions<'a>(
         picks: picks
             .map(|(_, old, _, _, path)| choice(&wanted, path, !old))
             .collect(),
-        command: None,
+        ..Menu::default()
     }
 }
 

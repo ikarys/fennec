@@ -117,7 +117,7 @@ test("words sent to a session that is still being read are for it", async () => 
 
 test("a command that wants a password opens the terminal where it waits", async () => {
   window.location.hash = "c_1";
-  vi.mocked(api.getCommands).mockResolvedValue({ picks: [], command: null });
+  vi.mocked(api.getCommands).mockResolvedValue({ picks: [], command: null, called: "" });
   const ran = { output: "", place: "On your machine, in ~/shop", end: "in the terminal: the agent does not see it", failed: false, terminal: true };
   const said = { role: "system", by: null, text: "sudo ls", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, detail: "", summed: false, note: "", offers: [], keeps: [], ran } as const;
   await start();
@@ -137,7 +137,7 @@ test("a command that wants a password opens the terminal where it waits", async 
 test("words that start another session open it, and leave nothing in the line", async () => {
   window.location.hash = "c_1";
   vi.mocked(api.act).mockResolvedValue(makeItem({ id: "c_9", title: "Look" }));
-  vi.mocked(api.getCommands).mockResolvedValue({ picks: [], command: null });
+  vi.mocked(api.getCommands).mockResolvedValue({ picks: [], command: null, called: "" });
   await start();
   const line = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   fireEvent.change(line(), { target: { value: "#session look" } });

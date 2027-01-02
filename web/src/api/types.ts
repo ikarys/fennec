@@ -664,6 +664,8 @@ export interface CommandMenu {
   picks: CommandChoice[];
   /** The command whose name is written in full. */
   command: ExpectedCommand | null;
+  /** The first word of the line when it is more than words for the agent, "" otherwise. */
+  called: string;
 }
 
 /** A command to keep. */

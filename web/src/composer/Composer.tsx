@@ -7,6 +7,7 @@ import { stay } from "../app/useAddress";
 import { calling } from "../commands/calling";
 import { CommandList, optionOf } from "../commands/CommandList";
 import { Expects } from "../commands/Expects";
+import { useCalled } from "../commands/useCalled";
 import { useCommands } from "../commands/useCommands";
 import { ContextLine } from "../context/ContextLine";
 import { HandedFiles } from "../files/HandedFiles";
@@ -158,6 +159,7 @@ export function Composer(props: ComposerProps) {
     if (picked.do === "new") onNew();
     if (picked.do === "compact") void onCompact();
   });
+  const first = useCalled(text, here);
   const list = `${id}-commands`;
   const offers = text === "" && files.length === 0 && (state.next !== "" || state.next_files.length > 0);
   const unsaid = state.wants_words && text.trim() === "";
@@ -216,6 +218,7 @@ export function Composer(props: ComposerProps) {
           label="Message"
           placeholder={state.next || state.placeholder}
           text={text}
+          called={first}
           onText={(typed, at) => {
             setText(() => typed);
             setCaret({ text: typed, at });
