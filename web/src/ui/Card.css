@@ -78,8 +78,8 @@
   max-width: none;
 }
 
-/* Against the edge of the part it is in, whatever its padding. */
-.card--wide > .card__foot {
+/* A decision that waits stays in sight, against the edge of the part it is in, whatever its padding. */
+:is(.card--wide, .card--calls) > .card__foot {
   position: sticky;
   bottom: -24px;
   z-index: 1;

@@ -18,7 +18,7 @@ export interface LeafProps {
   children?: ReactNode;
 }
 
-/** One session, on one line, and what was found in it under. Its drawing says its state, its colour repeats it. */
+/** One session, on one line; under it, what was found there, else what it waits for. Its drawing says its state, its colour repeats it. */
 export function Leaf({ entry, current, serves, onOpen, handle, children }: LeafProps) {
   const { found } = entry;
   const { bucket, tone, sign, label } = entry.standing;
@@ -40,12 +40,14 @@ export function Leaf({ entry, current, serves, onOpen, handle, children }: LeafP
       {entry.care.archived && <Icon name="archive" label="Archived" />}
       {children}
       <small>{tone === "new" ? "new" : (bucket === "running" && entry.count) || age(entry.updated)}</small>
-      {found !== null && (
-        <span className="leaf__found">
+      {found !== null ? (
+        <span className="leaf__more">
           {found.before}
           <mark>{found.word}</mark>
           {found.after}
         </span>
+      ) : (
+        entry.hint !== "" && <span className="leaf__more">{entry.hint}</span>
       )}
     </button>
   );

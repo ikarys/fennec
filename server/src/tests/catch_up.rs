@@ -63,7 +63,10 @@ fn a_file_changed_on_both_sides_is_committed_with_both_changes() {
     let id = begun(&place);
     mine(&place, "1\n2\n3\n4\nuser\n");
     let card = place.show(&id)["approval"].clone();
-    assert_eq!(card["behind"], "You changed one of these files meanwhile.");
+    assert_eq!(
+        card["behind"],
+        "One of these files changed in your folder meanwhile."
+    );
     assert_eq!(commit(&place, &id).status, 409);
     let c = catch_up(&place, &id);
     assert_eq!(c["approval"]["behind"], "");

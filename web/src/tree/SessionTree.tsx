@@ -96,7 +96,7 @@ export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, on
       </div>
     );
   };
-  const stems = (project: string, group: string, sessions: Stem[]) =>
+  const stemsOf = (project: string, group: string, sessions: Stem[]) =>
     sessions.map((stem) => {
       const { id, title, under, holds } = stem;
       const heads = under.length > 0;
@@ -125,6 +125,28 @@ export function SessionTree({ tree, folds, current, onOpen, onNew, onArrange, on
         </li>
       );
     });
+  /** The sessions of a branch. The old ones are folded under the others, but for the open one. */
+  const stems = (project: string, group: string, sessions: Stem[]) => {
+    const old = sessions.filter(({ older }) => older);
+    // The other way round: these start folded, and what is kept is that they were opened.
+    const path = `${project}\n${group}\nolder`;
+    const open = folds.has(path);
+    const isHere = ({ id, under }: Stem): boolean => [id, ...under.map((entry) => entry.id)].some((one) => one === current);
+    return (
+      <>
+        {stemsOf(project, group, sessions.filter(({ older }) => !older))}
+        {old.length > 0 && (
+          <li>
+            <button type="button" className="tree__older" aria-expanded={open} onClick={() => folds.fold(path)}>
+              <Icon name="chevron" />
+              {old.length} older
+            </button>
+          </li>
+        )}
+        {stemsOf(project, group, open ? old : old.filter(isHere))}
+      </>
+    );
+  };
   const nameField = (project: string, was: string) => (
     <div className="tree__naming">
       <NameField

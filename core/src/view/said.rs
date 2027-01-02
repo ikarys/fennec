@@ -128,6 +128,8 @@ pub enum Kind {
     AskFirst,
     /// Look at the files that went there.
     See,
+    /// Have the files that were dropped back.
+    Restore,
 }
 
 /// The whole log.
@@ -209,6 +211,9 @@ impl Offer {
             let see = filed.then(|| free(Kind::See));
             let asks = asks.then(|| free(Kind::AskFirst));
             return see.into_iter().chain(asks).collect();
+        }
+        if message.dropped.is_some() && at + 1 == c.messages.len() && c.dropped().is_some() {
+            return vec![free(Kind::Restore)];
         }
         // What failed is only asked again when it was the answer.
         let unanswered = message.failed && at > 0 && c.messages[at - 1].role == Role::User;

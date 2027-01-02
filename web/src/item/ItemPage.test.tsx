@@ -127,7 +127,7 @@ test("in a talk one line asks, until it is decided", async () => {
   await press(/Put in my folder/);
   expect(page.accept).toHaveBeenCalledWith({ paths: ["a.py"] });
   expect(screen.queryByRole("button", { name: /Bring up to date/ })).toBeNull();
-  page.change({ approval: { ...brief, behind: "You changed one of these files meanwhile." } });
+  page.change({ approval: { ...brief, behind: "One of these files changed in your folder meanwhile." } });
   await press(/Bring up to date/);
   expect(page.act).toHaveBeenCalledWith("refresh");
   page.change({ approval: brief });
@@ -137,6 +137,25 @@ test("in a talk one line asks, until it is decided", async () => {
   await press(/^Chat/);
   page.change({ approval: { ...brief, open: false, asks: false } });
   expect(screen.queryByRole("region", { name: "Files that wait" })).toBeNull();
+});
+
+test("a decision under the edge of the page is asked for in one line", () => {
+  let look: (seen: boolean) => void = () => undefined;
+  class Watch {
+    constructor(tell: (seen: { isIntersecting: boolean }[]) => void) {
+      look = (isIntersecting) => act(() => tell([{ isIntersecting }]));
+    }
+    observe(): void {}
+    disconnect(): void {}
+  }
+  vi.stubGlobal("IntersectionObserver", Watch);
+  show(decided);
+  const line = () => screen.queryByRole("region", { name: "Files that wait" });
+  look(false);
+  expect(line()).toBeTruthy();
+  look(true);
+  expect(line()).toBeNull();
+  vi.unstubAllGlobals();
 });
 
 test("the files that wait are asked for from every part, except where they are decided", async () => {

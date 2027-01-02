@@ -20,6 +20,7 @@ use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::library;
+use crate::store::now;
 use crate::workspace::folders;
 
 /// The program, as handlers get it.
@@ -79,7 +80,7 @@ pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<
                 path => path,
             };
         }
-        Ok(tree.with_spent(&app.ledger.totals()))
+        Ok(tree.with_older(now()).with_spent(&app.ledger.totals()))
     });
     built.await.map(Json)
 }

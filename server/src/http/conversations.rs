@@ -635,6 +635,15 @@ pub async fn discard(
     .await
 }
 
+/// Brings back the changes that were just dropped.
+pub async fn restore(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, id, |app, id| accept::restore(app, id)).await
+}
+
 /// Takes back the last files that went in the folder.
 pub async fn undo(
     State(app): App,

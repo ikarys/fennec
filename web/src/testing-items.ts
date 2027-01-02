@@ -156,6 +156,7 @@ export const makeStem = (entry: Entry, under: Entry[] = [], changes: Partial<Bra
   ...entry,
   holds: { ...holds(under.length), ...changes },
   under,
+  older: false,
 });
 
 /** A project with its sessions, and one group when it is named. */

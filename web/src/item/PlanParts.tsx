@@ -1,6 +1,7 @@
 import type { Frame } from "../api/types";
 import { Fold } from "../ui/Fold";
 import { Markdown } from "../ui/Markdown";
+import { CheckCommand } from "./CheckCommand";
 
 /** Props for the parts of a plan. */
 export interface PlanPartProps {
@@ -39,9 +40,10 @@ export function Proof({ frame }: Pick<PlanPartProps, "frame">) {
         </>
       )}
       {frame.check !== "" && (
-        <p className="sheet__soft">
-          Checked by a command that Fennec runs itself: <code>{frame.check}</code>
-        </p>
+        <div className="sheet__soft">
+          Checked by a command that Fennec runs itself:
+          <CheckCommand command={frame.check} />
+        </div>
       )}
     </>
   );

@@ -171,8 +171,29 @@ test("a project shows what it took, once asked", () => {
 test("a line shows the words that were found, and opens its session there", () => {
   const found = { at: 12.5, before: "…une recette de ", word: "Crêpes", after: " au sucre" };
   show(makeTree([makeBranch("shop", [makeEntry("c_1", { found })])]));
-  expect(document.querySelector(".leaf__found")?.textContent).toBe("…une recette de Crêpes au sucre");
+  expect(document.querySelector(".leaf__more")?.textContent).toBe("…une recette de Crêpes au sucre");
   expect(document.querySelector("mark")?.textContent).toBe("Crêpes");
   fireEvent.click(line(/Title of c_1/));
   expect(does.onOpen).toHaveBeenCalledWith("c_1", 12.5);
+});
+
+test("a session that waits says for what, unless words were found in it", () => {
+  const found = { at: 1, before: "", word: "blue", after: "" };
+  show(makeTree([makeBranch("shop", [makeEntry("c_1", { hint: "Which colour?" }), makeEntry("c_2", { hint: "Which size?", found }), makeEntry("c_3")])]));
+  expect([...document.querySelectorAll(".leaf__more")].map((one) => one.textContent)).toEqual(["Which colour?", "blue"]);
+});
+
+test("old sessions are folded until they are asked for, the open one aside", () => {
+  const old = (id: string) => ({ ...makeStem(makeEntry(id)), older: true });
+  const shown = makeTree([makeBranch("shop", [makeEntry("c_1"), old("c_2"), old("c_3"), old("c_4")])]);
+  const { unmount } = show(shown);
+  expect(screen.getByText("Title of c_2")).toBeTruthy();
+  expect(screen.queryByText("Title of c_3")).toBeNull();
+  fireEvent.click(line("3 older"));
+  expect(screen.getByText("Title of c_3")).toBeTruthy();
+  unmount();
+  show(shown);
+  expect(screen.getByText("Title of c_4")).toBeTruthy();
+  fireEvent.click(line("3 older"));
+  expect(screen.queryByText("Title of c_4")).toBeNull();
 });

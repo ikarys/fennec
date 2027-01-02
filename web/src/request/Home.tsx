@@ -70,13 +70,13 @@ function Sessions({ name, sessions, onOpen }: SessionsProps) {
     <>
       <h3>{name}</h3>
       <ul aria-label={name}>
-        {sessions.map(({ id, title, standing, project, updated }) => (
+        {sessions.map(({ id, title, standing, hint, project, updated }) => (
           <Row
             key={id}
             drawing={<StateIcon sign={standing.sign} label={standing.label} />}
             name={title || "Untitled"}
-            note={project}
-            end={ago(updated)}
+            note={hint || project}
+            end={hint ? `${project} · ${ago(updated)}` : ago(updated)}
             tone={standing.tone}
             onPress={() => onOpen(id)}
           />

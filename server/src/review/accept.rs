@@ -1,6 +1,6 @@
 //! Puts the files the user accepts in their folder, and commits them when asked. Nothing of theirs is ever lost.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use fennec_core::changes::{Change, ChangeKind};
 use fennec_core::conversation::{Conversation, Phase, Refused, Role};
 use fennec_core::filed::{Committed, Filed};
 use fennec_core::filing::Filing;
-use fennec_core::text::plural;
+use fennec_core::text::{capital, plural};
 use fennec_core::view::approval::Place;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,7 @@ use crate::error::{ApiError, Result};
 use crate::factory::{after, tasks};
 use crate::fennec::Fennec;
 use crate::preview::pages;
+use crate::review::diff::stamp;
 use crate::review::filed;
 use crate::review::git::{self, Repository};
 use crate::review::losses;
@@ -25,7 +26,7 @@ use crate::store::now;
 use crate::workspace::catch_up::{is_behind, is_torn};
 use crate::workspace::copies::Copies;
 use crate::workspace::folders;
-use crate::workspace::tree::{copy_entry, exists, remove, same};
+use crate::workspace::tree::{copy_entry, exists, remove, same, stays};
 
 /// A session without a folder keeps its files.
 pub(super) const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
@@ -181,9 +182,15 @@ fn put_in_place(
         ..Accepted::default()
     };
     if commit.is_some() && !done.conflicts.is_empty() {
-        let list = done.conflicts.join(", ");
+        let who = authors(app, c, folder, &done.conflicts)
+            .into_iter()
+            .map(|(who, files)| {
+                format!("{} changed {} meanwhile.", capital(&who), files.join(", "))
+            })
+            .collect::<Vec<_>>();
         return Err(ApiError::busy(format!(
-            "You changed {list} meanwhile. Nothing was committed: leave it out, or look at both versions first."
+            "{} Nothing was committed: leave it out, or look at both versions first.",
+            who.join(" ")
         )));
     }
     let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S%3f").to_string();
@@ -247,6 +254,7 @@ fn put_in_place(
     }
     done.said = said(
         &done,
+        &authors(app, c, folder, &done.conflicts),
         c,
         &folders::shown(folder, &app.config.home),
         decision,
@@ -329,10 +337,16 @@ pub fn discard(app: &Fennec, id: &str, done: bool) -> Result<()> {
     let _hold = app.store.hold(id, "Dropping its changes")?;
     let copies = app.store.copies(id);
     app.apps.stop(id);
+    let dropped = copies.pending();
+    // A large file is not kept: what would not all come back is not offered.
+    let whole = !dropped
+        .iter()
+        .any(|change| stays(&copies.work().join(&change.path)));
+    let kept = whole.then(|| copies.keep(&dropped).ok()).flatten();
     copies.reset()?;
     let pending = copies.pending();
     app.store.update(id, |c| {
-        c.discarded(now());
+        c.discarded(kept, now());
         c.set_pending(pending);
     })?;
     // A session never ticks its own.
@@ -340,6 +354,20 @@ pub fn discard(app: &Fennec, id: &str, done: bool) -> Result<()> {
         tasks::accepted(app, id)?;
     }
     Ok(())
+}
+
+/// Brings back the changes that were just dropped. They wait again, without the plan nor the result they came with.
+pub fn restore(app: &Fennec, id: &str) -> Result<()> {
+    let kept = app.store.get(id)?.dropped().cloned();
+    let kept = kept.ok_or(Refused("Nothing was dropped just before"))?;
+    let _hold = app.store.hold(id, "Bringing its changes back")?;
+    let copies = app.store.copies(id);
+    copies.put_back(&kept)?;
+    let pending = copies.pending();
+    app.store.update(id, |c| {
+        c.restored();
+        c.set_pending(pending);
+    })
 }
 
 /// Deletes a file of the preview from the agent's copy. One the user has too becomes a change that waits for their word.
@@ -416,6 +444,30 @@ fn record(repo: &Repository, files: &[String], message: &str, stop: &Stop) -> io
     repo.commit(&changed, message, stop)
 }
 
+/// Who changed these files of the folder since the agent read them: another session that put them there, else the user.
+fn authors(
+    app: &Fennec,
+    c: &Conversation,
+    folder: &Path,
+    files: &[String],
+) -> BTreeMap<String, Vec<String>> {
+    let mut found = BTreeMap::<String, Vec<String>>::new();
+    for file in files {
+        let now = stamp(&folder.join(file));
+        let put = app.store.pick(|other| {
+            let here = other.id != c.id && other.source == c.source;
+            let went = other.filed.iter().filter(|filed| here && !filed.undone);
+            let mut changes = went.flat_map(|filed| &filed.changes);
+            changes
+                .any(|change| change.path == *file && change.stamp == now)
+                .then(|| format!("the session “{}”", other.title))
+        });
+        let who = put.into_iter().next().unwrap_or_else(|| "you".into());
+        found.entry(who).or_default().push(file.clone());
+    }
+    found
+}
+
 /// Whether putting a file in place would lose something of the user, or write outside of their folder.
 pub(super) fn conflicts(folder: &Path, copies: &Copies, change: &Change) -> bool {
     let target = folder.join(&change.path);
@@ -485,7 +537,13 @@ fn names(changes: &[&Change]) -> Vec<String> {
 }
 
 /// What happened, for the log.
-fn said(done: &Accepted, c: &Conversation, folder: &str, decision: &Decision) -> String {
+fn said(
+    done: &Accepted,
+    authors: &BTreeMap<String, Vec<String>>,
+    c: &Conversation,
+    folder: &str,
+    decision: &Decision,
+) -> String {
     if !done.commit_error.is_empty() {
         return format!(
             "Git refused the commit. Nothing moved, the files still wait.\n{}",
@@ -497,10 +555,10 @@ fn said(done: &Accepted, c: &Conversation, folder: &str, decision: &Decision) ->
         Some(Filing::Always) => ", without asking, as you chose for this folder",
         Some(Filing::Ask) | None => "",
     };
-    let mut said = format!(
-        "{} put in {folder}{why}.",
-        plural(done.applied.len(), "file")
-    );
+    let mut said = match done.applied.len() {
+        0 => format!("Nothing was put in {folder}."),
+        count => format!("{} put in {folder}{why}.", plural(count, "file")),
+    };
     if let (Some(name), Some(commit)) = (&done.commit, &decision.commit) {
         let subject = commit.message.lines().next().unwrap_or_default();
         said = format!("Committed on {}: {subject} ({name}).", commit.branch);
@@ -511,10 +569,10 @@ fn said(done: &Accepted, c: &Conversation, folder: &str, decision: &Decision) ->
             done.left_out.join(", ")
         );
     }
-    if !done.conflicts.is_empty() {
+    for (who, files) in authors {
         said += &format!(
-            " Not replaced, because you changed it meanwhile: {}.",
-            done.conflicts.join(", ")
+            " Not replaced, because {who} changed it meanwhile: {}.",
+            files.join(", ")
         );
     }
     if !done.stays.is_empty() {

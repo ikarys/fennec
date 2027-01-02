@@ -135,12 +135,12 @@ impl<'a> Approval<'a> {
     }
 }
 
-/// What the card says of files that the user changed too.
+/// What the card says of files that changed in the folder too: by the user, or by another session.
 fn behind(count: usize) -> String {
     match count {
         0 => String::new(),
-        1 => "You changed one of these files meanwhile.".into(),
-        _ => format!("You changed {count} of these files meanwhile."),
+        1 => "One of these files changed in your folder meanwhile.".into(),
+        _ => format!("{count} of these files changed in your folder meanwhile."),
     }
 }
 
@@ -392,7 +392,7 @@ mod tests {
             ..Place::default()
         };
         let said = |c: &Conversation, count| Approval::of(c, late(count)).unwrap().behind;
-        assert!(said(&c, 1).contains("one of these") && said(&c, 2).contains("2 of these"));
+        assert!(said(&c, 1).contains("One of these") && said(&c, 2).contains("2 of these"));
         c.busy = true;
         let card = Approval::of(&c, Place::default()).unwrap();
         assert!(!card.open && !card.asks && !card.brief);

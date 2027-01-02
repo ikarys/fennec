@@ -24,6 +24,7 @@ Rules:
   and how they will see it. Names of files, functions or addresses belong in check, not there.
   A task produces something: never one that only asks the user or only checks; what you must ask is a question, now.
 - check: only when a command really proves the goal; it must fail today. Never one that just tests that a file exists.
+  When the folder has tests, it runs the new ones, then all of them (`new && all`), unless all of them take minutes.
   Leave it empty for texts and other work a person must judge.
 - Write title, goal, proof, limits, questions and task titles in the user's language, addressing them the way they address you.
   Never mention /work there: the user does not know it.
