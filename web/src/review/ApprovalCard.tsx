@@ -59,6 +59,9 @@ export function ApprovalCard(props: ApprovalCardProps) {
   const name = branch === null ? "Files for your folder" : "Commit proposal";
   const refused = done !== null && done.commit_error !== "";
   const none = !open || paths.length === 0;
+  // What holds from now on stands apart from what is done once.
+  const always = !later && onAlways !== undefined;
+  const commits = branch !== null && approval.auto_commit !== null;
   const speaks = onRemarks !== undefined && remarks.length > 0;
   // What the user has to say comes before what they take.
   const main = unproved || speaks ? "plain" : "primary";
@@ -107,22 +110,26 @@ export function ApprovalCard(props: ApprovalCardProps) {
               Put in my folder{anyway}
             </Button>
           )}
-          {!later && onAlways !== undefined && <AlwaysButton onPress={onAlways} />}
           {!later && (
             <Button kind="danger" hot="d" disabled={!open} onPress={onDiscard}>
               <Icon name="drop" />
               Discard
             </Button>
           )}
-          {branch !== null && approval.auto_commit !== null && (
-            <label className="approval__auto" title="A proved work is accepted and committed without asking">
-              <input
-                type="checkbox"
-                checked={approval.auto_commit}
-                onChange={(event) => void onAutoCommit(event.target.checked)}
-              />
-              Auto-approve commits
-            </label>
+          {(always || commits) && (
+            <span className="approval__lasting" role="group" aria-label="From now on">
+              {always && <AlwaysButton onPress={onAlways} />}
+              {commits && (
+                <label className="approval__auto" title="A proved work is accepted and committed without asking">
+                  <input
+                    type="checkbox"
+                    checked={approval.auto_commit ?? false}
+                    onChange={(event) => void onAutoCommit(event.target.checked)}
+                  />
+                  Auto-approve commits
+                </label>
+              )}
+            </span>
           )}
         </>
       }

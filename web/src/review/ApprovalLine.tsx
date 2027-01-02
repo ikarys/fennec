@@ -33,8 +33,11 @@ export function ApprovalLine({ approval: { place, tree, count, behind, loss, unp
   return (
     <div className="waits" role="region" aria-label="Files that wait">
       <Icon name={commits ? "commit" : "folder"} />
-      <p title={place.folder}>
-        <b>{paths.length === count ? plural(count, "changed file") : `${paths.length} of ${plural(count, "changed file")}`}</b> for {place.folder}
+      <p title={`For ${place.folder}`}>
+        <b>{paths.length === count ? plural(count, "changed file") : `${paths.length} of ${plural(count, "changed file")}`}</b> for{" "}
+        <span className="waits__place">
+          <bdi>{place.folder}</bdi>
+        </span>
       </p>
       {loss !== "" && <Loss said={loss} />}
       {behind !== "" && <Behind said={behind} disabled={false} onRefresh={onRefresh} />}
@@ -46,11 +49,15 @@ export function ApprovalLine({ approval: { place, tree, count, behind, loss, unp
         <Icon name="check" />
         Put in my folder{unproved ? " anyway" : ""}
       </Button>
-      {onAlways !== undefined && <AlwaysButton onPress={onAlways} />}
       <Button kind="danger" hot="d" onPress={onDiscard}>
         <Icon name="drop" />
         Discard
       </Button>
+      {onAlways !== undefined && (
+        <span className="waits__lasting">
+          <AlwaysButton bare onPress={onAlways} />
+        </span>
+      )}
     </div>
   );
 }

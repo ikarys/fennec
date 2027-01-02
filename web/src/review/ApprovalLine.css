@@ -13,12 +13,25 @@
 }
 
 .waits p {
+  display: flex;
   flex: 1;
+  gap: 8px;
   min-width: 0;
-  overflow: hidden;
   color: var(--soft);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.waits__place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* The end of the path tells the project: the start is cut. */
+  direction: rtl;
+}
+
+/* It holds from now on: apart from what is done once. */
+.waits__lasting {
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
 }
 
 .waits p b {
