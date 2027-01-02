@@ -77,8 +77,10 @@ FENNEC_MODEL_URL="http://127.0.0.1:9000/v1 http://192.168.1.20:8080/v1"
 ```
 
 Servers can also be added from the page, in Settings > Models, with an API key when they want one (OpenRouter, OpenAI,
-Mistral…). The ones of `FENNEC_MODEL_URL` come first and the ones of the page after. When two servers have a model of the
-same name, the first one answers.
+Mistral…). The key goes in `Authorization: Bearer`. For a server that wants it elsewhere, like a LiteLLM behind a
+gateway, pick "Headers" instead: the ones you write, such as `x-litellm-api-key`, are sent in its place. The ones of
+`FENNEC_MODEL_URL` come first and the ones of the page after. When two servers have a model of the same name, the first
+one answers.
 
 A server of the Internet, or one with a key, starts with no model in the menus: tick the ones you want. Its models carry
 its name there, and Fennec never takes one by itself. What you ask, and the files the agent reads, then go to that

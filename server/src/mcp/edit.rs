@@ -6,6 +6,7 @@ use fennec_core::mcp::{AUTHORIZATION, BEARER, Client, Reach, Server, is_name};
 use serde::Deserialize;
 
 use crate::error::{ApiError, Result};
+use crate::typed_headers::{self, Header};
 
 /// One change.
 #[derive(Deserialize)]
@@ -91,15 +92,6 @@ pub enum Way {
         /// What to ask for, with spaces between.
         scopes: String,
     },
-}
-
-/// A header to send with each request.
-#[derive(Deserialize)]
-pub struct Header {
-    /// Its name.
-    name: String,
-    /// What it says.
-    value: String,
 }
 
 impl Edit {
@@ -228,10 +220,7 @@ impl Way {
     /// The headers to send and the login to do. What is left empty is taken from what it was.
     fn read(self, old: Option<&Server>) -> Result<(BTreeMap<String, String>, Option<Client>)> {
         let before = |name: &str| match old.map(|old| &old.reach) {
-            Some(Reach::Http { headers, .. }) => headers
-                .iter()
-                .find(|(one, _)| one.eq_ignore_ascii_case(name))
-                .map(|(_, value)| value.clone()),
+            Some(Reach::Http { headers, .. }) => typed_headers::kept(headers, name),
             _ => None,
         };
         let none = BTreeMap::new();
@@ -246,29 +235,7 @@ impl Way {
                 let whole = whole.ok_or_else(|| ApiError::invalid("Give the API key"))?;
                 Ok(([(AUTHORIZATION.into(), whole)].into(), None))
             }
-            Self::Headers { headers } => {
-                let mut sent = none;
-                for Header { name, value } in headers {
-                    let (name, value) = (name.trim(), value.trim());
-                    if name.is_empty() && value.is_empty() {
-                        continue;
-                    }
-                    if name.is_empty() {
-                        return Err(ApiError::invalid("Give a name to each header"));
-                    }
-                    let value = match value {
-                        "" => before(name),
-                        value => Some(value.into()),
-                    };
-                    let value = value
-                        .ok_or_else(|| ApiError::invalid(format!("Give a value to {name}")))?;
-                    sent.insert(name.into(), value);
-                }
-                if sent.is_empty() {
-                    return Err(ApiError::invalid("Give at least one header"));
-                }
-                Ok((sent, None))
-            }
+            Self::Headers { headers } => Ok((typed_headers::read(headers, before)?, None)),
             Self::Login {
                 client,
                 secret,

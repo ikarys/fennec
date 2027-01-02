@@ -112,7 +112,7 @@ impl Provider {
     /// How it is spoken to.
     pub fn caller(&self) -> Caller<'_> {
         Caller {
-            key: self.key.text(),
+            key: &self.key,
             away: self.is_away(),
         }
     }

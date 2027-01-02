@@ -62,7 +62,7 @@ async fn ask(
         left -= 1;
         let asked = client
             .post(format!("{}/{call}", behind.url))
-            .bearer_auth(behind.key.text())
+            .headers(behind.key.sent())
             .header(header::CONTENT_TYPE, kind)
             .body(body.clone());
         let answer = asked.send().await?;

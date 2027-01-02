@@ -30,8 +30,10 @@ export interface ModelServer {
   /** How it is, in words. */
   standing: string;
   trouble: boolean;
-  /** It has a key, which is never said. */
-  has_key: boolean;
+  /** What opens it, which is never said. */
+  by: ServerWay["by"];
+  /** The names of the headers it is given. */
+  kept: string[];
   /** Why it cannot be moved or removed here, "" when it can. */
   fixed: string;
   models: ServedModel[];

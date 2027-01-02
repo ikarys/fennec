@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::mind::Known;
 use crate::text::plural;
+use crate::view::mcp::By;
 use crate::view::mind::MindView;
 use crate::view::pick::Pick;
 
@@ -92,12 +93,15 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    /// In words. `has_key`: it was given one.
-    fn words(self, has_key: bool) -> &'static str {
+    /// In words. `by`: what it was given to open.
+    fn words(self, by: By) -> &'static str {
         match self {
             Self::Silent => "Does not answer",
-            Self::Shut if has_key => "It refuses the key it is given",
-            Self::Shut => "It asks for a key",
+            Self::Shut => match by {
+                By::Nothing => "It asks for a key",
+                By::Headers => "It refuses the headers it is given",
+                By::Key | By::Login => "It refuses the key it is given",
+            },
             Self::NoList => "It gives no list: add its models by hand",
         }
     }
@@ -114,8 +118,10 @@ pub struct ServerLine {
     pub standing: String,
     /// Something is wrong with it.
     pub trouble: bool,
-    /// It has a key, which is never said.
-    pub has_key: bool,
+    /// What opens it, which is never said.
+    pub by: By,
+    /// The names of the headers it is given.
+    pub kept: Vec<String>,
     /// Why it cannot be moved or removed here, "" when it can.
     pub fixed: String,
     /// Its models that can be talked to.
@@ -127,7 +133,7 @@ impl ServerLine {
     pub fn standing(mut self, trouble: Option<Trouble>) -> Self {
         let offered = self.models.iter().filter(|one| one.offered).count();
         self.standing = match trouble {
-            Some(trouble) => trouble.words(self.has_key).into(),
+            Some(trouble) => trouble.words(self.by).into(),
             None if offered == self.models.len() => plural(offered, "model"),
             None => format!(
                 "{}, {offered} in the menus",
@@ -257,7 +263,7 @@ mod tests {
 
     #[test]
     fn a_server_says_how_many_models_it_gives_or_what_is_wrong() {
-        let line = |offered: &[bool], has_key, trouble| {
+        let line = |offered: &[bool], by, trouble| {
             let models = offered.iter().map(|offered| ModelLine {
                 offered: *offered,
                 ..ModelLine::default()
@@ -267,22 +273,30 @@ mod tests {
                 name: String::new(),
                 standing: String::new(),
                 trouble: false,
-                has_key,
+                by,
+                kept: Vec::new(),
                 fixed: String::new(),
                 models: models.collect(),
             };
             line.standing(trouble).standing
         };
-        assert_eq!(line(&[true], false, None), "1 model");
-        assert_eq!(line(&[true; 3], false, None), "3 models");
+        assert_eq!(line(&[true], By::Nothing, None), "1 model");
+        assert_eq!(line(&[true; 3], By::Nothing, None), "3 models");
         assert_eq!(
-            line(&[true, false, false], true, None),
+            line(&[true, false, false], By::Key, None),
             "3 models, 1 in the menus"
         );
-        assert_eq!(line(&[], false, Some(Trouble::Silent)), "Does not answer");
-        assert_eq!(line(&[], false, Some(Trouble::Shut)), "It asks for a key");
-        assert!(line(&[], true, Some(Trouble::Shut)).contains("refuses the key"));
-        assert!(line(&[true], true, Some(Trouble::NoList)).contains("by hand"));
+        assert_eq!(
+            line(&[], By::Nothing, Some(Trouble::Silent)),
+            "Does not answer"
+        );
+        assert_eq!(
+            line(&[], By::Nothing, Some(Trouble::Shut)),
+            "It asks for a key"
+        );
+        assert!(line(&[], By::Key, Some(Trouble::Shut)).contains("refuses the key"));
+        assert!(line(&[], By::Headers, Some(Trouble::Shut)).contains("refuses the headers"));
+        assert!(line(&[true], By::Key, Some(Trouble::NoList)).contains("by hand"));
     }
 
     #[test]

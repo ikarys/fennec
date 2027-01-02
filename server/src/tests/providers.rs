@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::Redirect;
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
@@ -54,16 +55,27 @@ impl Locked {
         json!({ "do": "add", "name": "Box", "at": self.url, "way": way })
     }
 
+    /// The change that adds it, with this key in a header of its own.
+    fn add_in_header(&self, key: &str) -> Value {
+        let way =
+            json!({ "by": "headers", "headers": [{ "name": "x-litellm-api-key", "value": key }] });
+        json!({ "do": "add", "name": "Box", "at": self.url, "way": way })
+    }
+
     /// The change that offers one of its models, or not.
     fn offer(&self, id: &str, on: bool) -> Value {
         json!({ "do": "offer", "url": self.url, "id": id, "on": on })
     }
 }
 
-/// Whether a request has the key.
+/// Whether a request has the key, in the usual header or only in the one of LiteLLM.
 fn opens(headers: &HeaderMap) -> bool {
-    let given = headers.get("authorization");
-    given.is_some_and(|given| given == &format!("Bearer {KEY}"))
+    match headers.get("authorization") {
+        Some(given) => given == &format!("Bearer {KEY}"),
+        None => headers
+            .get("x-litellm-api-key")
+            .is_some_and(|given| given == KEY),
+    }
 }
 
 async fn list(headers: HeaderMap) -> Result<Json<Value>, StatusCode> {
@@ -116,9 +128,21 @@ fn ask(url: &str) -> (u16, String) {
 
 #[test]
 fn the_agent_uses_a_model_that_has_a_key_and_never_sees_the_key() {
-    let (near, server) = (Swap::new("qwen"), Locked::new());
+    let server = Locked::new();
+    the_agent_never_sees_the_key(&server, &server.add(KEY));
+}
+
+#[test]
+fn the_agent_uses_a_model_that_has_its_key_in_a_header_and_never_sees_it() {
+    let server = Locked::new();
+    the_agent_never_sees_the_key(&server, &server.add_in_header(KEY));
+}
+
+/// Adds the server with this change, and has the agent use one of its models.
+fn the_agent_never_sees_the_key(server: &Locked, add: &Value) {
+    let near = Swap::new("qwen");
     let place = Place::with_models(&near.url);
-    set(&place, MODELS, &server.add(KEY));
+    set(&place, MODELS, add);
     set(&place, MODELS, &server.offer("big", true));
     let id = place.conversation("");
     place.act(&id, "settings", &json!({ "model": "big" }));
@@ -160,14 +184,56 @@ fn a_key_is_kept_and_never_shown() {
     let box_ = line(&view, "Box");
     assert_eq!(box_["standing"], "2 models, 0 in the menus");
     assert_eq!(
-        (&box_["has_key"], &box_["trouble"]),
-        (&json!(true), &json!(false))
+        (&box_["by"], &box_["trouble"]),
+        (&json!("key"), &json!(false))
     );
     assert!(!view.to_string().contains(KEY));
     let place = place.restart();
     let view = place.get(MODELS).body;
     assert_eq!(line(&view, "Box"), box_, "it is kept");
     assert!(!view.to_string().contains(KEY));
+}
+
+#[test]
+fn a_header_is_kept_and_only_its_name_is_shown() {
+    let (near, server) = (Swap::new("qwen"), Locked::new());
+    let place = Place::with_models(&near.url);
+    let view = set(&place, MODELS, &server.add_in_header("wrong"));
+    let standing = line(&view, "Box")["standing"].clone();
+    assert_eq!(standing, "It refuses the headers it is given");
+    let change = |value: &str| json!({ "do": "change", "url": server.url, "name": "Box", "at": server.url, "way": server.add_in_header(value)["way"] });
+    set(&place, MODELS, &change(KEY));
+    let view = set(&place, MODELS, &change(""));
+    let box_ = line(&view, "Box");
+    assert_eq!(box_["standing"], "2 models, 0 in the menus");
+    assert_eq!(
+        (&box_["by"], &box_["kept"]),
+        (&json!("headers"), &json!(["x-litellm-api-key"]))
+    );
+    let place = place.restart();
+    let view = place.get(MODELS).body;
+    assert_eq!(line(&view, "Box"), box_, "it is kept");
+    assert!(!view.to_string().contains(KEY));
+}
+
+#[test]
+fn a_header_does_not_follow_a_server_that_sends_elsewhere() {
+    let (near, runtime) = (Swap::new("qwen"), Runtime::new().unwrap());
+    let asked = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&asked);
+    let elsewhere = start(
+        &runtime,
+        Router::new().fallback(any(move || async move { *lock(&count) += 1 })),
+    );
+    let to = format!("{elsewhere}/models");
+    let away = get(move || async move { Redirect::temporary(&to) });
+    let url = start(&runtime, Router::new().route("/v1/models", away));
+    let place = Place::with_models(&near.url);
+    let way = json!({ "by": "headers", "headers": [{ "name": "X-Key", "value": KEY }] });
+    let add = json!({ "do": "add", "name": "Box", "at": url, "way": way });
+    let view = set(&place, MODELS, &add);
+    assert_eq!(line(&view, "Box")["trouble"], true);
+    assert_eq!(*lock(&asked), 0);
 }
 
 #[test]
