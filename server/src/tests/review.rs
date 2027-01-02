@@ -313,9 +313,9 @@ fn files_go_alone_in_a_session_once_the_user_said_so() {
     );
     let offers =
         |c: &serde_json::Value| c["messages"].as_array().unwrap().last().unwrap()["offers"].clone();
-    assert_eq!(offers(&c)[0]["kind"], "ask_first");
+    assert_eq!(offers(&c)[1]["kind"], "ask_first", "after the way to them");
     let c = place.act(&id, "settings", &json!({ "filing": "ask" }));
-    assert_eq!(offers(&c), json!([]));
+    assert_eq!(offers(&c), json!([{ "kind": "see", "warning": "" }]));
     // Another session asks.
     assert_eq!(
         filing(&place.show(&place.conversation("~/project"))),

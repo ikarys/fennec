@@ -8,6 +8,7 @@ mod commands;
 mod commit;
 mod context;
 mod factory;
+mod filed;
 mod folders;
 mod hosts;
 mod ledger;

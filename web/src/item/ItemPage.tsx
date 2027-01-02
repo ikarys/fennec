@@ -14,6 +14,7 @@ import { usePreview } from "../preview/usePreview";
 import { QuestionsCard } from "../questions/QuestionsCard";
 import { ApprovalCard } from "../review/ApprovalCard";
 import { ApprovalLine } from "../review/ApprovalLine";
+import { FiledCard } from "../review/FiledCard";
 import { DiscardDialog } from "../review/DiscardDialog";
 import { useDraft } from "../review/useDraft";
 import { ServersButton } from "../servers/ServersButton";
@@ -147,6 +148,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
     replay: (at, text, files) => act("replay", { at, text, files }),
     plan: () => act("handoff", { again: true }),
     askFirst: () => act("settings", { filing: "ask" }),
+    files: () => go("files"),
     keepFact: (at, offer, keep) => act("keep", { at, offer, keep }),
   };
   /** Shows a file where the preview is: beside, or in its own part. */
@@ -183,7 +185,14 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   const views: Record<Part, () => ReactNode> = {
     now: () => <Now item={item} act={act} />,
     preview: () => looked,
-    files: () => review,
+    files: () => (
+      <>
+        {review}
+        {item.filed.map((filed) => (
+          <FiledCard key={filed.id} id={item.id} filed={filed} onUndo={() => act("undo", { filed: filed.id })} />
+        ))}
+      </>
+    ),
     tasks: () =>
       sheet?.kind === "report" && (
         <Card icon="tasks" title="Tasks">

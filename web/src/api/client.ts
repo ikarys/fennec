@@ -62,7 +62,7 @@ export const getHosts = (chosen: string): Promise<Hosts> => ask(`hosts?${new URL
 export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "refresh" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "servers" | "compact" | "reveal" | "keep" | "seen";
+export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "undo" | "refresh" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "servers" | "compact" | "reveal" | "keep" | "seen";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
@@ -111,6 +111,10 @@ export const getStep = (id: string, step: number): Promise<Detail> => ask(`conve
 /** What changed in a file, since the moment that was picked. Without one, the backend picks it. */
 export const getDiff = (id: string, path: string, since?: string): Promise<OpenedFile> =>
   ask(`conversations/${id}/diff${at(path)}${since === undefined ? "" : `&since=${since}`}`);
+
+/** What changed in a file when it went in the folder, with these files. */
+export const getFiled = async (id: string, path: string, filed: string): Promise<string> =>
+  (await ask<OpenedFile>(`conversations/${id}/diff${at(path)}&filed=${encodeURIComponent(filed)}`)).diff;
 
 /** A Markdown file, with what changed in it. */
 export const getText = (id: string, path: string): Promise<Passage[]> => ask(`conversations/${id}/text${at(path)}`);

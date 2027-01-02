@@ -77,6 +77,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   reply: null,
   messages: [],
   approval: null,
+  filed: [],
   composer: { placeholder: "", next: "", next_files: [], leave: "", can_hurry: false, waiting: [], can_stop: false, can_hand_over: false, wants_words: false, unfinished: "" },
   context: null,
   pages: [],

@@ -12,22 +12,24 @@ import "./FileTree.css";
 export interface FileTreeProps {
   /** Changed files and folders to show. */
   nodes: TreeNode[];
+  /** What the user takes. Without it, the files are only shown. */
+  choice?: FileChoice;
+  /** Renders the detail shown under a file when its name button is pressed. */
+  renderFile: (path: string) => ReactNode;
+}
+
+/** Which files the user takes. */
+export interface FileChoice {
   /** Paths of files left out; everything else is selected. */
   out: Selection;
   /** Called with the new set of out paths when a checkbox changes. */
   onChange: (out: Selection) => void;
   /** Disables checkboxes; opening rows still works. */
   disabled?: boolean;
-  /** Renders the detail shown under a file when its name button is pressed. */
-  renderFile: (path: string) => ReactNode;
 }
 
-interface TreeItemProps {
+interface TreeItemProps extends Pick<FileTreeProps, "choice" | "renderFile"> {
   node: TreeNode;
-  out: Selection;
-  onChange: (out: Selection) => void;
-  disabled?: boolean;
-  renderFile: (path: string) => ReactNode;
 }
 
 const KIND_INFO = {
@@ -41,26 +43,13 @@ const KIND_INFO = {
 } as const;
 
 /**
- * Shows changed files as a nested list with checkboxes for staging.
+ * Shows changed files as a nested list, with checkboxes when there is something to choose.
  */
-export function FileTree({
-  nodes,
-  out,
-  onChange,
-  disabled,
-  renderFile,
-}: FileTreeProps) {
+export function FileTree({ nodes, choice, renderFile }: FileTreeProps) {
   return (
     <ul className="file-tree">
       {nodes.map((node) => (
-        <TreeItem
-          key={node.path}
-          node={node}
-          out={out}
-          onChange={onChange}
-          disabled={disabled}
-          renderFile={renderFile}
-        />
+        <TreeItem key={node.path} node={node} choice={choice} renderFile={renderFile} />
       ))}
     </ul>
   );
@@ -73,16 +62,10 @@ function TreeItem(props: TreeItemProps) {
   return <FileItem {...props} />;
 }
 
-function FolderItem({
-  node,
-  out,
-  onChange,
-  disabled = false,
-  renderFile,
-}: TreeItemProps) {
+function FolderItem({ node, choice, renderFile }: TreeItemProps) {
   const [open, setOpen] = useState(!node.folded);
   const total = leaves(node).length;
-  const selected = selectedCount(node, out);
+  const selected = choice ? selectedCount(node, choice.out) : total;
   const all = total > 0 && selected === total;
   const some = selected > 0 && selected < total;
 
@@ -102,35 +85,30 @@ function FolderItem({
         >
           <Icon name="chevron" />
         </button>
-        <input
-          type="checkbox"
-          className="file-tree__checkbox"
-          aria-label={node.name}
-          checked={all}
-          ref={(element) => {
-            if (element !== null) {
-              element.indeterminate = some;
-            }
-          }}
-          disabled={disabled}
-          onChange={() => onChange(toggle(node, out))}
-        />
+        {choice && (
+          <input
+            type="checkbox"
+            className="file-tree__checkbox"
+            aria-label={node.name}
+            checked={all}
+            ref={(element) => {
+              if (element !== null) {
+                element.indeterminate = some;
+              }
+            }}
+            disabled={choice.disabled}
+            onChange={() => choice.onChange(toggle(node, choice.out))}
+          />
+        )}
         <span className="file-tree__name">{node.name}</span>
         <span className="file-tree__count">
-          {`${selected}/${total}`}
+          {choice ? `${selected}/${total}` : total}
         </span>
       </div>
       {open && node.children.length > 0 && (
         <ul className="file-tree__children">
           {node.children.map((child) => (
-            <TreeItem
-              key={child.path}
-              node={child}
-              out={out}
-              onChange={onChange}
-              disabled={disabled}
-              renderFile={renderFile}
-            />
+            <TreeItem key={child.path} node={child} choice={choice} renderFile={renderFile} />
           ))}
         </ul>
       )}
@@ -138,13 +116,7 @@ function FolderItem({
   );
 }
 
-function FileItem({
-  node,
-  out,
-  onChange,
-  disabled = false,
-  renderFile,
-}: TreeItemProps) {
+function FileItem({ node, choice, renderFile }: TreeItemProps) {
   const [open, setOpen] = useState(false);
   const info = node.kind === null ? undefined : KIND_INFO[node.kind];
 
@@ -152,14 +124,16 @@ function FileItem({
     <li className="file-tree__item">
       <div className="file-tree__row file-tree__row--file">
         <span className="file-tree__spacer" aria-hidden="true" />
-        <input
-          type="checkbox"
-          className="file-tree__checkbox"
-          aria-label={node.path}
-          checked={!out.has(node.path)}
-          disabled={disabled}
-          onChange={() => onChange(toggle(node, out))}
-        />
+        {choice && (
+          <input
+            type="checkbox"
+            className="file-tree__checkbox"
+            aria-label={node.path}
+            checked={!choice.out.has(node.path)}
+            disabled={choice.disabled}
+            onChange={() => choice.onChange(toggle(node, choice.out))}
+          />
+        )}
         <button
           type="button"
           className="file-tree__name-button"

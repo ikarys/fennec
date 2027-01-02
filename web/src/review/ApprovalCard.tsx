@@ -139,9 +139,7 @@ export function ApprovalCard(props: ApprovalCardProps) {
         {onFiles === undefined && (
           <FileTree
             nodes={tree}
-            out={out}
-            onChange={setOut}
-            disabled={!open}
+            choice={{ out, onChange: setOut, disabled: !open }}
             renderFile={(path) => <Diff id={id} path={path} version={version} />}
           />
         )}

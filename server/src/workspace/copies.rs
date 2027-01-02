@@ -97,6 +97,11 @@ impl Copies {
         self.root.join("replaced")
     }
 
+    /// What changed in the files that went in the folder of the user.
+    pub fn filed(&self) -> PathBuf {
+        self.root.join("filed")
+    }
+
     /// The files the agent had changed, as they were at each message.
     pub fn history(&self) -> PathBuf {
         self.root.join("history")

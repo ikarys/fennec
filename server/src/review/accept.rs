@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use fennec_core::changes::{Change, ChangeKind};
 use fennec_core::conversation::{Conversation, Phase, Refused, Role};
+use fennec_core::filed::{Committed, Filed};
 use fennec_core::filing::Filing;
 use fennec_core::text::plural;
 use fennec_core::view::approval::Place;
@@ -16,6 +17,7 @@ use crate::error::{ApiError, Result};
 use crate::factory::{after, tasks};
 use crate::fennec::Fennec;
 use crate::preview::pages;
+use crate::review::filed;
 use crate::review::git::{self, Repository};
 use crate::review::losses;
 use crate::stop::Stop;
@@ -26,7 +28,7 @@ use crate::workspace::folders;
 use crate::workspace::tree::{copy_entry, exists, remove, same};
 
 /// A session without a folder keeps its files.
-const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
+pub(super) const NO_FOLDER: Refused = Refused("This session has no folder to put files in");
 
 /// Where git reads what it ignores.
 const RULES: &str = ".gitignore";
@@ -170,8 +172,9 @@ fn put_in_place(
             "You changed {list} meanwhile. Nothing was committed: leave it out, or look at both versions first."
         )));
     }
-    let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S").to_string();
-    let replaced = copies.replaced().join(stamp);
+    let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S%3f").to_string();
+    let replaced = copies.replaced().join(&stamp);
+    let differences = filed::differences(&copies, &free);
     for (placed, change) in free.iter().enumerate() {
         put(folder, &copies, &replaced, change).map_err(|error| {
             let what = match placed {
@@ -199,6 +202,26 @@ fn put_in_place(
             }
         }
     }
+    let went = (!free.is_empty() && done.commit_error.is_empty()).then(|| Filed {
+        id: stamp,
+        at: now(),
+        changes: filed::placed(folder, &free),
+        commit: done
+            .commit
+            .clone()
+            .zip(commit)
+            .map(|(name, (repo, commit))| Committed {
+                name,
+                branch: commit.branch.clone(),
+                message: commit.message.clone(),
+                push: repo.push(),
+            }),
+        undone: false,
+    });
+    if let Some(went) = &went {
+        // The files are there: not being able to show them again is no reason to say otherwise.
+        let _ = filed::keep(&copies, &went.id, &differences);
+    }
     if done.commit.is_some() {
         after::committed(app, c, true)?;
     }
@@ -225,7 +248,12 @@ fn put_in_place(
         if c.pending.is_empty() {
             c.accepted(now());
         }
-        c.say(Role::System, done.said.clone(), now());
+        c.say(
+            Role::System,
+            done.said.clone(),
+            went.as_ref().map_or_else(now, |went| went.at),
+        );
+        went.into_iter().for_each(|went| c.file(went));
         if let Some(message) = c.messages.last_mut() {
             message.unasked = decision.alone.is_some();
         }
@@ -392,7 +420,7 @@ pub(super) fn conflicts(folder: &Path, copies: &Copies, change: &Change) -> bool
 }
 
 /// Whether a path goes through a link out of the folder.
-fn leaves(folder: &Path, target: &Path) -> bool {
+pub(super) fn leaves(folder: &Path, target: &Path) -> bool {
     let Ok(root) = folder.canonicalize() else {
         return true;
     };

@@ -149,10 +149,10 @@ fn loss(lost: &BTreeSet<String>) -> String {
 }
 
 /// Tells where the user stands with a file.
-type Reads<'r> = &'r dyn Fn(&Change) -> Option<Seen>;
+pub(super) type Reads<'r> = &'r dyn Fn(&Change) -> Option<Seen>;
 
 /// The changes as a tree, what git ignores apart at its end, but for what would be lost: it is never folded away.
-fn tree<'a>(changes: &'a [Change], place: &Place, seen: Reads<'_>) -> Vec<Node<'a>> {
+pub(super) fn tree<'a>(changes: &'a [Change], place: &Place, seen: Reads<'_>) -> Vec<Node<'a>> {
     let all = changes.iter().map(|change| (change.path.as_str(), change));
     let (apart, read): (Vec<_>, Vec<_>) =
         all.partition(|(path, _)| place.ignored.contains(*path) && !place.lost.contains(*path));

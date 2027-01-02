@@ -11,6 +11,7 @@ use crate::view::approval::{Approval, Place};
 use crate::view::composer::Composer;
 use crate::view::entry::Project;
 use crate::view::failure::Failure;
+use crate::view::filed::FiledView;
 use crate::view::job::JobView;
 use crate::view::parts::{self, Board};
 use crate::view::progress::{Now, Progress};
@@ -58,6 +59,8 @@ pub struct Item<'a> {
     pub messages: Vec<Said<'a>>,
     /// The files that wait.
     pub approval: Option<Approval<'a>>,
+    /// What went in the folder already, the newest first.
+    pub filed: Vec<FiledView<'a>>,
     /// The factory has it: it is not a session of the user.
     pub factory: bool,
     /// Who has it, and what each one did, when a team does.
@@ -148,6 +151,7 @@ impl<'a> Item<'a> {
             sheet,
             messages: said::all(c),
             approval: Approval::of(c, place),
+            filed: FiledView::all(c),
             factory: c.is_work(),
             job: JobView::of(c),
             composer: Composer::of(c),

@@ -45,6 +45,17 @@ pub fn before(app: &Fennec, folder: &str, chosen: Option<Filing>) -> Result<Vec<
 
 /// Keeps what the user chose. The files that wait already go too.
 pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
+    keep(app, id, filing)?;
+    by_itself(app, id)
+}
+
+/// From now on, nothing of this session goes in the folder without asking.
+pub(super) fn stop(app: &Fennec, id: &str) -> Result<()> {
+    keep(app, id, Filing::Ask)
+}
+
+/// Writes down what the user chose.
+fn keep(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
     let c = app.store.get(id)?;
     let source = c.source.clone().filter(|_| !c.is_work());
     let source = source.ok_or(Refused("This session has no folder to put files in"))?;
@@ -59,8 +70,7 @@ pub fn choose(app: &Fennec, id: &str, filing: Filing) -> Result<()> {
     app.store.note(id, |c| {
         c.auto_file = filing == Filing::Session;
         Ok(())
-    })?;
-    by_itself(app, id)
+    })
 }
 
 /// Whether the files that wait would go at once if the user chose not to be asked any more.

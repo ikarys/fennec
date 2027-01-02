@@ -8,6 +8,7 @@ pub mod command;
 pub mod context;
 pub mod conversation;
 pub mod factory;
+pub mod filed;
 pub mod filing;
 pub mod handed;
 pub mod host;

@@ -13,6 +13,7 @@ const LOOKS: Record<Offer["kind"], { icon: IconName; name: string; said?: boolea
   edit: { icon: "edit", name: "Edit and ask again" },
   replay: { icon: "reload", name: "Ask again" },
   plan: { icon: "reload", name: "Plan again" },
+  see: { icon: "files", name: "See the files", said: true },
   ask_first: { icon: "folder", name: "Ask me again", said: true },
 };
 

@@ -395,7 +395,7 @@ export type Sheet =
 
 /** Something to do with a message. */
 export interface Offer {
-  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "plan" | "ask_first";
+  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "plan" | "ask_first" | "see";
   /** What it costs, to read before. "" when nothing is lost. */
   warning: string;
 }
@@ -738,6 +738,8 @@ export interface Item {
   reply: string | null;
   messages: Message[];
   approval: Approval | null;
+  /** What went in the folder already, the newest first. */
+  filed: Filed[];
   composer: ComposerState;
   /** How full its model is, `null` before its first answer. */
   context: Gauge | null;
@@ -792,6 +794,19 @@ export interface ContextRow {
   /** It is what is left. */
   free: boolean;
   rows: ContextRow[];
+}
+
+/** Files that went in the folder together. */
+export interface Filed {
+  id: string;
+  title: string;
+  /** The commit and its branch, "" without one. */
+  place: string;
+  tree: TreeNode[];
+  /** The command that sends its commit away, "" when there is nothing to send. */
+  push: string;
+  can_undo: boolean;
+  undone: boolean;
 }
 
 /** What came of an approval. */
