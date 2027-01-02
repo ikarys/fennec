@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use fennec_core::conversation::{Conversation, Refused};
 use fennec_core::filing::Filing;
-use fennec_core::machine::{Errand, Leave, Word, is_by_hand, is_plain, outside};
+use fennec_core::machine::{Errand, Leave, Word, is_by_hand, is_plain, outside, shape};
 use fennec_core::servers::{Recipe, unstyled};
 use fennec_core::text::tail;
 use fennec_core::view::servers::Run;
@@ -102,6 +102,8 @@ pub fn call(
         why: text("why").trim().into(),
         by_hand: is_by_hand(&command),
         repeats: repeats(app, &c, &command),
+        programs: programs(app, &c, &command, bound),
+        all: !is_by_hand(&command),
         fences: !bound && !c.fenced && !is_by_hand(&command),
         server: String::new(),
         command,
@@ -109,7 +111,10 @@ pub fn call(
     let command = errand.command.clone();
     // What it changed in their folder. When it cannot come now, it comes with the next message.
     let refresh = || drop(app.store.copies(id).refresh(c.source.as_deref()));
-    let known = errand.repeats && c.allowed.contains(&command);
+    let known = !errand.by_hand
+        && (c.all
+            || (errand.repeats && c.allowed.contains(&command))
+            || shape(&command).is_some_and(|one| c.programs.contains(&one)));
     let beyond = args.get("beyond").and_then(Value::as_bool) == Some(true);
     if c.fenced && !bound && !known && !beyond && !errand.by_hand {
         match behind_fence(app, &c, &command, stop, printed) {
@@ -127,7 +132,7 @@ pub fn call(
         ask(app, &c, errand, stop)
     };
     match word {
-        Some(Word::Run | Word::Session | Word::Fence) => {
+        Some(Word::Run | Word::Session | Word::Programs | Word::All | Word::Fence) => {
             run(&mut alone(&command, &folder(app, &c)), stop, printed)
                 .inspect(|_| refresh())
                 .map(|(gave, _)| gave)
@@ -182,6 +187,8 @@ fn serve(app: &Fennec, c: &Conversation, args: &Map<String, Value>, stop: &Stop)
         server: recipe.name.clone(),
         by_hand: false,
         repeats: false,
+        programs: false,
+        all: false,
         fences: false,
     };
     match ask(app, c, errand, stop) {
@@ -245,21 +252,42 @@ pub fn answer(app: &Fennec, id: &str, number: u64, word: Word) -> Result<()> {
         .map(|one| one.errand.clone())
         .ok_or_else(gone)?;
     match word {
-        Word::Run | Word::Session | Word::Fence if errand.by_hand => {
+        Word::Run | Word::Session | Word::Programs | Word::All | Word::Fence if errand.by_hand => {
             return Err(ApiError::invalid(
                 "it asks for a password: run it in the terminal",
             ));
         }
-        Word::Terminal | Word::Fence if !errand.server.is_empty() => {
+        Word::Terminal | Word::Programs | Word::All | Word::Fence if !errand.server.is_empty() => {
             return Err(ApiError::invalid("a server is started or refused"));
         }
         Word::Session if !errand.repeats => {
             return Err(ApiError::invalid("it can only be allowed once"));
         }
+        Word::Programs if !errand.programs => {
+            return Err(ApiError::invalid(
+                "its arguments can hide a program: it can only be allowed once",
+            ));
+        }
+        Word::All if !errand.all => {
+            return Err(ApiError::invalid("every command is asked, for this one"));
+        }
         // When the terminal is busy, the command still waits.
         Word::Terminal => app.machine.terminals.run(app, id, &errand.command)?,
         Word::Session => app.store.note(id, |c| {
             c.allowed.insert(errand.command.clone());
+            Ok(())
+        })?,
+        Word::Programs => {
+            let Some(shape) = shape(&errand.command) else {
+                return Err(ApiError::invalid("its arguments can hide a program"));
+            };
+            app.store.note(id, |c| {
+                c.programs.insert(shape);
+                Ok(())
+            })?;
+        }
+        Word::All => app.store.note(id, |c| {
+            c.all = true;
             Ok(())
         })?,
         Word::Fence => leave(app, id, Leave::Fenced)?,
@@ -284,6 +312,8 @@ pub fn leave(app: &Fennec, id: &str, leave: Leave) -> Result<()> {
         c.fenced = leave == Leave::Fenced;
         if !c.fenced {
             c.allowed.clear();
+            c.programs.clear();
+            c.all = false;
         }
         Ok(())
     })
@@ -302,6 +332,18 @@ pub fn folder(app: &Fennec, c: &Conversation) -> PathBuf {
 fn repeats(app: &Fennec, c: &Conversation, command: &str) -> bool {
     let files_wait = matches!(filing::of(app, c), None | Some(Filing::Ask));
     files_wait && !command.contains(&c.id) && !is_by_hand(command)
+}
+
+/// Whether the command can be allowed by its programs, whatever their arguments. As `repeats`, not when the
+/// agent can change what a program runs meanwhile: a file of its copy, or of the folder when its files go
+/// there by themselves. Never for a reader bound to read, and never when an argument can hide a program.
+fn programs(app: &Fennec, c: &Conversation, command: &str, bound: bool) -> bool {
+    let files_wait = matches!(filing::of(app, c), None | Some(Filing::Ask));
+    files_wait
+        && !bound
+        && !command.contains(&c.id)
+        && !is_by_hand(command)
+        && shape(command).is_some()
 }
 
 /// Asks the user, and waits for their word. `None` when they gave none, or when the turn is stopped.

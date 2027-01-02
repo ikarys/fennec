@@ -53,6 +53,10 @@ export interface Errand {
   by_hand: boolean;
   /** It can be allowed for the whole session. */
   repeats: boolean;
+  /** The same programs can be allowed, whatever their arguments, for the whole session. */
+  programs: boolean;
+  /** Every command can be allowed for the whole session. */
+  all: boolean;
   /** All that is without risk can be allowed with it. */
   fences: boolean;
   /** The name of the server it starts, "" for a command that ends by itself. */
@@ -60,7 +64,7 @@ export interface Errand {
 }
 
 /** What the user says of it. */
-export type Word = "run" | "session" | "fence" | "terminal" | "refuse";
+export type Word = "run" | "session" | "programs" | "all" | "fence" | "terminal" | "refuse";
 
 /** What is being done now. */
 export interface Doings {

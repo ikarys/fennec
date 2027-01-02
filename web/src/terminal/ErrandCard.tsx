@@ -16,8 +16,15 @@ export interface ErrandCardProps {
 }
 
 /** A command the agent asks to run on the machine. It waits until the user says what to do with it. */
-export function ErrandCard({ errand: { command, why, by_hand, repeats, fences, server }, onWord }: ErrandCardProps) {
-  const [again, setAgain] = useState(false);
+export function ErrandCard({ errand, onWord }: ErrandCardProps) {
+  const { command, why, by_hand, repeats, programs, all, fences, server } = errand;
+  const [scope, setScope] = useState<Word | undefined>(undefined);
+  // One scope at a time: the widest the user ticked is the one Run gives. The server refuses one it did not offer.
+  const offered: { word: Word; label: string; title?: string }[] = [];
+  if (repeats) offered.push({ word: "session", label: "Do not ask again for this exact command in this session" });
+  if (programs) offered.push({ word: "programs", label: "Do not ask again for this command, whatever its arguments, in this session" });
+  if (fences) offered.push({ word: "fence", label: "Do not ask again in this session, unless it is risky", title: FENCED });
+  if (all) offered.push({ word: "all", label: "Do not ask again for any command in this session" });
   return (
     <section className="errand" aria-label="Command to allow">
       <p className="errand__why">
@@ -28,7 +35,7 @@ export function ErrandCard({ errand: { command, why, by_hand, repeats, fences, s
       <Code text={command} language="bash" />
       <div className="errand__acts">
         {!by_hand && (
-          <Button kind="primary" hot="a" arm onPress={() => onWord(!again ? "run" : fences ? "fence" : "session")}>
+          <Button kind="primary" hot="a" arm onPress={() => onWord(scope ?? "run")}>
             <Icon name="play" />
             {server === "" ? "Run" : "Start"}
           </Button>
@@ -43,12 +50,12 @@ export function ErrandCard({ errand: { command, why, by_hand, repeats, fences, s
           <Icon name="close" />
           Refuse
         </Button>
-        {(fences || repeats) && (
-          <label title={fences ? FENCED : undefined}>
-            <input type="checkbox" checked={again} onChange={(event) => setAgain(event.target.checked)} />
-            {fences ? "Do not ask again in this session, unless it is risky" : "Do not ask again for this exact command in this session"}
+        {offered.map(({ word, label, title }) => (
+          <label key={word} title={title}>
+            <input type="checkbox" checked={scope === word} onChange={(event) => setScope(event.target.checked ? word : undefined)} />
+            {label}
           </label>
-        )}
+        ))}
         {server !== "" && <span>It goes on until you stop it. You find it again under ▶, at the top of the session.</span>}
         {by_hand && <span>It asks for your password: only the terminal can take it.</span>}
       </div>

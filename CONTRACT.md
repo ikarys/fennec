@@ -46,7 +46,7 @@ types of `core/src/view/` and, seen from the client, `web/src/api/types.ts`.
 | `GET …/ID/context` | What fills its model: how much is `held` `of` what, the `rows`, the largest first, each with its `name`, `count`, `size`, `share`, the `width` of its bar in hundredths, and the `rows` it is made of; the `free` one is what is left. `blocked` is why it cannot be summed up now, "" when it can. The size of each part is an estimate; together they make what the server of the model counted. A 404 before the first answer |
 | `POST …/ID/compact {}` | Has the conversation summed up, for its model only: the log stays whole, and gets a message that is `summed`. 409 with the reason while it works, right after a summary, or when it is too short |
 | `POST …/ID/keep {"at", "offer", "keep": {"place", "text"} or null}` | What the user says of a fact the message said at `at` proposes, named by its text in `offer`: keeps it, in their words and where they want (`me`, `project` or a subject), or drops it. Each message lists them in `keeps`: `place`, its `label`, `text`, and whether it is `kept`. 409 when it is not there or kept already |
-| `POST …/ID/errand {"number", "word"}` | What the user says of the command that waits in `live.asks`: `run` it, run it and allow the same one for the `session`, run it and allow all those without risk, which run behind the `fence`, `refuse` it, or run it in the `terminal`. 409 when it no longer waits, 400 for a word that is not offered |
+| `POST …/ID/errand {"number", "word"}` | What the user says of the command that waits in `live.asks`: `run` it, run it and allow the same one for the `session`, run it and allow the same programs, whatever their arguments, for the `programs`, run it and allow every command for the `all`, run it and allow all those without risk, which run behind the `fence`, `refuse` it, or run it in the `terminal`. 409 when it no longer waits, 400 for a word that is not offered |
 | `POST …/ID/terminal {"text"}` | Runs a block of the chat in the terminal of the session, opened when there is none. 409 while something else runs there |
 | `GET …/ID/terminal?key=` | A WebSocket on that terminal. Binary messages are what it shows and what is typed; the first one is what it shows already. The page sends its size as text, `{"cols", "rows"}`. It closes when the shell ends; the shell goes on when the page leaves |
 | `GET …/ID/servers` | What the files of the folder say can be started, as `{"offers"}`: each has a `name`, a `command`, and the folder it runs in (`inside`, "" for the project). Found by reading `package.json`, `justfile` and `compose.yaml`; nothing is run. 400 without a folder |
@@ -92,7 +92,8 @@ long the answer took (`time`) and how fast the model wrote on average (`speed`),
 the conversation has the same rows in `live`, as `{"rows", "line", "asks"}`: `line` says what happens now in a few words,
 and `live` is `null` once the answer is in the log. `asks` is a command that waits for the user, else `null`: `number`,
 `command`, `why`, `by_hand` when it wants a password and only goes to the terminal, `repeats` when it can be allowed for
-the session, `fences` when all that is without risk can be allowed with it, `server` the name of
+the session, `programs` when the same programs can be allowed, whatever their arguments, `all` when every command can be
+allowed for the session, `fences` when all that is without risk can be allowed with it, `server` the name of
 the server it starts, "" for another command: then only `run` and `refuse` are offered. A row is what it said (`words`) or a `step`, whose `id` asks for what
 there is to see of it, `null` when nothing was kept.
 

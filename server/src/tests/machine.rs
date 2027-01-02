@@ -152,6 +152,87 @@ fn the_same_command_is_allowed_for_the_session_only_when_the_agent_cannot_change
 }
 
 #[test]
+fn the_same_programs_run_again_with_other_arguments_until_the_user_takes_it_back() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    will_ask(
+        &place,
+        &["echo one | head -1", "echo two | head -2", "cat a.txt"],
+    );
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(
+        (&errand["programs"], &errand["all"]),
+        (&json!(true), &json!(true))
+    );
+    assert_eq!(say(&place, &id, &errand, "programs").0, 200);
+    // Same programs, other arguments: no card. Another program: asked again.
+    let next = place.until(&id, |c| c["live"]["asks"]["command"] == "cat a.txt");
+    let next = &next["live"]["asks"];
+    assert_eq!(next["programs"], true);
+    assert_eq!(say(&place, &id, next, "programs").0, 200);
+    let read = read(&place, &id);
+    assert_eq!(read[1]["text"], "two\n[done]");
+    assert_eq!(read[2]["text"], "one\n[done]");
+
+    // A program hidden in an argument is not a program of its own.
+    will_ask(&place, &["echo $(ls)"]);
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(errand["programs"], false);
+    assert_eq!(say(&place, &id, &errand, "programs").0, 400);
+    assert_eq!(say(&place, &id, &errand, "refuse").0, 200);
+    place.rest(&id);
+
+    // What was allowed by its programs runs again, without a card.
+    will_ask(&place, &["cat a.txt"]);
+    talk(&place, &id);
+    place.rest(&id);
+    assert_eq!(
+        crate::tests::machine::read(&place, &id)[0]["text"],
+        "one\n[done]"
+    );
+}
+
+#[test]
+fn every_command_runs_without_asking_for_the_session_except_a_password() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    will_ask(&place, &["echo a >> log", "echo b >> log"]);
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(errand["all"], true);
+    assert_eq!(say(&place, &id, &errand, "all").0, 200);
+    let read = read(&place, &id);
+    assert_eq!(read.len(), 2);
+    assert_eq!(
+        fs::read_to_string(place.project().join("log")).unwrap(),
+        "a\nb\n"
+    );
+
+    will_ask(&place, &["sudo ls"]);
+    talk(&place, &id);
+    let errand = asked(&place, &id);
+    assert_eq!(
+        (&errand["by_hand"], &errand["all"]),
+        (&json!(true), &json!(false))
+    );
+    assert_eq!(say(&place, &id, &errand, "all").0, 400);
+    assert_eq!(say(&place, &id, &errand, "refuse").0, 200);
+    place.rest(&id);
+
+    place.act(&id, "settings", &json!({ "leave": "ask" }));
+    will_ask(&place, &["echo c >> log"]);
+    talk(&place, &id);
+    assert_eq!(say(&place, &id, &asked(&place, &id), "refuse").0, 200);
+    place.rest(&id);
+    assert_eq!(
+        fs::read_to_string(place.project().join("log")).unwrap(),
+        "a\nb\n"
+    );
+}
+
+#[test]
 fn once_allowed_what_is_without_risk_runs_without_asking_until_the_user_takes_it_back() {
     let place = Place::new();
     let id = place.conversation("~/project");

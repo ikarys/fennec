@@ -371,17 +371,23 @@ test("the instructions of the project are one click away", async () => {
   expect(page.text()).toContain("Preview");
 });
 
-const errand = { number: 7, command: "nvidia-smi\nfree -h", why: "to see the memory", by_hand: false, repeats: true, fences: false, server: "" };
+const errand = { number: 7, command: "nvidia-smi\nfree -h", why: "to see the memory", by_hand: false, repeats: true, programs: true, all: true, fences: false, server: "" };
 const asking = (changes = {}): Partial<Item> => ({ live: { rows: [], line: "Waiting for your word", asks: { ...errand, ...changes } } });
 
 test("a command of the agent waits, whole, until the user says what to do with it", async () => {
   const page = show(asking());
   expect(document.querySelector(".errand pre")?.textContent).toBe(errand.command);
   await press(/^Run/);
-  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("checkbox", { name: /this exact command/ }));
+  await press(/^Run/);
+  fireEvent.click(screen.getByRole("checkbox", { name: /whatever its arguments/ }));
+  await press(/^Run/);
+  fireEvent.click(screen.getByRole("checkbox", { name: /any command/ }));
   await press(/^Run/);
   await press(/Refuse/);
-  expect(page.act.mock.calls).toEqual(["run", "session", "refuse"].map((word) => ["errand", { number: 7, word }]));
+  expect(page.act.mock.calls).toEqual(
+    ["run", "session", "programs", "all", "refuse"].map((word) => ["errand", { number: 7, word }]),
+  );
   expect(page.terminal.show).not.toHaveBeenCalled();
   page.change({ live: null });
   expect(screen.queryByRole("region", { name: "Command to allow" })).toBeNull();
@@ -395,7 +401,7 @@ test("all that is without risk can be allowed at once, before a single command",
 });
 
 test("a command that wants a password only goes to the terminal, which opens once it went", async () => {
-  const page = show(asking({ by_hand: true, repeats: false }));
+  const page = show(asking({ by_hand: true, repeats: false, programs: false, all: false }));
   expect(screen.queryByRole("button", { name: /^Run a/ })).toBeNull();
   expect(screen.queryByRole("checkbox")).toBeNull();
   page.act.mockResolvedValueOnce(false);

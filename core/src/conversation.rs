@@ -308,6 +308,12 @@ pub struct Conversation {
     /// Commands the user allowed on their machine, for this session.
     #[serde(rename = "_allowed", skip_serializing_if = "BTreeSet::is_empty")]
     pub allowed: BTreeSet<String>,
+    /// Shapes of commands the user allowed, whatever their arguments, for this session.
+    #[serde(rename = "_programs", skip_serializing_if = "BTreeSet::is_empty")]
+    pub programs: BTreeSet<String>,
+    /// Every command runs without asking, for this session.
+    #[serde(rename = "_all", skip_serializing_if = "std::ops::Not::not")]
+    pub all: bool,
     /// Commands run behind the fence without asking, for this session.
     #[serde(rename = "_fenced", skip_serializing_if = "std::ops::Not::not")]
     pub fenced: bool,

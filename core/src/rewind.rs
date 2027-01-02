@@ -84,6 +84,8 @@ impl Conversation {
             ..Counted::default()
         });
         fork.allowed.clear();
+        fork.programs.clear();
+        fork.all = false;
         fork.fenced = false;
         // Its files are another copy, which nobody read, and nothing went in the folder from there.
         fork.readings.clear();

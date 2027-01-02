@@ -45,6 +45,10 @@ pub struct Errand {
     pub by_hand: bool,
     /// The user can allow it for the whole session.
     pub repeats: bool,
+    /// The user can allow, with it, the same programs with any arguments, for the whole session.
+    pub programs: bool,
+    /// The user can allow, with it, every command, for the whole session.
+    pub all: bool,
     /// The user can allow, with it, all that is without risk.
     pub fences: bool,
     /// The name of the server it starts, "" for a command that ends by itself.
@@ -81,6 +85,10 @@ pub enum Word {
     Run,
     /// Run it, and the same one again without asking, in this session.
     Session,
+    /// Run it, and the same programs again, whatever their arguments, without asking, in this session.
+    Programs,
+    /// Run it, and every command without asking, in this session.
+    All,
     /// Run it, and from now on those without risk without asking, in this session.
     Fence,
     /// The user runs it in their terminal: the agent does not see what it gives.
@@ -138,6 +146,169 @@ pub fn is_by_hand(command: &str) -> bool {
             .next()
             .is_some_and(|name| ASKING.contains(&name))
     })
+}
+
+/// Words that start a compound, not a program: their first word says nothing of what runs.
+const COMPOUNDS: &[&str] = &[
+    "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for", "select", "case",
+    "esac",
+];
+/// Programs whose arguments are the program: a script, a word, a command taken from a list.
+const EVALUATORS: &[&str] = &[
+    "sh", "bash", "dash", "zsh", "fish", "ksh", "eval", "exec", "source", ".", "xargs", "find",
+    "watch",
+];
+
+/// What a command is apart from its arguments: the program of each part, joined by what joins them
+/// (`ls -t | head -5` and `ls -lt | head -20` are both `ls|head`). `None` when an argument can hide a
+/// program: a substitution, a shell or an evaluator, a leading assignment, a compound. The arguments
+/// stay free, so a grant of this shape is the user saying the programs are known, whatever they read.
+pub fn shape(command: &str) -> Option<String> {
+    // Each part: what joins it to the one before, and its text. The first has no join.
+    let mut parts: Vec<(&str, String)> = Vec::new();
+    let mut segment = String::new();
+    let mut join: &str = "";
+    let mut quoted = '\0';
+    let mut escaped = false;
+    let mut chars = command.chars().peekable();
+    while let Some(c) = chars.next() {
+        if escaped {
+            segment.push(c);
+            escaped = false;
+            continue;
+        }
+        if quoted != '\0' {
+            segment.push(c);
+            if c == quoted {
+                quoted = '\0';
+            }
+            continue;
+        }
+        let split = match c {
+            '\\' => {
+                segment.push(c);
+                escaped = true;
+                None
+            }
+            '\'' | '"' => {
+                quoted = c;
+                segment.push(c);
+                None
+            }
+            '`' | '(' | ')' => return None,
+            '$' if chars.peek() == Some(&'(') => return None,
+            '\n' => Some("\n"),
+            ';' => Some(";"),
+            '&' if chars.peek() == Some(&'&') => {
+                chars.next();
+                Some("&&")
+            }
+            '&' if !segment.trim_end().ends_with(['>', '<']) => Some("&"),
+            '|' if chars.peek() == Some(&'|') => {
+                chars.next();
+                Some("||")
+            }
+            '|' => Some("|"),
+            _ => {
+                segment.push(c);
+                None
+            }
+        };
+        if let Some(op) = split {
+            parts.push((join, std::mem::take(&mut segment)));
+            join = op;
+        }
+    }
+    if quoted != '\0' || escaped {
+        return None;
+    }
+    parts.push((join, segment));
+    let mut out = String::new();
+    for (join, text) in parts {
+        out.push_str(join);
+        out.push_str(&program_of(&text)?);
+    }
+    Some(out)
+}
+
+/// The program a segment runs, or `None` when its first word is not one.
+fn program_of(segment: &str) -> Option<String> {
+    let mut words = words_of(segment);
+    let mut first = words.next()?;
+    loop {
+        if first == "!" || first == "time" || first == "command" {
+            first = words.next()?;
+        } else if is_assignment(&first) {
+            // A leading assignment sets the program's place: `PATH=x ls` is not `ls`.
+            return None;
+        } else {
+            break;
+        }
+    }
+    if COMPOUNDS.contains(&first.as_str()) || EVALUATORS.contains(&first.as_str()) {
+        return None;
+    }
+    Some(first.rsplit('/').next().unwrap_or(&first).to_owned())
+}
+
+/// A leading `NAME=value`: the name is a shell name, the value follows its `=`.
+fn is_assignment(word: &str) -> bool {
+    let Some((name, _)) = word.split_once('=') else {
+        return false;
+    };
+    let mut name = name.chars();
+    name.next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// The words of a segment, quotes and escapes taken as they are written.
+fn words_of(segment: &str) -> impl Iterator<Item = String> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut quoted = '\0';
+    let mut escaped = false;
+    let mut in_word = false;
+    for c in segment.chars() {
+        if escaped {
+            word.push(c);
+            escaped = false;
+            continue;
+        }
+        if quoted != '\0' {
+            if c == quoted {
+                quoted = '\0';
+            } else {
+                word.push(c);
+            }
+            in_word = true;
+            continue;
+        }
+        match c {
+            '\\' => {
+                in_word = true;
+                escaped = true;
+            }
+            '\'' | '"' => {
+                quoted = c;
+                in_word = true;
+            }
+            c if c.is_whitespace() => {
+                if in_word {
+                    words.push(std::mem::take(&mut word));
+                    in_word = false;
+                }
+            }
+            c => {
+                word.push(c);
+                in_word = true;
+            }
+        }
+    }
+    if in_word {
+        words.push(word);
+    }
+    words.into_iter()
 }
 
 /// A command of the agent with the real place of its copy, `work`, instead of the one it has in the sandbox.
@@ -198,6 +369,41 @@ mod tests {
             assert_eq!(real(other), other);
         }
         assert_eq!(outside("cd /work", "/home/m e/work"), "cd /work");
+    }
+
+    #[test]
+    fn a_shape_keeps_the_programs_and_lets_the_arguments_go() {
+        assert_eq!(shape("ls -t | head -5").as_deref(), Some("ls|head"));
+        assert_eq!(shape("ls -lt | head -20").as_deref(), Some("ls|head"));
+        assert_eq!(shape("/usr/bin/ls -l").as_deref(), Some("ls"));
+        assert_eq!(
+            shape("cd /home/me/x && ls -t | head -5 && python3 -c 'print(1; 2)'").as_deref(),
+            Some("cd&&ls|head&&python3")
+        );
+        assert_eq!(shape("ls 2>&1 | head").as_deref(), Some("ls|head"));
+        assert_eq!(shape("python3 script.py").as_deref(), Some("python3"));
+        assert_eq!(shape("timeout 5 ls").as_deref(), Some("timeout"));
+        assert_eq!(shape("time ls").as_deref(), Some("ls"));
+    }
+
+    #[test]
+    fn a_shape_is_none_when_an_argument_can_hide_a_program() {
+        for hidden in [
+            "echo $(ls)",
+            "echo `ls`",
+            "bash -c 'ls'",
+            "sh script.sh",
+            "eval ls",
+            "find . -exec ls \\;",
+            "xargs ls",
+            "PATH=/x ls",
+            "if ls; then echo yes; fi",
+            "ls &&",
+            "ls 'unterminated",
+        ] {
+            assert_eq!(shape(hidden), None, "{hidden:?}");
+        }
+        assert_eq!(shape("ls"), Some("ls".into()));
     }
 
     #[test]
