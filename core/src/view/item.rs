@@ -10,6 +10,7 @@ use crate::view::activity;
 use crate::view::approval::{Approval, Place};
 use crate::view::composer::Composer;
 use crate::view::entry::Project;
+use crate::view::failure::Failure;
 use crate::view::job::JobView;
 use crate::view::parts::{self, Board};
 use crate::view::progress::{Now, Progress};
@@ -35,6 +36,8 @@ pub struct Item<'a> {
     pub updated: f64,
     /// Where it stands.
     pub standing: Standing,
+    /// It answered since the user last looked: who shows it says so.
+    pub unseen: bool,
     /// Project, branch, tasks and files, in one line.
     pub meta: String,
     /// The parts of its page.
@@ -50,7 +53,7 @@ pub struct Item<'a> {
     /// What stands now and what is asked of the user.
     pub sheet: Option<Sheet<'a>>,
     /// The start of its last answer, for a user who looks at another part than the log.
-    pub reply: Option<&'a str>,
+    pub reply: Option<String>,
     /// The log, oldest first.
     pub messages: Vec<Said<'a>>,
     /// The files that wait.
@@ -123,6 +126,7 @@ impl<'a> Item<'a> {
             busy: c.busy,
             updated: c.updated,
             standing: Standing::of(c),
+            unseen: c.unseen(),
             meta: meta(c, &project.label, &place),
             tabs: tabs::of(c, sheet.as_ref(), previews),
             front,
@@ -181,7 +185,7 @@ fn sheet(c: &Conversation) -> Option<Sheet<'_>> {
 }
 
 /// The first line of the last thing said to the user, unless what stands in `front` came after it.
-fn reply(c: &Conversation, front: Part) -> Option<&str> {
+fn reply(c: &Conversation, front: Part) -> Option<String> {
     let last = c.messages.last().filter(|_| !c.busy)?;
     let since = match (front, &c.report) {
         (Part::Now, Some(report)) => report.ended,
@@ -189,7 +193,12 @@ fn reply(c: &Conversation, front: Part) -> Option<&str> {
         _ => 0.0,
     };
     let text = (last.role != Role::User && last.at > since).then_some(last.text.as_str())?;
-    text.lines().find(|line| !line.trim().is_empty())
+    let text = text.lines().find(|line| !line.trim().is_empty())?;
+    Some(if last.failed {
+        Failure::read(text).said
+    } else {
+        text.to_owned()
+    })
 }
 
 /// Project, branch, tasks and files, in one line.
@@ -258,11 +267,7 @@ mod tests {
     fn the_last_answer_is_said_away_from_the_log() {
         let mut c = conversation(Phase::Chat);
         c.say(Role::User, "make it blue", 1.0);
-        let reply = |c: &Conversation| {
-            Item::of(c, Place::default(), 0)
-                .reply
-                .map(ToOwned::to_owned)
-        };
+        let reply = |c: &Conversation| Item::of(c, Place::default(), 0).reply;
         assert_eq!(reply(&c), None);
         c.say(Role::Agent, "\nIt is blue.\nAnything else?", 2.0);
         assert_eq!(reply(&c).unwrap(), "It is blue.");

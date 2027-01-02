@@ -11,6 +11,7 @@ import { HandedFiles } from "../files/HandedFiles";
 import { HostMenu } from "../host/HostMenu";
 import { MindMenu } from "../mind/MindMenu";
 import { Button } from "../ui/Button";
+import { Failure } from "../ui/Failure";
 import { Icon } from "../ui/Icon";
 import { IconChoice } from "../ui/IconChoice";
 import { FilingMenu } from "./FilingMenu";
@@ -45,6 +46,8 @@ export interface ComposerProps {
   filesUrl: string;
   /** What went wrong last, "" when nothing did. */
   error: string;
+  /** What the system said of it, "" when the words hold it all. */
+  detail: string;
   /** Chooses who answers, from the next message on. */
   onMind: (change: MindChange) => Promise<unknown>;
   /** Sends, with the files at these paths; resolves to whether it went. */
@@ -75,7 +78,7 @@ export interface ComposerProps {
 
 /** The line one writes in. It says where the words go, so that it never needs guessing. */
 export function Composer(props: ComposerProps) {
-  const { place, here, state, brain, host, onHost, filing, onFiling, leave, onLeave, closed, filesUrl, error, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
+  const { place, here, state, brain, host, onHost, filing, onFiling, leave, onLeave, closed, filesUrl, error, detail, onMind, onSend, onStop, onUnsay, onHurry, onHandOver, onGoOn, onGive, onNew, context, onCompact, onMove } = props;
   const [{ text, files }, change] = useKept(place);
   const setText = (to: (now: string) => string): void => change((now) => ({ text: to(now.text) }));
   /** Whether the user is still where they sent the last words, while these go: a second Enter would send them twice. */
@@ -160,11 +163,7 @@ export function Composer(props: ComposerProps) {
   };
   return (
     <div className="composer">
-      {error !== "" && (
-        <p className="composer__error" role="alert">
-          {error}
-        </p>
-      )}
+      {error !== "" && <Failure said={error} detail={detail} />}
       {state.leave !== "" && (
         <p className="composer__leave" aria-live="polite">
           {state.leave}

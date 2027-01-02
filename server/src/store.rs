@@ -116,6 +116,10 @@ impl Store {
             if conversation.recover(now()) {
                 store.save(&conversation)?;
             }
+            // Kept before answers were marked as new: what it holds was seen.
+            if conversation.seen_at == 0.0 {
+                conversation.seen_at = conversation.updated;
+            }
             store.insert(conversation);
         }
         Ok(store)

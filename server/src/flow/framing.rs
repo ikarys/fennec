@@ -6,6 +6,7 @@ use std::time::Duration;
 use fennec_core::command::Words;
 use fennec_core::conversation::{Conversation, Phase, Role};
 use fennec_core::plan::{CheckBefore, Frame};
+use fennec_core::view::failure::NO_PLAN;
 use fennec_core::{prompts, reply};
 
 use crate::error::{ApiError, Result};
@@ -70,6 +71,21 @@ pub fn hand_over(app: &Arc<Fennec>, id: &str, last: &str, flow: &str) -> Result<
         extra: format!("The user just said: {}", words.received()),
         flow,
         words: Some(words),
+        ..Brief::default()
+    };
+    begin(app, id, brief)
+}
+
+/// Writes the plan again after a failure, for the same workflow, with the last thing the user said.
+pub fn again(app: &Arc<Fennec>, id: &str) -> Result<()> {
+    let c = app.store.get(id)?;
+    let mut latest = c.messages.iter().rev();
+    let last = latest
+        .find(|message| message.role == Role::User)
+        .ok_or_else(|| ApiError::busy("say what you want first"))?;
+    let brief = Brief {
+        extra: format!("The user just said: {}", last.received()),
+        flow: Some(c.flow.clone()),
         ..Brief::default()
     };
     begin(app, id, brief)
@@ -239,5 +255,5 @@ fn write(app: &Fennec, id: &str, extra: &str) -> Result<Written> {
             }
         }
     }
-    Ok((Err(format!("Could not prepare a frame: {reason}")), did))
+    Ok((Err(format!("{NO_PLAN}{reason}")), did))
 }

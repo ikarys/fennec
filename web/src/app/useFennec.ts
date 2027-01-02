@@ -31,6 +31,8 @@ export interface Fennec {
   online: boolean;
   /** What went wrong last. */
   error: string;
+  /** What the system said of it, "" when the words hold it all. */
+  detail: string;
   /** Does something in the open conversation. Resolves to whether it went. */
   act: (action: api.Action, body?: object) => Promise<boolean>;
   accept: (decision: api.Decision) => Promise<Accepted | undefined>;
@@ -65,7 +67,7 @@ export function useFennec(): Fennec {
   const [model, setModel] = useState<ModelStatus | null>(null);
   const [next, setNext] = useState<Brain | null>(null);
   const [online, setOnline] = useState(true);
-  const { error, attempt, forget } = useAttempt();
+  const { error, detail, attempt, forget } = useAttempt();
   // What is wanted now: an answer that comes too late is for something else.
   const wanted = useRef({ id, search });
   wanted.current = { id, search };
@@ -211,6 +213,7 @@ export function useFennec(): Fennec {
     },
     online,
     error,
+    detail,
     act,
     create: async (folder) => void (await enter(api.createItem({ folder, group: "" }))),
     fork: (at) =>

@@ -1,5 +1,7 @@
 //! The log, with what can be done with each message.
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 
 use crate::command::{self, Piece};
@@ -7,6 +9,7 @@ use crate::conversation::{Conversation, Message, Role};
 use crate::handed::{self, Handed};
 use crate::host::By;
 use crate::text::plural;
+use crate::view::failure::Failure;
 use crate::view::memory::Keep;
 use crate::view::steps::{self, Work};
 
@@ -18,7 +21,9 @@ pub struct Said<'a> {
     /// Who answered, `None` for the session's own agent.
     pub by: Option<&'a By>,
     /// What is said, in Markdown for the agent.
-    pub text: &'a str,
+    pub text: Cow<'a, str>,
+    /// What a program said of what went wrong, "" when the text holds it all.
+    pub detail: String,
     /// The files the user handed with it.
     pub files: Vec<Handed>,
     /// How it starts when it calls a command, like `/fix`. "" when it does not.
@@ -68,6 +73,8 @@ pub enum Kind {
     Edit,
     /// Ask the same again.
     Replay,
+    /// Write the plan again.
+    Plan,
     /// Ask before files go in the folder, from now on.
     AskFirst,
 }
@@ -84,11 +91,18 @@ pub fn all(c: &Conversation) -> Vec<Said<'_>> {
                 Role::User => handed::split(&message.text),
                 _ => (message.text.as_str(), Vec::new()),
             };
+            let (text, detail) = if message.failed {
+                let Failure { said, detail } = Failure::read(text);
+                (Cow::Owned(said), detail)
+            } else {
+                (Cow::Borrowed(text), String::new())
+            };
             let (time, speed) = steps::took(message.took.as_ref());
             Said {
                 role: message.role,
                 by: message.by.as_ref(),
                 text,
+                detail,
                 files,
                 command: call(message),
                 prompt: &message.prompt,
@@ -117,6 +131,18 @@ fn call(message: &Message) -> &str {
 }
 
 impl Offer {
+    /// It says that the plan could not be written, once or many times, and nothing came since. A request that led to a plan
+    /// has no mark to go back to: the plan itself is asked again.
+    fn replans(c: &Conversation, at: usize) -> bool {
+        let asked = c.messages[..at].iter().rfind(|message| !message.failed);
+        c.messages[at].failed
+            && at + 1 == c.messages.len()
+            && asked.is_some_and(|message| message.role == Role::User)
+            && c.request_of(at).is_none()
+            && !c.is_work()
+            && c.at_rest().is_ok()
+    }
+
     /// What can be done with the message at this place.
     fn of(c: &Conversation, at: usize, message: &Message) -> Vec<Self> {
         let role = message.role;
@@ -129,6 +155,12 @@ impl Offer {
         }
         // What failed is only asked again when it was the answer.
         let unanswered = message.failed && at > 0 && c.messages[at - 1].role == Role::User;
+        if Self::replans(c, at) {
+            return vec![Self {
+                kind: Kind::Plan,
+                warning: String::new(),
+            }];
+        }
         // Neither has what only led to a plan.
         if role == Role::System && !unanswered || message.text.is_empty() {
             return Vec::new();
@@ -240,6 +272,17 @@ mod tests {
     }
 
     #[test]
+    fn a_plan_that_could_not_be_written_is_asked_again_however_many_times() {
+        let mut c = talked();
+        c.say(Role::User, "a loyalty card", 5.0);
+        c.fail("Could not prepare a frame: no", 6.0);
+        assert_eq!(kinds(&c)[6], [Kind::Plan]);
+        c.fail("Could not prepare a frame: no", 7.0);
+        let found = kinds(&c);
+        assert_eq!((&found[6], &found[7]), (&vec![], &vec![Kind::Plan]));
+    }
+
+    #[test]
     fn the_last_files_that_went_alone_offer_to_ask_again() {
         let mut c = talked();
         c.say(Role::System, "2 files put in ~/a", 5.0);
@@ -267,7 +310,7 @@ mod tests {
         }
         let shown = all(&c);
         assert_eq!(
-            (shown[0].text, shown[0].files[0].name.as_str()),
+            (&*shown[0].text, shown[0].files[0].name.as_str()),
             ("Look", "a.png")
         );
         assert!(shown[1].files.is_empty() && shown[1].text.ends_with(".png"));

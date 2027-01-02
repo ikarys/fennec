@@ -39,7 +39,7 @@ export function Leaf({ entry, current, serves, onOpen, handle, children }: LeafP
       {serves && <Icon name="app" label="Its app runs" />}
       {entry.care.archived && <Icon name="archive" label="Archived" />}
       {children}
-      <small>{(bucket === "running" && entry.count) || age(entry.updated)}</small>
+      <small>{tone === "new" ? "new" : (bucket === "running" && entry.count) || age(entry.updated)}</small>
       {found !== null && (
         <span className="leaf__found">
           {found.before}

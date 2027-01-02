@@ -96,10 +96,7 @@ fn a_model_that_cannot_be_loaded_ends_the_turn() {
     server.breaks("not enough memory");
     let c = place.talk(&id, "hi");
     let last = log(&c).pop().unwrap().to_owned();
-    assert_eq!(
-        last,
-        "Engine error: Glimmer could not be loaded: not enough memory"
-    );
+    assert_eq!(last, "Glimmer could not be loaded: not enough memory");
     assert!(place.minds().is_empty(), "no other model answers for it");
 }
 

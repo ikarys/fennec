@@ -1,0 +1,36 @@
+/* The drawing and the tint say it: the words stay in the colour of what is read. */
+.failure {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-block: 2px;
+  padding: 7px 10px;
+  background: color-mix(in srgb, var(--bad) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
+  border-radius: 4px;
+}
+
+.failure > .icon {
+  margin-top: 3px;
+  color: var(--bad);
+}
+
+.failure__words {
+  flex: 1;
+  min-width: 0;
+}
+
+.failure__words p {
+  white-space: pre-wrap;
+}
+
+.failure__words summary {
+  width: fit-content;
+  font-size: 13px;
+}
+
+.failure__words pre {
+  max-height: 14em;
+  overflow: auto;
+  white-space: pre-wrap;
+}

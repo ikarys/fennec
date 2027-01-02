@@ -150,13 +150,17 @@
   background: var(--line);
 }
 
+/* What went wrong has its own block: no box around a box. */
 .said--failed {
-  border-left: 3px solid var(--bad);
+  padding: 0;
+  background: none;
+  border: 0;
 }
 
-.said--failed .said__line {
-  align-items: flex-start;
-  padding-block: 4px;
+.said--failed > .sum > .sum__line {
+  width: 100%;
+  margin: 0;
+  border-bottom: 0;
 }
 
 /* Where the words that were looked for are. It says it, then leaves the message as it is. */

@@ -12,7 +12,7 @@ use crate::view::care::Leaving;
 use crate::view::entry::{Entry, NO_FOLDER, Project, key_of, urgency};
 use crate::view::search::Search;
 use crate::view::spent::Bill;
-use crate::view::standing::Bucket;
+use crate::view::standing::{Bucket, Tone};
 
 /// Every project, with what it holds.
 #[derive(Debug, Serialize)]
@@ -85,6 +85,8 @@ pub struct Holds {
     pub all: usize,
     /// The ones that wait for the user.
     pub you: usize,
+    /// The ones that answered since the user last looked.
+    pub unseen: usize,
     /// The ones being worked on.
     pub working: usize,
 }
@@ -96,6 +98,7 @@ impl Holds {
         for entry in sessions {
             holds.all += 1;
             holds.you += usize::from(entry.standing.bucket == Bucket::Needs);
+            holds.unseen += usize::from(entry.standing.tone == Tone::New);
             holds.working += usize::from(entry.standing.bucket == Bucket::Running);
         }
         holds
@@ -327,6 +330,7 @@ mod tests {
             all: 3,
             you: 1,
             working: 0,
+            unseen: 0,
         };
         assert_eq!(site.holds, holds);
         assert_eq!((tree.you, tree.working, tree.narrowed), (2, 1, false));

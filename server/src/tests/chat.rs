@@ -44,13 +44,15 @@ fn an_engine_that_fails_says_why_and_leaves_the_conversation_free() {
     let id = place.conversation("");
     place.does(|_, _| Err("overflow".into()));
     let c = place.talk(&id, "hi");
-    assert_eq!(log(&c)[1], "Engine error: overflow");
+    assert_eq!(log(&c)[1], "Overflow");
     assert_eq!(
         (&c["messages"][1]["failed"], &c["standing"]["sign"]),
         (&json!(true), &json!("stuck"))
     );
     place.does(|_, _| panic!("a bug"));
-    assert!(log(&place.talk(&id, "hi"))[3].starts_with("Error: "));
+    let c = place.talk(&id, "hi");
+    assert!(log(&c)[3].starts_with("Something broke in Fennec"));
+    assert_eq!(c["messages"][3]["failed"], true);
 }
 
 #[test]
@@ -146,11 +148,67 @@ fn a_plan_nobody_can_read_goes_back_to_talking() {
     let c = place.rest(&id);
     assert_eq!(
         (&c["phase"], log(&c)[1]),
-        (
-            &json!("chat"),
-            "Could not prepare a frame: no JSON object in reply"
-        )
+        (&json!("chat"), "The agent wrote no plan that can be read.")
     );
+    assert_eq!(c["messages"][1]["detail"], "no JSON object in reply");
+}
+
+#[test]
+fn a_plan_that_failed_is_asked_again_with_the_same_words() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("no");
+    place.says("still no");
+    place.act(&id, "handoff", &json!({ "text": "a loyalty card" }));
+    let c = place.rest(&id);
+    let offers = c["messages"].as_array().unwrap().last().unwrap()["offers"].clone();
+    assert_eq!(offers, json!([{ "kind": "plan", "warning": "" }]));
+    place.says(plan("", &json!([])));
+    place.act(&id, "handoff", &json!({ "again": true }));
+    place.until(&id, |c| c["phase"] == "ready");
+    let prompts = place.prompts();
+    assert!(
+        prompts
+            .last()
+            .unwrap()
+            .contains("The user just said: a loyalty card")
+    );
+    let blank = place.conversation("~/project");
+    let path = format!("/api/conversations/{blank}/handoff");
+    assert_eq!(place.post(&path, &json!({ "again": true })).status, 409);
+}
+
+#[test]
+fn an_answer_is_new_until_the_user_has_it_before_their_eyes() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("hello");
+    let c = place.talk(&id, "hi");
+    assert_eq!(c["unseen"], true);
+    let project = |place: &Place| place.get("/api/conversations").body["projects"][0].clone();
+    let before = project(&place);
+    assert_eq!(before["sessions"][0]["standing"]["tone"], "new");
+    assert_eq!(before["holds"]["unseen"], 1);
+    let place = place.restart();
+    assert_eq!(place.show(&id)["unseen"], true, "a restart is not a look");
+    let seen = place.act(&id, "seen", &json!({}));
+    assert_eq!(
+        (&seen["unseen"], &seen["updated"]),
+        (&json!(false), &c["updated"]),
+        "looking changes nothing in its order"
+    );
+    assert_eq!(project(&place)["holds"]["unseen"], 0);
+    assert!(!place.restart().show(&id)["unseen"].as_bool().unwrap());
+}
+
+#[test]
+fn what_was_kept_before_answers_could_be_new_was_seen() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.says("hello");
+    place.talk(&id, "hi");
+    place.alter(&id, |c| c.seen_at = 0.0);
+    assert_eq!(place.restart().show(&id)["unseen"], false);
 }
 
 #[test]

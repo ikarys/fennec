@@ -33,7 +33,10 @@ pub fn spawn(
         let ended = catch_unwind(AssertUnwindSafe(|| step(&app, &id)));
         let reason = match ended {
             Ok(Ok(())) => return send_hurried(&app, &id),
-            Ok(Err(error)) => error.message,
+            Ok(Err(error)) => [error.message, error.detail]
+                .join("\n")
+                .trim_end()
+                .to_owned(),
             Err(_) => "something broke in Fennec, see its terminal".into(),
         };
         app.lives.end(&id);

@@ -106,6 +106,9 @@ pub(super) fn ignored(repo: &Repository, copies: &Copies, pending: &[Change]) ->
     repo.would_ignore(&paths, rules.filter(|rules| rules.is_file()).as_deref())
 }
 
+/// Said when the system refused the first file.
+const NOTHING_PUT: &str = "Nothing was put in your folder";
+
 /// Accepts files. With a commit, either it is made or nothing moves.
 pub fn accept(app: &Fennec, id: &str, decision: &Decision) -> Result<Accepted> {
     let _hold = app.store.hold(id, "Putting the files in place")?;
@@ -140,7 +143,7 @@ fn put_in_place(
         Some(commit) => Some((ready(folder, commit, &paths)?, commit)),
         None => None,
     };
-    fs::create_dir_all(folder)?;
+    fs::create_dir_all(folder).map_err(|error| ApiError::of_system(NOTHING_PUT, &error))?;
     let (free, conflicts): (Vec<&Change>, Vec<&Change>) = wanted
         .into_iter()
         .partition(|change| !conflicts(folder, &copies, change));
@@ -156,8 +159,14 @@ fn put_in_place(
     }
     let stamp = jiff::Zoned::now().strftime("%Y%m%d%H%M%S").to_string();
     let replaced = copies.replaced().join(stamp);
-    for change in &free {
-        put(folder, &copies, &replaced, change)?;
+    for (placed, change) in free.iter().enumerate() {
+        put(folder, &copies, &replaced, change).map_err(|error| {
+            let what = match placed {
+                0 => NOTHING_PUT.to_owned(),
+                _ => format!("Only {placed} of {} files went in your folder", free.len()),
+            };
+            ApiError::of_system(&what, &error)
+        })?;
     }
     done.applied = names(&free);
     if let Some((repo, commit)) = &commit {

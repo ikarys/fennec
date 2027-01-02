@@ -92,6 +92,14 @@ test("a session folds what is under it and says what waits there", () => {
   expect(screen.getByText("Title of c_5")).toBeTruthy();
 });
 
+test("an answer the user has not seen says so on its line, and on what is folded over it", () => {
+  const standing = { ...makeEntry("c_5").standing, tone: "new", sign: "answer", label: "New answer" } as const;
+  show(makeTree([makeBranch("shop", [makeStem(makeEntry("c_4"), [makeEntry("c_5", { standing })], { unseen: 1 })])]));
+  expect(line(/New answer.*Title of c_5/).textContent).toContain("new");
+  fireEvent.click(line("Sessions under Title of c_4"));
+  expect(line(/Finished.*Title of c_4/).textContent).toContain("1 new");
+});
+
 test("a project goes beside another one, with the mouse and with the keys", () => {
   show();
   drag(line("zoo"), line("UI"), -1);

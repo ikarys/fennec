@@ -30,6 +30,8 @@ pub enum Tone {
     Bad,
     /// It moves by itself.
     Running,
+    /// It answered, and the user has not seen it.
+    New,
     /// Nothing to say.
     Calm,
 }
@@ -58,6 +60,8 @@ pub enum Sign {
     Stopped,
     /// A discussion.
     Talk,
+    /// An answer to read.
+    Answer,
 }
 
 /// Where a conversation stands.
@@ -78,6 +82,21 @@ pub struct Standing {
 impl Standing {
     /// Reads it from a conversation.
     pub fn of(c: &Conversation) -> Self {
+        let found = Self::whatever_was_seen(c);
+        // What asks something already calls louder.
+        if found.tone != Tone::Calm || found.sign == Sign::Stopped || !c.unseen() {
+            return found;
+        }
+        Self {
+            tone: Tone::New,
+            sign: Sign::Answer,
+            label: "New answer".into(),
+            ..found
+        }
+    }
+
+    /// Where it stands, for who has read it all.
+    fn whatever_was_seen(c: &Conversation) -> Self {
         if c.busy {
             // It outranks the phase: while it answers after a report or a plan, nothing waits for the user.
             let short = if matches!(c.phase, Phase::Chat | Phase::Framing) {
@@ -238,6 +257,36 @@ mod tests {
         ] {
             assert_eq!(standing(phase, |_| ()), (bucket, tone, label.into()));
         }
+    }
+
+    #[test]
+    fn an_answer_calls_until_it_is_seen() {
+        let mut c = Conversation::new("a".into(), None, 1.0);
+        c.say(crate::conversation::Role::User, "why?", 2.0);
+        assert_eq!(Standing::of(&c).tone, Tone::Calm, "their own words");
+        c.say(crate::conversation::Role::Agent, "because", 3.0);
+        let found = Standing::of(&c);
+        assert_eq!(
+            (found.bucket, found.tone, found.sign, found.badge.as_str()),
+            (Bucket::Chat, Tone::New, Sign::Answer, "")
+        );
+        c.busy = true;
+        assert_eq!(Standing::of(&c).tone, Tone::Running);
+        c.busy = false;
+        c.seen_at = 3.0;
+        assert_eq!(Standing::of(&c).tone, Tone::Calm);
+        c.phase = Phase::Done;
+        c.report = Some(Report {
+            ended: 4.0,
+            ..Report::default()
+        });
+        assert_eq!(Standing::of(&c).tone, Tone::New, "a work that ended");
+        with_file(&mut c);
+        assert_eq!(
+            Standing::of(&c).tone,
+            Tone::Needs,
+            "a decision calls louder"
+        );
     }
 
     #[test]
