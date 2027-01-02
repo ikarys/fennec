@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { useKeys } from "./useKeys";
 import type { KeyActions } from "./useKeys";
 
-const actions = { move: vi.fn<KeyActions["move"]>(), start: vi.fn<() => void>() };
+const actions = { move: vi.fn<KeyActions["move"]>(), start: vi.fn<() => void>(), keys: vi.fn<() => void>() };
 const accept = vi.fn<() => void>();
 const show = vi.fn<() => void>();
 
@@ -44,6 +44,8 @@ test("letters act out of a field, and are text inside", () => {
   press("Escape");
   press("n");
   expect(actions.start).toHaveBeenCalledOnce();
+  press("?");
+  expect(actions.keys).toHaveBeenCalledOnce();
 });
 
 test("text typed outside of a field does nothing", () => {

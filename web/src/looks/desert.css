@@ -80,7 +80,8 @@
     outline-color: #fff;
   }
 
-  .dock [aria-current] {
+  .dock [aria-current],
+  .dock [aria-current]:hover {
     color: #7a2447;
     background: #fff3ea;
   }
@@ -133,6 +134,10 @@
     color: var(--you-strong);
   }
 
+  .home button > .icon:has(+ .flair) {
+    display: none;
+  }
+
   .find .icon {
     color: var(--teal);
   }
@@ -145,7 +150,7 @@
   .only em {
     padding: 0 5px;
     border-radius: 3px;
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   .only em:not(.only__count--you) {
@@ -166,6 +171,12 @@
   .item__badge.tone--needs {
     color: var(--on-you);
     background: var(--you);
+  }
+
+  /* On the colour of the project, red words are hard to read. */
+  .item__badge.tone--bad {
+    color: var(--panel);
+    background: var(--bad);
   }
 
   .tabs [aria-current] {
@@ -238,9 +249,5 @@
     width: 15px;
     height: 15px;
     margin: 0 0 0 4px;
-  }
-
-  .mind select {
-    color: var(--ink);
   }
 }

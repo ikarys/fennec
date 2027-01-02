@@ -17,6 +17,12 @@
   min-height: 0;
 }
 
+/* What is inside is laid out for the room there is: a pane beside leaves as little as a phone. */
+.app__main,
+.app__foot {
+  container: room / inline-size;
+}
+
 .app__main {
   display: flex;
   flex: 1;
@@ -70,12 +76,29 @@
 }
 
 @media (min-width: 1001px) {
-  .app__sessions--terminal {
+  .app__sessions--beside {
     grid-template-columns: var(--tree, 18rem) minmax(0, 1fr) minmax(22rem, 42%);
   }
 
-  .app__sessions--terminal.app__sessions--folded {
+  .app__sessions--beside.app__sessions--folded {
     grid-template-columns: minmax(0, 1fr) minmax(22rem, 45%);
+  }
+}
+
+.app__aside {
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+
+/* Not enough room beside: over the session. */
+@media (max-width: 1000px) {
+  .app__aside {
+    position: fixed;
+    z-index: 5;
+    inset: 0;
+    background: var(--bg);
+    border-left: 0;
   }
 }
 

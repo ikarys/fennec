@@ -44,7 +44,7 @@
 
 .keeps small {
   color: var(--soft);
-  font-size: 13px;
+  font-size: 13.5px;
   white-space: nowrap;
 }
 
@@ -68,7 +68,7 @@
   align-items: center;
   margin: 4px 0;
   color: var(--faint);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .kept > .icon {

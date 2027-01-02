@@ -2,24 +2,3 @@
   padding: 2px 6px;
   border-bottom: 1px solid var(--line);
 }
-
-.diff-since select {
-  height: 24px;
-  padding: 0 4px;
-  color: var(--soft);
-  font-size: 13px;
-  background: none;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.diff-since select:hover {
-  color: var(--ink);
-  background: var(--hover);
-}
-
-.diff-since option {
-  color: var(--ink);
-  background: var(--raised);
-}

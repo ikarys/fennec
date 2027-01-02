@@ -12,7 +12,7 @@
   min-width: 0;
   padding-left: 7px;
   color: var(--soft);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .give label {
@@ -43,23 +43,5 @@
 .give__then {
   min-width: 0;
   color: var(--faint);
-  font-size: 13px;
-}
-
-.give select {
-  min-width: 0;
-  max-width: 180px;
-  height: 26px;
-  padding: 0 4px;
-  color: var(--ink);
-  font-weight: 500;
-  background: var(--hover);
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.give :is(option, optgroup) {
-  color: var(--ink);
-  background: var(--raised);
+  font-size: 12.5px;
 }

@@ -19,6 +19,7 @@
 }
 
 .canvas .react-flow {
+  --xy-background-color: transparent;
   color-scheme: inherit;
   background: none;
 }
@@ -45,19 +46,6 @@
 
 .canvas__strip {
   gap: 6px 10px;
-}
-
-.canvas__strip select {
-  width: 180px;
-  height: 28px;
-  background: var(--raised);
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.canvas__strip > select {
-  font-weight: 600;
 }
 
 .canvas__strip > .field {
@@ -132,7 +120,7 @@
   gap: 5px;
   padding: 0 6px;
   color: var(--teal);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 18px;
   background: var(--bg);
@@ -228,7 +216,7 @@
 
 .step i {
   color: var(--faint);
-  font-size: 13px;
+  font-size: 12.5px;
   font-style: normal;
   line-height: 15px;
 }
@@ -236,7 +224,7 @@
 .step__count {
   flex: none;
   color: var(--teal);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -405,7 +393,7 @@
   position: absolute;
   padding: 0 5px;
   color: var(--bad);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 15px;
   white-space: nowrap;
   background: var(--bg);
@@ -430,7 +418,7 @@
   display: grid;
   place-items: center;
   width: 28px;
-  height: 26px;
+  height: 28px;
 }
 
 .canvas .react-flow__controls-button:hover {
@@ -446,7 +434,7 @@
 .canvas .react-flow__attribution {
   padding: 1px 5px;
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: 11px;
   background: none;
 }
 

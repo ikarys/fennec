@@ -1,0 +1,35 @@
+/* The one look of every list to pick from. Two triangles of colour draw its arrow: it follows the theme. */
+select {
+  field-sizing: content;
+  min-width: 0;
+  max-width: 240px;
+  height: 28px;
+  padding: 0 22px 0 8px;
+  overflow: hidden;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--soft) 50%) right 11px center / 4px 4px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--soft) 50%) right 7px center / 4px 4px no-repeat,
+    var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+select:hover:enabled {
+  background-color: var(--hover);
+}
+
+select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:is(option, optgroup) {
+  color: var(--ink);
+  background: var(--raised);
+}

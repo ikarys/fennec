@@ -12,7 +12,7 @@
 }
 
 .recipe input {
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   color: var(--ink);
   background: var(--bg);
@@ -27,7 +27,7 @@
 
 .recipe__code {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .recipe__hint {
@@ -37,5 +37,5 @@
 
 .recipe [role="alert"] {
   color: var(--bad);
-  font-size: 13px;
+  font-size: 13.5px;
 }

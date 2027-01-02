@@ -10,21 +10,21 @@ import "./NewRequestDialog.css";
 export interface NewRequestDialogProps {
   /** Folder shown first, usually the last one used. */
   initial: string;
-  /** Starts a request in the trimmed folder; rejects with a user-facing message. */
-  onStart: (folder: string) => Promise<unknown>;
-  /** Closes the dialog without starting. */
+  /** Takes the trimmed folder; rejects with a user-facing message. */
+  onUse: (folder: string) => Promise<unknown>;
+  /** Closes the dialog without a choice. */
   onClose: () => void;
 }
 
-/** Picks the folder a new request works in, then starts it. */
-export function NewRequestDialog({ initial, onStart, onClose }: NewRequestDialogProps) {
+/** Picks the folder a new request works in. */
+export function NewRequestDialog({ initial, onUse, onClose }: NewRequestDialogProps) {
   const [folder, setFolder] = useState(initial);
   const [refusal, setRefusal] = useState("");
   const hint = useId();
-  const start = async (): Promise<void> => {
+  const use = async (): Promise<void> => {
     setRefusal("");
     try {
-      await onStart(folder.trim());
+      await onUse(folder.trim());
     } catch (problem) {
       setRefusal(reason(problem));
     }
@@ -32,7 +32,7 @@ export function NewRequestDialog({ initial, onStart, onClose }: NewRequestDialog
   return (
     <Dialog title="New request in a folder" onClose={onClose}>
       <div className="new-request">
-        <FolderPicker label="Folder to work in" value={folder} onChange={setFolder} onEnter={() => void start()} hint={hint} />
+        <FolderPicker label="Folder to work in" value={folder} onChange={setFolder} onEnter={() => void use()} hint={hint} />
         <p id={hint} className="new-request__hint">
           It gets a private copy. Your files change only when you accept. Leave empty to start
           from nothing.
@@ -43,9 +43,9 @@ export function NewRequestDialog({ initial, onStart, onClose }: NewRequestDialog
           </p>
         )}
         <div className="new-request__actions">
-          <Button kind="primary" onPress={start}>
-            <Icon name="play" />
-            Start
+          <Button kind="primary" onPress={use}>
+            <Icon name="check" />
+            Use this folder
           </Button>
           <Button kind="quiet" onPress={onClose}>
             Cancel

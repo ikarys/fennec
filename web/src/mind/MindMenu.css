@@ -6,10 +6,10 @@
   align-items: center;
   min-width: 60px;
   max-width: 260px;
-  height: 26px;
+  height: 28px;
   padding: 0 6px;
   color: var(--soft);
-  font-size: 13px;
+  font-size: 13.5px;
   border-radius: 4px;
 }
 
@@ -82,7 +82,7 @@
 .mindmenu__part[aria-label="Effort"] button {
   flex: 1;
   justify-content: center;
-  height: 26px;
+  height: 28px;
   padding: 0 8px;
   border-radius: 4px;
 }

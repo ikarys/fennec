@@ -57,7 +57,7 @@
 
 .column__head > small {
   color: var(--soft);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 450;
 }
 
@@ -92,7 +92,7 @@
 .column__empty {
   padding: 4px 6px;
   color: var(--soft);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .column--open {

@@ -88,13 +88,13 @@ test("what is written goes with the work handed over, to who is picked", async (
   vi.mocked(api.getLaunch).mockResolvedValue({ flows, ready: [] });
   const { onHandOver, field } = setup();
   fireEvent.change(field, { target: { value: "a loyalty card" } });
-  await press(/^Big job/);
+  await press(/^Hand over/);
   expect(onHandOver).not.toHaveBeenCalled();
   await press(/One agent/);
   expect(onHandOver).toHaveBeenLastCalledWith("a loyalty card", [], "");
   expect([field.value, screen.queryByRole("dialog")]).toEqual(["", null]);
   fireEvent.change(field, { target: { value: "six pictures" } });
-  await press(/^Big job/);
+  await press(/^Hand over/);
   await press(/Image series/);
   expect(onHandOver).toHaveBeenLastCalledWith("six pictures", [], "w1");
 });
@@ -104,7 +104,7 @@ test("a workflow that is ready is added first, then picked: a refusal is said th
   vi.mocked(api.getLaunch).mockResolvedValueOnce({ flows: [], ready: [way] });
   vi.mocked(api.manage).mockRejectedValueOnce(new Error("The team is full"));
   const { onHandOver } = setup();
-  await press(/^Big job/);
+  await press(/^Hand over/);
   await press(/Long text/);
   expect(screen.getByRole("alert").textContent).toBe("The team is full");
   vi.mocked(api.manage).mockResolvedValueOnce("w9");
@@ -118,7 +118,7 @@ test("a workflow that is ready is added first, then picked: a refusal is said th
 
 test("a session is not left before anything was said, and a team that stopped can go on", async () => {
   const { onGoOn, field } = setup({ wants_words: true, unfinished: "Feature" });
-  const bigJob = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Big job/ });
+  const bigJob = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Hand over/ });
   expect(bigJob().disabled).toBe(true);
   fireEvent.change(field, { target: { value: "a card" } });
   expect(bigJob().disabled).toBe(false);
@@ -184,7 +184,7 @@ test("the next step can be taken with the mouse", () => {
 test("the line offers what can be done now", () => {
   setup({ can_stop: true, can_hand_over: false });
   expect(screen.getByRole("button", { name: /Stop/ })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^Big job/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Hand over/ })).toBeNull();
 });
 
 test("the model and its effort are chosen beside the words, and what that stops is said", () => {

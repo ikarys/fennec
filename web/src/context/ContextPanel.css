@@ -85,7 +85,7 @@
 }
 
 .makeup__row :is(strong, small) {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;

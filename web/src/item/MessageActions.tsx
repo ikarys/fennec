@@ -23,7 +23,7 @@ export interface MessageActionsProps {
   onPick: (offer: Offer) => void | Promise<unknown>;
 }
 
-/** What can be done with a message: always in sight, quiet until pointed at. */
+/** What can be done with a message: beside a request, it shows when one goes there. */
 export function MessageActions({ offers, onPick }: MessageActionsProps) {
   const [copied, markCopied] = useCopied();
   return (

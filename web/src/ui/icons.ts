@@ -13,6 +13,7 @@ export const PATHS = {
   clock: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M12 6v6l4 2",
   close: "M18 6 6 18M6 6l12 12",
   columns: "M5 3v14M12 3v8M19 3v18",
+  split: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM12 4v16",
   command: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM9 15L15 9",
   commit: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 12L9 12M15 12L21 12",
   compact: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",

@@ -1,0 +1,45 @@
+import { Fragment } from "react";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
+import "./KeysDialog.css";
+
+const KEYS = [
+  ["j k", "Next and previous session (arrows too)"],
+  ["i", "Write in the line; Esc comes back to the keys"],
+  ["/", "Commands: yours, the ones of the project, and a few of Fennec"],
+  ["n", "New request, in the folder of the open session"],
+  ["q", "Quick note, for the tasks"],
+  ["b", "Hide or show the sessions"],
+  ["l r p f t w", "Chat, Result, Preview, Files, Tasks and Workflow of the open session"],
+  ["v", "Split view: the preview beside the chat"],
+  ["g a c s h", "Go, Put in my folder, Commit, Stop, Hand over: the key selects the button, Enter confirms"],
+  ["1 2 3", "Pick a ready answer, Enter submits"],
+  ["d", "Discard, after asking"],
+  ["alt ↑ ↓", "On a project: move it. A session changes group from the list under its title"],
+  ["?", "This list"],
+] as const;
+
+/** Every key, for who forgot one. They act when nothing is being written. */
+export function KeysDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Keys, when you are not writing" onClose={onClose}>
+      <dl className="keys">
+        {KEYS.map(([keys, what]) => (
+          <Fragment key={keys}>
+            <dt>
+              {keys.split(" ").map((key) => (
+                <kbd key={key}>{key}</kbd>
+              ))}
+            </dt>
+            <dd>{what}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <div className="dialog__actions">
+        <Button kind="plain" onPress={onClose}>
+          Close
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

@@ -21,9 +21,10 @@ const show = (changes: Partial<Item>, aim: ItemPageProps["aim"] = null) => {
   const begin = vi.fn<ItemPageProps["begin"]>().mockResolvedValue(undefined);
   const accept = vi.fn<ItemPageProps["accept"]>().mockResolvedValue(undefined);
   const terminal = { open: false, show: vi.fn<() => void>(), hide: vi.fn<() => void>(), watch: vi.fn<(server: number) => void>() };
+  const side = { open: false, slot: document.createElement("aside"), path: "", show: vi.fn<(path: string) => void>(), hide: vi.fn<() => void>() };
   const page = (more: Partial<Item>) => {
     const parts: Partial<Item> = more.sheet ? { tabs: [tab("now", "Now"), LOG], front: "now" } : {};
-    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} terminal={terminal} />;
+    return <ItemPage item={makeItem({ ...parts, ...more })} aim={aim} pictures act={doing} fork={async () => undefined} accept={accept} begin={begin} keep={keep} terminal={terminal} side={side} />;
   };
   const shown = render(page(changes));
   return {

@@ -22,7 +22,7 @@
   height: 32px;
   color: var(--faint);
   border-radius: 4px;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .dock button:hover,

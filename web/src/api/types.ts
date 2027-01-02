@@ -175,6 +175,14 @@ export interface Branch extends Project {
   sessions: Stem[];
 }
 
+/** A folder to start from again. */
+export interface Recent extends Project {
+  /** Where it is, as the user reads it. */
+  path: string;
+  /** When something was last said there. */
+  at: number;
+}
+
 /** Every session, under its project. */
 export interface Tree {
   projects: Branch[];
@@ -186,6 +194,10 @@ export interface Tree {
   working: number;
   /** The session that waits for the user the most. */
   next: string | null;
+  /** The sessions that wait for the user, the most pressing first: five at most. */
+  waiting: Entry[];
+  /** The folders where something was said last: five at most. */
+  recent: Recent[];
   /** The session whose app runs. */
   serving: string | null;
   /** Works of the factory that wait for the user. */

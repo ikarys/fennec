@@ -4,11 +4,17 @@
   gap: 2px;
 }
 
-.acts .button {
+.acts .button--icon {
   width: 24px;
-  height: 22px;
+  height: 24px;
   color: var(--faint);
-  font-size: 13.5px;
+}
+
+/* They keep their place, so that no word moves. A finger cannot hover: there they stay. */
+@media (hover: hover) {
+  .said--user:not(:hover, :focus-within) .acts {
+    opacity: 0;
+  }
 }
 
 .acts .button:hover,

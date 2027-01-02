@@ -44,6 +44,14 @@
   margin-left: auto;
 }
 
+/* No room for its word, nor its key. */
+@container room (max-width: 460px) {
+  .composer__word,
+  .composer__acts:has(.composer__word) kbd {
+    display: none;
+  }
+}
+
 .composer > .failure {
   margin: 0 0 6px;
   font-size: 13.5px;
@@ -51,7 +59,7 @@
 
 .composer__leave {
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .composer__leave {

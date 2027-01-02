@@ -116,7 +116,7 @@ test("a refused commit says why and keeps the message for the next try", async (
 
 test("files can be put in place without a commit", async () => {
   render(card());
-  await act(async () => fireEvent.click(button(/Accept without commit/)));
+  await act(async () => fireEvent.click(button(/Put in my folder/)));
   expect(onAccept).toHaveBeenCalledWith({ paths: ["a.py", "b.py"] });
 });
 
@@ -145,7 +145,7 @@ test("nothing can be decided while the agent works, nor without a file", () => {
   rerender(card());
   fireEvent.click(screen.getByRole("checkbox", { name: "a.py" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "b.py" }));
-  expect(button(/Confirm & commit/).disabled && button(/Accept without/).disabled).toBe(true);
+  expect(button(/Confirm & commit/).disabled && button(/Put in my/).disabled).toBe(true);
 });
 
 test("before the end of a work there is only something to look at", () => {

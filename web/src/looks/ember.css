@@ -60,7 +60,7 @@
     color: var(--soft);
     background: var(--raised);
     border-radius: 3px;
-    font-size: 12px;
+    font-size: 12.5px;
     line-height: 17px;
   }
 
@@ -208,7 +208,7 @@
     color: var(--on-you);
     background: var(--you);
     border-radius: 3px;
-    font-size: 12px;
+    font-size: 12.5px;
   }
 
   .tree__project > .tree__head .tree__fold > .icon:nth-child(2) {
@@ -283,11 +283,6 @@
 
   .composer__bar > .button--icon {
     color: var(--you);
-  }
-
-  .mind select:hover {
-    color: var(--you-strong);
-    background: var(--you-soft);
   }
 
   ::selection {

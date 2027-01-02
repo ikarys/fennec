@@ -34,7 +34,7 @@
 
 .trail small {
   color: var(--faint);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .trail__refused strong {

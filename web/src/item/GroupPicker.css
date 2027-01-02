@@ -1,17 +1,4 @@
+/* On a line of words: as low as what else is pressed there. */
 .group-picker {
-  max-width: min(100%, 240px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0;
-  color: inherit;
-  background: var(--bg);
-  border: 0;
-  border-radius: 4px;
-  font: inherit;
-  cursor: pointer;
-  field-sizing: content;
-}
-
-.group-picker:hover {
-  color: var(--ink);
+  height: 24px;
 }

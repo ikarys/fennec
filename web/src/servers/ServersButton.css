@@ -22,7 +22,7 @@
   align-items: center;
   gap: 9px;
   max-width: min(560px, 94vw);
-  min-height: 30px;
+  min-height: 28px;
   padding: 0 8px 0 12px;
   white-space: nowrap;
 }

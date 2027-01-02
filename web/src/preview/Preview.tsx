@@ -43,6 +43,8 @@ export interface PreviewProps {
   onReveal: (path: string) => Promise<unknown>;
   /** Stops the app, or starts it again. */
   onRun: (order: "stop" | "restart") => Promise<unknown>;
+  /** Hides it, when it stands beside the chat: its list is narrow there. */
+  onHide?: () => void;
 }
 
 /** The file before or after the one that is looked at, as the list shows them. The server is passed over. */
@@ -69,8 +71,9 @@ function browse(event: KeyboardEvent<HTMLElement>): void {
 }
 
 /** What the agent made, one thing at a time, and beside it the list of all there is. */
-export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete, onClose, onReveal, onRun }: PreviewProps) {
-  const [slim, thin] = useFlag(SLIM);
+export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete, onClose, onReveal, onRun, onHide }: PreviewProps) {
+  const [thinned, thin] = useFlag(SLIM);
+  const slim = thinned || onHide !== undefined;
   const [layout, lay] = useLayout();
   const [output, setOutput] = useState(false);
   /** Path of the file to delete, once the user confirms. */
@@ -154,13 +157,20 @@ export function Preview({ id, view, pages, app, held, onPick, onReload, onDelete
             </Button>
           )}
           {!slim && <LayoutPicker layout={layout} onPick={lay} />}
-          <Button kind="icon" title={slim ? "Show the names" : "Narrow list"} onPress={thin}>
-            <Icon name="panel" />
-          </Button>
+          {onHide === undefined && (
+            <Button kind="icon" title={slim ? "Show the names" : "Narrow list"} onPress={thin}>
+              <Icon name="panel" />
+            </Button>
+          )}
           {server?.state === "running" && (
             <Button kind="danger" onPress={() => onRun("stop")}>
               <Icon name="stop" />
               Stop
+            </Button>
+          )}
+          {onHide !== undefined && (
+            <Button kind="icon" title="Hide preview" onPress={onHide}>
+              <Icon name="close" />
             </Button>
           )}
         </div>

@@ -1,21 +1,39 @@
 .hint {
+  display: flex;
+  gap: 16px;
+  max-width: 860px;
   min-height: 1.4em;
   margin-top: 4px;
-  overflow: hidden;
   color: var(--faint);
   font-size: 12.5px;
   line-height: 1.4;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.hint--armed {
+.hint > p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hint > button {
+  flex: none;
+}
+
+.hint > button:hover {
+  color: var(--ink);
+}
+
+.hint--armed > p {
   color: var(--you);
   font-weight: 600;
 }
 
+/* A finger has no keys. */
 @media (max-width: 720px) {
-  .hint:not(.hint--armed) {
+  .hint:not(.hint--armed),
+  .hint > button {
     display: none;
   }
 }

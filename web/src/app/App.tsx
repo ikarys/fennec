@@ -10,6 +10,7 @@ import { InsightScreen } from "../insight/InsightScreen";
 import { ItemPage } from "../item/ItemPage";
 import type { ItemPageProps } from "../item/ItemPage";
 import { Hint } from "../keys/Hint";
+import { KeysDialog } from "../keys/KeysDialog";
 import { ModelLine } from "../keys/ModelLine";
 import { useKeys, write } from "../keys/useKeys";
 import { UsageScreen } from "../profile/UsageScreen";
@@ -40,13 +41,15 @@ const ServerPane = lazy(() => import("../servers/ServerPane").then((all) => ({ d
 interface Shell {
   /** Which session, `null` for nothing. */
   of: string | null;
-  /** The server whose output it is, `null` for the terminal of the user. */
+  /** The server whose output it is, `null` for anything else. */
   server: number | null;
+  /** The file that is looked at, "" for none yet. `null` when it is not the preview. */
+  path: string | null;
   /** How many times it was asked for. */
   asked: number;
 }
 
-const HIDDEN: Shell = { of: null, server: null, asked: 0 };
+const HIDDEN: Shell = { of: null, server: null, path: null, asked: 0 };
 
 /** Name under which the last picked folder is remembered. */
 const LAST_FOLDER = "lastFolder";
@@ -88,6 +91,7 @@ export function App() {
   const [linked, link] = useFlag("linkedPictures");
   const [picking, setPicking] = useState(false);
   const [noting, setNoting] = useState(false);
+  const [helping, setHelping] = useState(false);
   const [place, setPlace] = useState(NOWHERE);
   /** Who will put the files of a new request in its folder. */
   const filing = useFiling(place.folder, id === null);
@@ -97,6 +101,8 @@ export function App() {
   /** The message to open a session at: where the words looked for were found. */
   const [aim, setAim] = useState<{ id: string; at: number } | null>(null);
   const [shell, setShell] = useState<Shell>(HIDDEN);
+  /** Where the page of the session draws its preview, beside it. */
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const openAt = (id: string, at?: number): void => {
     setAim(at === undefined ? null : { id, at });
     open(id);
@@ -120,7 +126,7 @@ export function App() {
     const next = lines[now < 0 ? (step > 0 ? 0 : lines.length - 1) : Math.max(0, Math.min(lines.length - 1, now + step))];
     if (next?.id !== undefined) openAt(next.id, next.at === undefined ? undefined : Number(next.at));
   };
-  useKeys({ move, start: startHere });
+  useKeys({ move, start: startHere, keys: () => setHelping(true) });
 
   useEffect(() => {
     document.title = item?.title || "Fennec";
@@ -149,10 +155,17 @@ export function App() {
   };
   const page = (of: Item) => {
     const terminal: ItemPageProps["terminal"] = {
-      open: shell.of === of.id && shell.server === null,
-      show: () => setShell(({ asked }) => ({ of: of.id, server: null, asked: asked + 1 })),
+      open: shell.of === of.id && shell.server === null && shell.path === null,
+      show: () => setShell(({ asked }) => ({ of: of.id, server: null, path: null, asked: asked + 1 })),
       hide: () => setShell(HIDDEN),
-      watch: (server) => setShell(({ asked }) => ({ of: of.id, server, asked: asked + 1 })),
+      watch: (server) => setShell(({ asked }) => ({ of: of.id, server, path: null, asked: asked + 1 })),
+    };
+    const side: ItemPageProps["side"] = {
+      open: shell.of === of.id && shell.path !== null,
+      slot,
+      path: shell.path ?? "",
+      show: (path) => setShell(({ asked }) => ({ of: of.id, server: null, path, asked })),
+      hide: () => setShell(HIDDEN),
     };
     // Shown first: it says by itself why a command cannot run there now.
     const run = (text: string): Promise<boolean> => {
@@ -175,6 +188,7 @@ export function App() {
             begin={(other) => attempt(() => api.act(other, "start"))}
             keep={keep}
             terminal={mine ? terminal : null}
+            side={mine ? side : null}
           />
         </RunContext>
       </main>
@@ -211,7 +225,7 @@ export function App() {
         onCompact={() => act("compact")}
         onMove={move}
       />
-      <Hint />
+      <Hint onKeys={() => setHelping(true)} />
     </footer>
   );
   const model = <ModelLine model={fennec.model} online={fennec.online} onUsage={() => openScreen("usage")} />;
@@ -265,12 +279,22 @@ export function App() {
           page(item)
         ) : (
           <main className="app__main">
-            {session === null && <Home place={place} onPick={() => setPicking(true)} onNowhere={() => start(NOWHERE)} />}
+            {session === null && (
+              <Home
+                place={place}
+                recent={tree?.recent ?? []}
+                waiting={tree?.waiting ?? []}
+                onPlace={start}
+                onPick={() => setPicking(true)}
+                onOpen={openAt}
+              />
+            )}
           </main>
         )}
         {line(session === null ? null : item)}
       </section>
-      {beside && (
+      {beside && shell.path !== null && <div ref={setSlot} className="app__aside" />}
+      {beside && shell.path === null && (
         <Suspense>
           {watched === undefined ? (
             <TerminalPane address={api.terminalAddress(session)} asked={shell.asked} onEnd={hide} onClose={hide} />
@@ -300,7 +324,7 @@ export function App() {
           />
         )}
         {/* Hidden, not removed: what is being typed stays. */}
-        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded", beside && "app__sessions--terminal"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
+        <div className={["app__sessions", session !== null && "app__sessions--open", folded && "app__sessions--folded", beside && "app__sessions--beside"].filter(Boolean).join(" ")} hidden={screen !== "sessions"}>
           {sessions}
         </div>
         <FactoryScreen
@@ -320,16 +344,18 @@ export function App() {
       </div>
       {/* Always there: what was typed is found again. */}
       <QuickNote shown={noting} here={item === null ? place : item.project} onClose={() => setNoting(false)} />
+      {helping && <KeysDialog onClose={() => setHelping(false)} />}
       {picking && (
         <NewRequestDialog
           initial={localStorage.getItem(LAST_FOLDER) ?? ""}
           onClose={() => setPicking(false)}
-          onStart={async (source) => {
-            await fennec.create(source);
-            if (source !== "") localStorage.setItem(LAST_FOLDER, source);
+          onUse={async (folder) => {
+            // It says what is wrong with this folder, if something is.
+            if (folder !== "") await api.getFiling({ folder, group: "" });
+            if (folder !== "") localStorage.setItem(LAST_FOLDER, folder);
             // The closing window gives the focus back to its button: the line takes it after.
             flushSync(() => setPicking(false));
-            write();
+            start({ folder, label: folder.split("/").findLast((part) => part !== "") ?? "", group: "" });
           }}
         />
       )}

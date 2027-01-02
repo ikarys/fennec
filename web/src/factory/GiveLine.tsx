@@ -13,6 +13,8 @@ export interface GiveLineProps {
   title?: string;
   /** What went wrong last, "" when nothing did. */
   error: string;
+  /** Something else is expected first: its button steps back. */
+  quiet?: boolean;
   /** Gives the work; resolves to `undefined` when it was refused. */
   onGive: (to: string, project: string, text: string) => Promise<unknown>;
 }
@@ -53,7 +55,7 @@ export function GiveOptions({ to }: GiveOptionsProps) {
 }
 
 /** The line that gives work: what to do, who does it, and where. */
-export function GiveLine({ give: { hint, closed, to, projects }, title, error, onGive }: GiveLineProps) {
+export function GiveLine({ give: { hint, closed, to, projects }, title, error, quiet = false, onGive }: GiveLineProps) {
   const id = useId();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<{ to?: string; project?: string }>({});
@@ -106,7 +108,7 @@ export function GiveLine({ give: { hint, closed, to, projects }, title, error, o
               <p className="give__then" aria-live="polite">
                 {taker?.then}
               </p>
-              <Button kind="primary" title="Enter does it too, Shift+Enter starts a line" onPress={send}>
+              <Button kind={quiet ? "plain" : "primary"} title="Enter does it too, Shift+Enter starts a line" onPress={send}>
                 <Icon name={taker?.kind === "later" ? "plus" : "send"} />
                 {taker?.act}
               </Button>

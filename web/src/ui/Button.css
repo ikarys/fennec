@@ -42,6 +42,12 @@
   background: var(--you-strong);
 }
 
+/* Nothing to press yet: a faded orange would still call. */
+.button--primary:disabled {
+  color: var(--soft);
+  background: var(--hover);
+}
+
 /* Stops, drops or removes: the drawing says it too, never the colour alone. */
 .button--danger {
   background: color-mix(in srgb, var(--bad) 15%, transparent);

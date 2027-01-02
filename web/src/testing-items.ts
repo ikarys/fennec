@@ -179,6 +179,8 @@ export const makeTree = (projects: Branch[], changes: Partial<Tree> = {}): Tree 
   you: 0,
   working: 0,
   next: null,
+  waiting: [],
+  recent: [],
   serving: null,
   works: 0,
   ...changes,

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./app/base.css"; // First: the components refine it.
+import "./ui/Select.css";
 import { takeKey } from "./api/key";
 import { takeLogin } from "./api/login";
 import { App } from "./app/App";
