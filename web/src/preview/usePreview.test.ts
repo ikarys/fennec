@@ -18,7 +18,12 @@ test("it is loaded again once the agent is done, not at each of its steps", () =
   expect(result.current.view?.version).not.toBe(before);
 });
 
-test("nothing opens by itself, and what is picked stays as long as it is there", () => {
+test("a file opens by itself when it is alone, an app never does", () => {
+  expect(watch(made(1, makePage("a.html"))).result.current.view?.path).toBe("a.html");
+  expect(watch(made(1, { ...makePage("preview.sh"), kind: "app" })).result.current.view).toBeNull();
+});
+
+test("with several nothing opens by itself, and what is picked stays as long as it is there", () => {
   const [a, b] = [makePage("a.html"), makePage("b.html")];
   const { result, rerender } = watch(made(1, a, b));
   expect(result.current.view).toBeNull();
@@ -27,7 +32,7 @@ test("nothing opens by itself, and what is picked stays as long as it is there",
   act(() => result.current.show("b.html"));
   rerender(made(3, a, b));
   expect(result.current.view?.path).toBe("b.html");
-  rerender(made(4, a));
+  rerender(made(4, a, makePage("c.html")));
   expect(result.current.view).toBeNull();
 });
 

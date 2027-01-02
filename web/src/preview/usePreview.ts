@@ -40,15 +40,18 @@ function urlOf(item: Item, path: string): string {
 }
 
 /**
- * Keeps the preview of a conversation on what the user picked: nothing opens by itself. What the agent is making now is
- * not loaded at every step. `first` is what was looked at the last time, "" for nothing.
+ * Keeps the preview of a conversation on what the user picked. Only a file that is alone opens by itself: there is nothing to
+ * pick, and an app would start. What the agent is making now is not loaded at every step. `first` is what was looked at the
+ * last time, "" for nothing.
  */
 export function usePreview(item: Item, first = ""): PreviewControls {
   const [shown, setShown] = useState<Shown | null>(first === "" ? null : { path: first, at: item.pages_at, asked: 1 });
   useEffect(() => {
     const { pages, pages_at: at, standing } = item;
+    const only = pages.length === 1 && pages[0]?.kind !== "app" ? pages[0] : undefined;
     setShown((was) => {
-      if (was === null || was.at === at || standing.bucket === "running") return was;
+      if (was?.at === at || standing.bucket === "running") return was;
+      if (was === null) return only === undefined ? null : { path: only.path, at, asked: 1 };
       return pages.some((one) => shows(one, was.path)) ? { ...was, at } : null;
     });
   }, [item]);
