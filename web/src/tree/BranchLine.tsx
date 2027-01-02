@@ -21,10 +21,13 @@ export interface BranchLineProps {
 
 /** What is inside something that is folded: what waits there comes first. */
 export function Sum({ holds }: { holds: Holds }) {
+  let said: ReactNode = holds.all;
+  if (holds.you > 0) said = <em>{holds.you} for you</em>;
+  else if (holds.unseen > 0) said = <em className="tree__new">{holds.unseen} new</em>;
   return (
     <span className="tree__sum">
       {holds.working > 0 && <Icon name="work" label="Working" spins />}
-      {holds.you > 0 ? <em>{holds.you} for you</em> : holds.all}
+      {said}
     </span>
   );
 }

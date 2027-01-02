@@ -142,11 +142,12 @@ test("what the agent does now is shown as it comes, without reading anything aga
 test("a refusal is said in the words of the server", async () => {
   window.location.hash = "c_1";
   await start();
-  vi.mocked(api.act).mockRejectedValue(new Error("conversation is busy"));
+  vi.mocked(api.act).mockRejectedValue(new Error("conversation is busy", { cause: "os error 30" }));
   const line = screen.getByRole("textbox", { name: "Message" });
   fireEvent.change(line, { target: { value: "Hello" } });
   await act(async () => fireEvent.keyDown(line, { key: "Enter" }));
   expect(screen.getByRole("alert").textContent).toBe("conversation is busy");
+  expect(screen.getByText("os error 30")).toBeTruthy();
 });
 
 test("an open session has a way back to the tree, and says how many wait", async () => {
@@ -357,6 +358,22 @@ test("each screen has its address: a reload and the way back find it", async () 
   expect(screen.getByRole("button", { name: "Looks" }).getAttribute("aria-current")).toBe("page");
 });
 
+test("an answer is seen once its session is before the eyes of the user", async () => {
+  const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+  vi.mocked(api.getProfile).mockResolvedValue({ samples: [], timings: [] });
+  vi.mocked(api.getItem).mockImplementation(async (id) => makeItem({ id, unseen: true }));
+  vi.mocked(api.act).mockResolvedValue(makeItem());
+  window.location.hash = "c_1";
+  await start();
+  expect(api.act, "the user is in another window").not.toHaveBeenCalled();
+  await goTo("usage");
+  focused.mockReturnValue(true);
+  await act(async () => void fireEvent.focus(window));
+  expect(api.act, "it is behind another screen").not.toHaveBeenCalled();
+  await goTo("c_1");
+  expect(api.act).toHaveBeenCalledWith("c_1", "seen");
+});
+
 test("a request in a picked folder is written right away", async () => {
   vi.mocked(api.listFolders).mockResolvedValue(makeFolders());
   vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
@@ -424,7 +441,7 @@ test("the model is chosen before the first words, then for the open session", as
 });
 
 test("pictures leave the conversation when the settings say so, and that is remembered", async () => {
-  const messages = [{ role: "agent" as const, by: null, text: "![Two plates](plates.png)", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] }];
+  const messages = [{ role: "agent" as const, by: null, text: "![Two plates](plates.png)", files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, detail: "", summed: false, note: "", offers: [], keeps: [] }];
   vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", messages }));
   window.location.hash = "c_1";
   await start();
@@ -441,7 +458,7 @@ const answered = "```bash\nbash /work/install.sh\n```\n```json\n{}\n```";
 
 test("a block of commands runs in the terminal, which opens beside and stays until it ends or is hidden", async () => {
   window.location.hash = "c_1";
-  const said = { role: "agent", by: null, text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] } as const;
+  const said = { role: "agent", by: null, text: answered, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, detail: "", summed: false, note: "", offers: [], keeps: [] } as const;
   const item = makeItem({ id: "c_1", messages: [{ ...said, files: [], prompt: [], offers: [], keeps: [] }] });
   vi.mocked(api.getItem).mockResolvedValue(item);
   vi.mocked(api.act).mockResolvedValue(item);

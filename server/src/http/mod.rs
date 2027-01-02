@@ -65,6 +65,7 @@ fn router(app: Arc<Fennec>) -> Router {
         .route("/cancel", post(conversations::cancel))
         .route("/context", get(context::show))
         .route("/compact", post(context::compact))
+        .route("/seen", post(conversations::look))
         .route("/stop", post(conversations::stop))
         .route("/accept", post(conversations::accept))
         .route("/discard", post(conversations::discard))

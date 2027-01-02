@@ -29,6 +29,7 @@ import { open, openFactory, openScreen, useFactoryAddress, useScreenAddress } fr
 import { useFennec } from "./useFennec";
 import { useFiling } from "./useFiling";
 import { useHost } from "./useHost";
+import { useSeen } from "./useSeen";
 import "./App.css";
 
 /** Read once it is wanted: it weighs as much as the rest of the page. */
@@ -81,6 +82,7 @@ export function App() {
   /** The session to go back to. */
   const left = useRef<string | null>(null);
   if (screen === "sessions" && (id === null || item?.id === id)) left.current = id;
+  useSeen(item, screen === "sessions" && item?.id === session);
   const [folded, fold] = useFlag("sideFolded");
   const folds = useFolds();
   const [linked, link] = useFlag("linkedPictures");
@@ -195,6 +197,7 @@ export function App() {
         onLeave={(leave) => act("settings", { leave })}
         filesUrl={of?.files_url ?? ""}
         error={fennec.error}
+        detail={fennec.detail}
         onMind={fennec.think}
         onSend={(text, files) => fennec.say({ text, files }, fresh)}
         onStop={() => act("stop")}

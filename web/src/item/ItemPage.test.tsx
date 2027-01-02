@@ -12,7 +12,7 @@ const report: Report = {
   proof: [{ trust: "verified", label: "Verified by Fennec", text: "Tests pass", command: "just test" }],
   evidence_label: "Evidence", evidence: "", went_wrong: false, removed: [], choices_label: "", choices: [], list_changes: [],
 };
-const said = (role: Message["role"], text: string): Message => ({ role, by: null, text, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, summed: false, note: "", offers: [], keeps: [] });
+const said = (role: Message["role"], text: string): Message => ({ role, by: null, text, files: [], command: "", prompt: [], work: null, time: "", speed: "", at: 1, failed: false, detail: "", summed: false, note: "", offers: [], keeps: [] });
 const tab = (part: Part, label: string, count: number | null = null): Tab => ({ part, label, count, calls: false });
 const LOG = tab("log", "Chat");
 /** The page of a conversation; with a sheet, that is what opens. */
@@ -127,6 +127,21 @@ test("in a talk one line asks, until it is decided", async () => {
   await press(/^Chat/);
   page.change({ approval: { ...brief, open: false, asks: false } });
   expect(screen.queryByRole("region", { name: "Files that wait" })).toBeNull();
+});
+
+test("the files that wait are asked for from every part, except where they are decided", async () => {
+  const page = show({ ...decided, tabs: [...(decided.tabs ?? []), tab("preview", "Preview")] });
+  const line = () => screen.queryByRole("region", { name: "Files that wait" });
+  expect(line(), "the card of the result asks already").toBeNull();
+  for (const part of [/^Preview/, /^Tasks/, /^Chat/]) {
+    await press(part);
+    expect(line()).toBeTruthy();
+  }
+  await press(/^Files/);
+  expect(line()).toBeNull();
+  page.change({ approval: { ...approval, unproved: true } });
+  await press(/^Preview/);
+  expect(screen.getByRole("button", { name: /Put in my folder anyway/ }).className).toContain("button--plain");
 });
 
 test("a new phase puts what matters then in front", async () => {

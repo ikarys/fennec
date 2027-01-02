@@ -188,6 +188,9 @@ pub struct Leaving {
     /// The workflow whose team does the work, "" for the agent of the session alone.
     #[serde(default)]
     flow: String,
+    /// The plan could not be written: the same is asked again, and the rest is not read.
+    #[serde(default)]
+    again: bool,
 }
 
 /// What the user says of the result of a team.
@@ -428,9 +431,12 @@ pub async fn fork(
 pub async fn hand_over(
     State(app): App,
     Path(id): Path<String>,
-    Body(Leaving { last, flow }): Body<Leaving>,
+    Body(Leaving { last, flow, again }): Body<Leaving>,
 ) -> Result<Json<Value>> {
     act(app, id, move |app, id| {
+        if again {
+            return framing::again(app, id);
+        }
         let text = last.text.trim();
         if text.is_empty() && last.files.is_empty() {
             return framing::hand_over(app, id, "", &flow);
@@ -539,6 +545,25 @@ pub async fn stop(
     Body(_): Body<Value>,
 ) -> Result<Json<Value>> {
     act(app, id, |app, id| flow::stop(app, id)).await
+}
+
+/// The user has it before their eyes: what it answered is no longer new.
+pub async fn look(
+    State(app): App,
+    Path(id): Path<String>,
+    Body(_): Body<Value>,
+) -> Result<Json<Value>> {
+    act(app, id, |app, id| {
+        // Said again by each page: nothing is written for it.
+        if app.store.get(id)?.unseen() {
+            app.store.note(id, |c| {
+                c.seen_at = now();
+                Ok(())
+            })?;
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// Accepts files, and commits them when asked.

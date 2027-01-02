@@ -13,6 +13,7 @@ const DRAWN: Record<Sign, IconName> = {
   wait: "clock",
   done: "done",
   stopped: "stop",
+  answer: "talk",
   talk: "talk",
 };
 

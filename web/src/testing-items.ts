@@ -64,6 +64,7 @@ export const makeItem = (changes: Partial<Item> = {}): Item => ({
   phase: "chat",
   updated: 1,
   standing,
+  unseen: false,
   meta: "shop",
   activity: null,
   live: null,
@@ -147,7 +148,7 @@ export const makeEntry = (id: string, changes: Partial<Entry> = {}): Entry => ({
 });
 
 /** What is inside a branch. */
-const holds = (all: number): Branch["holds"] => ({ all, you: 0, working: 0 });
+const holds = (all: number): Branch["holds"] => ({ all, you: 0, working: 0, unseen: 0 });
 
 /** A session with others under it. */
 export const makeStem = (entry: Entry, under: Entry[] = [], changes: Partial<Branch["holds"]> = {}): Stem => ({

@@ -9,6 +9,7 @@ import { HandedFiles } from "../files/HandedFiles";
 import { WorkFold } from "../steps/WorkFold";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { Failure } from "../ui/Failure";
 import { FlairIcon } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
 import { FilesContext, Markdown } from "../ui/Markdown";
@@ -24,6 +25,8 @@ export interface GoBack {
   replay: (at: number, text?: string, files?: string[]) => Promise<boolean>;
   /** Goes on another way from it, in a new session. */
   fork: (at: number) => Promise<unknown>;
+  /** Has the plan that could not be written asked again. */
+  plan: () => Promise<unknown>;
   /** Files no longer go to the folder without a word of the user. */
   askFirst: () => Promise<unknown>;
   /** Keeps a fact it proposes, as the user words it, or drops it. Resolves to whether it was done. */
@@ -48,6 +51,7 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
   const pick = (offer: Offer): void | Promise<unknown> => {
     if (offer.kind === "copy") return navigator.clipboard.writeText(text);
     if (offer.kind === "fork") return goBack.fork(at);
+    if (offer.kind === "plan") return goBack.plan();
     if (offer.kind === "ask_first") return goBack.askFirst();
     if (offer.kind === "replay" && offer.warning === "") return goBack.replay(at);
     setOpen(offer);
@@ -58,15 +62,14 @@ export function Said({ message, goBack, keeping, found = false }: SaidProps) {
     return (
       <div className={look("said--failed")}>
         {work !== null && <WorkFold work={work} />}
-        <div className="said__line">
-          <p role="alert">{text}</p>
+        <Failure said={text} detail={message.detail}>
           {offers.map((offer) => (
             <Button key={offer.kind} kind="plain" onPress={() => pick(offer)}>
               <Icon name="reload" />
-              Ask again
+              {offer.kind === "plan" ? "Plan again" : "Ask again"}
             </Button>
           ))}
-        </div>
+        </Failure>
       </div>
     );
   }

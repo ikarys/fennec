@@ -52,10 +52,7 @@ fn a_request_left_without_an_answer_is_asked_again_from_the_failure() {
     let place = Place::new();
     let id = place.conversation("~/project");
     place.does(|_, _| Err(r#"HTTP 500: {"error": {"message": "no memory"}}"#.into()));
-    assert_eq!(
-        log(&place.talk(&id, "one")),
-        ["one", "Engine error: HTTP 500: no memory"]
-    );
+    assert_eq!(log(&place.talk(&id, "one")), ["one", "HTTP 500: no memory"]);
     place.says("one done");
     assert_eq!(back(&place, &id, "replay", 1, &json!(null)).0, 200);
     let c = place.rest(&id);

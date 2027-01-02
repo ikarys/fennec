@@ -127,6 +127,10 @@
   font-weight: 700;
 }
 
+.tree__sum .tree__new {
+  color: var(--talk);
+}
+
 .tree__group {
   position: relative;
 }
@@ -248,6 +252,20 @@
 
 .leaf--finished .icon {
   color: var(--ok);
+}
+
+/* It answered while the user was away. The one that is open is before their eyes. */
+.leaf--new:not([aria-current]) {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.leaf--new:not([aria-current]) :is(.icon:first-child, small) {
+  color: var(--talk);
+}
+
+.leaf--new:not([aria-current]) .icon:first-child {
+  fill: currentColor;
 }
 
 .leafline:hover .leaf:not([aria-current]),

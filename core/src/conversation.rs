@@ -250,6 +250,9 @@ pub struct Conversation {
     pub created: f64,
     /// Last change, in Unix seconds.
     pub updated: f64,
+    /// When the user last had it before their eyes, in Unix seconds.
+    #[serde(rename = "_seen_at")]
+    pub seen_at: f64,
     /// Where it stands.
     pub phase: Phase,
     /// The engine is running for it.
@@ -377,8 +380,18 @@ impl Conversation {
             title: "New conversation".into(),
             created: now,
             updated: now,
+            seen_at: now,
             ..Self::default()
         }
+    }
+
+    /// It answered, or ended its work, since the user last looked at it. The works of the factory have their own screen.
+    pub fn unseen(&self) -> bool {
+        let mut latest = self.messages.iter().rev();
+        let answered = latest.find(|message| message.role == Role::Agent);
+        let answered = answered.map_or(0.0, |message| message.at);
+        let ended = self.report.as_ref().map_or(0.0, |report| report.ended);
+        !self.is_work() && answered.max(ended) > self.seen_at
     }
 
     /// The factory has it. A session of the user is not a work, even when a team is lent to it.

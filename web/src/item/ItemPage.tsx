@@ -125,6 +125,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   const goBack: GoBack = {
     fork,
     replay: (at, text, files) => act("replay", { at, text, files }),
+    plan: () => act("handoff", { again: true }),
     askFirst: () => act("settings", { filing: "ask" }),
     keepFact: (at, offer, keep) => act("keep", { at, offer, keep }),
   };
@@ -262,7 +263,8 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
             <Markdown text={item.reply} inline />
           </p>
         )}
-        {approval?.asks && approval.brief && part === front && (
+        {/* Wherever one looks, except where the files are decided one by one. */}
+        {approval?.asks && part !== "files" && (approval.brief || part !== front) && (
           <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onAlways={always} onDiscard={() => setDiscarding(true)} onRefresh={() => act("refresh")} onSee={() => go("files")} />
         )}
         {live?.asks && (

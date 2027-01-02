@@ -4,10 +4,10 @@ import type { Face, Job } from "./factory-types";
 import type { Doings, Work } from "./step-types";
 
 /** How a state calls the user. */
-export type Tone = "needs" | "bad" | "running" | "calm";
+export type Tone = "needs" | "bad" | "running" | "new" | "calm";
 
 /** The drawing of a state. */
-export type Sign = "question" | "plan" | "start" | "decide" | "stuck" | "work" | "wait" | "done" | "stopped" | "talk";
+export type Sign = "question" | "plan" | "start" | "decide" | "stuck" | "work" | "wait" | "done" | "stopped" | "answer" | "talk";
 
 /** Where a conversation stands. */
 export interface Standing {
@@ -95,6 +95,8 @@ export interface Holds {
   all: number;
   you: number;
   working: number;
+  /** Answers the user has not seen. */
+  unseen: number;
 }
 
 /** A session and the ones under it. */
@@ -381,7 +383,7 @@ export type Sheet =
 
 /** Something to do with a message. */
 export interface Offer {
-  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "ask_first";
+  kind: "copy" | "keep" | "fork" | "edit" | "replay" | "plan" | "ask_first";
   /** What it costs, to read before. "" when nothing is lost. */
   warning: string;
 }
@@ -416,6 +418,8 @@ export interface Message {
   /** Who answered, `null` for the agent of the session. */
   by: { name: string; face: string; hue: number } | null;
   text: string;
+  /** What a program said of what went wrong, "" when the text holds it all. */
+  detail: string;
   /** The files the user handed with it. */
   files: Handed[];
   /** How it starts when it calls a command, like `/fix`. "" when it does not. */
@@ -680,6 +684,8 @@ export interface Item {
   phase: string;
   updated: number;
   standing: Standing;
+  /** It answered since the user last looked. */
+  unseen: boolean;
   meta: string;
   tabs: Tab[];
   /** The part to open first. What is asked of the user is at its end. */

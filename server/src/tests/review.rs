@@ -324,6 +324,29 @@ fn a_session_can_start_with_its_files_going_alone() {
 }
 
 #[test]
+fn a_folder_that_cannot_be_written_in_is_said_in_words_with_what_the_system_said() {
+    use std::os::unix::fs::PermissionsExt;
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.writes("b.txt", "new\n", "ok");
+    place.talk(&id, "go");
+    let lock = |mode| {
+        fs::set_permissions(place.project(), fs::Permissions::from_mode(mode)).unwrap();
+    };
+    lock(0o555);
+    let refused = place.post(&format!("/api/conversations/{id}/accept"), &json!({}));
+    lock(0o755);
+    assert_eq!(refused.status, 500);
+    assert_eq!(
+        refused.body["error"],
+        "Nothing was put in your folder: Fennec has no right to do it there."
+    );
+    let detail = refused.body["detail"].as_str().unwrap();
+    assert!(detail.contains("os error 13"), "{detail}");
+    assert_eq!(place.show(&id)["approval"]["count"], 1);
+}
+
+#[test]
 fn what_other_agents_obey_and_what_the_user_changed_still_wait() {
     let place = Place::new();
     let id = place.conversation("~/project");

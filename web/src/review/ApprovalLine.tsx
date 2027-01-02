@@ -26,7 +26,7 @@ export interface ApprovalLineProps {
 }
 
 /** The files that wait, in one line: a talk goes on around it. */
-export function ApprovalLine({ approval: { place, tree, count, behind }, out, onAccept, onAlways, onDiscard, onRefresh, onSee }: ApprovalLineProps) {
+export function ApprovalLine({ approval: { place, tree, count, behind, unproved }, out, onAccept, onAlways, onDiscard, onRefresh, onSee }: ApprovalLineProps) {
   const paths = selected(tree, out);
   const commits = place.git !== null && place.git.refusal === "";
   return (
@@ -40,9 +40,9 @@ export function ApprovalLine({ approval: { place, tree, count, behind }, out, on
         <Icon name="files" />
         {commits ? "Review & commit" : "See"}
       </Button>
-      <Button kind="primary" hot="a" arm disabled={paths.length === 0} onPress={() => onAccept({ paths })}>
+      <Button kind={unproved ? "plain" : "primary"} hot="a" arm disabled={paths.length === 0} onPress={() => onAccept({ paths })}>
         <Icon name="check" />
-        Put in my folder
+        Put in my folder{unproved ? " anyway" : ""}
       </Button>
       {onAlways !== undefined && <AlwaysButton onPress={onAlways} />}
       <Button kind="danger" hot="d" onPress={onDiscard}>

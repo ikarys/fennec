@@ -44,14 +44,14 @@
   margin-left: auto;
 }
 
-.composer__error,
+.composer > .failure {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+}
+
 .composer__leave {
   margin-bottom: 6px;
   font-size: 13px;
-}
-
-.composer__error {
-  color: var(--bad);
 }
 
 .composer__leave {

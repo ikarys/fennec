@@ -3,7 +3,7 @@ import type { Factory, Listing, Refined } from "./factory-types";
 import type { Detail } from "./step-types";
 import type { Accepted, AppView, Brain, CommandMenu, Folders, Handed, Hosts, Insight, Item, Launch, InsightLook, Makeup, MindChange, ModelStatus, NewCommand, OpenedFile, Passage, Pick, Profile, Recipe, Search, Tree } from "./types";
 
-/** Asks the server. A refusal throws its own words, made to be shown. */
+/** Asks the server. A refusal throws its own words, made to be shown, and has for cause what the system said of it. */
 export async function ask<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   return send(path, body === undefined ? { signal } : { signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
@@ -11,11 +11,11 @@ export async function ask<T>(path: string, body?: unknown, signal?: AbortSignal)
 /** Sends a request with the key of the page. */
 async function send<T>(path: string, options: RequestInit): Promise<T> {
   const answer = await fetch(`/api/${path}`, { ...options, headers: { ...options.headers, [HEADER]: key() } });
-  const data = (await answer.json().catch(() => null)) as (T & { error?: string }) | null;
+  const data = (await answer.json().catch(() => null)) as (T & { error?: string; detail?: string }) | null;
   if (!answer.ok || data === null) {
     const why = data?.error ?? `Request failed (${answer.status})`;
     if (answer.status === 401) refuse(why);
-    throw new Error(why);
+    throw new Error(why, { cause: data?.detail });
   }
   return data;
 }
@@ -62,7 +62,7 @@ export const getHosts = (chosen: string): Promise<Hosts> => ask(`hosts?${new URL
 export const getContext = (id: string): Promise<Makeup> => ask(`conversations/${id}/context`);
 
 /** What the user can do in a conversation, beside accepting files. */
-export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "refresh" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "servers" | "compact" | "reveal" | "keep";
+export type Action = "messages" | "unsay" | "hurry" | "replay" | "handoff" | "verdict" | "answers" | "start" | "prepared" | "remove" | "cancel" | "stop" | "discard" | "refresh" | "delete" | "proposal" | "settings" | "app" | "terminal" | "errand" | "servers" | "compact" | "reveal" | "keep" | "seen";
 
 /** Does something in a conversation and returns what it became. */
 export const act = (id: string, action: Action, body: object = {}): Promise<Item> =>
