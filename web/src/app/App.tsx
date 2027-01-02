@@ -45,6 +45,8 @@ interface Shell {
   server: number | null;
   /** The file that is looked at, "" for none yet. `null` when it is not the preview. */
   path: string | null;
+  /** It is the files of the session. */
+  files?: boolean;
   /** How many times it was asked for. */
   asked: number;
 }
@@ -156,16 +158,17 @@ export function App() {
   const showTerminal = (of: string): void => setShell(({ asked }) => ({ of, server: null, path: null, asked: asked + 1 }));
   const page = (of: Item) => {
     const terminal: ItemPageProps["terminal"] = {
-      open: shell.of === of.id && shell.server === null && shell.path === null,
+      open: shell.of === of.id && shell.server === null && shell.path === null && !shell.files,
       show: () => showTerminal(of.id),
       hide: () => setShell(HIDDEN),
       watch: (server) => setShell(({ asked }) => ({ of: of.id, server, path: null, asked: asked + 1 })),
     };
     const side: ItemPageProps["side"] = {
-      open: shell.of === of.id && shell.path !== null,
+      open: shell.of !== of.id ? null : shell.files ? "files" : shell.path !== null ? "preview" : null,
       slot,
       path: shell.path ?? "",
       show: (path) => setShell(({ asked }) => ({ of: of.id, server: null, path, asked })),
+      review: () => setShell(({ asked }) => ({ of: of.id, server: null, path: null, files: true, asked })),
       hide: () => setShell(HIDDEN),
     };
     // Shown first: it says by itself why a command cannot run there now.
@@ -241,6 +244,9 @@ export function App() {
   const watched = item?.id === session ? item?.servers?.list.find((server) => server.id === shell.server) : undefined;
   const beside = session !== null && shell.of === session && (shell.server === null || watched !== undefined);
 
+  /** The page of the session draws it: its preview or its files. */
+  const drawn = shell.path !== null || shell.files === true;
+
   const sessions = (
     <>
       <Side
@@ -300,8 +306,8 @@ export function App() {
         )}
         {line(session === null ? null : item)}
       </section>
-      {beside && shell.path !== null && <div ref={setSlot} className="app__aside" />}
-      {beside && shell.path === null && (
+      {beside && drawn && <div ref={setSlot} className="app__aside" />}
+      {beside && !drawn && (
         <Suspense>
           {watched === undefined ? (
             <TerminalPane address={api.terminalAddress(session)} asked={shell.asked} onEnd={hide} onClose={hide} />

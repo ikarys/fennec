@@ -1,5 +1,5 @@
 .composer {
-  max-width: 860px;
+  max-width: var(--column);
 }
 
 /* The words on top, over the whole width; what can be done with them under. */

@@ -6,7 +6,7 @@
 
 .app__sessions {
   display: grid;
-  grid-template: minmax(0, 1fr) / var(--tree, 18rem) minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / min(var(--tree, 18rem), var(--tree-most, 100vw)) minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -64,6 +64,13 @@
   border-top: 1px solid var(--line);
 }
 
+/* The tree leaves the session its room, whatever width it was given. */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .app__sessions {
+    --tree-most: 27vw;
+  }
+}
+
 /* Out of the way, on a small screen above all. */
 @media (min-width: 721px) {
   .app__sessions--folded {
@@ -77,7 +84,7 @@
 
 @media (min-width: 1001px) {
   .app__sessions--beside {
-    grid-template-columns: var(--tree, 18rem) minmax(0, 1fr) minmax(22rem, 42%);
+    grid-template-columns: min(var(--tree, 18rem), var(--tree-most, 100vw)) minmax(0, 1fr) minmax(22rem, 42%);
   }
 
   .app__sessions--beside.app__sessions--folded {

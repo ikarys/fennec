@@ -1,5 +1,5 @@
 .log {
-  max-width: 860px;
+  max-width: var(--column);
   margin-bottom: 12px;
 }
 

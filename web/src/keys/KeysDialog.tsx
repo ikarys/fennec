@@ -14,7 +14,7 @@ const KEYS = [
   ["q", "Quick note, for the tasks"],
   ["b", "Hide or show the sessions"],
   ["l r p f t w", "Chat, Result, Preview, Files, Tasks and Workflow of the open session"],
-  ["v", "Split view: the preview beside the chat"],
+  ["v", "Split view: the preview or the files beside the chat"],
   ["g a c s h", "Go, Put in my folder, Commit, Stop, Hand over: the key selects the button, Enter confirms"],
   ["1 2 3", "Pick a ready answer, Enter submits"],
   ["d", "Discard, after asking"],

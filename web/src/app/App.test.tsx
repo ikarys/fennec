@@ -579,6 +579,29 @@ test("the preview stands beside the chat on demand, and its part takes it back",
   expect(aside()).toBeNull();
 });
 
+test("the files stand beside the chat, once", async () => {
+  window.location.hash = "c_1";
+  const tabs = [
+    { part: "log", label: "Chat", count: null, calls: false },
+    { part: "files", label: "Files", count: 1, calls: false },
+  ] as const;
+  const filed = [{ id: "f", title: "1 file", place: "", tree: [], push: "", can_undo: true, undone: false }];
+  vi.mocked(api.getItem).mockResolvedValue(makeItem({ id: "c_1", tabs: [...tabs], filed }));
+  await start();
+  const aside = () => document.querySelector<HTMLElement>(".app__aside");
+  const press = (name: RegExp | string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+  await press("Files1");
+  await press(/^Split view/);
+  expect(document.querySelector(".tabs [aria-current]")?.textContent).toContain("Chat");
+  expect(within(aside()!).getByRole("region", { name: "Files" })).toBeTruthy();
+  // Its part takes it back.
+  await press("Files1");
+  expect(aside()).toBeNull();
+  await press(/^Split view/);
+  await press("Hide the files");
+  expect(aside()).toBeNull();
+});
+
 test("what a server prints shows beside, stays once it ended, and is linked again when it starts again", async () => {
   window.location.hash = "c_1";
   const site = { id: 4, name: "site", command: "just dev", inside: "", port: null, press: "stop", note: "Running", tone: "running", address: "", round: 1 } as const;

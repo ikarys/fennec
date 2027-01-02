@@ -5,7 +5,7 @@
 }
 
 .insight > * {
-  max-width: 1000px;
+  max-width: max(1000px, var(--column));
 }
 
 .insight__head {

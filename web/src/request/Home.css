@@ -7,7 +7,7 @@
 
 /* It ends where the line does. */
 .home > ul {
-  max-width: 876px;
+  max-width: calc(var(--column) + 16px);
 }
 
 .home > :is(h2, h3, p) {

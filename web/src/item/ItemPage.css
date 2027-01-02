@@ -129,3 +129,27 @@
   align-items: center;
   gap: 6px;
 }
+
+/* The files, beside the chat. */
+.item__apart {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: room / inline-size;
+}
+
+.item__apart > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 3px 16px;
+  color: var(--soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.item__apart > header b {
+  flex: 1;
+  color: var(--ink);
+}

@@ -5,7 +5,7 @@
 }
 
 .settings > * {
-  max-width: 760px;
+  max-width: var(--column);
 }
 
 .settings h1 {

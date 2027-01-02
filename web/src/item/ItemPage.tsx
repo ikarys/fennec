@@ -55,19 +55,21 @@ export interface ItemPageProps {
   keep: Keep;
   /** The terminal of the user, beside the session. `null` where there is none. */
   terminal: { open: boolean; show: () => void; hide: () => void; watch: (server: number) => void } | null;
-  /** The place beside the session, for its preview. `null` where there is none. */
+  /** The place beside the session, for its preview or its files. `null` where there is none. */
   side: Side | null;
 }
 
-/** The preview beside the chat. */
+/** What stands beside the chat: its preview, or its files. */
 export interface Side {
-  open: boolean;
+  open: "preview" | "files" | null;
   /** Where it is drawn, once it is there. */
   slot: HTMLElement | null;
   /** What is looked at there, "" for nothing. */
   path: string;
-  /** Opens it, on this file. */
+  /** Opens the preview there, on this file. */
   show: (path: string) => void;
+  /** Opens the files there. */
+  review: () => void;
   hide: () => void;
 }
 
@@ -80,7 +82,8 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   const [naming, setNaming] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
-  const beside = side?.open ? side : null;
+  const beside = side?.open === "preview" ? side : null;
+  const apart = side?.open === "files" ? side : null;
   const preview = usePreview(item, beside?.path);
   const { standing, activity, live, messages, approval, sheet, front } = item;
   const draft = useDraft(approval !== null, approval?.lost ?? []);
@@ -89,8 +92,9 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
   const tabs = listed || preview.view === null ? item.tabs : [...item.tabs, UNLISTED];
   const part = chosen.phase === item.phase && tabs.some((tab) => tab.part === chosen.part) ? chosen.part : front;
   const go = (to: Part): void => {
-    // One preview at a time.
+    // Each one at one place at a time.
     if (to === "preview") beside?.hide();
+    if (to === "files") apart?.hide();
     setChosen({ part: to, phase: item.phase });
   };
 
@@ -145,7 +149,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
             }
       }
       onAutoCommit={(on) => act("settings", { auto_commit: on })}
-      onFiles={part === "files" ? undefined : () => go("files")}
+      onFiles={part === "files" || apart ? undefined : () => go("files")}
     />
   );
   const keeping: Keeping = {
@@ -166,11 +170,13 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
     if (beside) beside.show(path);
     else go("preview");
   };
-  /** Puts the preview beside the chat, on the same file, or takes it away. */
+  const has = (one: Part): boolean => tabs.some((tab) => tab.part === one);
+  /** Puts what is looked at beside the chat, the preview on the same file, or takes it away. */
   const split = (): void => {
-    if (beside) return beside.hide();
-    if (part === "preview") go("log");
-    side?.show(preview.view?.path ?? "");
+    if (side?.open) return side.hide();
+    if (part === "preview" || part === "files") go("log");
+    if (part === "files" || !has("preview")) side?.review();
+    else side?.show(preview.view?.path ?? "");
   };
   const looked = (
     <Preview
@@ -231,9 +237,9 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
                   <Icon name="folder" />
                 </Button>
               )}
-              {side !== null && tabs.some((tab) => tab.part === "preview") && (
+              {side !== null && (has("preview") || has("files")) && (
                 <span className="item__split">
-                  <Button kind="icon" hot="v" title={beside ? "Hide the preview" : "Split view"} onPress={split}>
+                  <Button kind="icon" hot="v" title={side.open ? "Close the split" : "Split view"} onPress={split}>
                     <Icon name="split" />
                   </Button>
                 </span>
@@ -295,7 +301,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
               />
             )}
           </div>
-          {part === front ? approval?.asks && !approval.brief && review : views[part]()}
+          {part === front ? approval?.asks && !approval.brief && !apart && review : views[part]()}
         </div>
         {part === "log" && live !== null && !following && (
           <div className="item__follow">
@@ -322,7 +328,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
           </p>
         )}
         {/* Wherever one looks, except where the files are decided one by one. */}
-        {approval?.asks && part !== "files" && (approval.brief || part !== front) && (
+        {approval?.asks && part !== "files" && !apart && (approval.brief || part !== front) && (
           <ApprovalLine approval={approval} out={draft.out} onAccept={accept} onAlways={always} onDiscard={() => setDiscarding(true)} onRefresh={() => act("refresh")} onSee={() => go("files")} />
         )}
         {live?.asks && (
@@ -336,6 +342,20 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
         )}
         {item.beside !== null && <Beside session={item.beside} onStart={begin} />}
         {beside?.slot && createPortal(looked, beside.slot)}
+        {apart?.slot &&
+          createPortal(
+            <section className="item__apart" aria-label="Files">
+              <header>
+                <Icon name="files" />
+                <b>Files</b>
+                <Button kind="icon" title="Hide the files" onPress={apart.hide}>
+                  <Icon name="close" />
+                </Button>
+              </header>
+              <div className="item__body">{views.files()}</div>
+            </section>,
+            apart.slot,
+          )}
         {discarding && <DiscardDialog task={item.has_task} onDiscard={(done) => act("discard", { done })} onClose={() => setDiscarding(false)} />}
       </FilesContext>
     </SessionContext>
