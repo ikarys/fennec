@@ -14,6 +14,7 @@
   border-radius: 3px;
   font-size: 13.5px;
   text-align: left;
+  white-space: nowrap;
 }
 
 .context__line:hover,
@@ -41,8 +42,11 @@
 }
 
 .context__cost {
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
   color: var(--faint);
+  text-overflow: ellipsis;
 }
 
 .context__said {
