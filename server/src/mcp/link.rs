@@ -31,6 +31,8 @@ use crate::store::lock;
 pub const NEAR: Duration = Duration::from_secs(15);
 /// Longest wait for a program to start: the first time, it may be downloaded.
 const FAR: Duration = Duration::from_secs(90);
+/// Longest wait for the last words of a program that left.
+const LAST_WORDS: Duration = Duration::from_secs(1);
 /// Longest call.
 const CALL: Duration = Duration::from_secs(300);
 /// How often a call looks whether it has to stop.
@@ -83,10 +85,18 @@ impl Link {
                         .spawn();
                     let (program, errors) =
                         started.map_err(|error| format!("{command} cannot start: {error}"))?;
-                    if let Some(errors) = errors {
-                        runtime.spawn(complaints.clone().follow(errors));
+                    let reading =
+                        errors.map(|errors| runtime.spawn(complaints.clone().follow(errors)));
+                    match ().serve(program).await {
+                        Ok(service) => service,
+                        Err(error) => {
+                            // It can have left before what it said of it was read.
+                            if let Some(reading) = reading {
+                                let _ = timeout(LAST_WORDS, reading).await;
+                            }
+                            return Err(told(&error).into());
+                        }
                     }
-                    ().serve(program).await.map_err(|error| told(&error))?
                 }
             };
             let tools = service.list_all_tools().await;
