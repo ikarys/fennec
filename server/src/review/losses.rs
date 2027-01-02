@@ -84,6 +84,8 @@ mod tests {
             fs::write(folder.join(name), text).unwrap();
         }
         git(&folder, &["init", "-q"]);
+        git(&folder, &["config", "user.name", "Test"]);
+        git(&folder, &["config", "user.email", "test@example.com"]);
         git(&folder, &["add", "kept", "edited"]);
         git(&folder, &["commit", "-qm", "x"]);
         fs::write(folder.join("edited"), "not committed").unwrap();
