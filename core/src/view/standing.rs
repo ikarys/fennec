@@ -56,6 +56,8 @@ pub enum Sign {
     Wait,
     /// Nothing left to do.
     Done,
+    /// Finished, and still something to decide.
+    Flag,
     /// The user stopped it.
     Stopped,
     /// A discussion.
@@ -172,7 +174,7 @@ impl Standing {
             Phase::Done | Phase::Chat if undecided || c.to_decide() => Self::new(
                 Bucket::Needs,
                 Tone::Needs,
-                Sign::Decide,
+                Sign::Flag,
                 "Finished — decide",
             ),
             Phase::Chat if was_stopped(c) => {
@@ -327,7 +329,8 @@ mod tests {
         );
         assert_eq!(sign(Phase::Ready, |_| ()), Sign::Plan);
         assert_eq!(sign(Phase::Blocked, with_file), Sign::Question);
-        assert_eq!(sign(Phase::Done, with_file), Sign::Decide);
+        assert_eq!(sign(Phase::Done, with_file), Sign::Flag);
+        assert_eq!(sign(Phase::Done, |_| ()), Sign::Done);
         assert_eq!(sign(Phase::OffTrack, with_file), Sign::Stuck);
         assert_eq!(sign(Phase::Ready, |c| c.busy = true), Sign::Work);
     }
