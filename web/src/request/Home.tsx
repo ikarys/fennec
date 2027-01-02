@@ -1,65 +1,117 @@
-import { Fragment } from "react";
+import type { ReactNode } from "react";
+import type { Entry, Recent, Tone } from "../api/types";
 import type { Place } from "../tree/SessionTree";
-import { Button } from "../ui/Button";
+import { ProjectMark } from "../ui/Flair";
 import { Icon } from "../ui/Icon";
+import { StateIcon } from "../ui/StateIcon";
+import { ago } from "../ui/text";
 import "./Home.css";
-
-const KEYS = [
-  ["j k", "Next and previous session (arrows too)"],
-  ["i", "Write in the line below; Esc comes back to the keys"],
-  ["/", "Commands: yours, the ones of the project, and a few of Fennec"],
-  ["n", "New request, in the folder of the open session"],
-  ["l r p f t w", "Chat, Result, Preview, Files, Tasks and Workflow of the open session"],
-  ["g a c s h", "Go, Accept, Commit, Stop, hand over: the key selects the button, Enter confirms"],
-  ["1 2 3", "Pick a ready answer, Enter submits"],
-  ["d", "Discard, after asking"],
-  ["alt ↑ ↓", "On a project: move it. A session changes group from the list under its title"],
-] as const;
 
 /** Props for {@link Home}. */
 export interface HomeProps {
   /** Where it will work. */
   place: Place;
+  /** The folders to start from again. */
+  recent: Recent[];
+  /** The sessions that wait for the user. */
+  waiting: Entry[];
+  /** Works there. */
+  onPlace: (place: Place) => void;
   /** Picks another folder. */
   onPick: () => void;
-  /** Works on no file. */
-  onNowhere: () => void;
+  /** Opens a session. */
+  onOpen: (id: string) => void;
 }
 
-/** A new request: where it goes, what will happen, and the keys. */
-export function Home({ place: { folder, group }, onPick, onNowhere }: HomeProps) {
+/** Props for {@link Row}. */
+interface RowProps {
+  drawing: ReactNode;
+  name: string;
+  /** What is said of it, beside its name. */
+  note?: string;
+  /** At the end of the line. */
+  end?: string;
+  /** Whether it is the one chosen, for one that can be. */
+  on?: boolean;
+  /** What its state means for the user, for a session. */
+  tone?: Tone;
+  onPress: () => void;
+}
+
+/** One line to press. */
+function Row({ drawing, name, note, end, on, tone, onPress }: RowProps) {
+  return (
+    <li>
+      <button type="button" aria-pressed={on} data-tone={tone} onClick={onPress}>
+        {drawing}
+        <b>{name}</b>
+        <span className="home__note">{note}</span>
+        <small>{end}</small>
+      </button>
+    </li>
+  );
+}
+
+/** A new request: where it goes, and what waits for the user meanwhile. */
+export function Home({ place, recent, waiting, onPlace, onPick, onOpen }: HomeProps) {
+  const { folder, label, group } = place;
+  const known = recent.find((one) => one.folder === folder || one.path === folder);
   return (
     <section className="home">
       <h2>New request</h2>
       <p className="home__lede">
-        {folder === "" ? "It will start from nothing. " : `It will work on a private copy of ${folder}. `}
-        {group !== "" && `It will be kept in ${group}. `}
-        When it is clear, hand it over and leave: it calls you when it is finished, blocked or off track.
+        Say what you want below. Fennec works on a private copy: your files change only when you accept.
+        {group !== "" && ` It will be kept in ${group}.`}
       </p>
-      <div className="home__where">
-        <Button kind="plain" title="New request in a folder you pick" onPress={onPick}>
-          <Icon name="folder" />
-          Pick a folder
-        </Button>
-        {folder !== "" && (
-          <Button kind="quiet" onPress={onNowhere}>
-            Start from nothing
-          </Button>
+      <h3>Where</h3>
+      <ul>
+        <Row
+          drawing={<Icon name="file" />}
+          name="No folder"
+          note="starts from nothing"
+          on={folder === ""}
+          onPress={() => onPlace({ folder: "", label: "", group: "" })}
+        />
+        {folder !== "" && known === undefined && (
+          <Row drawing={<Icon name="folder" />} name={label} note={folder} on onPress={() => onPlace(place)} />
         )}
-      </div>
-      <h3>Keys, when you are not writing</h3>
-      <dl className="home__keys">
-        {KEYS.map(([keys, what]) => (
-          <Fragment key={keys}>
-            <dt>
-              {keys.split(" ").map((key) => (
-                <kbd key={key}>{key}</kbd>
-              ))}
-            </dt>
-            <dd>{what}</dd>
-          </Fragment>
+        {recent.map((one) => (
+          <Row
+            key={one.key}
+            drawing={
+              <>
+                <Icon name="folder" />
+                <ProjectMark mark={one.mark} />
+              </>
+            }
+            name={one.label}
+            note={one.path}
+            end={ago(one.at)}
+            on={one === known}
+            // The group of the one that is chosen already stays.
+            onPress={() => onPlace(one === known ? place : { folder: one.folder, label: one.label, group: "" })}
+          />
         ))}
-      </dl>
+        <Row drawing={<Icon name="plus" />} name="Another folder…" onPress={onPick} />
+      </ul>
+      {waiting.length > 0 && (
+        <>
+          <h3>Waiting for you</h3>
+          <ul>
+            {waiting.map(({ id, title, standing, project, updated }) => (
+              <Row
+                key={id}
+                drawing={<StateIcon sign={standing.sign} label={standing.label} />}
+                name={title || "Untitled"}
+                note={project}
+                end={ago(updated)}
+                tone={standing.tone}
+                onPress={() => onOpen(id)}
+              />
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

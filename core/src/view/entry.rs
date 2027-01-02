@@ -107,16 +107,20 @@ impl Entry {
                 .map(|count| format!("{}/{}", count.done, count.all))
                 .unwrap_or_default(),
             meta: meta.join(" · "),
-            // Whole seconds: a page only shows ages. The value is a clock reading, never negative nor huge.
-            updated: std::time::Duration::try_from_secs_f64(c.updated)
-                .unwrap_or_default()
-                .as_secs(),
+            updated: seconds(c.updated),
             project,
             standing,
             found: None,
             care: Care::of(c, archived),
         }
     }
+}
+
+/// Whole seconds: a page only shows ages. The value is a clock reading, never negative nor huge.
+pub(super) fn seconds(at: f64) -> u64 {
+    std::time::Duration::try_from_secs_f64(at)
+        .unwrap_or_default()
+        .as_secs()
 }
 
 /// Rank of a phase: the most pressing first.

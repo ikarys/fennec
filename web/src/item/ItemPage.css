@@ -19,11 +19,30 @@
   margin-left: auto;
 }
 
+/* No room beside: the preview has its own part. */
+@media (max-width: 1000px) {
+  .item__split {
+    display: none;
+  }
+}
+
 .item__title {
   margin-right: 6px;
   font-size: 16px;
   font-weight: 650;
   line-height: 1.4;
+}
+
+/* Narrow: its name takes the line, its buttons go under. */
+@container room (max-width: 460px) {
+  .item__name {
+    flex-wrap: wrap;
+  }
+
+  .item__title {
+    flex: 1 0 calc(100% - 56px);
+    margin-right: 0;
+  }
 }
 
 .item__meta {

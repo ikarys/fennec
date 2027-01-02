@@ -9,10 +9,13 @@ use crate::conversation::Conversation;
 use crate::library::Library;
 use crate::spent::Totals;
 use crate::view::care::Leaving;
-use crate::view::entry::{Entry, NO_FOLDER, Project, key_of, urgency};
+use crate::view::entry::{Entry, NO_FOLDER, Project, key_of, seconds, urgency};
 use crate::view::search::Search;
 use crate::view::spent::Bill;
 use crate::view::standing::{Bucket, Tone};
+
+/// How many folders and sessions a new request shows: the rest is in the tree.
+const AT_HAND: usize = 5;
 
 /// Every project, with what it holds.
 #[derive(Debug, Serialize)]
@@ -29,10 +32,26 @@ pub struct Tree {
     pub working: usize,
     /// The session that waits for the user the most. Whatever the search.
     pub next: Option<String>,
+    /// The sessions that wait for the user, the most pressing first, for the page of a new request. Whatever the search.
+    pub waiting: Vec<Entry>,
+    /// The folders where something was said last, for the page of a new request. Whatever the search.
+    pub recent: Vec<Recent>,
     /// The session whose app runs, for who can tell.
     pub serving: Option<String>,
     /// Works of the factory that wait for the user, for who can tell.
     pub works: usize,
+}
+
+/// A folder to start from again.
+#[derive(Debug, Serialize)]
+pub struct Recent {
+    /// Its project.
+    #[serde(flatten)]
+    pub project: Project,
+    /// Where it is, as the user reads it.
+    pub path: String,
+    /// When something was last said there, in whole seconds.
+    pub at: u64,
 }
 
 /// A project and what is under it.
@@ -178,10 +197,11 @@ impl Tree {
         // What was put away no longer calls.
         all.retain(|(_, entry)| !entry.care.archived);
         let holds = Holds::of(all.iter().map(|(_, entry)| entry));
-        let next = all
+        let mut waiting: Vec<_> = all
             .iter()
             .filter(|(_, entry)| entry.standing.bucket == Bucket::Needs)
-            .min_by_key(|(c, entry)| (urgency(c.phase), Reverse(entry.updated)));
+            .collect();
+        waiting.sort_by_key(|(c, entry)| (urgency(c.phase), Reverse(entry.updated)));
         Self {
             empty: if projects.is_empty() {
                 search.nothing()
@@ -191,7 +211,13 @@ impl Tree {
             narrowed,
             you: holds.you,
             working: holds.working,
-            next: next.map(|(_, entry)| entry.id.clone()),
+            next: waiting.first().map(|(_, entry)| entry.id.clone()),
+            waiting: waiting
+                .iter()
+                .take(AT_HAND)
+                .map(|(_, entry)| entry.clone())
+                .collect(),
+            recent: recent(all.iter().map(|(c, _)| *c)),
             serving: None,
             works: 0,
             projects,
@@ -243,6 +269,21 @@ impl Branch {
             sessions: Stem::all(sessions, library),
         }
     }
+}
+
+/// The folders of these sessions, which come the last to speak first.
+fn recent<'a>(sessions: impl Iterator<Item = &'a Conversation>) -> Vec<Recent> {
+    let mut seen = BTreeSet::new();
+    sessions
+        .filter_map(|c| Some((c, c.source.as_deref()?)))
+        .filter(|(_, folder)| seen.insert(*folder))
+        .take(AT_HAND)
+        .map(|(c, folder)| Recent {
+            project: Project::of(Some(folder)),
+            path: folder.into(),
+            at: seconds(spoke(c)),
+        })
+        .collect()
 }
 
 /// Every project, in the order of the user; the ones nobody placed come after, by name.
@@ -335,6 +376,14 @@ mod tests {
         assert_eq!(site.holds, holds);
         assert_eq!((tree.you, tree.working, tree.narrowed), (2, 1, false));
         assert_eq!(tree.next.as_deref(), Some("stuck"));
+        let waiting: Vec<_> = tree.waiting.iter().map(|one| one.id.as_str()).collect();
+        assert_eq!(waiting, ["stuck", "plan"]);
+        let recent: Vec<_> = tree
+            .recent
+            .iter()
+            .map(|one| (one.project.label.as_str(), one.at))
+            .collect();
+        assert_eq!(recent, [("site", 3), ("Api", 1)], "each folder once");
         let mut later = all();
         later.push(session("later", None, Phase::Blocked, 2.0));
         let tree = Tree::of(&later, &library(), &Search::default());

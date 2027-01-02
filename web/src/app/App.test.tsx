@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import * as api from "../api/client";
 import type { Listener } from "../api/events";
 import type { Item, Tree } from "../api/types";
 import { listen } from "../api/events";
-import { brain, build, makeBranch, makeEntry, makeFactory, makeFolders, makeItem, makeTree } from "../testing-items";
+import { brain, build, makeBranch, makeEntry, makeFactory, makeFolders, makeItem, makePage, makeTree } from "../testing-items";
 import { App } from "./App";
 
 vi.mock("../api/client");
@@ -93,7 +93,7 @@ test("a new request can be left to a team at once", async () => {
   vi.mocked(api.getLaunch).mockResolvedValue({ flows: [{ id: "w1", name: "Feature", about: "5 steps" }], ready: [] });
   await start();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Add a card" } });
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Big job/ })));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /^Hand over/ })));
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Feature/ })));
   expect(api.act).toHaveBeenCalledWith("c_9", "handoff", { text: "Add a card", files: [], flow: "w1" });
   expect(window.location.hash).toBe("#c_9");
@@ -374,16 +374,38 @@ test("an answer is seen once its session is before the eyes of the user", async 
   expect(api.act).toHaveBeenCalledWith("c_1", "seen");
 });
 
-test("a request in a picked folder is written right away", async () => {
+test("a picked folder is ready to be written for, and no session is made before the first words", async () => {
   vi.mocked(api.listFolders).mockResolvedValue(makeFolders());
   vi.mocked(api.createItem).mockResolvedValue(makeItem({ id: "c_9" }));
   await start();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pick a folder" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Another folder/ })));
   fireEvent.change(screen.getByLabelText("Folder to work in"), { target: { value: "~/shop" } });
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start" })));
-  expect(api.createItem).toHaveBeenCalledWith({ folder: "~/shop", group: "" });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Use this folder" })));
+  expect(api.getFiling).toHaveBeenCalledWith({ folder: "~/shop", group: "" });
+  expect(screen.getByRole("button", { name: /^shop/, pressed: true })).toBeTruthy();
+  expect(api.createItem).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.activeElement?.className).toBe("composer__input");
+});
+
+test("a new request starts again from a folder, and shows what waits for the user", async () => {
+  const recent = { ...makeBranch("shop", []), path: "~/shop", at: 1 };
+  const waiting = makeEntry("c_2", { title: "Choose a colour" });
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, recent: [recent], waiting: [waiting] });
+  await start();
+  const folder = () => screen.getByRole("button", { name: /~\/shop/ });
+  expect(folder().ariaPressed).toBe("false");
+  await act(async () => void fireEvent.click(folder()));
+  expect(folder().ariaPressed).toBe("true");
+  expect(document.activeElement?.className).toBe("composer__input");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: /Choose a colour/ })));
+  expect(window.location.hash).toBe("#c_2");
+});
+
+test("the keys are behind one key", async () => {
+  await start();
+  await act(async () => void fireEvent.keyDown(document.body, { key: "?" }));
+  expect(screen.getByRole("dialog", { name: /^Keys/ })).toBeTruthy();
 });
 
 test("nothing is said to a prepared session, and a new request is ready to be typed from it", async () => {
@@ -480,6 +502,47 @@ test("a block of commands runs in the terminal, which opens beside and stays unt
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open a terminal" })));
   fireEvent.click(screen.getByRole("button", { name: "Hide the terminal" }));
   expect(screen.queryByRole("complementary", { name: "Terminal" })).toBeNull();
+});
+
+test("the preview stands beside the chat on demand, and its part takes it back", async () => {
+  window.location.hash = "c_1";
+  const tabs = [
+    { part: "log", label: "Chat", count: null, calls: false },
+    { part: "preview", label: "Preview", count: 2, calls: false },
+  ] as const;
+  const item = makeItem({ id: "c_1", tabs: [...tabs], pages: [makePage("a.html"), makePage("b.html")], guide: { path: "CLAUDE.md", note: "" } });
+  vi.mocked(api.getText).mockResolvedValue([]);
+  vi.mocked(api.getItem).mockImplementation(async (id) => (id === "c_1" ? item : makeItem({ id })));
+  await start();
+  const container = document.body;
+  const aside = () => container.querySelector<HTMLElement>(".app__aside");
+  const press = (name: RegExp | string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+  const tab = () => container.querySelector(".tabs [aria-current]")?.textContent;
+  expect(aside()).toBeNull();
+  await act(async () => fireEvent.keyDown(document.body, { key: "v" }));
+  expect(aside()?.textContent).toContain("Pick what to look at");
+  expect(tab()).toContain("Chat");
+  await press(/^b.html/);
+  expect(aside()?.querySelector("b")?.textContent).toBe("b.html");
+  // So does a file that is spoken of, and the chat stays.
+  await press("CLAUDE.md");
+  expect([aside()?.querySelector("b")?.textContent, tab()]).toEqual(["CLAUDE.md", "Chat"]);
+  await press(/^b.html/);
+  // Another session has none; the first one finds its file again.
+  await act(async () => void (window.location.hash = "c_2"));
+  await waitFor(() => expect(aside()).toBeNull());
+  await act(async () => void (window.location.hash = "c_1"));
+  await waitFor(() => expect(aside()?.querySelector("b")?.textContent).toBe("b.html"));
+  // Its part takes it back, on the same file, and gives it again.
+  await press("Preview2");
+  expect(aside()).toBeNull();
+  expect(tab()).toContain("Preview");
+  expect(container.querySelector(".preview__bar b")?.textContent).toBe("b.html");
+  await press(/^Split view/);
+  expect(tab()).toContain("Chat");
+  expect(aside()?.querySelector("b")?.textContent).toBe("b.html");
+  await press("Hide preview");
+  expect(aside()).toBeNull();
 });
 
 test("what a server prints shows beside, stays once it ended, and is linked again when it starts again", async () => {

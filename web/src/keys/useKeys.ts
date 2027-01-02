@@ -5,6 +5,8 @@ export interface KeyActions {
   move: (step: 1 | -1) => void;
   /** Starts a new request, ready to type. */
   start: () => void;
+  /** Shows every key. */
+  keys: () => void;
 }
 
 /** After a key that does nothing, letters are ignored for this long: it is text typed outside of a field. */
@@ -86,11 +88,12 @@ export function useKeys(actions: KeyActions): void {
 }
 
 /** Does what a letter means here. Returns whether it meant something. */
-function letter(key: string, { move, start }: KeyActions): boolean {
+function letter(key: string, { move, start, keys }: KeyActions): boolean {
   if (key === "j") move(1);
   else if (key === "k") move(-1);
   else if (key === "i") write();
   else if (key === "n") start();
+  else if (key === "?") keys();
   else return hot(key) || (key === "e" && answer());
   return true;
 }

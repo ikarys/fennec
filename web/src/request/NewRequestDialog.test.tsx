@@ -31,10 +31,10 @@ beforeEach(() => {
 });
 
 /** Opens the dialog on a folder, and waits for its list. */
-async function open(initial = "", onStart = vi.fn<(folder: string) => Promise<unknown>>().mockResolvedValue(undefined)) {
+async function open(initial = "", onUse = vi.fn<(folder: string) => Promise<unknown>>().mockResolvedValue(undefined)) {
   const onClose = vi.fn<() => void>();
-  await act(async () => void render(<NewRequestDialog initial={initial} onStart={onStart} onClose={onClose} />));
-  return { onStart, onClose };
+  await act(async () => void render(<NewRequestDialog initial={initial} onUse={onUse} onClose={onClose} />));
+  return { onUse, onClose };
 }
 
 const field = (): HTMLInputElement => screen.getByLabelText("Folder to work in");
@@ -56,13 +56,13 @@ test("it opens on the last folder, and says what it does", async () => {
 });
 
 test("a folder that is picked is written and listed, and Enter starts in it", async () => {
-  const { onStart } = await open();
+  const { onUse } = await open();
   await press("Docs");
   expect(field().value).toBe("~/docs");
   expect(button("Guides")).toBeTruthy();
   expect(document.activeElement).toBe(field());
   await key("Enter");
-  expect(onStart).toHaveBeenCalledWith("~/docs");
+  expect(onUse).toHaveBeenCalledWith("~/docs");
 });
 
 test("the places and the folders above are one click away", async () => {
@@ -140,14 +140,14 @@ test("a last folder that is gone leads back to home", async () => {
 test("a new folder is made where one is, then it is the one picked", async () => {
   const made = { name: "My shop", path: "~/docs/My shop" };
   vi.mocked(api.makeFolder).mockResolvedValue(makeFolders({ path: made.path, parent: "~/docs", trail: [docs, made] }));
-  const { onStart } = await open("~/docs");
+  const { onUse } = await open("~/docs");
   await press("New folder");
   fireEvent.change(screen.getByLabelText("New folder name"), { target: { value: "My shop" } });
   await key("Enter");
   expect(api.makeFolder).toHaveBeenCalledWith("~/docs", "My shop");
   expect(field().value).toBe("~/docs/My shop");
   expect(button("My shop")).toBeTruthy();
-  expect(onStart).not.toHaveBeenCalled();
+  expect(onUse).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(field());
 });
 
@@ -183,17 +183,17 @@ test("leaving the name of a new folder makes nothing", async () => {
 });
 
 test("it starts in the trimmed folder, and shows a failure", async () => {
-  const onStart = vi.fn<(folder: string) => Promise<unknown>>().mockRejectedValue(new Error("Could not start."));
-  await open("~/docs", onStart);
+  const onUse = vi.fn<(folder: string) => Promise<unknown>>().mockRejectedValue(new Error("Could not start."));
+  await open("~/docs", onUse);
   await type(" ~/docs ");
-  await press("Start");
+  await press("Use this folder");
   expect(screen.getByRole("alert").textContent).toBe("Could not start.");
-  expect(onStart).toHaveBeenCalledWith("~/docs");
+  expect(onUse).toHaveBeenCalledWith("~/docs");
 });
 
 test("Cancel closes without starting", async () => {
-  const { onStart, onClose } = await open();
+  const { onUse, onClose } = await open();
   await press("Cancel");
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(onStart).not.toHaveBeenCalled();
+  expect(onUse).not.toHaveBeenCalled();
 });

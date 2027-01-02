@@ -134,6 +134,10 @@
     color: var(--you-strong);
   }
 
+  .home button > .icon:has(+ .flair) {
+    display: none;
+  }
+
   .find .icon {
     color: var(--teal);
   }
@@ -167,6 +171,12 @@
   .item__badge.tone--needs {
     color: var(--on-you);
     background: var(--you);
+  }
+
+  /* On the colour of the project, red words are hard to read. */
+  .item__badge.tone--bad {
+    color: var(--panel);
+    background: var(--bad);
   }
 
   .tabs [aria-current] {

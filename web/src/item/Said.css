@@ -177,7 +177,7 @@
 }
 
 /* Narrow: the words take the whole width, the rest goes under them. */
-@media (max-width: 720px) {
+@container room (max-width: 620px) {
   .said__line {
     flex-wrap: wrap;
     gap: 6px 14px;

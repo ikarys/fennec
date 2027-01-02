@@ -41,10 +41,10 @@ function urlOf(item: Item, path: string): string {
 
 /**
  * Keeps the preview of a conversation on what the user picked: nothing opens by itself. What the agent is making now is
- * not loaded at every step.
+ * not loaded at every step. `first` is what was looked at the last time, "" for nothing.
  */
-export function usePreview(item: Item): PreviewControls {
-  const [shown, setShown] = useState<Shown | null>(null);
+export function usePreview(item: Item, first = ""): PreviewControls {
+  const [shown, setShown] = useState<Shown | null>(first === "" ? null : { path: first, at: item.pages_at, asked: 1 });
   useEffect(() => {
     const { pages, pages_at: at, standing } = item;
     setShown((was) => {

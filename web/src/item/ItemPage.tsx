@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { arrange, keepCommand } from "../api/client";
 import type { Action, Decision } from "../api/client";
 import type { Accepted, Item, Part, Tab } from "../api/types";
@@ -53,25 +54,44 @@ export interface ItemPageProps {
   keep: Keep;
   /** The terminal of the user, beside the session. `null` where there is none. */
   terminal: { open: boolean; show: () => void; hide: () => void; watch: (server: number) => void } | null;
+  /** The place beside the session, for its preview. `null` where there is none. */
+  side: Side | null;
+}
+
+/** The preview beside the chat. */
+export interface Side {
+  open: boolean;
+  /** Where it is drawn, once it is there. */
+  slot: HTMLElement | null;
+  /** What is looked at there, "" for nothing. */
+  path: string;
+  /** Opens it, on this file. */
+  show: (path: string) => void;
+  hide: () => void;
 }
 
 /** For a file the agent speaks of when nothing else can be looked at. */
 const UNLISTED: Tab = { part: "preview", label: "Preview", count: null, calls: false };
 
 /** One conversation: where it stands, then one part of it at a time. What is asked of the user is in front. */
-export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin, keep, terminal }: ItemPageProps) {
+export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin, keep, terminal, side }: ItemPageProps) {
   const [discarding, setDiscarding] = useState(false);
   const [naming, setNaming] = useState(false);
   // A choice holds for one phase: the next one puts what matters then in front.
   const [chosen, setChosen] = useState({ part: item.front, phase: "" });
-  const preview = usePreview(item);
+  const beside = side?.open ? side : null;
+  const preview = usePreview(item, beside?.path);
   const { standing, activity, live, messages, approval, sheet, front } = item;
   const draft = useDraft(approval !== null);
 
   const listed = item.tabs.some((tab) => tab.part === "preview");
   const tabs = listed || preview.view === null ? item.tabs : [...item.tabs, UNLISTED];
   const part = chosen.phase === item.phase && tabs.some((tab) => tab.part === chosen.part) ? chosen.part : front;
-  const go = (to: Part): void => setChosen({ part: to, phase: item.phase });
+  const go = (to: Part): void => {
+    // One preview at a time.
+    if (to === "preview") beside?.hide();
+    setChosen({ part: to, phase: item.phase });
+  };
 
   // Something comes: the log stays at its end. Then the answer is read from its start.
   const awaits = live !== null || messages.at(-1)?.role === "user";
@@ -129,23 +149,40 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
     askFirst: () => act("settings", { filing: "ask" }),
     keepFact: (at, offer, keep) => act("keep", { at, offer, keep }),
   };
+  /** Shows a file where the preview is: beside, or in its own part. */
+  const show = (path: string): void => {
+    preview.show(path);
+    if (beside) beside.show(path);
+    else go("preview");
+  };
+  /** Puts the preview beside the chat, on the same file, or takes it away. */
+  const split = (): void => {
+    if (beside) return beside.hide();
+    if (part === "preview") go("log");
+    side?.show(preview.view?.path ?? "");
+  };
+  const looked = (
+    <Preview
+      id={item.id}
+      view={preview.view}
+      pages={item.pages}
+      app={item.app}
+      onPick={show}
+      onReload={preview.reload}
+      held={item.care?.held ?? "The files of a work go with it"}
+      onDelete={(path) => act("delete", { path })}
+      onClose={() => {
+        preview.close();
+        beside?.show("");
+      }}
+      onReveal={(path) => act("reveal", { path })}
+      onRun={(order) => act("app", { do: order })}
+      onHide={beside?.hide}
+    />
+  );
   const views: Record<Part, () => ReactNode> = {
     now: () => <Now item={item} act={act} />,
-    preview: () => (
-      <Preview
-        id={item.id}
-        view={preview.view}
-        pages={item.pages}
-        app={item.app}
-        onPick={preview.show}
-        onReload={preview.reload}
-        held={item.care?.held ?? "The files of a work go with it"}
-        onDelete={(path) => act("delete", { path })}
-        onClose={preview.close}
-        onReveal={(path) => act("reveal", { path })}
-        onRun={(order) => act("app", { do: order })}
-      />
-    ),
+    preview: () => looked,
     files: () => review,
     tasks: () =>
       sheet?.kind === "report" && (
@@ -155,10 +192,6 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
       ),
     workflow: () => item.job && <WorkflowPart job={item.job} />,
     log: () => <Log messages={messages} found={aim?.at} live={live} goBack={goBack} keeping={keeping} />,
-  };
-  const show = (path: string): void => {
-    preview.show(path);
-    go("preview");
   };
   return (
     <SessionContext value={item.id}>
@@ -179,6 +212,13 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
                 <Button kind="icon" title="Open the folder" onPress={() => act("reveal", { path: "" })}>
                   <Icon name="folder" />
                 </Button>
+              )}
+              {side !== null && tabs.some((tab) => tab.part === "preview") && (
+                <span className="item__split">
+                  <Button kind="icon" hot="v" title={beside ? "Hide the preview" : "Split view"} onPress={split}>
+                    <Icon name="split" />
+                  </Button>
+                </span>
               )}
               {terminal !== null && item.servers !== null && (
                 <ServersButton id={item.id} servers={item.servers} onOrder={(order) => act("servers", order)} onOutput={terminal.watch} />
@@ -277,6 +317,7 @@ export function ItemPage({ item, aim = null, pictures, act, fork, accept, begin,
           />
         )}
         {item.beside !== null && <Beside session={item.beside} onStart={begin} />}
+        {beside?.slot && createPortal(looked, beside.slot)}
         {discarding && <DiscardDialog task={item.has_task} onDiscard={(done) => act("discard", { done })} onClose={() => setDiscarding(false)} />}
       </FilesContext>
     </SessionContext>

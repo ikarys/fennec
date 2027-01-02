@@ -252,13 +252,15 @@ export function Composer(props: ComposerProps) {
             {state.can_hand_over && (
               <span ref={handing}>
                 <Button
-                  kind="icon"
-                  title={unsaid ? "Big job: say what you want first" : "Big job: a plan first, then it works without you"}
+                  // On a new request it is a choice to make: it has its word.
+                  kind={place === "new" ? "plain" : "icon"}
+                  title={unsaid ? "Hand over: say what you want first" : "Hand over: a plan first, then it works without you"}
                   hot="h"
                   disabled={unsaid || taking}
                   onPress={() => setLeaving(handing.current)}
                 >
                   <Icon name="tasks" />
+                  {place === "new" && <span className="composer__word">Hand over</span>}
                 </Button>
               </span>
             )}

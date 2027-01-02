@@ -299,3 +299,29 @@ fn a_project_with_a_session_under_way_stays_whole() {
     );
     place.rest(&busy);
 }
+
+#[test]
+fn a_new_request_finds_the_folders_and_what_waits() {
+    let place = Place::new();
+    let id = place.conversation("~/project");
+    place.writes("b.txt", "new\n", "done");
+    place.talk(&id, "Paint the door");
+    place.conversation("");
+    let all = place
+        .get("/api/conversations?find=nothing%20has%20this")
+        .body;
+    assert_eq!(all["projects"], json!([]));
+    let waiting = all["waiting"].as_array().unwrap();
+    assert_eq!((waiting.len(), &waiting[0]["id"]), (1, &json!(id)));
+    let recent = all["recent"].as_array().unwrap();
+    assert_eq!(recent.len(), 1, "no folder is not one");
+    let folder = (
+        &recent[0]["path"],
+        &recent[0]["folder"],
+        &recent[0]["label"],
+    );
+    assert_eq!(
+        folder,
+        (&json!("~/project"), &json!(key(&place)), &json!("project"))
+    );
+}

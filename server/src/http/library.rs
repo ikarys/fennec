@@ -1,5 +1,6 @@
 //! The tree of the sessions, and what the user does to arrange it.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use axum::Json;
@@ -19,6 +20,7 @@ use crate::fennec::Fennec;
 use crate::http::blocking;
 use crate::http::body::Body;
 use crate::library;
+use crate::workspace::folders;
 
 /// The program, as handlers get it.
 type App = State<Arc<Fennec>>;
@@ -66,11 +68,17 @@ pub struct Named {
 pub async fn tree(State(app): App, Query(search): Query<Search>) -> Result<Json<Tree>> {
     let built = blocking(app, move |app| {
         let search = days::read(search, &jiff::Zoned::now());
-        let tree = Tree {
+        let mut tree = Tree {
             serving: app.apps.running(),
             works: calls(&app.tasks.read(), &app.store.works()),
             ..Tree::of(&app.store.sessions(), &app.library.read(), &search)
         };
+        for folder in &mut tree.recent {
+            folder.path = match folders::shown(Path::new(&folder.path), &app.config.home) {
+                path if path.is_empty() => "~".into(),
+                path => path,
+            };
+        }
         Ok(tree.with_spent(&app.ledger.totals()))
     });
     built.await.map(Json)

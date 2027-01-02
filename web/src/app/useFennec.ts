@@ -43,8 +43,6 @@ export interface Fennec {
    * where it went, `null` when it did not.
    */
   give: (file: File, start: api.Start, into?: string) => Promise<Given | null>;
-  /** Starts a conversation in a folder. A refusal is thrown: the dialog shows it. */
-  create: (folder: string) => Promise<void>;
   /** Goes on another way from a message of the open conversation, in a new one. */
   fork: (at: number) => Promise<unknown>;
 }
@@ -215,7 +213,6 @@ export function useFennec(): Fennec {
     error,
     detail,
     act,
-    create: async (folder) => void (await enter(api.createItem({ folder, group: "" }))),
     fork: (at) =>
       attempt(async () => {
         if (item !== null) await enter(api.fork(item.id, at));

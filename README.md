@@ -128,9 +128,9 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
    answers and a picture when seeing helps to choose. A request that can be read in several ways that would look
    different is made in each of them, three at most: click the picture of the version you want, it takes the place
    of your files and the others are removed.
-2. Ask for something big, or press the checklist under the line, "Big job": it does not start yet. It asks what it
+2. Ask for something big, or press "Hand over" under the line: it does not start yet. It asks what it
    is missing, all at once, then shows a plan: the goal, the proof, its limits, and the tasks. Correct it as long as
-   you like: nothing is built before you approve. The checklist asks who does it: one agent, or a
+   you like: nothing is built before you approve. Hand over asks who does it: one agent, or a
    [workflow](#a-workflow-in-a-session).
 3. Press Go once, and leave. A restart or a model outage pauses the work, which then goes on by itself. One work runs
    at a time, or up to eight: *Works at once*, on the board of the tasks.
@@ -148,7 +148,8 @@ Tested with Claude Code 2.1.354 and Codex 0.180.0.
    all its changes, or those since your last request, are one choice away.
    Without a folder nothing is asked: Preview and Files show them, and say where they are.
    Preview lists what can be looked at by name, as icons or as large icons, as in a file explorer.
-   Nothing opens before you pick it.
+   Nothing opens before you pick it. On a wide screen, `v` puts it beside the chat: the files the agent speaks of open
+   there, until you close it or press the Preview part.
    Ask for a mock-up of several screens and they stand side by side on a board: the wheel zooms, a drag moves it, a click
    opens one screen at its size, to try it and follow its links. Flows or versions are rows. Nothing of it goes in your
    folder.
@@ -177,7 +178,7 @@ after a change of agent waits for the one you picked. They work the same with Cl
 For what is made of parts: the chapters of a story, the pictures of a series, the tasks of a feature. A team does each
 part, has it read by somebody else, then looks at the whole. You frame it, leave, and decide.
 
-1. Write what you want, press the checklist ("Big job") and pick a workflow. These are ready to add, with the agents they need, and `Quick fix`, which has no parts:
+1. Write what you want, press "Hand over" and pick a workflow. These are ready to add, with the agents they need, and `Quick fix`, which has no parts:
 
    | Workflow | Once | For each part | At the end |
    |---|---|---|---|
@@ -410,9 +411,11 @@ When you are not writing. A key that changes something only selects its button: 
 | `n` | New request, in the folder of the open session |
 | `q` | Quick note: a task for later, in the project of the open session. `Alt Q` while you write |
 | `r` `p` `f` `t` `w` `l` | Parts of the session: what stands now, preview, files, tasks, workflow, log |
-| `g` `a` `c` `s` `h` | Go or Start, Accept, Commit, Stop, hand over |
+| `v` | Split view: the preview beside the chat |
+| `g` `a` `c` `s` `h` | Go or Start, Put in my folder, Commit, Stop, Hand over |
 | `1` `2` `3` | A ready answer |
 | `d` | Discard, which asks first |
+| `?` | All these keys |
 
 ## Limits to know
 
