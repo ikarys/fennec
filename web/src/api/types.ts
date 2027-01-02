@@ -196,6 +196,8 @@ export interface Tree {
   next: string | null;
   /** The sessions that wait for the user, the most pressing first: five at most. */
   waiting: Entry[];
+  /** The other ones, the ones being worked on first, then the last to speak. */
+  lately: Entry[];
   /** The folders where something was said last: five at most. */
   recent: Recent[];
   /** The session whose app runs. */

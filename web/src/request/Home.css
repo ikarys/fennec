@@ -71,8 +71,12 @@
 }
 
 .home [aria-pressed="true"] > .icon,
-.home [data-tone] > .icon {
+.home :is([data-tone="needs"], [data-tone="new"]) > .icon {
   color: var(--you);
+}
+
+.home [data-tone="running"] > .icon {
+  color: var(--run);
 }
 
 .home [data-tone="bad"] > .icon {
@@ -112,7 +116,7 @@
   }
 
   /* The tree is right above, and says it. */
-  .home :is(h3:nth-of-type(2), h3:nth-of-type(2) + ul) {
+  .home > ul ~ * {
     display: none;
   }
 

@@ -290,6 +290,7 @@ export function App() {
                 place={place}
                 recent={tree?.recent ?? []}
                 waiting={tree?.waiting ?? []}
+                lately={tree?.lately ?? []}
                 onPlace={start}
                 onPick={() => setPicking(true)}
                 onOpen={openAt}

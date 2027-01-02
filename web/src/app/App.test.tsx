@@ -423,8 +423,10 @@ test("a picked folder is ready to be written for, and no session is made before 
 test("a new request starts again from a folder, and shows what waits for the user", async () => {
   const recent = { ...makeBranch("shop", []), path: "~/shop", at: 1 };
   const waiting = makeEntry("c_2", { title: "Choose a colour" });
-  vi.mocked(api.getTree).mockResolvedValue({ ...shop, recent: [recent], waiting: [waiting] });
+  const last = makeEntry("c_3", { title: "Add a card" });
+  vi.mocked(api.getTree).mockResolvedValue({ ...shop, recent: [recent], waiting: [waiting], lately: [last] });
   await start();
+  expect(within(screen.getByRole("list", { name: "Go on with" })).getByRole("button", { name: /Add a card/ })).toBeTruthy();
   const folder = () => screen.getByRole("button", { name: /~\/shop/ });
   expect(folder().ariaPressed).toBe("false");
   await act(async () => void fireEvent.click(folder()));

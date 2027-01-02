@@ -34,6 +34,9 @@ pub struct Tree {
     pub next: Option<String>,
     /// The sessions that wait for the user, the most pressing first, for the page of a new request. Whatever the search.
     pub waiting: Vec<Entry>,
+    /// The other sessions, the ones being worked on first, then the last to speak, for the page of a new request.
+    /// Whatever the search.
+    pub lately: Vec<Entry>,
     /// The folders where something was said last, for the page of a new request. Whatever the search.
     pub recent: Vec<Recent>,
     /// The session whose app runs, for who can tell.
@@ -202,6 +205,11 @@ impl Tree {
             .filter(|(_, entry)| entry.standing.bucket == Bucket::Needs)
             .collect();
         waiting.sort_by_key(|(c, entry)| (urgency(c.phase), Reverse(entry.updated)));
+        let mut lately: Vec<_> = all
+            .iter()
+            .filter(|(_, entry)| entry.standing.bucket != Bucket::Needs)
+            .collect();
+        lately.sort_by_key(|(_, entry)| entry.standing.bucket != Bucket::Running);
         Self {
             empty: if projects.is_empty() {
                 search.nothing()
@@ -213,6 +221,11 @@ impl Tree {
             working: holds.working,
             next: waiting.first().map(|(_, entry)| entry.id.clone()),
             waiting: waiting
+                .iter()
+                .take(AT_HAND)
+                .map(|(_, entry)| entry.clone())
+                .collect(),
+            lately: lately
                 .iter()
                 .take(AT_HAND)
                 .map(|(_, entry)| entry.clone())
@@ -378,6 +391,8 @@ mod tests {
         assert_eq!(tree.next.as_deref(), Some("stuck"));
         let waiting: Vec<_> = tree.waiting.iter().map(|one| one.id.as_str()).collect();
         assert_eq!(waiting, ["stuck", "plan"]);
+        let lately: Vec<_> = tree.lately.iter().map(|one| one.id.as_str()).collect();
+        assert_eq!(lately, ["work", "new", "old"], "what works comes first");
         let recent: Vec<_> = tree
             .recent
             .iter()

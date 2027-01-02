@@ -15,6 +15,8 @@ export interface HomeProps {
   recent: Recent[];
   /** The sessions that wait for the user. */
   waiting: Entry[];
+  /** The other ones, to go on with. */
+  lately: Entry[];
   /** Works there. */
   onPlace: (place: Place) => void;
   /** Picks another folder. */
@@ -52,8 +54,38 @@ function Row({ drawing, name, note, end, on, tone, onPress }: RowProps) {
   );
 }
 
+/** Props for {@link Sessions}. */
+interface SessionsProps {
+  name: string;
+  sessions: Entry[];
+  onOpen: (id: string) => void;
+}
+
+/** Sessions to open, under their heading. Nothing without any. */
+function Sessions({ name, sessions, onOpen }: SessionsProps) {
+  if (sessions.length === 0) return null;
+  return (
+    <>
+      <h3>{name}</h3>
+      <ul aria-label={name}>
+        {sessions.map(({ id, title, standing, project, updated }) => (
+          <Row
+            key={id}
+            drawing={<StateIcon sign={standing.sign} label={standing.label} />}
+            name={title || "Untitled"}
+            note={project}
+            end={ago(updated)}
+            tone={standing.tone}
+            onPress={() => onOpen(id)}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /** A new request: where it goes, and what waits for the user meanwhile. */
-export function Home({ place, recent, waiting, onPlace, onPick, onOpen }: HomeProps) {
+export function Home({ place, recent, waiting, lately, onPlace, onPick, onOpen }: HomeProps) {
   const { folder, label, group } = place;
   const known = recent.find((one) => one.folder === folder || one.path === folder);
   return (
@@ -94,24 +126,8 @@ export function Home({ place, recent, waiting, onPlace, onPick, onOpen }: HomePr
         ))}
         <Row drawing={<Icon name="plus" />} name="Another folder…" onPress={onPick} />
       </ul>
-      {waiting.length > 0 && (
-        <>
-          <h3>Waiting for you</h3>
-          <ul>
-            {waiting.map(({ id, title, standing, project, updated }) => (
-              <Row
-                key={id}
-                drawing={<StateIcon sign={standing.sign} label={standing.label} />}
-                name={title || "Untitled"}
-                note={project}
-                end={ago(updated)}
-                tone={standing.tone}
-                onPress={() => onOpen(id)}
-              />
-            ))}
-          </ul>
-        </>
-      )}
+      <Sessions name="Waiting for you" sessions={waiting} onOpen={onOpen} />
+      <Sessions name="Go on with" sessions={lately} onOpen={onOpen} />
     </section>
   );
 }
