@@ -377,12 +377,13 @@ const asking = (changes = {}): Partial<Item> => ({ live: { rows: [], line: "Wait
 test("a command of the agent waits, whole, until the user says what to do with it", async () => {
   const page = show(asking());
   expect(document.querySelector(".errand pre")?.textContent).toBe(errand.command);
+  const scope = () => screen.getByRole("combobox", { name: "Don't ask again for" }) as HTMLSelectElement;
   await press(/^Run/);
-  fireEvent.click(screen.getByRole("checkbox", { name: /this exact command/ }));
+  fireEvent.change(scope(), { target: { value: "session" } });
   await press(/^Run/);
-  fireEvent.click(screen.getByRole("checkbox", { name: /whatever its arguments/ }));
+  fireEvent.change(scope(), { target: { value: "programs" } });
   await press(/^Run/);
-  fireEvent.click(screen.getByRole("checkbox", { name: /any command/ }));
+  fireEvent.change(scope(), { target: { value: "all" } });
   await press(/^Run/);
   await press(/Refuse/);
   expect(page.act.mock.calls).toEqual(
@@ -395,7 +396,7 @@ test("a command of the agent waits, whole, until the user says what to do with i
 
 test("all that is without risk can be allowed at once, before a single command", async () => {
   const page = show(asking({ fences: true }));
-  fireEvent.click(screen.getByRole("checkbox", { name: /unless it is risky/ }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Don't ask again for" }), { target: { value: "fence" } });
   await press(/^Run/);
   expect(page.act).toHaveBeenLastCalledWith("errand", { number: 7, word: "fence" });
 });
@@ -403,7 +404,7 @@ test("all that is without risk can be allowed at once, before a single command",
 test("a command that wants a password only goes to the terminal, which opens once it went", async () => {
   const page = show(asking({ by_hand: true, repeats: false, programs: false, all: false }));
   expect(screen.queryByRole("button", { name: /^Run a/ })).toBeNull();
-  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(within(screen.getByRole("region", { name: "Command to allow" })).queryByRole("combobox")).toBeNull();
   page.act.mockResolvedValueOnce(false);
   await press(/Run in the terminal/);
   expect(page.terminal.show).not.toHaveBeenCalled();
